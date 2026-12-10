@@ -161,8 +161,8 @@ u32 *func_80058BC0(void) {
         D_801F8C28.unk60 = header->unk10;
         D_801F8C28.unk64 = header->unk12;
     }
-    D_801F8C28.unk34.unk10[1].w = D_801F8C28.unk34.unk10[0].w = D_801F8C28.unk60;
-    D_801F8C28.unk34.unk10[1].h = D_801F8C28.unk34.unk10[0].h = D_801F8C28.unk64;
+    D_801F8C28.unk34.unk10[0].w = D_801F8C28.unk34.unk10[1].w = D_801F8C28.unk60;
+    D_801F8C28.unk34.unk10[0].h = D_801F8C28.unk34.unk10[1].h = D_801F8C28.unk64;
     D_801F8C28.unk34.unk20.h = D_801F8C28.unk64;
     return frame;
 }
@@ -193,9 +193,9 @@ void func_80058D58(void) {
 
 /* (Re)starts the stream from the file's start. */
 void func_80058DA4(void) {
-    D_801F8C28.unk10.sector = D_801F8C28.unk14.pos.sector;
     D_801F8C28.unk10.minute = D_801F8C28.unk14.pos.minute;
     D_801F8C28.unk10.second = D_801F8C28.unk14.pos.second;
+    D_801F8C28.unk10.sector = D_801F8C28.unk14.pos.sector;
     func_800589AC(func_80058A10);
     func_80058B14();
 }
@@ -317,8 +317,8 @@ void func_800591E0(void) {
     SetDefDrawEnv(&D_80102EE4[1].unk0, 320, 0, 320, 240);
     SetDefDispEnv(&D_80102EE4[0].unk5C, 320, 0, 320, 240);
     SetDefDispEnv(&D_80102EE4[1].unk5C, 0, 0, 320, 240);
-    D_80102EE4[0].unk0.isbg = 0;
-    D_80102EE4[1].unk0.isbg = 0;
+    D_80102EE4[0].unk0.dfe = 0;
+    D_80102EE4[1].unk0.dfe = 0;
     D_80102EE4[0].unk5C.isrgb24 = 0;
     D_80102EE4[1].unk5C.isrgb24 = 0;
     PutDispEnv(&D_80102EE4[1].unk5C);

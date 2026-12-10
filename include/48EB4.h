@@ -29,6 +29,7 @@ typedef struct UnkStruct_801F8C28 {
     /* 0x04 */ s16 unk4;
     /* 0x06 */ s16 unk6;        /* non-zero: func_80058800 restarts the stream at the end */
     /* 0x08 */ s16 unk8;        /* set when the movie is done */
+    /* 0x0A */ s16 unkA;
     /* 0x0C */ u16 unkC;        /* given back to the screen buffers' disp.w at the end */
     /* 0x0E */ u16 unkE;
     /* 0x10 */ CdlLOC unk10;    /* where the stream starts reading (unk14.pos) */
