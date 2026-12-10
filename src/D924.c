@@ -114,7 +114,7 @@ static inline s32 func_8001D42C_due(u32 delay, u32 since) {
 }
 
 #ifdef NON_MATCHING
-/* 1 differing word (us 1): delay + last's operands in the other order */
+/* 1 differing word (us 1, eu 1): delay + last's operands in the other order */
 s32 func_8001D42C(UnkStruct_8001D42C *p, s32 dist) {
     UnkStruct_800219C4 *unit;
     u32 last;
@@ -553,7 +553,7 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_8002092C);
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002119C);
 
 #ifdef NON_MATCHING
-/* 7 differing words (us 7): register allocation */
+/* 7 differing words (us 7, eu 7): register allocation */
 void func_800212DC(UnkStruct_800219C4 *unit, SVECTOR *out, s32 i) {
     u8 j = D_800D2F60[i][unit->unk478[i]];
 
@@ -576,7 +576,7 @@ s32 func_80021330(UnkStruct_800219C4 *unit) {
 }
 
 #ifdef NON_MATCHING
-/* 19 differing words (us 19): register allocation */
+/* 19 differing words (us 19, eu 19): register allocation */
 void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i) {
     u8 j = D_800D2F60[i][unit->unk478[i]];
 
@@ -762,7 +762,7 @@ void func_80025344(UnkStruct_800219C4 *unit) {
 }
 
 #ifdef NON_MATCHING
-/* 3 differing words (us 3): the angle's register */
+/* 3 differing words (us 3, eu 3): the angle's register */
 void func_80025370(UnkStruct_800219C4 *unit, s16 angle) {
     unit->unk3F0[0].unk28 = ((func_80025370_sin(angle + 0x400) * 3) >> 9) << 12;
     unit->unk3F0[2].unk28 = ((func_80025370_sin(angle) * 3) >> 9) << 12;
