@@ -94,7 +94,7 @@ segments:
       - [0x28E84, c, 28D28]
       - [0x2E86C, asm, 2E710]
       - [0x331BC, asm, 33060]
-      - [0x34CC4, asm, 34B68]
+      - [0x34CC4, c, 34B68]
       - [0x463EC, asm, 46130]
       - [0x48CE0, c, 48A24]
       - [0x49170, c, 48EB4]
@@ -295,7 +295,7 @@ segments:
       - [0x1E9754, sdata, 53F38]
       - { type: sbss, vram: 0x801F8F68, name: 8E34 }
       - { type: sbss, vram: 0x801F8F70, name: 28D28 }
-      - { type: sbss, vram: 0x801F8F90, name: 34B68 }
+      - { type: .sbss, vram: 0x801F8F90, name: 34B68 }
       - { type: sbss, vram: 0x801F8FB0, name: 46130 }
       - { type: sbss, vram: 0x801F8FC8, name: 4B16C }
       - { type: sbss, vram: 0x801F8FCC, name: 5DD08 }

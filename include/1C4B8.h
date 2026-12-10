@@ -5,6 +5,7 @@
 #define OBJ_1C4B8_H
 
 #include "common.h"
+#include "game/hud.h"
 
 /* Read whole from the .TUN file (func_8002BEA0 reads 0x42 bytes into it,
    and as many into D_800D6324 after it).  Defined in .data (the 3370
@@ -24,7 +25,6 @@ extern UnkStruct_800D62E0 D_800D6324;
 /* The rest of what func_8002BEA0 reads from the .TUN file, whole, in .data
    (the 3370 piece); their layouts aren't known yet, so their types are
    declared, not defined (the size read into each in the comment). */
-extern struct UnkStruct_8008EE4C D_8008EE4C; /* 0x84 */
 extern struct UnkStruct_800D1F5C D_800D1F5C; /* 0x18C */
 extern struct UnkStruct_800D20E8 D_800D20E8; /* 0x98 */
 extern struct UnkStruct_800D2190 D_800D2190; /* 0xB88 */

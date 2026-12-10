@@ -8,21 +8,8 @@
 #define OBJ_28D28_H
 
 #include "common.h"
+#include "game/level.h"
 
-/* The level (.data, the 3370 piece: 0x800D8DE8 on, at least 0x286BC bytes;
-   used by many objects).  Only what 28D28's C so far touches is a field;
-   the rest isn't known yet. */
-typedef struct UnkStruct_800D8DE8 {
-    /* 0x00000 */ u8 unk0[0xC];
-    /* 0x0000C */ s32 unkC;     /* the heap's bottom when the level started loading */
-    /* 0x00010 */ u8 unk10[4];
-    /* 0x00014 */ char unk14[4]; /* the last chunk's tag (func_80038CA8) */
-    /* 0x00018 */ char unk18;    /* its terminator */
-    /* 0x00019 */ u8 unk19[0x286BC - 0x19];
-} UnkStruct_800D8DE8;
-SIZE_CHECK(UnkStruct_800D8DE8, 0x286BC);
-
-extern UnkStruct_800D8DE8 D_800D8DE8;
 
 /* A chunk of a .LVL file being parsed: where it starts and the next word. */
 typedef struct UnkStruct_80038878 {
