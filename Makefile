@@ -64,7 +64,8 @@ O_FILES  := $(LD_OBJS)
 # sector framing in C (tools/cdsector.py falls back to Python)
 CDSECTOR_LIB = build/tools/libcdsector.so
 
-.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs
+.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs \
+	shift-check shift-build
 
 all: disc
 
@@ -140,6 +141,29 @@ $(CUE): $(TRACK1) $(BASENAME).$(VERSION).sha1
 $(CDSECTOR_LIB): $(TOOLS_DIR)/src/cdsector.c
 	@mkdir -p $(dir $@)
 	$(CC) -O2 -shared -fPIC -o $@ $<
+
+# The shifted build run against the original, headless, in PCSX-ReARMed
+# (libretro's, built by tools/get_psx_core.sh, pinned), driven by
+# tools/src/psx_run.c with tools/inputs/mission1.<v>.txt on controller 1:
+# every frame's picture and sound, VRAM, SPU RAM and main RAM (through the
+# two link maps) compared (tools/shift_check.py, docs/LAYOUT.md).  The
+# core's HLE BIOS boots the disc; $$PSX_BIOS names a real one to use instead.
+PSX_CORE   = build/tools/pcsx_rearmed/pcsx_rearmed_libretro.so
+PSX_RUN    = build/tools/psx_run
+
+shift-check: shift-build $(PSX_RUN)
+	$(PYTHON) $(TOOLS_DIR)/shift_check.py $(VERSION) $(SHIFT_CHECK_FLAGS)
+
+shift-build:
+	$(MAKE) VERSION=$(VERSION) SHIFT=0
+	$(MAKE) VERSION=$(VERSION) SHIFT=1
+
+$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh
+	$(TOOLS_DIR)/get_psx_core.sh
+
+$(PSX_RUN): $(TOOLS_DIR)/src/psx_run.c $(PSX_CORE)
+	@mkdir -p $(dir $@)
+	$(CC) -O2 -Wall -o $@ $< -I build/tools/pcsx_rearmed -ldl
 
 # what CI checks without a disc
 selftest: $(CDSECTOR_LIB)

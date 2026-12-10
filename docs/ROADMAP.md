@@ -68,13 +68,22 @@ disc, back from the asm, sha1-checked, for us and eu (docs/LAYOUT.md,
 
 **Left:**
 
-- [ ] **The shift check.**  A headless emulator run of both builds, the
-      original's and the shifted one's, with scripted input, comparing the
-      game's state, the way Fuse64's `make shift-check` does it with
-      mupen64plus.  The candidates: a libretro core (Beetle PSX or
-      PCSX-ReARMed) behind a small C frontend of ours (no video, scripted
-      pad, RAM dumps at set frames), or PCSX-Redux's Lua.  The game's
-      random seed, if it comes from a timer, is pinned in both runs.
+- [x] **The shift check.**  `make VERSION=<v> shift-check` (docs/LAYOUT.md,
+      "The shifted build"): the original's disc and the shifted one's run
+      headless in libretro's PCSX-ReARMed (pinned, built by
+      `tools/get_psx_core.sh`, the HLE BIOS, no BIOS file needed) behind
+      `tools/src/psx_run.c`, with `tools/inputs/mission1.<v>.txt` on the
+      pad: boot, the intro skipped, the menus, a new game, the first tank,
+      the first mission's briefing and over a minute of the mission
+      (driving, every weapon, the tank lost; us also the retry).  Every
+      frame's picture and sound is the same (7800 frames in us, 6900 in
+      eu), and at each of 14-16 checkpoints VRAM and SPU RAM are the same
+      and main RAM is too (the kernel's, the stack, every data and bss
+      label through the two ELFs, addresses translated).  Passes for us
+      and eu.  The random seed needed no pinning: it's a constant
+      (`srand(0x17)`).  Not covered: later missions, the two-player
+      game, saving and loading (the memory cards start blank), and code
+      only reached from those.
 - [ ] **Object boundaries.**  One `asm` subsegment holds all of `.text`
       today.  Split it into the original's objects: the libraries' by
       matching (phase 3), the game's by the gaps between functions, the

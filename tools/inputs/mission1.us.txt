@@ -1,0 +1,32 @@
+# Controller 1 for tools/shift_check.py (us, NTSC: 60 frames a second),
+# from power-on with blank memory cards (tools/src/psx_run.c has the
+# format: FRAME HELD... [every N TAPPED...]).
+#
+# Where the game is (frames of this run): the intro movie (STEEL.STR) from
+# about 10, skipped by START; the Sony and Chantemar logos, the title, and
+# the main menu (New game one player, New game two player, Load, Options)
+# by 1000; CROSS takes New game one player, the prototype selection's
+# first tank (Sidewinder) at 1200, and the first mission's briefing (Hidden
+# Desert Base) from 1500.  The mission is in play from about 2200: driving,
+# turning, every weapon tried (L1/R1/L2 and TRIANGLE/CIRCLE change the view
+# and the weapon), the tank hit by the enemies, until it drives into the
+# water and sinks, about 6000.  The mission is lost: the prototype
+# selection again by 6600, its briefing at 7200, and the mission again from
+# about 7500.
+#
+# frames: 300,600,1000,1300,1700,2200,2600,3000,3600,4200,4800,5400,6000,6600,7200,7800
+200  - every 60 START
+900  -
+1100 - every 90 CROSS
+2200 -
+2300 UP
+2900 UP LEFT
+3100 UP every 40 CROSS
+3500 UP RIGHT every 40 SQUARE
+3700 - every 60 TRIANGLE
+4100 DOWN every 60 CIRCLE
+4500 UP R1 every 80 L1
+5000 UP L2 every 30 CROSS
+5600 UP RIGHT every 50 SQUARE
+6200 DOWN LEFT every 40 CROSS
+6500 UP every 40 CROSS

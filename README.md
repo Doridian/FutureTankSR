@@ -7,8 +7,9 @@ images. None of the game's code or data is in this repository.
 
 Stage 2 is done: both releases' discs rebuild byte for byte, the data
 track from its files and the executable from disassembled code. Every
-address in the executable is symbolic (a shifted build links with nothing
-left absolute), but the shifted build hasn't been run in an emulator yet.
+address in the executable is symbolic: a shifted build, with everything
+moved, links with nothing left absolute and plays the same as the original
+in an emulator (`make shift-check`).
 Nothing is decompiled yet. docs/ROADMAP.md has the plan: the full
 decompilation, with every object typed, then the port with higher frame
 rates, widescreen and higher resolution, in the browser too.
@@ -39,7 +40,12 @@ make VERSION=us extract       # disc checked, data track split into assets/disc/
 make VERSION=us               # the executable and the disc rebuilt, sha1-checked
 make VERSION=us find-abs      # addresses left without a relocation (0)
 make VERSION=us SHIFT=1       # everything in the executable moved, in build/us-shift/ (not sha1-checked)
+make VERSION=us shift-check   # both builds played headless in an emulator and compared
 ```
+
+`make shift-check` downloads and builds its emulator the first time
+(libretro's PCSX-ReARMed, pinned, into `build/tools/`; `tools/get_psx_core.sh`)
+and needs no BIOS file (docs/LAYOUT.md, "The shifted build").
 
 `VERSION` is `us` (the default) or `eu`. `asm/` and `assets/` hold one
 version at a time, so run `make clean` before you switch. The rebuilt
@@ -59,6 +65,9 @@ image is `build/<v>/sr.<v>.cue`, with its tracks next to it.
 | `tools/find_abs.py` | addresses in the linked executable that have no relocation |
 | `tools/psxexe.py` | the PS-X EXE from the linked ELF |
 | `tools/ld_shift.py` | the shifted build's linker script |
+| `tools/shift_check.py` | the shifted build against the original, in an emulator |
+| `tools/get_psx_core.sh`, `tools/src/psx_run.c` | the emulator (PCSX-ReARMed) and our headless frontend for it |
+| `tools/inputs/` | pad input scripts for the emulator runs |
 | `tools/get_gcc.sh` | Psy-Q's candidate GCCs from decompals/old-gcc |
 | `tools/{asm-differ,m2c,decomp-permuter,maspsx}` | submodules |
 | `docs/` | LAYOUT (the disc, the executable), ROADMAP |
