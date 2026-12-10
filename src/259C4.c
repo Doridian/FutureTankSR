@@ -46,7 +46,7 @@ INCLUDE_ASM("asm/nonmatchings/259C4", func_800352C0);
 INCLUDE_ASM("asm/nonmatchings/259C4", func_80035BA8);
 
 #ifdef NON_MATCHING
-/* 215 differing words (us 215): registers and the order of the differences' sign extensions */
+/* 215 differing words (us 215, eu 215): registers and the order of the differences' sign extensions */
 /* Widens rows' rows along the line from a to b (Bresenham's). */
 void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b) {
     DVECTOR t;

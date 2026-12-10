@@ -167,7 +167,7 @@ INCLUDE_ASM("asm/nonmatchings/2E710", func_8003E9EC);
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8003EC44);
 
 #ifdef NON_MATCHING
-/* 73 differing words (us 73): the loops are while (1)s, as the original's aren't rotated; the effect pool's counter is loaded late and registers differ */
+/* 73 differing words (us 73, eu 73): the loops are while (1)s, as the original's aren't rotated; the effect pool's counter is loaded late and registers differ */
 s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
     UnkStruct_800D8DE8_5F8 *cell;
     UnkStruct_80090E78 *e;
@@ -246,7 +246,7 @@ INCLUDE_ASM("asm/nonmatchings/2E710", func_8003ED90);
 #endif
 
 #ifdef NON_MATCHING
-/* 24 differing words (us 24): registers; the loops are gotos, as the original's aren't rotated and keep nothing out of the inner loop */
+/* 24 differing words (us 24, eu 24): registers; the loops are gotos, as the original's aren't rotated and keep nothing out of the inner loop */
 void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
     UnkStruct_800D8DE8_5F8 *cell;
     UnkStruct_800D8DE8_5F8 *row;
