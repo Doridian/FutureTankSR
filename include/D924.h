@@ -471,7 +471,7 @@ typedef struct UnkStruct_8001F240 {
     /* 0x008 */ UnkStruct_80057E58 unk8;
     /* 0x060 */ UnkStruct_800577DC unk60;
     /* 0x074 */ UnkStruct_80057C00 unk74[3];
-    /* 0x11C */ u8 unk11C[0x4];
+    /* 0x11C */ u32 unk11C; /* a frame count (D_801F8538) */
 } UnkStruct_8001F240;
 SIZE_CHECK(UnkStruct_8001F240, 0x120);
 
@@ -485,6 +485,33 @@ typedef struct UnkStruct_8001F550 {
     /* 0x22 */ s16 unk22;
     /* 0x24 */ u32 unk24; /* a frame count (D_801F8538) */
 } UnkStruct_8001F550;
+
+/* D_800D4BD4's (3370's .data): what func_8001F2C8 sets a
+   UnkStruct_8001F240 up from; each value with a random part, unk14 plus
+   up to unk18 and so on */
+typedef struct UnkStruct_800D4BD4 {
+    /* 0x00 */ s32 unk0;
+    /* 0x04 */ s32 unk4;
+    /* 0x08 */ s32 unk8;
+    /* 0x0C */ s32 unkC;
+    /* 0x10 */ s32 unk10;
+    /* 0x14 */ s32 unk14;
+    /* 0x18 */ s32 unk18;
+    /* 0x1C */ s32 unk1C;
+    /* 0x20 */ s32 unk20;
+    /* 0x24 */ s32 unk24;
+    /* 0x28 */ s32 unk28;
+    /* 0x2C */ s32 unk2C;
+    /* 0x30 */ s32 unk30;
+    /* 0x34 */ s32 unk34;
+    /* 0x38 */ s32 unk38;
+    /* 0x3C */ s32 unk3C;
+    /* 0x40 */ s32 unk40;
+    /* 0x44 */ s32 unk44;
+    /* 0x48 */ s32 unk48;
+} UnkStruct_800D4BD4;
+SIZE_CHECK(UnkStruct_800D4BD4, 0x4C);
+extern UnkStruct_800D4BD4 D_800D4BD4[];
 
 /* D_80090E48's: what func_8001F584 sets a UnkStruct_8001F550 up from */
 typedef struct UnkStruct_80090E48 {

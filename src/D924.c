@@ -7,6 +7,11 @@
 s32 D_801F885C = 0;
 UnkStruct_8001F670 *D_801F8860 = NULL;
 
+/* A random number from 0 up to (not including) range. */
+static inline s32 func_8001F2C8_rand(s32 range) {
+    return (rand() * range) >> 15;
+}
+
 /* |dx| and |dz|'s larger plus a quarter of the smaller: about the distance */
 static inline s32 func_8001DA78_dist(s16 dx, s16 dz) {
     if (dx < 0) {
@@ -392,7 +397,54 @@ void func_8001F240(UnkStruct_8001F240 *p) {
     func_8001E154_initC(&p->unk74[2]);
 }
 
+#ifdef NON_MATCHING
+/* 119 differing words (us 119, eu 119): register allocation (p and def's saved registers swapped), the s16 values' sign extension */
+void func_8001F2C8(UnkStruct_8001F240 *p, SVECTOR *pos, s32 kind) {
+    UnkStruct_800D4BD4 *def = &D_800D4BD4[kind];
+    UnkStruct_80102C9C *sound = &D_80102C9C[def->unk0];
+    u32 when;
+    s16 a;
+    s16 b;
+    s32 v;
+
+    func_8005779C(&p->unk60);
+    p->unk60.unk8 = sound;
+    p->unk60.unk10 = D_801F8538;
+    if (def->unk4 <= 0) {
+        if (p->unk60.unk8 != NULL) {
+            when = p->unk60.unk8->unk0 << p->unk60.unk8->unk2;
+        } else {
+            when = 0;
+        }
+        p->unk11C = D_801F8538 + when;
+    } else {
+        p->unk11C = def->unk4 + D_801F8538;
+    }
+    a = def->unk14 + func_8001F2C8_rand(def->unk18);
+    b = def->unk1C + func_8001F2C8_rand(def->unk20);
+    func_80057EE4(&p->unk8, pos, a, b, def->unk24 + func_8001F2C8_rand(def->unk28));
+    p->unk8.unk8.unk0.unk20 = def->unk10;
+    a = def->unk2C + func_8001F2C8_rand(def->unk30);
+    v = def->unk34 + func_8001F2C8_rand(def->unk38);
+    p->unk74[0].unk34 = 0;
+    p->unk74[0].unk30 = 0;
+    p->unk74[0].unk2C = a << 12;
+    p->unk74[0].unk0.unk18 = p->unk74[0].unk0.unk24 = v;
+    a = def->unk3C + func_8001F2C8_rand(def->unk40);
+    v = def->unk44 + func_8001F2C8_rand(def->unk48);
+    p->unk74[1].unk34 = 0;
+    p->unk74[1].unk30 = 0;
+    p->unk74[1].unk2C = a << 12;
+    p->unk74[1].unk0.unk18 = p->unk74[1].unk0.unk24 = v;
+    v = (def->unk8 * -0x1000) / def->unk4;
+    p->unk74[2].unk34 = 0;
+    p->unk74[2].unk30 = 0;
+    p->unk74[2].unk2C = (s16) def->unk8 << 12;
+    p->unk74[2].unk0.unk18 = p->unk74[2].unk0.unk24 = v;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001F2C8);
+#endif
 
 void func_8001F550(UnkStruct_8001F550 *p) {
     func_80055930((UnkStruct_80055930 *) p);
