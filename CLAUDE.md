@@ -15,7 +15,10 @@ their tools need adapting, not copying blind.
 docs/ROADMAP.md has the phases. Phases 0 and 1 are done: both discs
 rebuild from their pieces. Phase 2 is done but for the emulator check: the
 executable rebuilds from splat's asm, nothing in it is absolute, and a
-shifted build links; it hasn't been run.
+shifted build links; it hasn't been run. Phase 3 is mostly done: the
+libraries are Psy-Q 3.6's, matched and named (docs/LIBRARIES.md), and the
+game's compiler is GCC 2.7.2 `-O2 -G8` with maspsx as ASPSX 2.56
+(docs/DECOMPILING.md, "The compiler").
 
 ## Versions
 
@@ -33,6 +36,7 @@ make VERSION=us                # assemble, link, PS-X EXE, disc; every step sha1
 make VERSION=us find-abs       # addresses in the image without a relocation (must be 0)
 make VERSION=us SHIFT=1        # shifted build in build/us-shift/, not sha1-checked
 make VERSION=us layout-check   # sr.us.yaml is what tools/layout.py writes
+make VERSION=us symbols        # the libraries' names and objects regenerated (then extract again)
 make selftest                  # the disc-free checks CI runs
 tools/disc.py ls us            # the data track's ISO 9660 tree, with LBAs and subheaders
 tools/layout.py --info us      # the executable's memory map
@@ -59,7 +63,11 @@ outlive the session belongs in either.
 - **Configs are generated.** `sr.<v>.yaml` comes from `tools/layout.py
   <v>`, which reads the executable. Change the generator, not the yaml,
   then run `make layout-check`. `assets/disc/layout.yaml` comes from
-  `tools/disc.py extract`.
+  `tools/disc.py extract`. `lib_objects.<v>.txt` and everything below
+  the marker in `symbol_addrs.<v>.txt` come from `tools/gen_symbols.py`.
+- **Sony's code stays out.** No `.LIB`/`.OBJ` or signature files in the
+  repo: `tools/get_psyq_sigs.sh` fetches the signatures into
+  `tools/psyq_sigs/`, which git ignores.
 - **Pad bytes are data.** Sector tails, the executable's tail of zeros
   and the one sector each disc's mastering got wrong are kept as they are
   (docs/LAYOUT.md), never assumed.
@@ -90,7 +98,10 @@ outlive the session belongs in either.
 ## Pointers
 
 - docs/LAYOUT.md: the discs, the files, the executable's memory map, the
-  disassembly's fix-ups, the libraries' versions.
+  disassembly's fix-ups.
+- docs/LIBRARIES.md: Psy-Q's release, how the libraries are matched, what
+  is named and what isn't, `lib_objects.<v>.txt`'s format.
+- docs/DECOMPILING.md: names; the compiler and its evidence.
 - docs/ROADMAP.md: phases 0-7.
 - `../DozerEncore` and `../Fuse64`: docs/DECOMPILING.md (the loop, data
   as C, types), docs/PORT.md (the port's architecture), and their tools.

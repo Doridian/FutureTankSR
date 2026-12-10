@@ -43,6 +43,16 @@ LD        = $(CROSS)ld
 # but what the asm says (-G0), and the GTE's instructions as macros.
 ASFLAGS   = -EL -march=r3000 -mtune=r3000 -mabi=32 -no-pad-sections -G0 -I include
 
+# The compiler, for the game's own code (docs/DECOMPILING.md, "The
+# compiler"): Psy-Q's GCC 2.7.2 (cc1psx) at -O2 -G8, its output through
+# maspsx in place of Psy-Q's assembler, ASPSX 2.56, then GNU as.  cc1 takes
+# preprocessed C.  No C is built into the executable yet.
+CPP          = cpp -P -undef -nostdinc
+CC1          = $(TOOLS_DIR)/gcc/2.7.2/cc1
+CFLAGS       = -quiet -O2 -G8
+MASPSX       = $(PYTHON) $(TOOLS_DIR)/maspsx/maspsx.py
+MASPSX_FLAGS = --aspsx-version=2.56 --expand-div -G8
+
 CONFIG    = $(BASENAME).$(VERSION).yaml
 LD_SCRIPT = $(BASENAME).$(VERSION).ld
 ELF       = $(BUILD_DIR)/$(BASENAME).$(VERSION).elf
@@ -64,7 +74,7 @@ O_FILES  := $(LD_OBJS)
 # sector framing in C (tools/cdsector.py falls back to Python)
 CDSECTOR_LIB = build/tools/libcdsector.so
 
-.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs
+.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs symbols
 
 all: disc
 
@@ -73,6 +83,7 @@ setup:
 	test -d $(VENV) || python3 -m venv $(VENV)
 	$(VENV)/bin/pip install -q -r requirements.txt
 	$(TOOLS_DIR)/get_gcc.sh
+	$(TOOLS_DIR)/get_psyq_sigs.sh
 	$(MAKE) $(CDSECTOR_LIB)
 
 # The disc images come from the zips in this directory (Redump's names);
@@ -100,6 +111,13 @@ extract: check stamp $(CDSECTOR_LIB)
 # addresses in the image left without a relocation (should be 0)
 find-abs: $(ELF)
 	$(PYTHON) $(TOOLS_DIR)/find_abs.py $(VERSION) $(ELF)
+
+# Psy-Q's library names (symbol_addrs.<v>.txt, below its marker) and
+# objects (lib_objects.<v>.txt), from the signatures (docs/LIBRARIES.md);
+# needs <v>'s executable in assets/.  Then extract again for splat to use them.
+symbols:
+	$(TOOLS_DIR)/get_psyq_sigs.sh
+	$(PYTHON) $(TOOLS_DIR)/gen_symbols.py $(VERSION)
 
 layout-check:
 	$(PYTHON) $(TOOLS_DIR)/layout.py --check $(VERSION)
