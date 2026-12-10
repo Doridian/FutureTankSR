@@ -1,7 +1,6 @@
 /* Tables of the level's .TUN file that more than one object knows the
    layout of: 1C4B8's func_8002BEA0 reads each whole (the size read in the
-   comment) into .data (the 3370 piece; its owner isn't C yet), D924 uses
-   them.  The rest of what it reads is declared in include/1C4B8.h. */
+   comment) into its .data (src/1C4B8.c), D924 uses them.  The rest of what it reads is declared in include/1C4B8.h. */
 #ifndef GAME_TUN_H
 #define GAME_TUN_H
 

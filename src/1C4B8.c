@@ -4,16 +4,42 @@
 #include "48A24.h"
 #include "1C4B8.h"
 
-/* .sdata of the 3370 piece reached through $gp: declared here as the
-   original's file did (tentative definitions, docs/DECOMPILING.md,
-   "Globals and $gp"), defined by the asm. */
-s32 D_801F8864;  /* func_8002BDC8's counter, 0-10 */
-s32 D_801F8868;  /* func_8002BE10's slot, 1-15 */
-s32 D_801F886C;  /* words in D_801F8870 */
-s32 *D_801F8870; /* read from the .TUN file, off the heap's bottom */
-s32 D_801F8874;  /* tables in D_801F887C */
-s32 D_801F8878;  /* entries in each of D_800D2180's and D_801F887C's tables */
-s16 **D_801F887C; /* D_801F8874 tables of D_801F8878 halfwords, off the heap's bottom */
+/* .sdata, reached through $gp */
+s32 D_801F8864 = 11;    /* func_8002BDC8's counter, 0-10 */
+s32 D_801F8868 = 0;     /* func_8002BE10's slot, 1-15 */
+s32 D_801F886C = 0;     /* words in D_801F8870 */
+s32 *D_801F8870 = NULL; /* read from the .TUN file, off the heap's bottom */
+s32 D_801F8874 = 0;     /* tables in D_801F887C */
+s32 D_801F8878 = 0;     /* entries in each of D_800D2180's and D_801F887C's tables */
+s16 **D_801F887C = NULL; /* D_801F8874 tables of D_801F8878 halfwords, off the heap's bottom */
+
+/* .data: the level's .TUN file's tables, which func_8002BEA0 reads whole
+   (all but D_8008EE4C, elsewhere in .data), one after the other; D924
+   uses most of them */
+UnkStruct_800D1F5C D_800D1F5C = { 0 };
+UnkStruct_800D20E8 D_800D20E8 = { 0 };
+s32 *D_800D2180[4] = { 0 };
+UnkStruct_800D2190 D_800D2190 = { 0 };
+UnkStruct_800D2D18 D_800D2D18 = { 0 };
+u8 D_800D2F60[18][4] = { 0 };
+UnkStruct_800D2FA8 D_800D2FA8 = { 0 };
+UnkStruct_800D38B0 D_800D38B0 = { 0 };
+UnkStruct_800D6368 D_800D4288[8] = { 0 };
+s32 D_800D45C8[5] = { 0 };
+UnkStruct_800D45DC D_800D45DC = { 0 };
+UnkStruct_800D475C D_800D475C = { 0 };
+UnkStruct_800D48DC D_800D48DC = { 0 };
+UnkStruct_800D495C D_800D495C = { 0 };
+UnkStruct_800D4AB4 D_800D4AB4 = { 0 };
+UnkStruct_800D4BD4 D_800D4BD4[17] = { 0 };
+UnkStruct_800D50E0 D_800D50E0 = { 0 };
+UnkStruct_800D62E0 D_800D62E0 = { 0 };
+UnkStruct_800D62E0 D_800D6324 = { 0 };
+
+#ifndef NON_MATCHING
+/* func_8002BEA0's literal (it is still asm) */
+const char D_80010C18[] = "\\STEEL\\L#\\L-_%.TUN;1";
+#endif
 
 s32 func_8002BCB8(UnkStruct_800D62E0 *slots) {
     s32 ret = 0;
