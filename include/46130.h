@@ -82,6 +82,82 @@ SIZE_CHECK(UnkStruct_80102C9C, 0x18);
 extern UnkStruct_80102C30 D_80102C30;
 extern UnkStruct_80102C9C D_80102C9C[0x16];
 
+/* A node of D_801F88CC's list (func_8005779C). */
+typedef struct UnkStruct_8005779C {
+    /* 0x00 */ UnkStruct_80055930 unk0;
+    /* 0x08 */ s32 unk8; /* in the list only when nonzero */
+    /* 0x0C */ s16 unkC;
+    /* 0x0E */ s16 unkE;
+    /* 0x10 */ s32 unk10; /* D_801F8538 when made */
+} UnkStruct_8005779C;
+SIZE_CHECK(UnkStruct_8005779C, 0x14); /* as far as it is seen used */
+
+/* An animation playing (func_800578FC), a node of D_801F88D0's list. */
+typedef struct UnkStruct_80057860 {
+    /* 0x00 */ UnkStruct_80055930 unk0;
+    /* 0x08 */ UnkStruct_80102C9C *unk8;
+    /* 0x0C */ s32 unkC;  /* the frame */
+    /* 0x10 */ s32 unk10; /* the direction (func_800578D4) */
+    /* 0x14 */ s32 unk14; /* the slot it's loaded in (func_80057680) */
+    /* 0x18 */ s32 unk18; /* the frame's unk0 */
+} UnkStruct_80057860;
+SIZE_CHECK(UnkStruct_80057860, 0x1C); /* as far as it is seen used */
+
+/* Made by func_80057A14; the widths are guesses (each is cleared as a
+   word). */
+typedef struct UnkStruct_80057A54 {
+    /* 0x00 */ UnkStruct_80055930 unk0;
+    /* 0x08 */ s32 unk8;
+    /* 0x0C */ s32 unkC;
+    /* 0x10 */ s32 unk10;
+    /* 0x14 */ s32 unk14;
+    /* 0x18 */ s32 unk18;
+    /* 0x1C */ s32 unk1C;
+    /* 0x20 */ s32 unk20;
+    /* 0x24 */ s32 unk24;
+    /* 0x28 */ s32 unk28;
+} UnkStruct_80057A54;
+SIZE_CHECK(UnkStruct_80057A54, 0x2C); /* as far as it is seen used */
+
+/* A node of D_801F88D4's or D_801F88DC's list (func_80057B58), three of
+   them in an UnkStruct_80058058.  unk8 to unk1C aren't seen used here. */
+typedef struct UnkStruct_80057B58 {
+    /* 0x00 */ UnkStruct_80055930 unk0;
+    /* 0x08 */ s32 unk8;
+    /* 0x0C */ s32 unkC;
+    /* 0x10 */ s32 unk10;
+    /* 0x14 */ s32 unk14;
+    /* 0x18 */ s32 unk18;
+    /* 0x1C */ s32 unk1C;
+    /* 0x20 */ s32 unk20;
+    /* 0x24 */ s32 unk24;
+    /* 0x28 */ s16 unk28;
+    /* 0x2A */ s16 unk2A;
+} UnkStruct_80057B58;
+SIZE_CHECK(UnkStruct_80057B58, 0x2C);
+
+/* A node of D_801F88E0's list (func_80057E58). */
+typedef struct UnkStruct_80057E58 {
+    /* 0x00 */ UnkStruct_80055930 unk0;
+    /* 0x08 */ UnkStruct_80055930 unk8; /* the head of a node of D_801F88D8's list */
+} UnkStruct_80057E58;
+SIZE_CHECK(UnkStruct_80057E58, 0x10); /* as far as it is seen used */
+
+/* A node of D_801F88E4's list (func_80058058); it goes on past unk94. */
+typedef struct UnkStruct_80058058 {
+    /* 0x00 */ UnkStruct_80055930 unk0;
+    /* 0x08 */ UnkStruct_80057B58 unk8;  /* in D_801F88D4's list */
+    /* 0x34 */ UnkStruct_80057B58 unk34; /* in D_801F88D4's list */
+    /* 0x60 */ UnkStruct_80057B58 unk60; /* in D_801F88DC's list */
+    /* 0x8C */ s32 unk8C;
+    /* 0x90 */ s32 unk90;
+    /* 0x94 */ s32 unk94;
+} UnkStruct_80058058;
+SIZE_CHECK(UnkStruct_80058058, 0x98); /* as far as it is seen used */
+
+/* 3370's .sdata (an extern, so reached through lui) */
+extern s32 D_801F8538;
+
 /* .sdata */
 extern s32 D_801F88B4;   /* an ADPCM file plays */
 extern s32 D_801F88B8;   /* paused (func_80056438) */
@@ -161,15 +237,32 @@ void func_8005751C(UnkStruct_80102C30 *q);
 void func_800575C0(void);
 void func_80057634(UnkStruct_80102C9C *anim);
 s32 func_80057680(UnkStruct_80102C9C *anim, s16 dir, s16 frame);
+void func_8005779C(UnkStruct_8005779C *n);
+void func_800577DC(UnkStruct_8005779C *n);
+void func_8005782C(UnkStruct_80055930 *l);
+void func_80057860(UnkStruct_80057860 *n);
+void func_8005789C(UnkStruct_80057860 *n, UnkStruct_80102C9C *anim);
+void func_800578D4(UnkStruct_80057860 *n, s16 a, s16 b);
+void func_800578FC(UnkStruct_80057860 *n);
+void func_80057990(UnkStruct_80057860 *n);
+void func_800579E0(UnkStruct_80055930 *l);
+void func_80057A14(UnkStruct_80057A54 *n, s32 x);
+void func_80057A54(UnkStruct_80057A54 *n, s32 x);
 void func_80057A78(UnkStruct_80055930 *l);
 void func_80057AB4(UnkStruct_80055930 *l);
 void func_80057AE8(UnkStruct_80055930 *l);
 void func_80057B24(UnkStruct_80055930 *l);
+void func_80057B58(UnkStruct_80057B58 *n);
 void func_80057B90(UnkStruct_80055930 *l);
 void func_80057BCC(UnkStruct_80055930 *l);
 void func_80057C00(UnkStruct_80055930 *l);
 void func_80057C3C(UnkStruct_80055930 *l);
 void func_80057DE8(UnkStruct_80055930 *l);
 void func_80057E24(UnkStruct_80055930 *l);
+void func_80057E58(UnkStruct_80057E58 *n);
+void func_80057E9C(UnkStruct_80057E58 *n);
+void func_80058058(UnkStruct_80058058 *n);
+void func_800580AC(UnkStruct_80058058 *n);
+void func_80058148(UnkStruct_80058058 *n);
 
 #endif /* OBJ_46130_H */

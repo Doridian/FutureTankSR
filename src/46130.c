@@ -799,27 +799,93 @@ s32 func_80057680(UnkStruct_80102C9C *anim, s16 dir, s16 frame) {
     return best;
 }
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005779C);
+void func_8005779C(UnkStruct_8005779C *n) {
+    func_80055930(&n->unk0);
+    n->unk8 = 0;
+    n->unkC = 0;
+    n->unkE = 0;
+    n->unk10 = D_801F8538;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800577DC);
+/* Puts n at the head of D_801F88CC's list, if it has an unk8. */
+void func_800577DC(UnkStruct_8005779C *n) {
+    if (n->unk8 != 0) {
+        if (D_801F88CC != NULL) {
+            func_800559D0(D_801F88CC, &n->unk0);
+        }
+        D_801F88CC = &n->unk0;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005782C);
+/* Takes l out of D_801F88CC's list. */
+void func_8005782C(UnkStruct_80055930 *l) {
+    if (D_801F88CC == l) {
+        D_801F88CC = l->unk0;
+    }
+    func_80055AF8(l);
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057860);
+void func_80057860(UnkStruct_80057860 *n) {
+    func_80055930(&n->unk0);
+    n->unk8 = NULL;
+    n->unkC = 0;
+    n->unk10 = 0;
+    n->unk18 = 0;
+    n->unk14 = 0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005789C);
+void func_8005789C(UnkStruct_80057860 *n, UnkStruct_80102C9C *anim) {
+    func_80057860(n);
+    n->unk8 = anim;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800578D4);
+/* The direction (of 8) that the angle a has from the angle b. */
+void func_800578D4(UnkStruct_80057860 *n, s16 a, s16 b) {
+    n->unk10 = ((b - a + 0x80) >> 9) & 7;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800578FC);
+/* Steps to the animation's next frame and loads it (func_80057680). */
+void func_800578FC(UnkStruct_80057860 *n) {
+    if (++n->unkC >= n->unk8->unk8) {
+        n->unkC = 0;
+    }
+    n->unk18 = n->unk8->unk14[n->unk10][n->unkC].unk0;
+    n->unk14 = (s16) func_80057680(n->unk8, n->unk10, n->unkC);
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057990);
+/* Puts n at the head of D_801F88D0's list, if it has an animation. */
+void func_80057990(UnkStruct_80057860 *n) {
+    if (n->unk8 != NULL) {
+        if (D_801F88D0 != NULL) {
+            func_800559D0(D_801F88D0, &n->unk0);
+        }
+        D_801F88D0 = &n->unk0;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800579E0);
+/* Takes l out of D_801F88D0's list. */
+void func_800579E0(UnkStruct_80055930 *l) {
+    if (D_801F88D0 == l) {
+        D_801F88D0 = l->unk0;
+    }
+    func_80055AF8(l);
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057A14);
+void func_80057A14(UnkStruct_80057A54 *n, s32 x) {
+    func_80055930(&n->unk0);
+    func_80057A54(n, x);
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057A54);
+void func_80057A54(UnkStruct_80057A54 *n, s32 x) {
+    n->unk18 = x;
+    n->unk28 = 0;
+    n->unk14 = 0;
+    n->unk10 = 0;
+    n->unkC = 0;
+    n->unk8 = 0;
+    n->unk24 = 0;
+    n->unk20 = 0;
+}
 
 /* Puts l at the head of D_801F88C8's list. */
 void func_80057A78(UnkStruct_80055930 *l) {
@@ -853,7 +919,13 @@ void func_80057B24(UnkStruct_80055930 *l) {
     func_80055AF8(l);
 }
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057B58);
+void func_80057B58(UnkStruct_80057B58 *n) {
+    func_80055930(&n->unk0);
+    n->unk2A = 0;
+    n->unk28 = 0;
+    n->unk24 = 0;
+    n->unk20 = 0;
+}
 
 /* Puts l at the head of D_801F88D4's list. */
 void func_80057B90(UnkStruct_80055930 *l) {
@@ -907,20 +979,61 @@ void func_80057E24(UnkStruct_80055930 *l) {
     func_80055AF8(l);
 }
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057E58);
+/* Puts n at the head of D_801F88E0's list, and its unk8 in D_801F88D8's. */
+void func_80057E58(UnkStruct_80057E58 *n) {
+    if (D_801F88E0 != NULL) {
+        func_800559D0(D_801F88E0, &n->unk0);
+    }
+    D_801F88E0 = &n->unk0;
+    func_80057C00(&n->unk8);
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057E9C);
+/* Takes n out of D_801F88E0's list, and its unk8 out of D_801F88D8's. */
+void func_80057E9C(UnkStruct_80057E58 *n) {
+    if (D_801F88E0 == &n->unk0) {
+        D_801F88E0 = n->unk0.unk0;
+    }
+    func_80055AF8(&n->unk0);
+    func_80057C3C(&n->unk8);
+}
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_80057EE4);
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_80058004);
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80058058);
+/* Puts n at the head of D_801F88E4's list, its unk8 and unk34 in
+   D_801F88D4's and its unk60 in D_801F88DC's. */
+void func_80058058(UnkStruct_80058058 *n) {
+    if (D_801F88E4 != NULL) {
+        func_800559D0(D_801F88E4, &n->unk0);
+    }
+    D_801F88E4 = &n->unk0;
+    func_80057B90(&n->unk8.unk0);
+    func_80057B90(&n->unk34.unk0);
+    func_80057DE8(&n->unk60.unk0);
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800580AC);
+/* Takes n and its parts out of their lists. */
+void func_800580AC(UnkStruct_80058058 *n) {
+    if (D_801F88E4 == &n->unk0) {
+        D_801F88E4 = n->unk0.unk0;
+    }
+    func_80055AF8(&n->unk0);
+    func_80057BCC(&n->unk8.unk0);
+    func_80057BCC(&n->unk34.unk0);
+    func_80057E24(&n->unk60.unk0);
+}
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_80058104);
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80058148);
+void func_80058148(UnkStruct_80058058 *n) {
+    func_80055930(&n->unk0);
+    func_80057B58(&n->unk8);
+    func_80057B58(&n->unk34);
+    func_80057B58(&n->unk60);
+    n->unk8C = 0;
+    n->unk94 = 0;
+    n->unk90 = 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_80058194);
