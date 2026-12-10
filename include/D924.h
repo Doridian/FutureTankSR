@@ -17,6 +17,7 @@
 #include "game/message.h"
 #include "2E710.h"
 #include "5DD08.h"
+#include "46130.h"
 
 /* Sets up an object 46130 keeps on its list D_801F88D8 (inline in the
    pools' objects' set-ups, func_8001E154 and others). */
@@ -33,8 +34,7 @@ static inline void func_8001E154_initE(UnkStruct_80057E58 *p) {
     func_8001E154_initC(&p->unk8);
 }
 
-/* 46130's list heads (3370's .sdata) */
-extern UnkStruct_80057E58 *D_801F88E0;
+/* 3370's .sdata */
 extern s32 D_801F8558;
 
 

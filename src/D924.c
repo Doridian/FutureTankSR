@@ -948,7 +948,7 @@ void func_80028D28(UnkStruct_800219C4 *unit, s32 dy) {
     s16 rx;
     s16 ry;
 
-    if (D_801F88E0 != &unit->unk2B8 && !list_linked(&unit->unk2B8.unk0)) {
+    if (D_801F88E0 != &unit->unk2B8.unk0 && !list_linked(&unit->unk2B8.unk0)) {
         e = &unit->unk2B8;
         rx = unit->unk6C.unkB4;
         unit->unk310[0].unk0.unk34 = 0;

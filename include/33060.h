@@ -11,6 +11,7 @@
 #include "game/unit.h"
 #include "game/camera.h"
 #include "game/trig.h"
+#include "D924.h"
 #include "2E710.h"
 
 /* three angles, passed by value to func_80042D7C */
@@ -69,9 +70,6 @@ extern UnkStruct_80101D20 D_80102118[17];
 
 /* added to a wheel's height by its unk2E (.rodata) */
 extern s16 D_800114CC[8];
-
-/* from D924 (until its header has it) */
-s32 func_80021330(UnkStruct_800219C4 *vehicle);
 
 
 void func_80042860(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle);

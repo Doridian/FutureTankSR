@@ -15,6 +15,7 @@
 #include "common.h"
 #include "game/globals.h"
 #include "psyq/libcd.h"
+#include "46130.h"
 
 /* the manager (D_8008EBD0) */
 typedef struct UnkStruct_8008EBD0 {
@@ -105,12 +106,8 @@ extern UnkStruct_801DEC44 D_801DEC44[];
 extern char D_801F8950[];   /* ".VH;1" */
 extern char D_801F8958[];   /* ".VB;1" */
 
-/* What other objects define that 49BA0 calls (not C yet). */
-void func_80056278(void);
-void func_800562FC(void);
-void func_80056360(s32 sector, s32 arg1, s32 channel, s32 arg3);
-s32 func_800564C8(void);
-s32 func_800564E0(CdlFILE *file);
+/* What other objects define that 49BA0 calls: 46130's ADPCM player
+   (include/46130.h), and two library functions (not C yet). */
 void func_80071CC8(void); /* LIBSND's SsInit or SsInitHot: the same code */
 void func_80072BB4(void); /* one of several library functions with this code */
 

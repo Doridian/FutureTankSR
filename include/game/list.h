@@ -7,6 +7,7 @@
 
 #include "common.h"
 #include "psyq/libgte.h"
+#include "psyq/libgpu.h"
 
 /* A list's link: func_80055930 clears it, func_800559D0(a, b) links b
    before a, func_80055AF8 unlinks it. */
@@ -17,7 +18,8 @@ typedef struct UnkStruct_80055930 {
 SIZE_CHECK(UnkStruct_80055930, 0x8);
 
 /* A node of D_801F88D4's or D_801F88DC's list: func_80057B58 clears it
-   (its node, unk20..unk2A). */
+   (its node, unk20..unk2A).  1F950 drives one towards a target (its
+   func_80057C70): a unit's speed, its heading. */
 typedef struct UnkStruct_80057B58 {
     /* 0x00 */ UnkStruct_80055930 unk0;
     /* 0x08 */ s32 unk8;
@@ -70,23 +72,45 @@ typedef struct UnkStruct_80102CFC {
 SIZE_CHECK(UnkStruct_80102CFC, 0x48);
 extern UnkStruct_80102CFC D_80102CFC[];
 
-/* an animation, D_80102C9C's (3370's .data; 28D28's, 5DD08's, D924's and
-   46130's) */
+/* One of an animation's frames, in one direction. */
+typedef struct UnkStruct_80057680 {
+    /* 0x0 */ s16 unk0;
+    /* 0x2 */ s16 unk2; /* its image's packed size */
+    /* 0x4 */ u8 *unk4; /* its image, packed (func_800567E4) */
+} UnkStruct_80057680;
+SIZE_CHECK(UnkStruct_80057680, 0x8);
+
+/* A place in VRAM for one of an animation's frames. */
+typedef struct UnkStruct_80057634 {
+    /* 0x0 */ RECT unk0;
+    /* 0x8 */ s16 unk8; /* the direction loaded there, -1 for none */
+    /* 0xA */ s16 unkA; /* the frame */
+} UnkStruct_80057634;
+SIZE_CHECK(UnkStruct_80057634, 0xC);
+
+/* An animation with frames in several directions, loaded into VRAM as
+   needed (46130): D_80102C9C's (3370's .data; 28D28's, 5DD08's, D924's and
+   46130's).  The fields without a comment aren't seen used (their widths
+   are guesses). */
 typedef struct UnkStruct_80102C9C {
-    /* 0x00 */ s16 unk0;
-    /* 0x02 */ s16 unk2;  /* unk0 << unk2 frames (D924) */
-    /* 0x04 */ u8 unk4[8];
-    /* 0x0C */ s16 *unkC; /* each frame's index into D_801F85A4 (5DD08) */
-    /* 0x10 */ u8 unk10[8];
+    /* 0x00 */ s16 unk0;  /* the number of slots (46130); unk0 << unk2 frames (D924) */
+    /* 0x02 */ s16 unk2;
+    /* 0x04 */ s16 unk4;  /* in use */
+    /* 0x06 */ s16 unk6;
+    /* 0x08 */ s16 unk8;  /* the number of frames */
+    /* 0x0A */ s16 unkA;
+    /* 0x0C */ s16 *unkC; /* each frame's index into D_801F85A4 (5DD08, 34B68) */
+    /* 0x10 */ UnkStruct_80057634 *unk10;  /* the slots */
+    /* 0x14 */ UnkStruct_80057680 **unk14; /* the frames, by direction */
 } UnkStruct_80102C9C;
 SIZE_CHECK(UnkStruct_80102C9C, 0x18);
-extern UnkStruct_80102C9C D_80102C9C[];
+extern UnkStruct_80102C9C D_80102C9C[0x16];
 
 /* An animation's state, on D_801F88CC's list: func_8005779C clears it,
    func_800577DC adds it when unk8 isn't NULL, func_8005782C removes it. */
 typedef struct UnkStruct_8005779C {
     /* 0x00 */ UnkStruct_80055930 unk0;
-    /* 0x08 */ struct UnkStruct_80102C9C *unk8; /* which animation (D_80102C9C) */
+    /* 0x08 */ struct UnkStruct_80102C9C *unk8; /* which animation (D_80102C9C); in the list only when not NULL */
     /* 0x0C */ s16 unkC;  /* the frame */
     /* 0x0E */ s16 unkE;
     /* 0x10 */ u32 unk10; /* D_801F8538 when it started */

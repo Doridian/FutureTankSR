@@ -397,7 +397,7 @@ void func_8005A39C(UnkStruct_8008EBD0 *snd) {
     CdlFILE file;
 
     if (CdSearchFile(&file, "\\STEEL\\XA\\LEVELS.XA;1") != NULL) {
-        snd->unk14 = func_800564E0(&file);
+        snd->unk14 = func_800564E0(&file.pos);
         snd->unk18 = snd->unk14 + file.size / 2340;
     }
 }

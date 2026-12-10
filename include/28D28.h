@@ -9,6 +9,7 @@
 
 #include "common.h"
 #include "game/globals.h"
+#include "B9E8.h"
 #include "game/level.h"
 
 
@@ -32,8 +33,6 @@ extern s32 D_801F861C;
 extern s32 D_801F8634;
 extern struct UnkStruct_801DF20C D_801DF20C; /* (.data) given to func_80062424 */
 extern struct UnkStruct_800D82D8 D_800D82D8; /* (.data) given to func_80033094 with the .AI file's name */
-extern struct UnkStruct_80085CE8 D_80085CE8; /* (.data) given to func_8001C3DC */
-s32 func_8001C3DC(struct UnkStruct_80085CE8 *arg0);                /* B9E8 */
 void func_80033094(struct UnkStruct_800D82D8 *arg0, char *name);   /* 259C4 */
 s32 func_80062424(struct UnkStruct_801DF20C *arg0);                /* 4B16C */
 

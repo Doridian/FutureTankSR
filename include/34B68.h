@@ -15,43 +15,10 @@
 #include "game/camera.h"
 #include "game/unit.h"
 #include "game/trig.h"
+#include "D924.h"
 #include "game/stack.h"
+#include "game/display.h"
 #include "49BA0.h"
-
-/* The primitive buffer the frame is drawn from: an ordering table and one
-   cursor per kind of primitive, each with its limit 0x24 bytes on.
-   Defined in .data (the 3370 piece, not C yet); the C reaches it as one
-   object: func_80044368 addresses the ordering table and a cursor's limit
-   from the cursor's address.  Shared with 3370, 8E34, 4B16C, 53F38, 259C4
-   and 5DD08 (D_8008E5B8 before it, used by 4B16C, may be its start). */
-typedef struct UnkStruct_8008E5C0 {
-    /* 0x00 */ u32 *unk0;        /* the ordering table */
-    /* 0x04 */ s32 unk4;
-    /* 0x08 */ u8 unk8[0x78];
-    /* 0x80 */ s32 unk80[8];     /* shown by func_800541AC; set by 8E34 */
-    /* 0xA0 */ s32 unkA0;
-    /* 0xA4 */ u32 unkA4;        /* a cursor, its kind not known yet */
-    /* 0xA8 */ POLY_GT4 *unkA8;  /* steps 0x34 */
-    /* 0xAC */ u32 unkAC;        /* a cursor, its kind not known yet */
-    /* 0xB0 */ POLY_FT4 *unkB0;
-    /* 0xB4 */ POLY_G3 *unkB4;   /* steps 0x1C */
-    /* 0xB8 */ POLY_G4 *unkB8;
-    /* 0xBC */ u32 unkBC;        /* a cursor, its kind not known yet */
-    /* 0xC0 */ POLY_F4 *unkC0;
-    /* 0xC4 */ u32 unkC4;        /* a cursor stepping 0x14 bytes */
-    /* 0xC8 */ u32 unkC8;        /* unkA4's limit */
-    /* 0xCC */ POLY_GT4 *unkCC;
-    /* 0xD0 */ u32 unkD0;
-    /* 0xD4 */ POLY_FT4 *unkD4;
-    /* 0xD8 */ POLY_G3 *unkD8;
-    /* 0xDC */ POLY_G4 *unkDC;
-    /* 0xE0 */ u32 unkE0;
-    /* 0xE4 */ POLY_F4 *unkE4;
-    /* 0xE8 */ u32 unkE8;
-} UnkStruct_8008E5C0;
-SIZE_CHECK(UnkStruct_8008E5C0, 0xEC);
-
-extern UnkStruct_8008E5C0 D_8008E5C0;
 
 /* func_80050B00's work area: 0x15 words taken off the word stack
    (game/stack.h). */
@@ -130,9 +97,6 @@ extern UnkStruct_800D106C *D_800D106C;
 
 
 
-
-/* D924's */
-s32 func_80021330(UnkStruct_800219C4 *unit);
 
 /* in address order */
 void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);

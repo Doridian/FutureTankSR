@@ -94,8 +94,8 @@ void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
                 w->unk38.vy = -w->unkE;
                 gte_ldv0(&w->unk38);
                 gte_llv0();
-                p = D_8008E5C0.unkB0;
-                if (p >= D_8008E5C0.unkD4) {
+                p = D_8008E5C0.unkA4.unkC;
+                if (p >= D_8008E5C0.unkC8.unkC) {
                     return;
                 }
                 gte_stlvl(&w->unk40);
@@ -142,7 +142,7 @@ void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
                 p->b0 = n->unk180 >> 12;
                 ot = D_8008E5C0.unk0 + w->unk0;
                 addPrim(ot, p);
-                D_8008E5C0.unkB0++;
+                D_8008E5C0.unkA4.unkC++;
             }
         }
         n = n->unk0;
@@ -167,8 +167,8 @@ void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
         if (w->unk0 > 8 && w->unk0 < 0x800) {
             w->unkC = w->unkC * cam->unk3C / w->unk14;
             w->unkE = w->unkE * cam->unk40 / w->unk14;
-            p = D_8008E5C0.unkB0;
-            if (p >= D_8008E5C0.unkD4) {
+            p = D_8008E5C0.unkA4.unkC;
+            if (p >= D_8008E5C0.unkC8.unkC) {
                 return;
             }
             p->x0 = p->x2 = w->unk10.vx - w->unkC;
@@ -190,7 +190,7 @@ void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
             setRGB0(p, n->unk7C.r, n->unk7C.g, n->unk7C.b);
             ot = D_8008E5C0.unk0 + w->unk0;
             addPrim(ot, p);
-            D_8008E5C0.unkB0++;
+            D_8008E5C0.unkA4.unkC++;
         }
     }
 }
@@ -224,8 +224,8 @@ void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
 #endif
             w->unkC = w->unkC * cam->unk3C / w->unk14;
             w->unkE = w->unkE * cam->unk40 / w->unk14;
-            p = D_8008E5C0.unkB0;
-            if (p >= D_8008E5C0.unkD4) {
+            p = D_8008E5C0.unkA4.unkC;
+            if (p >= D_8008E5C0.unkC8.unkC) {
                 return;
             }
             p->x0 = p->x2 = w->unk10.vx - w->unkC;
@@ -247,7 +247,7 @@ void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
             setRGB0(p, w->unk50, w->unk50, w->unk50);
             ot = D_8008E5C0.unk0 + w->unk0;
             addPrim(ot, p);
-            D_8008E5C0.unkB0++;
+            D_8008E5C0.unkA4.unkC++;
         }
         n = n->unk0;
     }
@@ -272,8 +272,8 @@ void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
         if (w->unk0 > 8 && w->unk0 < 0x800) {
             w->unkC = w->unkC * cam->unk3C / w->unk14;
             w->unkE = w->unkE * cam->unk40 / w->unk14;
-            p = D_8008E5C0.unkB0;
-            if (p >= D_8008E5C0.unkD4) {
+            p = D_8008E5C0.unkA4.unkC;
+            if (p >= D_8008E5C0.unkC8.unkC) {
                 return;
             }
             p->x0 = p->x2 = w->unk10.vx - w->unkC;
@@ -295,7 +295,7 @@ void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
             setRGB0(p, w->unk50, w->unk50, w->unk50);
             ot = D_8008E5C0.unk0 + w->unk0;
             addPrim(ot, p);
-            D_8008E5C0.unkB0++;
+            D_8008E5C0.unkA4.unkC++;
         }
     }
 }
@@ -343,9 +343,9 @@ void func_80051A10(s32 right, UnkStruct_8001D124 *arg1) {
     s32 w;
     s32 h;
 
-    if (D_800D8DE8.unkDA[0][0] >= 0 && D_8008E5C0.unkC0 + 16 < D_8008E5C0.unkE4) {
+    if (D_800D8DE8.unkDA[0][0] >= 0 && D_8008E5C0.unkA4.unk1C + 16 < D_8008E5C0.unkC8.unk1C) {
         img = &D_801F85A4[D_800D8DE8.unkDA[0][0]];
-        p = D_8008E5C0.unkC0;
+        p = D_8008E5C0.unkA4.unk1C;
         w = (arg1->unkC * img->unk2C) / arg1->unkA;
         SetSemiTrans(p, 0);
         h = D_801F8A88;
@@ -361,7 +361,7 @@ void func_80051A10(s32 right, UnkStruct_8001D124 *arg1) {
             u32 *ot = D_8008E5C0.unk0;
             addPrim(ot + 1, p);
         }
-        p = ++D_8008E5C0.unkC0;
+        p = ++D_8008E5C0.unkA4.unk1C;
         SetSemiTrans(p, 0);
         w = img->unk2C;
         h = D_801F8A88;
@@ -377,7 +377,7 @@ void func_80051A10(s32 right, UnkStruct_8001D124 *arg1) {
             u32 *ot = D_8008E5C0.unk0;
             addPrim(ot + 1, p);
         }
-        D_8008E5C0.unkC0++;
+        D_8008E5C0.unkA4.unk1C++;
     }
 }
 
@@ -390,8 +390,8 @@ void func_80051CD8(s32 right, UnkStruct_8001D124 *arg1) {
     s32 h;
 
     if (D_800D8DE8.unkDA[0][0] >= 0) {
-        if (D_8008E5C0.unkC0 + 1 < D_8008E5C0.unkE4) {
-            p = D_8008E5C0.unkC0;
+        if (D_8008E5C0.unkA4.unk1C + 1 < D_8008E5C0.unkC8.unk1C) {
+            p = D_8008E5C0.unkA4.unk1C;
             SetSemiTrans(p, 0);
             img = &D_801F85A4[D_800D8DE8.unkDA[0][0]];
             w = (img->unk2C * arg1->unk2) >> 12;
@@ -414,7 +414,7 @@ void func_80051CD8(s32 right, UnkStruct_8001D124 *arg1) {
                 u32 *ot = D_8008E5C0.unk0;
                 addPrim(ot + 1, p);
             }
-            p = ++D_8008E5C0.unkC0;
+            p = ++D_8008E5C0.unkA4.unk1C;
             SetSemiTrans(p, 0);
             w = img->unk2C;
             h = D_801F8A88;
@@ -430,7 +430,7 @@ void func_80051CD8(s32 right, UnkStruct_8001D124 *arg1) {
                 u32 *ot = D_8008E5C0.unk0;
                 addPrim(ot + 1, p);
             }
-            D_8008E5C0.unkC0++;
+            D_8008E5C0.unkA4.unk1C++;
         }
     }
 }
@@ -444,8 +444,8 @@ void func_80052024(s32 right, s16 image, s32 arg2) {
     u32 *ot;
 
     if (image >= 0) {
-        if (D_8008E5C0.unkB0 < D_8008E5C0.unkD4) {
-            p = D_8008E5C0.unkB0;
+        if (D_8008E5C0.unkA4.unkC < D_8008E5C0.unkC8.unkC) {
+            p = D_8008E5C0.unkA4.unkC;
             SetSemiTrans(p, 1);
             img = &D_801F85A4[image];
             p->clut = img->unk0;
@@ -473,7 +473,7 @@ void func_80052024(s32 right, s16 image, s32 arg2) {
             }
             ot = D_8008E5C0.unk0;
             addPrim(ot + 1, p);
-            D_8008E5C0.unkB0++;
+            D_8008E5C0.unkA4.unkC++;
         }
     }
 }
@@ -487,8 +487,8 @@ void func_800522A8(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
     s32 x;
     s32 y;
 
-    p = D_8008E5C0.unkC0;
-    if (p < D_8008E5C0.unkE4) {
+    p = D_8008E5C0.unkA4.unk1C;
+    if (p < D_8008E5C0.unkC8.unk1C) {
         dx = pos.vx - arg0->unk6C.unkBC.vx;
         dz = pos.vz - arg0->unk6C.unkBC.vz;
         angle = ratan2(-dx, dz) - (s16) arg0->unk6C.unkB6;
@@ -502,7 +502,7 @@ void func_800522A8(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
                 u32 *ot = D_8008E5C0.unk0;
                 addPrim(ot + 1, p);
             }
-            D_8008E5C0.unkC0++;
+            D_8008E5C0.unkA4.unk1C++;
         }
     }
 }
@@ -532,8 +532,8 @@ void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
     s16 dir;
 
     (void) &dir;
-    p = D_8008E5C0.unkB0;
-    if (p < D_8008E5C0.unkD4) {
+    p = D_8008E5C0.unkA4.unkC;
+    if (p < D_8008E5C0.unkC8.unkC) {
         dz = pos.vz - arg0->unk6C.unkBC.vz;
         dx = pos.vx - arg0->unk6C.unkBC.vx;
         dist = SquareRoot0((dz >> 7) * (dz >> 7) + (dx >> 7) * (dx >> 7));
@@ -608,7 +608,7 @@ void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
                     u32 *ot = D_8008E5C0.unk0;
                     addPrim(ot + 1, p);
                 }
-                D_8008E5C0.unkB0++;
+                D_8008E5C0.unkA4.unkC++;
             }
         }
     }
@@ -630,8 +630,8 @@ void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
     s32 y;
 
     if (arg0->unkC8 >= 0 && arg1->unk558 != NULL && (arg1->unk558->unk540 & 0x80)) {
-        p = D_8008E5C0.unkB0;
-        if (p < D_8008E5C0.unkD4) {
+        p = D_8008E5C0.unkA4.unkC;
+        if (p < D_8008E5C0.unkC8.unkC) {
             SetSemiTrans(p, 1);
             img = &D_801F85A4[arg0->unkC8];
             p->clut = img->unk0;
@@ -652,7 +652,7 @@ void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
                 u32 *ot = D_8008E5C0.unk0;
                 addPrim(ot + 1, p);
             }
-            D_8008E5C0.unkB0++;
+            D_8008E5C0.unkA4.unkC++;
             if (arg1->unk558->unk564 != NULL && (u32) (arg1->unk558->unk564->unk0.unk0 - 500) < 6) {
                 if (func_8005A6C8(&D_8008EBD0, 0) != 25) {
                     func_8005A644(&D_8008EBD0, 24, D_801F857C + 1, 0);
@@ -671,8 +671,8 @@ void func_80053DE0(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
     s32 y;
 
     if (arg0->unkC6 >= 0 && arg1->unkC == 0 && func_80021330(arg1) != 0) {
-        p = D_8008E5C0.unkB0;
-        if (p < D_8008E5C0.unkD4) {
+        p = D_8008E5C0.unkA4.unkC;
+        if (p < D_8008E5C0.unkC8.unkC) {
             SetSemiTrans(p, 1);
             img = &D_801F85A4[arg0->unkC6];
             p->clut = img->unk0;
@@ -693,7 +693,7 @@ void func_80053DE0(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
                 u32 *ot = D_8008E5C0.unk0;
                 addPrim(ot + 1, p);
             }
-            D_8008E5C0.unkB0++;
+            D_8008E5C0.unkA4.unkC++;
         }
     }
 }

@@ -1,0 +1,1039 @@
+/* 46130: a doubly-linked list and a tree on it (include/46130.h), CD
+   streaming, ... */
+#include "common.h"
+#include "psyq/libcd.h"
+#include "psyq/libetc.h"
+#include "psyq/libgpu.h"
+#include "psyq/libsnd.h"
+#include "46130.h"
+
+s32 D_801F88B4 = 0;
+s32 D_801F88B8 = 0;
+s32 D_801F88BC = 0;
+CdlCB D_801F88C0 = NULL;
+UnkStruct_80055930 *D_801F88C4 = NULL;
+UnkStruct_80055930 *D_801F88C8 = NULL;
+UnkStruct_80055930 *D_801F88CC = NULL;
+UnkStruct_80055930 *D_801F88D0 = NULL;
+UnkStruct_80055930 *D_801F88D4 = NULL;
+UnkStruct_80055930 *D_801F88D8 = NULL;
+UnkStruct_80055930 *D_801F88DC = NULL;
+UnkStruct_80055930 *D_801F88E0 = NULL;
+UnkStruct_80055930 *D_801F88E4 = NULL;
+s32 D_801F88E8 = 0;
+u32 *D_801F88EC = NULL;
+
+static UnkStruct_80056360 *D_801F8A90; /* the queue's next to play */
+static UnkStruct_80056360 *D_801F8A94; /* the queue's next free */
+static s32 D_801F8A98;                 /* the playing file's first sector */
+static u32 D_801F8A9C;                 /* its channel's length (from the header) */
+static u32 D_801F8AA0;                 /* how far it played */
+static s32 D_801F8AA4;                 /* its channel */
+
+void func_80055930(UnkStruct_80055930 *l) {
+    l->unk0 = NULL;
+    l->unk4 = NULL;
+}
+
+void func_8005593C(UnkStruct_80055930 *l) {
+    func_80055AF8(l);
+}
+
+/* Links b in after the last of a's list. */
+void func_8005595C(UnkStruct_80055930 *a, UnkStruct_80055930 *b) {
+    func_80055990(func_80055BB0(a), b);
+}
+
+/* Links b in after a. */
+void func_80055990(UnkStruct_80055930 *a, UnkStruct_80055930 *b) {
+    if (a != NULL && b != NULL) {
+        b->unk4 = a;
+        b->unk0 = a->unk0;
+        if (a->unk0 != NULL) {
+            a->unk0->unk4 = b;
+        }
+        a->unk0 = b;
+    }
+}
+
+/* Links b in before a. */
+void func_800559D0(UnkStruct_80055930 *a, UnkStruct_80055930 *b) {
+    if (a != NULL && b != NULL) {
+        b->unk4 = a->unk4;
+        b->unk0 = a;
+        if (a->unk4 != NULL) {
+            a->unk4->unk0 = b;
+        }
+        a->unk4 = b;
+    }
+}
+
+/* Swaps a and b in their lists. */
+void func_80055A0C(UnkStruct_80055930 *a, UnkStruct_80055930 *b) {
+    UnkStruct_80055930 *t;
+
+    if (a->unk0 != NULL && a->unk0 != b) {
+        a->unk0->unk4 = b;
+    }
+    if (a->unk4 != NULL && a->unk4 != b) {
+        a->unk4->unk0 = b;
+    }
+    if (b->unk0 != NULL && b->unk0 != a) {
+        b->unk0->unk4 = a;
+    }
+    if (b->unk4 != NULL && b->unk4 != a) {
+        b->unk4->unk0 = a;
+    }
+    if (a->unk0 == b) {
+        a->unk0 = b->unk0;
+        b->unk4 = a->unk4;
+        a->unk4 = b;
+        b->unk0 = a;
+    } else if (a->unk4 == b) {
+        b->unk0 = a->unk0;
+        a->unk4 = b->unk4;
+        b->unk4 = a;
+        a->unk0 = b;
+    } else {
+        t = a->unk4;
+        a->unk4 = b->unk4;
+        b->unk4 = t;
+        t = b->unk0;
+        b->unk0 = a->unk0;
+        a->unk0 = t;
+    }
+}
+
+/* Unlinks l. */
+void func_80055AF8(UnkStruct_80055930 *l) {
+    if (l != NULL) {
+        if (l->unk0 != NULL) {
+            l->unk0->unk4 = l->unk4;
+        }
+        if (l->unk4 != NULL) {
+            l->unk4->unk0 = l->unk0;
+        }
+        l->unk0 = NULL;
+        l->unk4 = NULL;
+    }
+}
+
+/* Whether l is its list's first. */
+s32 func_80055B48(UnkStruct_80055930 *l) {
+    s32 first = 0;
+
+    if (l != NULL) {
+        first = l->unk4 == NULL;
+    }
+    return first;
+}
+
+/* Whether l is its list's last. */
+s32 func_80055B64(UnkStruct_80055930 *l) {
+    s32 last = 0;
+
+    if (l != NULL) {
+        last = l->unk0 == NULL;
+    }
+    return last;
+}
+
+/* l's list's first. */
+UnkStruct_80055930 *func_80055B80(UnkStruct_80055930 *l) {
+    while (l->unk4 != NULL) {
+        l = l->unk4;
+    }
+    return l;
+}
+
+/* l's list's last. */
+UnkStruct_80055930 *func_80055BB0(UnkStruct_80055930 *l) {
+    UnkStruct_80055930 *last;
+
+    if (l == NULL) {
+        return NULL;
+    }
+    for (last = l; last->unk0 != NULL; last = last->unk0) {
+    }
+    return last;
+}
+
+/* l's index in its list (-1 for none). */
+s16 func_80055BF4(UnkStruct_80055930 *l) {
+    s16 index = -1;
+    s16 i;
+
+    if (l != NULL) {
+        i = 0;
+        while (l->unk4 != NULL) {
+            l = l->unk4;
+            i++;
+        }
+        index = i;
+    }
+    return index;
+}
+
+/* The length of l's list. */
+s16 func_80055C34(UnkStruct_80055930 *l) {
+    s16 n;
+
+    l = func_80055B80(l);
+    n = 0;
+    while (l != NULL) {
+        l = l->unk0;
+        n++;
+    }
+    return n;
+}
+
+void func_80055C70(UnkStruct_80055C70 *t) {
+    func_80055930(&t->unk0);
+    t->unk8 = NULL;
+}
+
+/* Takes t and everything below it apart. */
+void func_80055C9C(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *child;
+    UnkStruct_80055C70 *c;
+
+    child = t->unk8;
+    for (;;) {
+        if (child == NULL) {
+            goto done;
+        }
+        c = child;
+        child = (UnkStruct_80055C70 *) child->unk0.unk0;
+        func_80055C9C(c);
+    }
+done:
+    t->unk8 = NULL;
+    func_8005593C(&t->unk0);
+}
+
+void func_80055CF8(UnkStruct_80055C70 *a, UnkStruct_80055C70 *b) {
+    func_8005595C(&a->unk0, &b->unk0);
+}
+
+void func_80055D18(UnkStruct_80055C70 *t) {
+    func_80055C70(t);
+    t->unkC = NULL;
+}
+
+/* Takes t out of its parent, and apart. */
+void func_80055D44(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *parent = t->unkC;
+
+    if (parent != NULL && parent->unk8 == t) {
+        parent->unk8 = (UnkStruct_80055C70 *) t->unk0.unk0;
+    }
+    t->unkC = NULL;
+    func_80055C9C(t);
+}
+
+/* The next leaf after t, in depth-first order. */
+UnkStruct_80055C70 *func_80055D90(UnkStruct_80055C70 *t) {
+    for (t = func_80055E58(t); t != NULL; t = func_80055E58(t)) {
+        if (t->unk8 == NULL) {
+            return t;
+        }
+    }
+    return NULL;
+}
+
+/* n steps on from t in depth-first order; past the end, the last if
+   clamp, else NULL. */
+#ifdef NON_MATCHING
+/* 6 differing words (us 6, eu 6): the prologue saves clamp, n and t in the other order */
+UnkStruct_80055C70 *func_80055DD0(UnkStruct_80055C70 *t, s16 n, s32 clamp) {
+    UnkStruct_80055C70 *next;
+
+    for (;;) {
+        if (--n == -1) {
+            return t;
+        }
+        next = func_80055E58(t);
+        if (next == NULL) {
+            break;
+        }
+        t = next;
+    }
+    if (clamp == 0) {
+        t = NULL;
+    }
+    return t;
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/46130", func_80055DD0);
+#endif
+
+/* The next node after t, in depth-first order. */
+UnkStruct_80055C70 *func_80055E58(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *p;
+
+    if (t->unk8 != NULL) {
+        return t->unk8;
+    }
+    if (t->unk0.unk0 != NULL) {
+        return (UnkStruct_80055C70 *) t->unk0.unk0;
+    }
+    p = t->unkC;
+    while (p != NULL) {
+        if (p->unk0.unk0 != NULL) {
+            return (UnkStruct_80055C70 *) p->unk0.unk0;
+        }
+        if (p == p->unkC) {
+            p = NULL;
+        } else {
+            p = p->unkC;
+        }
+    }
+    return NULL;
+}
+
+/* The node before t, in depth-first order. */
+UnkStruct_80055C70 *func_80055EBC(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *p;
+
+    if (t != NULL) {
+        if (t->unk8 != NULL) {
+            return (UnkStruct_80055C70 *) func_80055BB0(&t->unk8->unk0);
+        }
+        if (t->unk0.unk4 != NULL) {
+            return (UnkStruct_80055C70 *) t->unk0.unk4;
+        }
+        p = t->unkC;
+        while (p != NULL) {
+            if (p->unk0.unk4 != NULL) {
+                return (UnkStruct_80055C70 *) p->unk0.unk4;
+            }
+            if (p == p->unkC) {
+                p = NULL;
+            } else {
+                p = p->unkC;
+            }
+        }
+    }
+    return NULL;
+}
+
+/* t's index in its tree, in depth-first order (-1 for none). */
+#ifdef NON_MATCHING
+/* 1 differing word (us 1, eu 1): the first call's delay slot reloads a0 from s1 */
+s16 func_80055F48(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *p;
+    s16 index;
+    s16 i;
+
+    if (t == NULL || func_8005604C(t) == NULL) {
+        index = -1;
+    } else {
+        p = func_8005604C(t);
+        i = 0;
+        while (p != t) {
+            p = func_80055E58(p);
+            if (p == NULL) {
+                return -1;
+            }
+            i++;
+        }
+        index = i;
+    }
+    return index;
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/46130", func_80055F48);
+#endif
+
+/* t's depth. */
+s16 func_80055FCC(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *p;
+    s16 n = 0;
+
+    while (t->unkC != NULL) {
+        p = t->unkC;
+        if (p == t) {
+            break;
+        }
+        t = p;
+        n++;
+    }
+    return n;
+}
+
+s16 func_8005600C(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *p;
+    s16 n = 0;
+
+    while (t->unk8 != NULL) {
+        p = t->unk8;
+        if (p == t) {
+            break;
+        }
+        t = p;
+        n++;
+    }
+    return n;
+}
+
+/* t's tree's root. */
+UnkStruct_80055C70 *func_8005604C(UnkStruct_80055C70 *t) {
+    while (t->unkC != NULL) {
+        t = t->unkC;
+    }
+    return t;
+}
+
+/* Whether t is its tree's first, in depth-first order. */
+s32 func_8005607C(UnkStruct_80055C70 *t) {
+    return func_80055EBC(t) == NULL;
+}
+
+/* Whether t is its tree's last, in depth-first order. */
+s32 func_8005609C(UnkStruct_80055C70 *t) {
+    return func_80055E58(t) == NULL;
+}
+
+/* Puts b before a, under a's parent. */
+void func_800560BC(UnkStruct_80055C70 *a, UnkStruct_80055C70 *b) {
+    UnkStruct_80055C70 *parent = a->unkC;
+
+    if (parent != NULL && parent->unk8 == a) {
+        parent->unk8 = b;
+    }
+    func_800559D0(&a->unk0, &b->unk0);
+    b->unkC = a->unkC;
+}
+
+/* Takes t out of its parent. */
+void func_80056124(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *parent = t->unkC;
+
+    if (parent != NULL && parent->unk8 == t) {
+        parent->unk8 = (UnkStruct_80055C70 *) t->unk0.unk0;
+    }
+    func_80055AF8(&t->unk0);
+    t->unkC = NULL;
+}
+
+/* Swaps a and b. */
+void func_80056180(UnkStruct_80055C70 *a, UnkStruct_80055C70 *b) {
+    UnkStruct_80055C70 *parent = a->unkC;
+
+    if (parent != NULL) {
+        if (parent->unk8 == a) {
+            parent->unk8 = b;
+        } else if (parent->unk8 == b) {
+            parent->unk8 = a;
+        }
+    }
+    func_80055A0C(&a->unk0, &b->unk0);
+}
+
+/* Puts b after a, under a's parent. */
+void func_800561D4(UnkStruct_80055C70 *a, UnkStruct_80055C70 *b) {
+    func_80055990(&a->unk0, &b->unk0);
+    b->unkC = a->unkC;
+}
+
+/* Gives t the children list starting at child. */
+void func_80056214(UnkStruct_80055C70 *t, UnkStruct_80055C70 *child) {
+    t->unk8 = child;
+    for (;;) {
+        if (child == NULL) {
+            return;
+        }
+        child->unkC = t;
+        child = (UnkStruct_80055C70 *) child->unk0.unk0;
+    }
+}
+
+/* Puts b after the last of a's siblings, under a's parent. */
+void func_80056238(UnkStruct_80055C70 *a, UnkStruct_80055C70 *b) {
+    func_80055CF8(a, b);
+    b->unkC = a->unkC;
+}
+
+/* Starts the ADPCM player: its CdReadyCallback, double speed, real-time
+   ADPCM. */
+void func_80056278(void) {
+    u8 mode;
+
+    D_801F88C0 = CdReadyCallback((CdlCB) func_8005666C);
+    mode = CdlModeSpeed | CdlModeRT | CdlModeSF;
+    CdControlB(CdlSetmode, &mode, NULL);
+    VSync(0);
+    VSync(0);
+    VSync(0);
+    CdControlF(CdlPause, NULL);
+    func_80056638();
+    D_801F88B4 = 0;
+    SsSetSerialAttr(0, 0, 1);
+}
+
+/* Stops it: the CdReadyCallback it replaced, double speed. */
+void func_800562FC(void) {
+    u8 mode;
+
+    if (D_801F88B4 != 0) {
+        func_8005649C();
+    }
+    CdReadyCallback(D_801F88C0);
+    mode = CdlModeSpeed;
+    CdControlB(CdlSetmode, &mode, NULL);
+    VSync(0);
+    VSync(0);
+    VSync(0);
+}
+
+/* Plays channel chan of the ADPCM file at sector pos now, or queues it
+   while one plays (unless now). */
+#ifdef NON_MATCHING
+/* 10 differing words (us 10, eu 10): pos and chan in each other's saved registers */
+void func_80056360(s32 pos, s32 unused, s32 chan, s32 now) {
+    CdlFILTER filter;
+    u8 mode;
+
+    if (D_801F88B4 == 0 || now != 0) {
+        mode = CdlModeSpeed | CdlModeRT | CdlModeSF;
+        CdControlF(CdlSetmode, &mode);
+        if (D_801F88B4 == 0) {
+            D_801F8A9C = 0x40;
+            filter.file = 1;
+            D_801F8AA4 = filter.chan = chan;
+            D_801F8A98 = pos;
+            D_801F8AA0 = 0;
+            D_801F88BC = 0;
+            CdControlF(CdlSetfilter, (u8 *) &filter);
+            func_80056798(CdlReadN, D_801F8A98);
+        } else {
+            D_801F8A94->unk0 = pos;
+            D_801F8A94->unk4 = chan;
+            D_801F8A94++;
+            if (D_801F8A94 > &D_801F8B68[15]) {
+                D_801F8A94 = D_801F8B68;
+            }
+        }
+    }
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/46130", func_80056360);
+#endif
+
+/* Pauses the playing. */
+void func_80056438(void) {
+    if (D_801F88B4 != 0) {
+        CdControlF(CdlPause, NULL);
+        D_801F88B8 = 1;
+        D_801F88B4 = 0;
+    }
+}
+
+/* Goes on after func_80056438. */
+void func_80056470(void) {
+    if (D_801F88B8 != 0) {
+        func_80056798(CdlReadN, D_801F8AA0);
+    }
+}
+
+/* Stops the playing. */
+void func_8005649C(void) {
+    D_801F88B8 = 0;
+    D_801F88B4 = 0;
+    CdControlF(CdlPause, NULL);
+}
+
+/* Whether it plays. */
+s32 func_800564C8(void) {
+    return D_801F88B4;
+}
+
+u32 func_800564D4(void) {
+    return D_801F8AA0;
+}
+
+/* A position as a sector number (CdPosToInt's). */
+s32 func_800564E0(CdlLOC *loc) {
+    return (btoi(loc->minute) * 60 + btoi(loc->second)) * 75 + btoi(loc->sector) - 150;
+}
+
+/* A sector number as a position (CdIntToPos's). */
+CdlLOC *func_80056560(u32 pos, CdlLOC *loc) {
+    u32 sector;
+    u32 second;
+    u32 minute;
+
+    pos += 150;
+    second = pos / 75;
+    minute = second / 60;
+    sector = pos % 75;
+    second %= 60;
+    loc->sector = itob(sector);
+    loc->second = itob(second);
+    loc->minute = itob(minute);
+    return loc;
+}
+
+/* Empties the queue. */
+void func_80056638(void) {
+    s32 i;
+
+    for (i = 9; i >= 0; i--) {
+        D_801F8B68[i].unk0 = 0;
+    }
+    D_801F8A90 = D_801F8B68;
+    D_801F8A94 = D_801F8B68;
+}
+
+/* The CdReadyCallback: at each sector, counts it; past the ADPCM file's
+   end, starts the next queued one or pauses; reads the first sector's
+   header for the channel's length. */
+void func_8005666C(s32 intr, u8 *result) {
+    CdlFILTER filter;
+
+    if (intr == CdlDataReady) {
+        D_801F8AA0 += 0x20;
+        if (D_801F8A9C < D_801F8AA0) {
+            if (D_801F8A90->unk0 != 0) {
+                D_801F8A98 = D_801F8A90->unk0;
+                D_801F8A9C = 0x40;
+                D_801F8AA0 = 0;
+                D_801F88BC = 0;
+                filter.file = 1;
+                D_801F8AA4 = filter.chan = D_801F8A90->unk4;
+                CdControlF(CdlSetfilter, (u8 *) &filter);
+                func_80056798(CdlReadN, D_801F8A98);
+                D_801F8A90->unk0 = 0;
+                D_801F8A90++;
+                if (D_801F8A90 > &D_801F8B68[15]) {
+                    D_801F8A90 = D_801F8B68;
+                }
+            } else {
+                CdControlF(CdlPause, NULL);
+                D_801F88B4 = 0;
+            }
+        } else if (D_801F88BC == 0) {
+            D_801F88BC = intr;
+            CdGetSector(D_801F8BE8, 0x10);
+            D_801F8A9C = D_801F8BE8[D_801F8AA4];
+        }
+    }
+}
+
+/* Sends com with the position of sector pos. */
+void func_80056798(s32 com, u32 pos) {
+    CdlLOC loc;
+
+    func_80056560(pos, &loc);
+    D_801F8AA0 = 0;
+    D_801F88B8 = 0;
+    D_801F88B4 = 1;
+    CdControlF(com, (u8 *) &loc);
+}
+
+/* Unpacks run-length data into dst (at most D_801F88E8 bytes): a byte
+   with bit 7 set is that many zeroes (bits 0-6), any other is that many
+   bytes copied. */
+#ifdef NON_MATCHING
+/* 39 differing words (us 39, eu 39): registers, and the zeroing loop's word pointer */
+void func_800567E4(u8 *dst, u8 *src, s32 size) {
+    u8 *end = src + size;
+    u8 *limit = dst + D_801F88E8;
+    u8 *stop;
+    u8 *words;
+    u32 *w;
+    u8 c;
+
+    while (src < end) {
+        c = *src++;
+        if (c & 0x80) {
+            stop = dst + (c & 0x7F);
+            if (stop > limit) {
+                return;
+            }
+            while (dst < stop && ((u32) dst & 3)) {
+                *dst++ = 0;
+            }
+            words = (u8 *) ((u32) stop & ~3);
+            w = (u32 *) dst;
+            while (dst < words) {
+                *w++ = 0;
+                dst += 4;
+            }
+            while (dst < stop) {
+                *dst++ = 0;
+            }
+        } else {
+            stop = c + dst;
+            if (stop > limit) {
+                return;
+            }
+            while (dst < stop) {
+                *dst++ = *src++;
+            }
+        }
+    }
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/46130", func_800567E4);
+#endif
+
+/* Empties the nine lists. */
+void func_800568E8(void) {
+    D_801F88C4 = NULL;
+    D_801F88C8 = NULL;
+    D_801F88CC = NULL;
+    D_801F88D0 = NULL;
+    D_801F88D4 = NULL;
+    D_801F88D8 = NULL;
+    D_801F88DC = NULL;
+    D_801F88E0 = NULL;
+    D_801F88E4 = NULL;
+}
+
+INCLUDE_ASM("asm/nonmatchings/46130", func_80056914);
+
+INCLUDE_ASM("asm/nonmatchings/46130", func_80057180);
+
+/* Empties a queue of images to load. */
+void func_800573B0(UnkStruct_80102C30 *q) {
+    s32 i;
+
+    func_80057404();
+    q->unk68 = 0;
+    q->unk64 = 0;
+    q->unk0 = 0;
+    for (i = 0; i < 8; i++) {
+        q->unk4[i].unk0 = NULL;
+        q->unk4[i].unk4 = 0;
+        q->unk4[i].unk8 = NULL;
+    }
+}
+
+void func_80057404(void) {
+}
+
+/* Unpacks src (size bytes, func_800567E4) and loads it into rect now if
+   the GPU is idle, else queues it (unless the queue is full). */
+void func_8005740C(UnkStruct_80102C30 *q, u8 *src, s32 size, RECT *rect) {
+    func_80057404();
+    if (DrawSync(1) == 0) {
+        func_800567E4((u8 *) D_801F88EC, src, size);
+        LoadImage(rect, D_801F88EC);
+        return;
+    }
+    if (q->unk68 != q->unk64 - 1 && (q->unk64 != 0 || q->unk68 != 8)) {
+        if (q->unk68 == 8) {
+            q->unk68 = 0;
+        }
+        q->unk4[q->unk68].unk0 = src;
+        q->unk4[q->unk68].unk4 = size;
+        q->unk4[q->unk68].unk8 = rect;
+        q->unk68++;
+    }
+}
+
+/* Loads the queue's next image. */
+void func_8005751C(UnkStruct_80102C30 *q) {
+    func_80057404();
+    if (q->unk64 != q->unk68) {
+        if (q->unk64 == 8) {
+            q->unk64 = 0;
+        }
+        func_800567E4((u8 *) D_801F88EC, q->unk4[q->unk64].unk0, q->unk4[q->unk64].unk4);
+        LoadImage(q->unk4[q->unk64].unk8, D_801F88EC);
+        q->unk64++;
+    }
+}
+
+/* Forgets what every animation in use has loaded. */
+void func_800575C0(void) {
+    s32 i;
+
+    for (i = 0; i < 0x16; i++) {
+        if (D_80102C9C[i].unk4 != 0) {
+            func_80057634(&D_80102C9C[i]);
+        }
+    }
+}
+
+/* Forgets what an animation has loaded: its slots hold no frame. */
+void func_80057634(UnkStruct_80102C9C *anim) {
+    s32 i;
+
+    for (i = 0; i < anim->unk0; i++) {
+        anim->unk10[i].unk8 = -1;
+    }
+}
+
+/* The slot holding an animation's direction dir: loads frame into a free
+   one if none does; with none free, the one nearest. */
+s32 func_80057680(UnkStruct_80102C9C *anim, s16 dir, s16 frame) {
+    s32 nearest = 4;
+    s32 i;
+    s32 best = 0;
+    s32 d;
+
+    for (i = 0; i < anim->unk0; i++) {
+        if (anim->unk10[i].unk8 < 0) {
+            break;
+        }
+        if (anim->unk10[i].unk8 == dir) {
+            return i;
+        }
+        d = (anim->unk10[i].unk8 - dir) & 3;
+        if (d < nearest) {
+            nearest = d;
+            best = i;
+        }
+    }
+    if (i < anim->unk0) {
+        anim->unk10[i].unk8 = dir;
+        anim->unk10[i].unkA = frame;
+        if (anim->unk14[dir][frame].unk4 != NULL) {
+            func_8005740C(&D_80102C30, anim->unk14[dir][frame].unk4, anim->unk14[dir][frame].unk2,
+                          &anim->unk10[i].unk0);
+        }
+        return i;
+    }
+    return best;
+}
+
+void func_8005779C(UnkStruct_8005779C *n) {
+    func_80055930(&n->unk0);
+    n->unk8 = 0;
+    n->unkC = 0;
+    n->unkE = 0;
+    n->unk10 = D_801F8538;
+}
+
+/* Puts n at the head of D_801F88CC's list, if it has an unk8. */
+void func_800577DC(UnkStruct_8005779C *n) {
+    if (n->unk8 != 0) {
+        if (D_801F88CC != NULL) {
+            func_800559D0(D_801F88CC, &n->unk0);
+        }
+        D_801F88CC = &n->unk0;
+    }
+}
+
+/* Takes l out of D_801F88CC's list. */
+void func_8005782C(UnkStruct_8005779C *p) {
+    if (D_801F88CC == &p->unk0) {
+        D_801F88CC = p->unk0.unk0;
+    }
+    func_80055AF8(&p->unk0);
+}
+
+void func_80057860(UnkStruct_80057860 *n) {
+    func_80055930(&n->unk0);
+    n->unk8 = NULL;
+    n->unkC = 0;
+    n->unk10 = 0;
+    n->unk18 = 0;
+    n->unk14 = 0;
+}
+
+void func_8005789C(UnkStruct_80057860 *n, UnkStruct_80102C9C *anim) {
+    func_80057860(n);
+    n->unk8 = anim;
+}
+
+/* The direction (of 8) that the angle a has from the angle b. */
+void func_800578D4(UnkStruct_80057860 *n, s16 a, s16 b) {
+    n->unk10 = ((b - a + 0x80) >> 9) & 7;
+}
+
+/* Steps to the animation's next frame and loads it (func_80057680). */
+void func_800578FC(UnkStruct_80057860 *n) {
+    if (++n->unkC >= n->unk8->unk8) {
+        n->unkC = 0;
+    }
+    n->unk18 = n->unk8->unk14[n->unk10][n->unkC].unk0;
+    n->unk14 = (s16) func_80057680(n->unk8, n->unk10, n->unkC);
+}
+
+/* Puts n at the head of D_801F88D0's list, if it has an animation. */
+void func_80057990(UnkStruct_80057860 *n) {
+    if (n->unk8 != NULL) {
+        if (D_801F88D0 != NULL) {
+            func_800559D0(D_801F88D0, &n->unk0);
+        }
+        D_801F88D0 = &n->unk0;
+    }
+}
+
+/* Takes l out of D_801F88D0's list. */
+void func_800579E0(UnkStruct_80055930 *l) {
+    if (D_801F88D0 == l) {
+        D_801F88D0 = l->unk0;
+    }
+    func_80055AF8(l);
+}
+
+void func_80057A14(UnkStruct_80057A54 *n, s16 *value) {
+    func_80055930(&n->unk0);
+    func_80057A54(n, value);
+}
+
+void func_80057A54(UnkStruct_80057A54 *n, s16 *value) {
+    n->unk18 = value;
+    n->unk28 = 0;
+    n->unk14 = 0;
+    n->unk10 = 0;
+    n->unkC = 0;
+    n->unk8 = 0;
+    n->unk24 = 0;
+    n->unk20 = 0;
+}
+
+/* Puts l at the head of D_801F88C8's list. */
+void func_80057A78(UnkStruct_80057A54 *p) {
+    if (D_801F88C8 != NULL) {
+        func_800559D0(D_801F88C8, &p->unk0);
+    }
+    D_801F88C8 = &p->unk0;
+}
+
+/* Takes l out of D_801F88C8's list. */
+void func_80057AB4(UnkStruct_80057A54 *p) {
+    if (D_801F88C8 == &p->unk0) {
+        D_801F88C8 = p->unk0.unk0;
+    }
+    func_80055AF8(&p->unk0);
+}
+
+/* Puts l at the head of D_801F88C4's list. */
+void func_80057AE8(UnkStruct_80057A54 *p) {
+    if (D_801F88C4 != NULL) {
+        func_800559D0(D_801F88C4, &p->unk0);
+    }
+    D_801F88C4 = &p->unk0;
+}
+
+/* Takes l out of D_801F88C4's list. */
+void func_80057B24(UnkStruct_80057A54 *p) {
+    if (D_801F88C4 == &p->unk0) {
+        D_801F88C4 = p->unk0.unk0;
+    }
+    func_80055AF8(&p->unk0);
+}
+
+void func_80057B58(UnkStruct_80057B58 *n) {
+    func_80055930(&n->unk0);
+    n->unk2A = 0;
+    n->unk28 = 0;
+    n->unk24 = 0;
+    n->unk20 = 0;
+}
+
+/* Puts l at the head of D_801F88D4's list. */
+void func_80057B90(UnkStruct_80055930 *l) {
+    if (D_801F88D4 != NULL) {
+        func_800559D0(D_801F88D4, l);
+    }
+    D_801F88D4 = l;
+}
+
+/* Takes l out of D_801F88D4's list. */
+void func_80057BCC(UnkStruct_80055930 *l) {
+    if (D_801F88D4 == l) {
+        D_801F88D4 = l->unk0;
+    }
+    func_80055AF8(l);
+}
+
+/* Puts l at the head of D_801F88D8's list. */
+void func_80057C00(UnkStruct_80057C00 *p) {
+    if (D_801F88D8 != NULL) {
+        func_800559D0(D_801F88D8, &p->unk0.unk0);
+    }
+    D_801F88D8 = &p->unk0.unk0;
+}
+
+/* Takes l out of D_801F88D8's list. */
+void func_80057C3C(UnkStruct_80057C00 *p) {
+    if (D_801F88D8 == &p->unk0.unk0) {
+        D_801F88D8 = p->unk0.unk0.unk0;
+    }
+    func_80055AF8(&p->unk0.unk0);
+}
+
+INCLUDE_ASM("asm/nonmatchings/46130", func_80057C70);
+
+INCLUDE_ASM("asm/nonmatchings/46130", func_80057D74);
+
+/* Puts l at the head of D_801F88DC's list. */
+void func_80057DE8(UnkStruct_80057DE8 *p) {
+    if (D_801F88DC != NULL) {
+        func_800559D0(D_801F88DC, &p->unk0.unk0.unk0);
+    }
+    D_801F88DC = &p->unk0.unk0.unk0;
+}
+
+/* Takes l out of D_801F88DC's list. */
+void func_80057E24(UnkStruct_80057DE8 *p) {
+    if (D_801F88DC == &p->unk0.unk0.unk0) {
+        D_801F88DC = p->unk0.unk0.unk0.unk0;
+    }
+    func_80055AF8(&p->unk0.unk0.unk0);
+}
+
+/* Puts n at the head of D_801F88E0's list, and its unk8 in D_801F88D8's. */
+void func_80057E58(UnkStruct_80057E58 *n) {
+    if (D_801F88E0 != NULL) {
+        func_800559D0(D_801F88E0, &n->unk0);
+    }
+    D_801F88E0 = &n->unk0;
+    func_80057C00(&n->unk8);
+}
+
+/* Takes n out of D_801F88E0's list, and its unk8 out of D_801F88D8's. */
+void func_80057E9C(UnkStruct_80057E58 *n) {
+    if (D_801F88E0 == &n->unk0) {
+        D_801F88E0 = n->unk0.unk0;
+    }
+    func_80055AF8(&n->unk0);
+    func_80057C3C(&n->unk8);
+}
+
+INCLUDE_ASM("asm/nonmatchings/46130", func_80057EE4);
+
+INCLUDE_ASM("asm/nonmatchings/46130", func_80058004);
+
+/* Puts n at the head of D_801F88E4's list, its unk8 and unk34 in
+   D_801F88D4's and its unk60 in D_801F88DC's. */
+void func_80058058(UnkStruct_80058058 *n) {
+    if (D_801F88E4 != NULL) {
+        func_800559D0(D_801F88E4, &n->unk0);
+    }
+    D_801F88E4 = &n->unk0;
+    func_80057B90(&n->unk8.unk0);
+    func_80057B90(&n->unk34.unk0);
+    func_80057DE8(&n->unk60);
+}
+
+/* Takes n and its parts out of their lists. */
+void func_800580AC(UnkStruct_80058058 *n) {
+    if (D_801F88E4 == &n->unk0) {
+        D_801F88E4 = n->unk0.unk0;
+    }
+    func_80055AF8(&n->unk0);
+    func_80057BCC(&n->unk8.unk0);
+    func_80057BCC(&n->unk34.unk0);
+    func_80057E24(&n->unk60);
+}
+
+INCLUDE_ASM("asm/nonmatchings/46130", func_80058104);
+
+void func_80058148(UnkStruct_80058058 *n) {
+    func_80055930(&n->unk0);
+    func_80057B58(&n->unk8);
+    func_80057B58(&n->unk34);
+    func_80057B58(&n->unk60.unk0.unk0);
+    n->unk60.unk0.unk2C = 0;
+    n->unk60.unk0.unk34 = 0;
+    n->unk60.unk0.unk30 = 0;
+}
+
+INCLUDE_ASM("asm/nonmatchings/46130", func_80058194);
