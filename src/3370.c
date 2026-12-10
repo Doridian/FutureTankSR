@@ -22,10 +22,10 @@ s32 D_801F8A24;
 /* the memory card's state: 1 once it has been checked */
 s32 D_801F8AF0;
 
-/* .sdata, defined elsewhere (reached with lui) */
+/* .sdata, defined elsewhere (reached with lui); 3370's own (0x801F8510-
+   0x801F8533) is still asm: what reaches it is too */
 extern s32 D_801F8534; /* 1: the frame was drawn already */
-/* 3370's .sdata, not C yet: "bu00:" */
-extern char D_801F8528[];
+extern char D_801F8528[]; /* "bu00:" */
 
 /* the BIOS's format() (libapi; not named yet, after LIBCARD's FORMAT.OBJ) */
 s32 func_8007987C(char *device);
@@ -77,6 +77,7 @@ INCLUDE_ASM("asm/nonmatchings/3370", func_80014360);
 
 INCLUDE_ASM("asm/nonmatchings/3370", func_80014398);
 
+/* While a CD read waits: blinks the three squares every 30 frames. */
 INCLUDE_ASM("asm/nonmatchings/3370", func_800144E8);
 
 INCLUDE_ASM("asm/nonmatchings/3370", func_800145CC);
@@ -111,15 +112,17 @@ s32 func_800172F4(void) {
 
 INCLUDE_ASM("asm/nonmatchings/3370", func_80017300);
 
+/* The memory card's free blocks (of 15), or -1 without a card. */
 INCLUDE_ASM("asm/nonmatchings/3370", func_80017500);
 
 INCLUDE_ASM("asm/nonmatchings/3370", func_800175A8);
 
+/* Lists the memory card's files (name: a pattern after "bu00:", or NULL)
+   into dirs, 15 at most: how many, or -1 without a card. */
 INCLUDE_ASM("asm/nonmatchings/3370", func_800175F0);
 
-s32 func_800176E4(s32 result) {
-    result = func_8007987C(D_801F8528);
-    if (result == 1) {
+s32 func_800176E4(void) {
+    if (func_8007987C(D_801F8528) == 1) {
         return 1;
     }
     return -1;
@@ -186,6 +189,7 @@ void func_80017964(void) {
     TestEvent(D_801F8A24);
 }
 
+/* Reads a memory card file ("bu00:" + name) into buf, trying 7 times. */
 INCLUDE_ASM("asm/nonmatchings/3370", func_800179AC);
 
 INCLUDE_ASM("asm/nonmatchings/3370", func_80017A8C);
