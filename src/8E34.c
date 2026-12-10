@@ -12,6 +12,11 @@
 #include "B9E8.h"
 #include "8E34.h"
 
+/* 8E34's .bss (still asm): the Polygon Statistics menu */
+extern UnkStruct_8001AED4 D_801F8AF8;
+/* 8E34's .rdata (still asm) */
+extern char D_8001067C[]; /* "Polygon Statistics" */
+
 /* The pads' buttons by Psy-Q's bits (16 a pad): 0x1000 up, 0x4000 down,
    0x8000 left, 0x2000 right, 0x40 cross, 0x800 start, 0x10 triangle.  An
    analog pad (func_80017D0C 1 or 2) gives the directions by its axes,
@@ -173,17 +178,49 @@ s32 func_8001906C(UnkStruct_8008E6AC *pads, s32 i) {
     return pressed(pads, i, 0x10);
 }
 
+/* Polygon Statistics: the primitives drawn last frame, by kind */
+#ifdef NON_MATCHING
+/* 52 differing words (us 52): each count is loaded before the items' pointer, the original the other way round, and the first count's address is kept in a register */
+void func_800190FC(void) {
+    D_801F8AF8.unk4[0].unk14 = D_80085CE8.unk88D8.unk80.unk4;
+    D_801F8AF8.unk4[1].unk14 = D_80085CE8.unk88D8.unk80.unk0;
+    D_801F8AF8.unk4[2].unk14 = D_80085CE8.unk88D8.unk80.unk14;
+    D_801F8AF8.unk4[3].unk14 = D_80085CE8.unk88D8.unk80.unk10;
+    D_801F8AF8.unk4[4].unk14 = D_80085CE8.unk88D8.unk80.unkC;
+    D_801F8AF8.unk4[5].unk14 = D_80085CE8.unk88D8.unk80.unk8;
+    D_801F8AF8.unk4[6].unk14 = D_80085CE8.unk88D8.unk80.unk1C;
+    D_801F8AF8.unk4[7].unk14 = D_80085CE8.unk88D8.unk80.unk18;
+    D_801F8AF8.unk4[8].unk14 = D_80085CE8.unk88D8.unk80.unk0 + D_80085CE8.unk88D8.unk80.unk4 +
+                               D_80085CE8.unk88D8.unk80.unk8 + D_80085CE8.unk88D8.unk80.unkC +
+                               D_80085CE8.unk88D8.unk80.unk10 + D_80085CE8.unk88D8.unk80.unk14 +
+                               D_80085CE8.unk88D8.unk80.unk18 + D_80085CE8.unk88D8.unk80.unk1C;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/8E34", func_800190FC);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/8E34", func_80019228);
 
-INCLUDE_ASM("asm/nonmatchings/8E34", func_8001944C);
+/* The cheat codes (D_80090A68's sequences) */
+s32 func_8001944C(s32 *level) {
+    return func_80019228(D_80090A68, level);
+}
 
-INCLUDE_ASM("asm/nonmatchings/8E34", func_80019478);
+s32 func_80019478(s32 *level) {
+    return func_80019228(D_80090B3C, level);
+}
 
-INCLUDE_ASM("asm/nonmatchings/8E34", func_800194A4);
+void func_800194A4(void) {
+    D_801F8AF8.unk8 = D_8001067C;
+    D_801F8AF8.unk4 = D_80090558;
+    D_801F8AF8.unk0 = 0;
+    D_801F8AF8.unkC = 1;
+}
 
-INCLUDE_ASM("asm/nonmatchings/8E34", func_800194E0);
+/* Empty: func_800194E8 calls it for each level's menus, with whether the
+   level's files are missing, the menu's title and the level. */
+void func_800194E0(s32 missing, s32 arg1, char *title, s32 level, s32 arg4, s32 players) {
+}
 
 INCLUDE_ASM("asm/nonmatchings/8E34", func_800194E8);
 
@@ -191,16 +228,272 @@ INCLUDE_ASM("asm/nonmatchings/8E34", func_80019D30);
 
 INCLUDE_ASM("asm/nonmatchings/8E34", func_8001A0E4);
 
-INCLUDE_ASM("asm/nonmatchings/8E34", func_8001A460);
+/* An item's value down: by its step to its least, or round. */
+void func_8001A460(UnkStruct_8001A460 *item, s32 sound) {
+    if (item->unk4 == 0 && item->unk14 > item->unk18) {
+        item->unk14 -= item->unk20;
+        if (item->unk14 < item->unk18) {
+            item->unk14 = item->unk18;
+        }
+        if (sound) {
+            func_8005A1CC(&D_8008EBD0, 0x1D, 0xFF, 0xFF);
+        }
+    }
+    if (item->unk4 == 1) {
+        item->unk14--;
+        if (item->unk14 < item->unk18) {
+            item->unk14 = item->unk1C;
+        }
+        if (sound) {
+            func_8005A1CC(&D_8008EBD0, 0x1D, 0xFF, 0xFF);
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/8E34", func_8001A544);
+/* An item's value up: by its step to its most, or round. */
+void func_8001A544(UnkStruct_8001A460 *item, s32 sound) {
+    if (item->unk4 == 0 && item->unk14 < item->unk1C) {
+        item->unk14 += item->unk20;
+        if (item->unk14 > item->unk1C) {
+            item->unk14 = item->unk1C;
+        }
+        if (sound) {
+            func_8005A1CC(&D_8008EBD0, 0x1D, 0xFF, 0xFF);
+        }
+    }
+    if (item->unk4 == 1) {
+        item->unk14++;
+        if (item->unk14 > item->unk1C) {
+            item->unk14 = item->unk18;
+        }
+        if (sound) {
+            func_8005A1CC(&D_8008EBD0, 0x1D, 0xFF, 0xFF);
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/8E34", func_8001A624);
+void func_8001A624(UnkStruct_8001AED4 *menu) {
+    menu->unk5C = 0x14;
+    menu->unk60 = 4;
+    menu->unk4C = 0;
+    menu->unk50 = 0;
+    menu->unk54 = 0;
+    menu->unk58 = 0;
+    menu->unk64 = 0x10;
+    menu->unk68 = 0;
+    menu->unk3C = D_801F8538;
+    menu->unk40 = D_801F8538;
+    menu->unk44 = D_801F8538;
+    menu->unk48 = D_801F8538;
+    func_80062DA0(&menu->unk10, 0);
+}
 
-INCLUDE_ASM("asm/nonmatchings/8E34", func_8001A68C);
+s32 func_8001A68C(UnkStruct_8001AED4 *menu, s32 i) {
+    s32 chosen = 0;
 
+    if (pressed(&D_8008E6AC, i, 0x100) || pressed(&D_8008E6AC, i, 0x800) || pressed(&D_8008E6AC, i, 0x40)) {
+        chosen = 1;
+    }
+    if (chosen && menu->unk4[menu->unk0].unk0 == 0) {
+        if (menu->unkC != 0) {
+            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+        }
+        return menu->unk4[menu->unk0].unk10;
+    }
+
+    if (func_800189AC(&D_8008E6AC, i)) {
+        if (menu->unk0 > 0) {
+            if (menu->unkC != 0) {
+                func_8005A1CC(&D_8008EBD0, 0x1C, 0xFF, 0xFF);
+            }
+            while (menu->unk0 > 0) {
+                menu->unk0--;
+                if (menu->unk4[menu->unk0].unk0 != 1) {
+                    break;
+                }
+            }
+        }
+        menu->unk54 = 0;
+    } else if (func_80018634(&D_8008E6AC, i)) {
+        if (menu->unk54 != 0) {
+            if (D_801F8538 - menu->unk44 > menu->unk5C && D_801F8538 % menu->unk60 == 0 && menu->unk0 > 0) {
+                if (menu->unkC != 0) {
+                    func_8005A1CC(&D_8008EBD0, 0x1C, 0xFF, 0xFF);
+                }
+                if (menu->unk0 > 0) {
+                    do {
+                        menu->unk0--;
+                    } while (menu->unk4[menu->unk0].unk0 == 1 && menu->unk0 > 0);
+                }
+            }
+        } else {
+            menu->unk54 = 1;
+            menu->unk44 = D_801F8538;
+        }
+    } else {
+        menu->unk54 = 0;
+    }
+
+    if (func_80018B1C(&D_8008E6AC, i)) {
+        menu->unk0++;
+        while (menu->unk4[menu->unk0].unk0 == 1) {
+            menu->unk0++;
+        }
+        if (menu->unk4[menu->unk0].unk8 == NULL) {
+            menu->unk0--;
+        } else if (menu->unkC != 0) {
+            func_8005A1CC(&D_8008EBD0, 0x1C, 0xFF, 0xFF);
+        }
+        menu->unk58 = 0;
+    } else if (func_80018710(&D_8008E6AC, i)) {
+        if (menu->unk58 != 0) {
+            if (D_801F8538 - menu->unk48 > menu->unk5C && D_801F8538 % menu->unk60 == 0) {
+                menu->unk0++;
+                while (menu->unk4[menu->unk0].unk0 == 1) {
+                    menu->unk0++;
+                }
+                if (menu->unk4[menu->unk0].unk8 == NULL) {
+                    menu->unk0--;
+                } else if (menu->unkC != 0) {
+                    func_8005A1CC(&D_8008EBD0, 0x1C, 0xFF, 0xFF);
+                }
+            }
+        } else {
+            menu->unk58 = 1;
+            menu->unk48 = D_801F8538;
+        }
+    } else {
+        menu->unk58 = 0;
+    }
+
+    if (func_80018C8C(&D_8008E6AC, i)) {
+        func_8001A460(&menu->unk4[menu->unk0], menu->unkC);
+        menu->unk4C = 0;
+    } else if (func_800187F0(&D_8008E6AC, i)) {
+        if (menu->unk4C != 0) {
+            if ((D_801F8538 - menu->unk3C > menu->unk5C && D_801F8538 % menu->unk60 == 0) || menu->unk68 > menu->unk64) {
+                func_8001A460(&menu->unk4[menu->unk0], menu->unk68 <= menu->unk64 && menu->unkC != 0);
+                menu->unk68++;
+            }
+        } else {
+            menu->unk4C = 1;
+            menu->unk68 = 0;
+            menu->unk3C = D_801F8538;
+        }
+    } else {
+        menu->unk4C = 0;
+    }
+
+    if (func_80018DFC(&D_8008E6AC, i)) {
+        func_8001A544(&menu->unk4[menu->unk0], menu->unkC);
+        menu->unk50 = 0;
+    } else if (func_800188CC(&D_8008E6AC, i)) {
+        if (menu->unk50 != 0) {
+            if ((D_801F8538 - menu->unk40 > menu->unk5C && D_801F8538 % menu->unk60 == 0) || menu->unk68 > menu->unk64) {
+                func_8001A544(&menu->unk4[menu->unk0], menu->unk68 <= menu->unk64 && menu->unkC != 0);
+                menu->unk68++;
+            }
+        } else {
+            menu->unk50 = 1;
+            menu->unk68 = 0;
+            menu->unk40 = D_801F8538;
+        }
+    } else {
+        menu->unk50 = 0;
+    }
+    return -1;
+}
+
+/* Draws a menu: its title at y (unless y has bit 15), then its items, the
+   one at the cursor in red. */
+#ifdef NON_MATCHING
+/* 111 differing words (us 111): the original keeps the colours 0xFF, 0x40 and 0x80 in registers through the loop, and recomputes the text's address */
+void func_8001AED4(UnkStruct_8001AED4 *menu, s16 y) {
+    char buf[16];
+    s32 i;
+
+    menu->unk10.unk28 = &D_80085CD0;
+    menu->unk10.unk4 = 2;
+    menu->unk10.unk6 = 1;
+    menu->unk10.unk10 = 200;
+    menu->unk10.unk12 = 200;
+    menu->unk10.unk14 = 200;
+    menu->unk10.unk0 = 0x20;
+    menu->unk10.unkC = 0x20;
+    menu->unk10.unk8 = 0;
+    if (y >= 0) {
+        menu->unk10.unk2 = y;
+        menu->unk10.unkE = y;
+    }
+    func_800628CC(&menu->unk10, menu->unk8, -1, -1);
+    func_800625FC(&menu->unk10);
+    menu->unk10.unk0 = 0x40;
+    menu->unk10.unkC = 0x40;
+    i = 0;
+    while (1) {
+        if (menu->unk4[i].unk8 == NULL) {
+            break;
+        }
+        if (i == menu->unk0) {
+            menu->unk10.unk10 = 0xFF;
+            menu->unk10.unk12 = 0x40;
+            menu->unk10.unk14 = 0x40;
+        } else {
+            menu->unk10.unk10 = 0xFF;
+            menu->unk10.unk12 = 0x80;
+            menu->unk10.unk14 = 0x80;
+        }
+        menu->unk10.unk28 = &D_80085CC4;
+        menu->unk10.unk4 = 2;
+        menu->unk10.unk6 = 1;
+        menu->unk10.unk8 = 0;
+        func_800628CC(&menu->unk10, menu->unk4[i].unk8, -1, -1);
+        menu->unk10.unk4 = 1;
+        menu->unk10.unk6 = 1;
+        menu->unk10.unk8 = 0;
+        switch (menu->unk4[i].unk4) {
+        case 0:
+            func_8005C6CC(menu->unk4[i].unk14, buf);
+            func_800628CC(&menu->unk10, buf, -1, -1);
+            break;
+        case 1:
+            func_800628CC(&menu->unk10, menu->unk4[i].unkC[menu->unk4[i].unk14], -1, -1);
+            break;
+        }
+        func_800625FC(&menu->unk10);
+        i++;
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/8E34", func_8001AED4);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/8E34", func_8001B0CC);
+/* Shows the frame drawn. */
+void func_8001B0CC(UnkStruct_8001AED4 *menu) {
+    VSync(0);
+    if (D_801F8534 == 0) {
+        DrawSync(0);
+    }
+    func_8001B248(&D_80085CE8);
+    D_801F8534 = 0;
+    DrawOTag(D_80085CE8.unk88D8.unk4);
+}
 
-INCLUDE_ASM("asm/nonmatchings/8E34", func_8001B130);
+/* Runs a menu with pad i until an item is chosen: what it gives. */
+s32 func_8001B130(UnkStruct_8001AED4 *menu, s32 i) {
+    s32 r;
+
+    func_8001A624(menu);
+    func_80012B70();
+    if (menu->unkC != 0) {
+        func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    }
+    do {
+        func_8001B2A8(&D_80085CE8);
+        func_8001CABC(&D_80085CE8);
+        func_8001AED4(menu, 0x20);
+        func_8001B0CC(menu);
+        func_80017EEC(&D_8008E6AC);
+    } while ((r = func_8001A68C(menu, i)) < 0);
+    return r;
+}

@@ -21,6 +21,7 @@ typedef struct UnkStruct_801F85A4 {
 SIZE_CHECK(UnkStruct_801F85A4, 0x34);
 
 extern s32 D_801F8514[]; /* the level's vehicles, by number (28D28; D924 reads the first) */
+extern s32 D_801F8534; /* 1: the frame was drawn already (func_800141C8 sets it, 8E34's func_8001B0CC then skips DrawSync) */
 extern u32 D_801F8538; /* the frame count, stepped by 3370's VSync callback (func_800141DC): messages', one-shots', animations' time (49BA0, 33060, D924, 46130, 5DD08) */
 extern u32 D_801F853C; /* a frame counter, stepped with it: the CD track's time (49BA0) */
 extern u16 D_801F8540; /* (33060 scales the cameras' steps by it; D924) */

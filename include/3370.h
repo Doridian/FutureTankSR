@@ -11,6 +11,7 @@
 #include "game/globals.h"
 #include "game/pad.h"
 
+void func_80012B70(void);
 void func_800141DC(void);
 /* polled while a CD read is waiting (48A24): non-zero gives up on it */
 s32 func_800144E8(void);
