@@ -81,8 +81,8 @@ void func_80042860(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle) {
         vehicle->unk6C.unkBC.vy += vehicle->unk13C.unkA0 >> 12;
     }
     if (vehicle->unk540 & 0x40) {
-        vehicle->unk6C.unkB4 = 0;
-        vehicle->unk6C.unkB8 = 0;
+        vehicle->unk6C.unkB4.vx = 0;
+        vehicle->unk6C.unkB4.vz = 0;
     } else if (vehicle->unk540 & 0x10) {
         dx = (s16)(vehicle->unk5C0[0].unk10 - vehicle->unk5C0[2].unk10);
         dz = (s16)(vehicle->unk5C0[0].unk14 - vehicle->unk5C0[2].unk14);
@@ -95,26 +95,26 @@ void func_80042860(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle) {
         dz = (s16)(vehicle->unk5C0[0].unk14 - vehicle->unk5C0[1].unk14);
         len1 = SquareRoot0(dx * dx + dz * dz);
         tilt = (vehicle->unk284 + ratan2(back - front, (s16)len0)) >> 1;
-        vehicle->unk6C.unkB4 = tilt;
+        vehicle->unk6C.unkB4.vx = tilt;
         vehicle->unk284 = tilt;
         tilt = (vehicle->unk286 + ratan2(right - left, (s16)len1)) >> 1;
-        vehicle->unk6C.unkB8 = tilt;
+        vehicle->unk6C.unkB4.vz = tilt;
         vehicle->unk286 = tilt;
     } else {
         if (vehicle->unk8 == 0x13) {
-            vehicle->unk6C.unkB4 = 0;
+            vehicle->unk6C.unkB4.vx = 0;
             if (vehicle->unk6C.unk8.unk24 > 0) {
-                vehicle->unk6C.unkB4 = -0xAA;
+                vehicle->unk6C.unkB4.vx = -0xAA;
             }
             if (vehicle->unk6C.unk8.unk24 < 0) {
-                vehicle->unk6C.unkB4 = 0xAA;
+                vehicle->unk6C.unkB4.vx = 0xAA;
             }
         }
-        vehicle->unk6C.unkB8 = 0;
+        vehicle->unk6C.unkB4.vz = 0;
         if (vehicle->unk6C.unk60.unk0.unk0.unk24 > 0) {
-            vehicle->unk6C.unkB8 = -0xAA;
+            vehicle->unk6C.unkB4.vz = -0xAA;
         } else if (vehicle->unk6C.unk60.unk0.unk0.unk24 < 0) {
-            vehicle->unk6C.unkB8 = 0xAA;
+            vehicle->unk6C.unkB4.vz = 0xAA;
         }
     }
 }
@@ -308,18 +308,18 @@ void func_80043310(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkS
             camera->unk8.vz = vehicle->unk6C.unkBC.vz;
             camera->unk8.vy = vehicle->unk6C.unkBC.vy - 0x40;
             if (func_80021330(vehicle) == 0) {
-                camera->unk0.vy = vehicle->unk6C.unkB6;
+                camera->unk0.vy = vehicle->unk6C.unkB4.vy;
             } else {
-                camera->unk0.vy = vehicle->unk6C.unkB6 + (vehicle->unk20C.unk0.unk2C >> 12);
+                camera->unk0.vy = vehicle->unk6C.unkB4.vy + (vehicle->unk20C.unk0.unk2C >> 12);
             }
             camera->unk0.vz = 0;
             camera->unk0.vx = -(vehicle->unk248.unk0.unk2C >> 12);
             break;
         case 1:
             if (func_80021330(vehicle) == 0) {
-                ang.vx = vehicle->unk6C.unkB6;
+                ang.vx = vehicle->unk6C.unkB4.vy;
             } else {
-                ang.vx = vehicle->unk6C.unkB6 + (vehicle->unk20C.unk0.unk2C >> 12);
+                ang.vx = vehicle->unk6C.unkB4.vy + (vehicle->unk20C.unk0.unk2C >> 12);
             }
             dist = kind->unk10 * 2;
             ang.vx = (ang.vx + 0x800) & 0xFFF;
@@ -336,18 +336,18 @@ void func_80043310(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkS
             }
             camera->unk8.vy = func_8003E214(ground, camera->unk8.vx, camera->unk8.vz, h, vehicle);
             if (func_80021330(vehicle) == 0) {
-                camera->unk0.vy = vehicle->unk6C.unkB6;
+                camera->unk0.vy = vehicle->unk6C.unkB4.vy;
             } else {
-                camera->unk0.vy = vehicle->unk6C.unkB6 + (vehicle->unk20C.unk0.unk2C >> 12);
+                camera->unk0.vy = vehicle->unk6C.unkB4.vy + (vehicle->unk20C.unk0.unk2C >> 12);
             }
             camera->unk0.vz = 0;
             camera->unk0.vx = ang.vx - (vehicle->unk248.unk0.unk2C >> 12);
             break;
         case 2:
             if (func_80021330(vehicle) == 0) {
-                ang.vx = vehicle->unk6C.unkB6;
+                ang.vx = vehicle->unk6C.unkB4.vy;
             } else {
-                ang.vx = vehicle->unk6C.unkB6 + (vehicle->unk20C.unk0.unk2C >> 12);
+                ang.vx = vehicle->unk6C.unkB4.vy + (vehicle->unk20C.unk0.unk2C >> 12);
             }
             dist = kind->unk10 * 2 + 0x20;
             ang.vx = (ang.vx + 0x800) & 0xFFF;
@@ -358,15 +358,15 @@ void func_80043310(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkS
             }
             camera->unk8.vy = func_8003E214(ground, camera->unk8.vx, camera->unk8.vz, h, vehicle);
             if (func_80021330(vehicle) == 0) {
-                rot.vy = vehicle->unk6C.unkB6;
+                rot.vy = vehicle->unk6C.unkB4.vy;
             } else {
-                rot.vy = vehicle->unk6C.unkB6 + (vehicle->unk20C.unk0.unk2C >> 12);
+                rot.vy = vehicle->unk6C.unkB4.vy + (vehicle->unk20C.unk0.unk2C >> 12);
             }
             rot.vz = 0;
             if (func_80021330(vehicle) == 0) {
-                ang.vx = vehicle->unk6C.unkB6;
+                ang.vx = vehicle->unk6C.unkB4.vy;
             } else {
-                ang.vx = vehicle->unk6C.unkB6 + (vehicle->unk20C.unk0.unk2C >> 12);
+                ang.vx = vehicle->unk6C.unkB4.vy + (vehicle->unk20C.unk0.unk2C >> 12);
             }
             splace_(&pos, &vehicle->unk6C.unkBC, ang.vx, 0x80);
             pos.vy = func_8003E404(ground, pos.vx, pos.vz, vehicle->unk6C.unkBC.vy);

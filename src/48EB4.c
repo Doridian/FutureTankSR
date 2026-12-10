@@ -256,7 +256,7 @@ void func_80058ECC(s32 movie) {
     D_801F8904 = heap_alloc_top(&D_8010304C, 0x32000);
     pad = &D_8008E6AC;
     func_80017EEC(pad);
-    if (D_8008E6AC.unk0 & 0x40) {
+    if (D_8008E6AC_48EB4.unk0 & 0x40) {
         D_801F88FA = 1;
     }
     pad2 = pad;

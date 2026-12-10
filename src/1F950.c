@@ -1,0 +1,1119 @@
+/* 1F950: the units' scripts (include/1F950.h). */
+#include "common.h"
+#include "psyq/libgte.h"
+#include "game/heap.h"
+#include "48A24.h"
+#include "1F950.h"
+
+void func_8002F150(UnkStruct_8002F184 *ctx) {
+    ctx->unk78 = NULL;
+    func_80055930(&ctx->unk0);
+    func_8002F184(ctx);
+}
+
+void func_8002F184(UnkStruct_8002F184 *ctx) {
+    s32 i;
+
+    ctx->unk8 = NULL;
+    ctx->unk78 = NULL;
+    ctx->unkC = NULL;
+    ctx->unk14 = 12;
+    for (i = 9; i >= 0; i--) {
+        ctx->unk1C[i] = 0;
+    }
+}
+
+void func_8002F1B8(UnkStruct_8002F184 *ctx, UnkStruct_800219C4 *unit) {
+    func_8002F184(ctx);
+    ctx->unk8 = unit;
+    if (unit->unk564 != NULL) {
+        ctx->unk44 = unit->unk564->unk0.unk0;
+    } else {
+        ctx->unk44 = unit->unk568;
+    }
+}
+
+void func_8002F218(UnkStruct_8002F184 *ctx, UnkStruct_800219C4 *target, s32 arg2) {
+    s32 i;
+
+    for (i = 9; i >= 0; i--) {
+        ctx->unk1C[i] = 0;
+    }
+    ctx->unk10 = target;
+    ctx->unkC = target;
+    ctx->unk14 = arg2;
+    ctx->unk18 = 1;
+}
+
+void func_8002F248(UnkStruct_8002F184 *ctx) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+    UnkStruct_800219C4 *unit2;
+    UnkStruct_800219C4 *unit3;
+
+    if (unit == NULL) {
+        return;
+    }
+    if (unit->unk2B6 != 0 || (unit->unk584 & 0x20)) {
+        if (unit->unk6C.unk8.unk2A == 0) {
+            unit->unk6C.unk8.unk24 = 0;
+            unit->unk6C.unk8.unk20 = 0;
+        }
+        if (unit->unk6C.unk34.unk2A == 0) {
+            unit->unk6C.unk34.unk24 = 0;
+            unit->unk6C.unk34.unk20 = 0;
+        }
+        if (unit->unk6C.unk60.unk0.unk0.unk2A == 0) {
+            unit->unk6C.unk60.unk0.unk0.unk24 = 0;
+            unit->unk6C.unk60.unk0.unk0.unk20 = 0;
+        }
+        unit2 = ctx->unk8;
+        if (unit2->unk248.unk0.unk0.unk2A == 0) {
+            unit2->unk248.unk0.unk0.unk24 = 0;
+            unit2->unk248.unk0.unk0.unk20 = 0;
+        }
+        unit3 = ctx->unk8;
+        if (unit3->unk20C.unk0.unk0.unk2A == 0) {
+            unit3->unk20C.unk0.unk0.unk24 = 0;
+            unit3->unk20C.unk0.unk0.unk20 = 0;
+        }
+    }
+    unit = ctx->unk8;
+    if (!(unit->unk540 & 2) && unit->unk6C.unk34.unk2A == 0) {
+        unit->unk6C.unk34.unk24 = 0;
+        unit->unk6C.unk34.unk20 = 0;
+    }
+    if (ctx->unkC != NULL && ctx->unkC->unk2B6 != 0) {
+        if ((ctx->unkC = ctx->unk10) != NULL) {
+            ctx->unk10 = NULL;
+        }
+        ctx->unkC = ctx->unk10;
+    }
+    if (D_800D8DCC != NULL) {
+        D_800D8DD4 = ctx;
+        func_800331D0(&D_800D82D8);
+    }
+}
+
+s32 func_8002F3BC(UnkStruct_8002F184 *ctx) {
+    return ctx->unk8->unk298[0];
+}
+
+s32 func_8002F3D0(UnkStruct_8002F184 *ctx) {
+    if (ctx->unk78 != NULL && (u32) (ctx->unk78->unk4 - 2) < 2) {
+        return ctx->unk78->unk6;
+    }
+    if (ctx->unk8 != NULL) {
+        return ctx->unk8->unk8;
+    }
+    return 0;
+}
+
+s32 func_8002F420(UnkStruct_8002F184 *ctx) {
+    if (ctx->unk78 != NULL) {
+        return ctx->unk78->unk4;
+    }
+    return 0;
+}
+
+s32 func_8002F444(UnkStruct_8002F184 *ctx) {
+    if (ctx->unk78 != NULL) {
+        return ctx->unk78->unk5;
+    }
+    return 0;
+}
+
+s32 func_8002F468(UnkStruct_8002F184 *ctx) {
+    if (ctx->unk78 != NULL) {
+        return ctx->unk78->unk6;
+    }
+    return 0;
+}
+
+s32 func_8002F48C(UnkStruct_8002F184 *ctx) {
+    if (ctx->unk78 != NULL) {
+        return ctx->unk78->unk8;
+    }
+    return 0;
+}
+
+s32 func_8002F4B0(UnkStruct_8002F184 *ctx) {
+    if (ctx->unk78 != NULL) {
+        return ctx->unk78->unkC;
+    }
+    return 0;
+}
+
+void func_8002F4D4(UnkStruct_8002F184 *ctx, s32 angle, s32 speed) {
+    UnkStruct_800219C4 *unit;
+
+    func_80057C70(&ctx->unk8->unk6C.unk60, ((ctx->unk62 + angle) << 16) >> 4);
+    unit = ctx->unk8;
+    if (unit->unk6C.unk8.unk2A == 0) {
+        if (speed == 0) {
+            unit->unk6C.unk8.unk24 = 0;
+            unit->unk6C.unk8.unk20 = 0;
+        } else if (speed >= 0) {
+            unit->unk6C.unk8.unk20 = (unit->unk6C.unk8.unkC * speed) >> 12;
+        } else {
+            unit->unk6C.unk8.unk20 = (unit->unk6C.unk8.unk10 * -speed) >> 12;
+        }
+    }
+}
+
+void func_8002F578(UnkStruct_8002F184 *ctx, s32 angle) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (unit->unk540 & 2) {
+        func_8002F600(ctx, angle);
+    } else {
+        func_80057C70(&unit->unk20C, (((ctx->unk62 - (unit->unk6C.unk60.unk0.unk2C >> 12)) + angle) << 16) >> 4);
+    }
+    func_80057C70(&ctx->unk8->unk248, ctx->unk60 << 12);
+}
+
+void func_8002F600(UnkStruct_8002F184 *ctx, s32 angle) {
+    func_80057C70(&ctx->unk8->unk6C.unk60, ((ctx->unk62 + angle) << 16) >> 4);
+}
+
+void func_8002F634(UnkStruct_8002F184 *ctx, s32 angle) {
+    func_80057C70(&ctx->unk8->unk6C.unk60, (angle << 16) >> 4);
+}
+
+void func_8002F660(UnkStruct_8002F184 *ctx) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (unit->unk6C.unk60.unk0.unk0.unk2A == 0) {
+        unit->unk6C.unk60.unk0.unk0.unk20 = unit->unk6C.unk60.unk0.unk0.unk10;
+    }
+    if (unit->unk6C.unk60.unk0.unk0.unk24 > 0) {
+        unit->unk6C.unk60.unk0.unk0.unk24 = 0;
+    }
+}
+
+void func_8002F6A0(UnkStruct_8002F184 *ctx) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (unit->unk6C.unk60.unk0.unk0.unk2A == 0) {
+        unit->unk6C.unk60.unk0.unk0.unk20 = unit->unk6C.unk60.unk0.unk0.unkC;
+    }
+    if (unit->unk6C.unk60.unk0.unk0.unk24 < 0) {
+        unit->unk6C.unk60.unk0.unk0.unk24 = 0;
+    }
+}
+
+void func_8002F6E0(UnkStruct_8002F184 *ctx, s32 angle) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (!(unit->unk540 & 2)) {
+        func_80057C70(&unit->unk20C, (angle << 16) >> 4);
+    }
+}
+
+void func_8002F720(UnkStruct_8002F184 *ctx) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (!(unit->unk540 & 2)) {
+        if (unit->unk20C.unk0.unk0.unk2A == 0) {
+            unit->unk20C.unk0.unk0.unk20 = unit->unk20C.unk0.unk0.unk10;
+        }
+        if (unit->unk20C.unk0.unk0.unk24 > 0) {
+            unit->unk20C.unk0.unk0.unk24 = 0;
+        }
+    }
+}
+
+void func_8002F774(UnkStruct_8002F184 *ctx) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (!(unit->unk540 & 2)) {
+        if (unit->unk20C.unk0.unk0.unk2A == 0) {
+            unit->unk20C.unk0.unk0.unk20 = unit->unk20C.unk0.unk0.unkC;
+        }
+        if (unit->unk20C.unk0.unk0.unk24 < 0) {
+            unit->unk20C.unk0.unk0.unk24 = 0;
+        }
+    }
+}
+
+void func_8002F7C8(UnkStruct_8002F184 *ctx) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (unit->unk20C.unk0.unk0.unk2A == 0) {
+        unit->unk20C.unk0.unk0.unk24 = 0;
+        unit->unk20C.unk0.unk0.unk20 = 0;
+    }
+}
+
+void func_8002F7F0(UnkStruct_8002F184 *ctx) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (unit->unk248.unk0.unk0.unk2A == 0) {
+        unit->unk248.unk0.unk0.unk24 = 0;
+        unit->unk248.unk0.unk0.unk20 = 0;
+    }
+}
+
+void func_8002F818(UnkStruct_8002F184 *ctx, s32 angle) {
+    func_80057C70(&ctx->unk8->unk248, (angle << 16) >> 4);
+}
+
+void func_8002F844(UnkStruct_8002F184 *ctx) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (unit->unk248.unk0.unk0.unk2A == 0) {
+        unit->unk248.unk0.unk0.unk20 = unit->unk248.unk0.unk0.unkC;
+    }
+    if (unit->unk248.unk0.unk0.unk24 < 0) {
+        unit->unk248.unk0.unk0.unk24 = 0;
+    }
+}
+
+void func_8002F884(UnkStruct_8002F184 *ctx) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (unit->unk248.unk0.unk0.unk2A == 0) {
+        unit->unk248.unk0.unk0.unk20 = unit->unk248.unk0.unk0.unk10;
+    }
+    if (unit->unk248.unk0.unk0.unk24 > 0) {
+        unit->unk248.unk0.unk0.unk24 = 0;
+    }
+}
+
+void func_8002F8C4(UnkStruct_8002F184 *ctx, s16 arg1) {
+    ctx->unk8->unk2B2 = arg1;
+}
+
+void func_8002F8D0(UnkStruct_8002F184 *ctx) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+    UnkStruct_800219C4 *unit2;
+
+    if (unit->unk6C.unk8.unk2A == 0) {
+        unit->unk6C.unk8.unk24 = 0;
+        unit->unk6C.unk8.unk20 = 0;
+    }
+    unit2 = ctx->unk8;
+    if (unit2->unk6C.unk60.unk0.unk0.unk2A == 0) {
+        unit2->unk6C.unk60.unk0.unk0.unk24 = 0;
+        unit2->unk6C.unk60.unk0.unk0.unk20 = 0;
+    }
+}
+
+void func_8002F918(UnkStruct_8002F184 *ctx, s32 speed) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (unit->unk6C.unk8.unk2A == 0) {
+        if (speed == 0) {
+            unit->unk6C.unk8.unk24 = 0;
+            unit->unk6C.unk8.unk20 = 0;
+        } else if (speed >= 0) {
+            unit->unk6C.unk8.unk20 = (unit->unk6C.unk8.unkC * speed) >> 12;
+        } else {
+            unit->unk6C.unk8.unk20 = (unit->unk6C.unk8.unk10 * -speed) >> 12;
+        }
+    }
+}
+
+#ifdef NON_MATCHING
+/* 95 differing words (us 95, eu 95): one word short, so all after it shift; the free list's head is copied to the event with a move */
+void func_8002F978(UnkStruct_8002F184 *ctx, s32 delay, s32 kind, s32 unused, s32 arg4, s32 arg5, s32 arg6,
+                   s32 arg7) {
+    UnkStruct_8002BB90 *event;
+    UnkStruct_8002BB90 **at;
+    UnkStruct_8002BB90 *next;
+    s32 time;
+
+    event = D_80091300;
+    D_80091300 = D_80091300->next;
+    if (event == NULL) {
+        return;
+    }
+    event->unk4 = kind;
+    event->unk5 = arg4;
+    event->unk6 = arg5;
+    event->unk8 = arg6;
+    event->unkC = arg7;
+    event->unk10 = D_801F8538 + delay;
+    if (ctx->unk78 != NULL) {
+        event->unk14 = ctx->unk78->unk14;
+        event->unk1C = ctx->unk78->unk1C;
+    } else if (ctx->unk8 != NULL) {
+        event->unk14 = ctx->unk8->unk6C.unkBC;
+        event->unk1C = ctx->unk8->unk6C.unkB4;
+    } else {
+        event->unk14.vx = 0;
+        event->unk14.vy = 0;
+        event->unk14.vz = 0;
+        event->unk1C.vx = 0;
+        event->unk1C.vy = 0;
+        event->unk1C.vz = 0;
+    }
+    time = event->unk10;
+    at = &D_800912FC;
+    while (1) {
+        next = *at;
+        if (next == NULL) {
+            event->next = NULL;
+            break;
+        }
+        if (next->unk10 >= time) {
+            event->next = next;
+            break;
+        }
+        at = &next->next;
+    }
+    *at = event;
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/1F950", func_8002F978);
+#endif
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_8002FAF8);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80030274);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_800309F0);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80030AE4);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80030C30);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80030C94);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80030D94);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80030E44);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80030E98);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80030F04);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80030F84);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80030FE4);
+
+s32 func_8003106C(UnkStruct_8002F184 *ctx, u32 flag) {
+    if (flag >= 10) {
+        return 0;
+    }
+    return ctx->unk1C[flag] != 0;
+}
+
+s32 func_80031094(UnkStruct_8002F184 *ctx) {
+    /* 0 when there is no unit: the null pointer itself */
+    s32 speed = (s32) ctx->unk8;
+
+    if (ctx->unk8 != NULL) {
+        speed = ctx->unk8->unk6C.unk8.unk24;
+    }
+    return speed;
+}
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_800310B0);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80031134);
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_8003118C);
+
+void func_80031204(UnkStruct_8002F184 *ctx, s32 arg1) {
+    D_800D6368.unk0 = arg1;
+}
+
+void func_80031214(UnkStruct_8002F184 *ctx, s32 arg1) {
+    D_800D6368.unk4 = arg1;
+}
+
+void func_80031224(UnkStruct_8002F184 *ctx, s32 arg1) {
+    D_800D6368.unk8 = arg1;
+}
+
+void func_80031234(UnkStruct_8002F184 *ctx, s32 arg1) {
+    D_800D6368.unkC = arg1;
+}
+
+void func_80031244(UnkStruct_8002F184 *ctx, s32 arg1) {
+    D_800D6368.unk10 = arg1;
+}
+
+void func_80031254(UnkStruct_8002F184 *ctx, s32 arg1) {
+    D_800D6368.unk14 = arg1;
+}
+
+void func_80031264(UnkStruct_8002F184 *ctx, s32 arg1, s32 arg2) {
+    D_800D6368.unk18 = arg1;
+    D_800D6368.unk1C = arg2;
+}
+
+void func_8003127C(UnkStruct_8002F184 *ctx, s32 arg1, s32 arg2) {
+    D_800D6368.unk20 = arg1;
+    D_800D6368.unk24 = arg2;
+}
+
+void func_80031294(UnkStruct_8002F184 *ctx, s32 arg1, s32 arg2) {
+    D_800D6368.unk28 = arg1;
+    D_800D6368.unk34 = arg2;
+}
+
+void func_800312AC(UnkStruct_8002F184 *ctx, s32 arg1, s32 arg2) {
+    D_800D6368.unk2C = arg1;
+    D_800D6368.unk38 = arg2;
+}
+
+void func_800312C4(UnkStruct_8002F184 *ctx, s32 arg1, s32 arg2) {
+    D_800D6368.unk30 = arg1;
+    D_800D6368.unk3C = arg2;
+}
+
+void func_800312DC(UnkStruct_8002F184 *ctx, s16 arg1) {
+    D_800D6368.unk40 = arg1;
+}
+
+void func_800312EC(UnkStruct_8002F184 *ctx, s16 arg1, s16 arg2, s16 arg3) {
+    D_800D6368.unk60 = arg1;
+    D_800D6368.unk62 = arg2;
+    D_800D6368.unk64 = arg3;
+}
+
+void func_8003130C(UnkStruct_8002F184 *ctx, s16 arg1) {
+    D_800D6368.unk42 = arg1;
+}
+
+void func_8003131C(UnkStruct_8002F184 *ctx, s16 arg1) {
+    D_800D6368.unk44 = arg1;
+}
+
+void func_8003132C(UnkStruct_8002F184 *ctx, s16 arg1) {
+    D_800D6368.unk46 = arg1;
+}
+
+void func_8003133C(UnkStruct_8002F184 *ctx, s32 arg1) {
+    D_800D6368.unk48 = arg1;
+}
+
+void func_8003134C(UnkStruct_8002F184 *ctx, s32 arg1) {
+    D_800D6368.unk4C = arg1;
+}
+
+void func_8003135C(UnkStruct_8002F184 *ctx, s32 arg1) {
+    D_800D6368.unk50 = arg1;
+}
+
+void func_8003136C(UnkStruct_8002F184 *ctx, s32 arg1) {
+    D_800D6368.unk54 = arg1;
+}
+
+void func_8003137C(UnkStruct_8002F184 *ctx, s32 arg1) {
+    D_800D6368.unk58 = arg1;
+}
+
+void func_8003138C(UnkStruct_8002F184 *ctx, s32 bit, s32 set) {
+    s32 mask;
+
+    if (ctx->unk8 != NULL) {
+        if (bit < 32) {
+            mask = 1;
+            mask <<= bit;
+        } else {
+            mask = 0;
+        }
+        if (set != 0) {
+            ctx->unk8->unk5B0 |= mask;
+        } else {
+            ctx->unk8->unk5B0 &= ~mask;
+        }
+    }
+}
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_800313F8);
+
+void func_80031C18(UnkStruct_8002F184 *ctx, s32 arg1) {
+    D_800D6368.unk5C = arg1;
+}
+
+void func_80031C28(void) {
+}
+
+void func_80031C30(UnkStruct_8002F184 *ctx, s32 on) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (unit != NULL) {
+        if (on != 0) {
+            unit->unk552 = 3;
+        } else {
+            unit->unk552 = 0;
+        }
+    }
+}
+
+void func_80031C5C(UnkStruct_8002F184 *ctx, SVECTOR *from, SVECTOR *to) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+    UnkStruct_8001D7C4 *path = unit->unk564;
+    s32 i;
+
+    if (path != NULL) {
+        i = unit->unk560;
+        if (i >= 0 && i < path->unk50 - 1) {
+            to = &path->unk54[i];
+            from = &path->unk54[i + 1];
+        }
+        ctx->unk8->unk6C.unk60.unk0.unk2C = ratan2(to->vx - from->vx, from->vz - to->vz) << 16 >> 4;
+    }
+}
+
+void func_80031D00(UnkStruct_8002F184 *ctx, s32 point) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+    UnkStruct_800219C4 *unit2;
+
+    if (unit->unk564 != NULL && unit->unk564->unk50 != 0) {
+        if (point <= 0 || unit->unk564->unk50 < point) {
+            unit->unk560 = unit->unk560 + 1;
+        } else {
+            unit->unk560 = point - 1;
+        }
+        unit2 = ctx->unk8;
+        if (unit2->unk560 >= unit2->unk564->unk50) {
+            unit2->unk560 = 0;
+        }
+    }
+}
+
+void func_80031D80(void) {
+    D_8008E6C8 = 1;
+}
+
+s32 func_80031D94(UnkStruct_8002F184 *ctx) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (unit->unk564 != NULL && unit->unk564->unk50 != 0) {
+        return unit->unk560 >= unit->unk564->unk50 - 1;
+    }
+    return 1;
+}
+
+void func_80031DDC(UnkStruct_8002F184 *ctx, s32 angle, s32 speed) {
+    UnkStruct_800219C4 *unit;
+
+    func_80057C70(&ctx->unk8->unk6C.unk60, ((ctx->unk72 + angle) << 16) >> 4);
+    unit = ctx->unk8;
+    if (unit->unk6C.unk8.unk2A == 0) {
+        if (speed == 0) {
+            unit->unk6C.unk8.unk24 = 0;
+            unit->unk6C.unk8.unk20 = 0;
+        } else if (speed >= 0) {
+            unit->unk6C.unk8.unk20 = (unit->unk6C.unk8.unkC * speed) >> 12;
+        } else {
+            unit->unk6C.unk8.unk20 = (unit->unk6C.unk8.unk10 * -speed) >> 12;
+        }
+    }
+}
+
+void func_80031E80(UnkStruct_8002F184 *ctx) {
+    if (ctx->unk8->unk55C != NULL) {
+        ctx->unk8->unk68 = ctx->unk8->unk55C->unk6C.unkBC.vx;
+        ctx->unk8->unk6A = ctx->unk8->unk55C->unk6C.unkBC.vz;
+    }
+}
+
+void func_80031EC8(UnkStruct_8002F184 *ctx, s32 angle) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    func_80057C70(&ctx->unk8->unk6C.unk60,
+                  ((angle + ratan2(-unit->unk68 + unit->unk6C.unkBC.vx, unit->unk6A - unit->unk6C.unkBC.vz)) << 16) >> 4);
+}
+
+#ifdef NON_MATCHING
+/* 14 differing words (us 14, eu 14): where |dx| and |dz| are cut to 16 bits */
+s32 func_80031F30(UnkStruct_8002F184 *ctx) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+    s32 dx = unit->unk68 - unit->unk6C.unkBC.vx;
+    s32 dz = unit->unk6A - unit->unk6C.unkBC.vz;
+    s16 adx = dx;
+    s16 adz = dz;
+
+    if ((s16) dx < 0) {
+        adx = -dx;
+    }
+    if ((s16) dz < 0) {
+        adz = -dz;
+    }
+    return adx > adz ? adx + (adz >> 2) : adz + (adx >> 2);
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80031F30);
+#endif
+
+void func_80031FAC(UnkStruct_8002F184 *ctx, s32 i) {
+    ctx->unk8->unk7A8[i].unk0 = 1;
+    ctx->unk8->unk7A8[i].unk2 = ctx->unk8->unk7A8[i].unk4;
+    if (ctx->unk8->unk7A8[i].unkC == 0) {
+        ctx->unk8->unk7A8[i].unkC = ctx->unk8->unk7A8[i].unkA;
+    }
+    ctx->unk8->unk7A0 = i;
+}
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80032018);
+
+void func_800320E0(UnkStruct_8002F184 *ctx, s16 arg1) {
+    ctx->unk8->unk53E = arg1;
+}
+
+#ifdef NON_MATCHING
+/* 9 differing words (us 9, eu 9): |dx| and |dz| are cut to 16 bits in other registers */
+s32 func_800320EC(UnkStruct_8002F184 *ctx, s32 id) {
+    s32 i = 0;
+    s16 dx;
+    s16 dz;
+
+    while (1) {
+        if (i >= D_80101484.unk10) {
+            break;
+        }
+        if (D_80101484.unk1C[i].unk8 == id) {
+            dx = D_80101484.unk1C[i].unk0 - D_80101484.unk0[0]->unk6C.unkBC.vx;
+            dz = D_80101484.unk1C[i].unk4 - D_80101484.unk0[0]->unk6C.unkBC.vz;
+            if (dx < 0) {
+                dx = -dx;
+            }
+            if (dz < 0) {
+                dz = -dz;
+            }
+            if (dx > dz) {
+                return dx + (dz >> 2);
+            }
+            return dz + (dx >> 2);
+        }
+        i++;
+    }
+    return 0x7FFFFFFF;
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/1F950", func_800320EC);
+#endif
+
+s32 func_800321AC(UnkStruct_8002F184 *ctx, s32 x, s32 z) {
+    s16 dx;
+    s16 dz;
+
+    if (ctx->unkC == NULL) {
+        return 32000;
+    }
+    dx = ctx->unkC->unk6C.unkBC.vx - x;
+    dz = ctx->unkC->unk6C.unkBC.vz - z;
+    return SquareRoot0(dx * dx + dz * dz);
+}
+
+s32 func_80032214(UnkStruct_8002F184 *ctx, s32 point) {
+    SVECTOR *p;
+    s16 dx;
+    s16 dz;
+
+    if (ctx->unkC == NULL) {
+        return 32000;
+    }
+    if (point <= 0 || ctx->unk8->unk564->unk50 < point) {
+        if (ctx->unk8->unk564->unk50 <= 0) {
+            return 0;
+        }
+        point = ctx->unk8->unk560;
+    }
+    p = &ctx->unk8->unk564->unk54[point - 1];
+    dx = ctx->unkC->unk6C.unkBC.vx - p->vx;
+    dz = ctx->unkC->unk6C.unkBC.vz - p->vz;
+    return SquareRoot0(dx * dx + dz * dz);
+}
+
+void func_800322F4(UnkStruct_8002F184 *ctx, s32 id) {
+    s32 i;
+
+    for (i = 0; i < D_80101484.unk10; i++) {
+        if (D_80101484.unk1C[i].unk8 == id) {
+            D_80101484.unk1C[i].unkA = 1;
+        }
+    }
+}
+
+void func_80032360(UnkStruct_8002F184 *ctx, s32 id) {
+    s32 i;
+
+    for (i = 0; i < D_80101484.unk10; i++) {
+        if (D_80101484.unk1C[i].unk8 == id) {
+            D_80101484.unk1C[i].unkA = 0;
+        }
+    }
+}
+
+void func_800323C8(UnkStruct_8002F184 *ctx, s32 id) {
+    s32 i;
+
+    for (i = 0; i < D_80101484.unkC; i++) {
+        if (D_80101484.unk18[i].unk0.unk0 == id) {
+            D_80101484.unk18[i].unk44 = 1;
+        }
+    }
+}
+
+void func_80032434(UnkStruct_8002F184 *ctx, s32 id) {
+    s32 i;
+
+    for (i = 0; i < D_80101484.unkC; i++) {
+        if (D_80101484.unk18[i].unk0.unk0 == id) {
+            D_80101484.unk18[i].unk0.unk32 = D_80101484.unk18[i].unk0.unk20;
+            D_80101484.unk18[i].unk44 = 0;
+        }
+    }
+}
+
+s32 func_800324B8(UnkStruct_8002F184 *ctx, s32 id) {
+    s32 i;
+
+    for (i = 0; i < D_80101484.unkC; i++) {
+        if (D_80101484.unk18[i].unk0.unk0 == id) {
+            return D_80101484.unk18[i].unk44 == 0 && D_80101484.unk18[i].unk0.unk32 > 0;
+        }
+    }
+    return 0;
+}
+
+void func_80032534(UnkStruct_8002F184 *ctx, s32 id) {
+    s32 i;
+
+    for (i = 0; i < D_80101484.unk8; i++) {
+        if (D_80101484.unk14[i].unk0.unk0 == id) {
+            func_8001D790(&D_80101484.unk14[i], ctx->unkC);
+        }
+    }
+}
+
+#ifdef NON_MATCHING
+/* 44 differing words (us 44, eu 44): the original keeps the call inside the loop, so the count is reloaded and only D_80101484's address hoisted */
+void func_800325CC(UnkStruct_8002F184 *ctx, s32 id) {
+    s32 i = 0;
+    UnkStruct_800219C4 *unit;
+
+    if (ctx->unk8 == NULL) {
+        return;
+    }
+    while (1) {
+        if (i >= D_80101484.unk8) {
+            return;
+        }
+        if (D_80101484.unk14[i].unk0.unk0 == id) {
+            unit = func_8001D8D4(&D_80101484.unk14[i], ctx->unkC, &ctx->unk8->unk6C.unkBC);
+            if (unit != NULL) {
+                unit->unk6C.unk60.unk0.unk2C = ((ctx->unk8->unk6C.unk60.unk0.unk2C << 4) >> 16) << 12;
+            }
+            return;
+        }
+        i++;
+    }
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/1F950", func_800325CC);
+#endif
+
+void func_80032694(UnkStruct_8002F184 *ctx, s32 id) {
+    s32 i;
+
+    for (i = 0; i < D_80101484.unk8; i++) {
+        if (D_80101484.unk14[i].unk0.unk0 == id) {
+            D_80101484.unk14[i].unk0.unk32 = D_80101484.unk14[i].unk0.unk20;
+        }
+    }
+}
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80032704);
+
+void func_80032850(UnkStruct_8002F184 *ctx, s32 id) {
+    UnkStruct_800219C4 *unit;
+    UnkStruct_800219C4 *next;
+
+    func_80032694(ctx, id);
+    unit = D_800B77AC;
+    while (1) {
+        if (unit == NULL) {
+            break;
+        }
+        next = unit->next;
+        if (unit->unk564 != NULL && unit->unk564->unk0.unk0 == id) {
+            func_8001D70C(unit->unk564);
+            func_8002A6E4(&D_800934AC, unit);
+        }
+        unit = next;
+    }
+}
+
+void func_800328DC(UnkStruct_8002F184 *ctx, s32 id, s32 arg2) {
+    UnkStruct_800219C4 *unit;
+    UnkStruct_800219C4 *next;
+
+    func_80032694(ctx, id);
+    unit = D_800B77AC;
+    while (1) {
+        if (unit == NULL) {
+            break;
+        }
+        next = unit->next;
+        if (unit->unk564 != NULL && unit->unk564->unk0.unk0 == id) {
+            func_800292A8(unit, arg2, 0);
+        }
+        unit = next;
+    }
+}
+
+s32 func_8003295C(UnkStruct_8002F184 *ctx, s32 id) {
+    UnkStruct_800219C4 *unit;
+    UnkStruct_800219C4 *next;
+    s32 n = 0;
+
+    unit = D_800B77AC;
+    while (1) {
+        if (unit == NULL) {
+            break;
+        }
+        next = unit->next;
+        if (unit->unk564 != NULL && unit->unk564->unk0.unk0 == id) {
+            n++;
+        }
+        unit = next;
+    }
+    return n;
+}
+
+#ifdef NON_MATCHING
+/* 9 differing words (us 9, eu 9): |dx| and |dz| are cut to 16 bits in other registers */
+s32 func_800329A4(UnkStruct_8002F184 *ctx, s32 id) {
+    s32 i = 0;
+    s16 dx;
+    s16 dz;
+
+    while (1) {
+        if (i >= D_80101484.unk8) {
+            break;
+        }
+        if (D_80101484.unk14[i].unk0.unk0 == id) {
+            dx = D_80101484.unk14[i].unk0.unk4.vx - ctx->unk8->unk6C.unkBC.vx;
+            dz = D_80101484.unk14[i].unk0.unk4.vz - ctx->unk8->unk6C.unkBC.vz;
+            if (dx < 0) {
+                dx = -dx;
+            }
+            if (dz < 0) {
+                dz = -dz;
+            }
+            if (dx > dz) {
+                return dx + (dz >> 2);
+            }
+            return dz + (dx >> 2);
+        }
+        i++;
+    }
+    return 0x7FFFFFFF;
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/1F950", func_800329A4);
+#endif
+
+void func_80032A60(UnkStruct_8002F184 *ctx) {
+    func_80032F44(&D_800D63D0, ctx);
+    func_8002A6E4(&D_800934AC, ctx->unk8);
+}
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80032AA8);
+
+void func_80032D00(UnkStruct_8002F184 *ctx, s32 path) {
+    UnkStruct_800219C4 *unit;
+
+    if (path < 0) {
+        ctx->unkC = ctx->unk10 = D_80101484.unk0[0];
+        return;
+    }
+    for (unit = D_800B77AC; unit != NULL; unit = unit->next) {
+        if (unit->unk564 != NULL && unit->unk564->unk0.unk0 == path) {
+            ctx->unkC = ctx->unk10 = unit;
+            return;
+        }
+    }
+}
+
+void func_80032D78(UnkStruct_8002F184 *ctx) {
+    ctx->unkC = ctx->unk8->unk558;
+}
+
+void func_80032D8C(UnkStruct_8002F184 *ctx) {
+    if (ctx->unk8->unk56C != NULL) {
+        ctx->unkC = ctx->unk8->unk56C;
+        ctx->unk8->unk56C = NULL;
+    }
+}
+
+s32 func_80032DB4(UnkStruct_8002F184 *ctx) {
+    if (ctx->unkC != NULL) {
+        return ctx->unkC->unk2B6 == 0;
+    }
+    return 0;
+}
+
+void func_80032DE0(void) {
+    UnkStruct_8002F184 *ctx;
+    UnkStruct_8002F184 *next;
+
+    D_800D8DD4 = NULL;
+    func_800331D0(&D_800D82D8);
+    ctx = D_800D82D0;
+    while (1) {
+        if (ctx == NULL) {
+            break;
+        }
+        next = (UnkStruct_8002F184 *) ctx->unk0.unk0;
+        func_8002F248(ctx);
+        ctx = next;
+    }
+}
+
+void func_80032E40(UnkStruct_800D63D0 *pool) {
+    s32 i;
+
+    pool->unk1F00 = NULL;
+    pool->unk1F04 = NULL;
+    for (i = 0; i < 64; i++) {
+        func_8002F150(&pool->unk0[i]);
+    }
+    for (i = 0; i < 64; i++) {
+        if (pool->unk1F04 != NULL) {
+            func_800559D0(&pool->unk1F04->unk0, &pool->unk0[i].unk0);
+        }
+        pool->unk1F04 = &pool->unk0[i];
+    }
+}
+
+void func_80032ED0(UnkStruct_800D63D0 *pool, UnkStruct_8002F184 *ctx) {
+    if (ctx != NULL) {
+        if (pool->unk1F04 == ctx) {
+            pool->unk1F04 = (UnkStruct_8002F184 *) ctx->unk0.unk0;
+        }
+        func_80055AF8(&ctx->unk0);
+        if (pool->unk1F00 != NULL) {
+            func_800559D0(&pool->unk1F00->unk0, &ctx->unk0);
+        }
+        pool->unk1F00 = ctx;
+    }
+}
+
+void func_80032F44(UnkStruct_800D63D0 *pool, UnkStruct_8002F184 *ctx) {
+    if (ctx != NULL) {
+        if (pool->unk1F00 == ctx) {
+            pool->unk1F00 = (UnkStruct_8002F184 *) ctx->unk0.unk0;
+        }
+        func_80055AF8(&ctx->unk0);
+        if (pool->unk1F04 != NULL) {
+            func_800559D0(&pool->unk1F04->unk0, &ctx->unk0);
+        }
+        pool->unk1F04 = ctx;
+    }
+}
+
+/* Counts the contexts in both lists, up to 64 (and does nothing with it). */
+void func_80032FB8(UnkStruct_800D63D0 *pool) {
+    UnkStruct_80055930 *node;
+    s32 n = 0;
+
+    for (node = &pool->unk1F00->unk0; node != NULL; node = node->unk0) {
+        n++;
+        if (n >= 65) {
+            break;
+        }
+    }
+    for (node = &pool->unk1F04->unk0; node != NULL; node = node->unk0) {
+        n++;
+        if (n >= 65) {
+            break;
+        }
+    }
+}
+
+void func_80033028(UnkStruct_800D82D8 *scripts) {
+    s32 i;
+    s32 j;
+
+    for (i = 0; i < 7; i++) {
+        scripts->unk4[i] = -1;
+    }
+    for (i = 0; i < 0x21; i++) {
+        for (j = 0; j < 18; j++) {
+            scripts->unk20[i][j] = -1;
+        }
+    }
+}
+
+void func_8003307C(UnkStruct_800D82D8 *scripts) {
+    scripts->unkAF4 = NULL;
+    D_80103050 = scripts->unkAEC;
+}
+
+/* Takes words off the heap's bottom: D_80103050 is its unk4 (game/heap.h),
+   reached as a symbol of its own.  game/heap.h's heap_alloc_bottom makes
+   other code here (the count copied, the cast). */
+static inline s32 *func_80033094_alloc(UnkStruct_8010304C *heap, s32 size) {
+    u32 words = (u32) (size + 3) >> 2;
+    u32 n = words;
+
+    if ((u32) (heap->unk0 - heap->unk4) < n) {
+        D_801DE738 = 1;
+        return NULL;
+    }
+    heap->unk4 += n;
+    return (s32 *) &heap->unk8[heap->unk4] - n;
+}
+
+void func_80033094(UnkStruct_800D82D8 *scripts, char *name) {
+    UnkStruct_800584B8 file;
+    u8 unused[8]; /* not used: the frame has room for it */
+    s32 size;
+
+    scripts->unkAEC = D_80103050;
+    size = func_80058244(&D_801F88F0, name) - 0xA68;
+    scripts->unkAF0 = size >> 2;
+    scripts->unkAF4 = func_80033094_alloc(&D_8010304C, size);
+    if (func_800584B8(&file, name) == 0) {
+        func_8003307C(scripts);
+    } else {
+        func_800585B4(&file, scripts, 0xA68);
+        func_800585B4(&file, scripts->unkAF4, size);
+        func_80058618(&file);
+        if (scripts->unk0 != 0xA12C) {
+            func_8003307C(scripts);
+        }
+    }
+    scripts->unkAF8 = 1;
+    D_801F8628 = D_80103050 - scripts->unkAEC;
+}
+
+void func_800331C8(void) {
+}
+
+void func_800331D0(UnkStruct_800D82D8 *scripts) {
+    s32 i;
+
+    if (scripts->unkAF4 == NULL) {
+        return;
+    }
+    if (scripts->unkAFC != NULL) {
+        func_80032AA8(scripts->unkAFC);
+        func_80033388(scripts, scripts->unk20[0][0]);
+        if (!(scripts->unkAFC->unk8->unk584 & 0x20) || (u32) (scripts->unkAFC->unk14 - 0x13) < 2) {
+            func_80033388(scripts, scripts->unk20[scripts->unkAFC->unk14][0]);
+            func_80033388(scripts, scripts->unk20[scripts->unkAFC->unk14][scripts->unkAFC->unk18]);
+        }
+    } else if ((scripts->unkAFC = D_800D82D0) != NULL) {
+        func_80032AA8(D_800D82D0);
+        func_80033388(scripts, scripts->unk4[0]);
+        func_80033388(scripts, scripts->unk4[scripts->unkAF8]);
+        for (i = 0; i < D_80090E78.unk240; i++) {
+            scripts->unkAFC->unk78 = &D_80090E78.unk0[i];
+            func_80033388(scripts, scripts->unk4[6]);
+        }
+        scripts->unkAFC->unk78 = NULL;
+        func_8002BB50(&D_80090E78);
+        scripts->unkAFC = NULL;
+    }
+}
+
+INCLUDE_ASM("asm/nonmatchings/1F950", func_80033388);

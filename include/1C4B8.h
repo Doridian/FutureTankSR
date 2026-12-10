@@ -34,7 +34,6 @@ extern struct UnkStruct_800D2190 D_800D2190; /* 0xB88 */
 extern struct UnkStruct_800D2D18 D_800D2D18; /* 0x248 */
 extern struct UnkStruct_800D2FA8 D_800D2FA8; /* 0x908 */
 extern struct UnkStruct_800D38B0 D_800D38B0; /* 0x9D8 */
-extern struct UnkStruct_800D4288 D_800D4288; /* 0x340 */
 extern struct UnkStruct_800D45DC D_800D45DC; /* 0x180 */
 extern struct UnkStruct_800D475C D_800D475C; /* 0x180 */
 extern struct UnkStruct_800D48DC D_800D48DC; /* 0x80 */

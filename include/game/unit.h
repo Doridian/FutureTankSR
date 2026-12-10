@@ -58,8 +58,8 @@ SIZE_CHECK(UnkStruct_800219C4_580, 0x68);
 /* what a spawn point (UnkStruct_8001D7C4) and a UnkStruct_8001DB40
    start with: func_8001D42C says when it goes off */
 typedef struct UnkStruct_8001D42C {
-    /* 0x00 */ s32 unk0;
-    /* 0x04 */ SVECTOR unk4; /* where */
+    /* 0x00 */ s32 unk0;      /* its id, which the scripts name it by (1F950) */
+    /* 0x04 */ SVECTOR unk4; /* where: a path's point when it has no points */
     /* 0x0C */ u32 unkC;
     /* 0x10 */ u8 unk10[0x4];
     /* 0x14 */ s16 unk14;
@@ -68,7 +68,7 @@ typedef struct UnkStruct_8001D42C {
     /* 0x1A */ s16 unk1A;
     /* 0x1C */ s16 unk1C;
     /* 0x1E */ u8 unk1E[0x2];
-    /* 0x20 */ s32 unk20; /* how many times it goes off */
+    /* 0x20 */ s32 unk20; /* how many times it goes off: what unk32 is set back to */
     /* 0x24 */ u32 unk24; /* frames between two */
     /* 0x28 */ u32 unk28;
     /* 0x2C */ u32 unk2C; /* a frame count (D_801F8538): the last time */
@@ -78,7 +78,9 @@ typedef struct UnkStruct_8001D42C {
 SIZE_CHECK(UnkStruct_8001D42C, 0x34);
 
 /* what D_80101498 points at, D_8010148C of them: where the objects of
-   D_800934AC's pool come from (also 3370's, 1F950's, 8E34's, 4B16C's) */
+   D_800934AC's pool come from, a unit's path: points to go to, in order
+   (also 3370's, 1F950's, 8E34's, 4B16C's; game/level.h's D_80101484).
+   D924's func_8001D790 and func_8001D8D4 put a unit on one. */
 typedef struct UnkStruct_8001D7C4 {
     /* 0x00 */ UnkStruct_8001D42C unk0;
     /* 0x34 */ u8 unk34[0x8];
@@ -86,8 +88,8 @@ typedef struct UnkStruct_8001D7C4 {
     /* 0x40 */ s32 unk40;
     /* 0x44 */ s32 unk44; /* how many of its objects may be out */
     /* 0x48 */ u8 unk48[0x8];
-    /* 0x50 */ s32 unk50; /* unk54 is where, not unk0.unk4 */
-    /* 0x54 */ SVECTOR *unk54;
+    /* 0x50 */ s32 unk50; /* how many points: unk54 is where, not unk0.unk4 */
+    /* 0x54 */ SVECTOR *unk54; /* the points */
     /* 0x58 */ s32 unk58; /* how many of its objects are out */
 } UnkStruct_8001D7C4;
 SIZE_CHECK(UnkStruct_8001D7C4, 0x5C);
@@ -106,17 +108,20 @@ typedef struct UnkStruct_8001F670 {
 SIZE_CHECK(UnkStruct_8001F670, 0x20);
 
 typedef struct UnkStruct_800219C4 {
-    /* 0x000 */ struct UnkStruct_800219C4 *next; /* in D_800934AC's lists */
+    /* 0x000 */ struct UnkStruct_800219C4 *next; /* in D_800934AC's lists (1F950: D_800B77AC's) */
     /* 0x004 */ struct UnkStruct_800219C4 *prev;
     /* 0x008 */ s32 unk8;         /* its kind: index into D_80091304 (33060) */
     /* 0x00C */ s32 unkC;         /* how a camera follows it (33060's func_80043310); 4: 34B68 draws no gauges */
-    /* 0x010 */ u8 unk10[0x5C];
-    /* 0x06C */ UnkStruct_80058058 unk6C;  /* unkB4..unkB8: tilt about x, heading, tilt about z; unkBC: position */
+    /* 0x010 */ u8 unk10[0x58];
+    /* 0x068 */ s16 unk68;        /* a point it goes to (x, z: 1F950) */
+    /* 0x06A */ s16 unk6A;
+    /* 0x06C */ UnkStruct_80058058 unk6C;  /* unkB4: tilt about x, heading, tilt about z; unkBC: position;
+                                              unk8: its speed, unk60: its heading (1F950) */
     /* 0x13C */ UnkStruct_80058058 unk13C;
     /* 0x20C */ UnkStruct_80057DE8 unk20C; /* unk0.unk2C: added to the heading (>> 12) when D924's func_80021330 says so */
     /* 0x248 */ UnkStruct_80057DE8 unk248;
-    /* 0x284 */ s16 unk284;       /* unk6C.unkB4's previous value (33060) */
-    /* 0x286 */ s16 unk286;       /* unk6C.unkB8's previous value */
+    /* 0x284 */ s16 unk284;       /* unk6C.unkB4.vx's previous value (33060) */
+    /* 0x286 */ s16 unk286;       /* unk6C.unkB4.vz's previous value */
     /* 0x288 */ u8 unk288[0x8];
     /* 0x290 */ u32 unk290;       /* a frame count (D_801F8538) */
     /* 0x294 */ s16 unk294[2];    /* toward each player (D_80101484) */
@@ -125,8 +130,9 @@ typedef struct UnkStruct_800219C4 {
     /* 0x2A4 */ s32 unk2A4[2];
     /* 0x2AC */ u8 unk2AC[0x4];
     /* 0x2B0 */ s16 unk2B0;       /* the ground's height under it */
-    /* 0x2B2 */ u8 unk2B2[0x4];
-    /* 0x2B6 */ s16 unk2B6;
+    /* 0x2B2 */ s16 unk2B2;
+    /* 0x2B4 */ s16 unk2B4;
+    /* 0x2B6 */ s16 unk2B6;       /* non-zero: it is destroyed (1F950) */
     /* 0x2B8 */ UnkStruct_80057E58 unk2B8;
     /* 0x310 */ UnkStruct_80057DE8 unk310[3];
     /* 0x3C4 */ UnkStruct_80057A54 unk3C4;
@@ -142,26 +148,30 @@ typedef struct UnkStruct_800219C4 {
     /* 0x534 */ u8 unk534[0x4];
     /* 0x538 */ s16 unk538;       /* on the screen: x (34B68) */
     /* 0x53A */ s16 unk53A;       /* on the screen: y */
-    /* 0x53C */ u8 unk53C[0x4];
+    /* 0x53C */ u8 unk53C[0x2];
+    /* 0x53E */ s16 unk53E;
     /* 0x540 */ s32 unk540;       /* flags */
     /* 0x544 */ u8 unk544[0xE];
     /* 0x552 */ s16 unk552;
     /* 0x554 */ s32 unk554;
     /* 0x558 */ struct UnkStruct_800219C4 *unk558; /* another unit: what it aims at, the nearest (34B68) */
     /* 0x55C */ struct UnkStruct_800219C4 *unk55C;
-    /* 0x560 */ s32 unk560;
-    /* 0x564 */ struct UnkStruct_8001D7C4 *unk564; /* where it came from (its unk0.unk0 500..505: 34B68) */
+    /* 0x560 */ s32 unk560;       /* the point of unk564's path it goes to (1F950) */
+    /* 0x564 */ struct UnkStruct_8001D7C4 *unk564; /* where it came from, its path (its unk0.unk0
+                                                      500..505: 34B68) */
     /* 0x568 */ s32 unk568;
-    /* 0x56C */ u8 unk56C[0x14];
+    /* 0x56C */ struct UnkStruct_800219C4 *unk56C;
+    /* 0x570 */ u8 unk570[0x10];
     /* 0x580 */ UnkStruct_800219C4_580 *unk580;
-    /* 0x584 */ u8 unk584[0x20];
+    /* 0x584 */ s32 unk584;
+    /* 0x588 */ u8 unk588[0x1C];
     /* 0x5A4 */ s16 unk5A4;
     /* 0x5A6 */ s16 unk5A6;
     /* 0x5A8 */ s16 unk5A8;
     /* 0x5AA */ s16 unk5AA;
     /* 0x5AC */ s16 unk5AC;
     /* 0x5AE */ s16 unk5AE;
-    /* 0x5B0 */ s32 unk5B0;
+    /* 0x5B0 */ s32 unk5B0;       /* flags the scripts set and clear (1F950) */
     /* 0x5B4 */ u8 unk5B4[0xC];
     /* 0x5C0 */ UnkStruct_800219C4_5C0 unk5C0[4]; /* the wheels */
     /* 0x6A0 */ u8 unk6A0[0x14];
@@ -180,7 +190,5 @@ typedef struct UnkStruct_800219C4 {
 } UnkStruct_800219C4;
 SIZE_CHECK(UnkStruct_800219C4, 0x90C);
 
-/* the players' units (3370's .data), D_801F8578 of them */
-extern UnkStruct_800219C4 *D_80101484[2];
 
 #endif /* GAME_UNIT_H */

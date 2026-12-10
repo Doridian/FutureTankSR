@@ -14,6 +14,7 @@
 
 #include "common.h"
 #include "game/globals.h"
+#include "game/pad.h"
 #include "psyq/libcd.h"
 #include "46130.h"
 
@@ -88,13 +89,6 @@ typedef struct UnkStruct_800593A0 {
 } UnkStruct_800593A0;
 SIZE_CHECK(UnkStruct_800593A0, 0x8);
 
-/* The pad (game/pad.h), as this file's original saw it: a type GCC can't
-   size, so it isn't taken for small data (func_8005A458 keeps its address
-   in a register). */
-struct UnkStruct_8008E6AC;
-extern struct UnkStruct_8008E6AC D_8008E6AC;
-void func_80017EEC(struct UnkStruct_8008E6AC *pad);
-s32 func_80018F6C(struct UnkStruct_8008E6AC *pad, s32 button);
 
 /* The data, all in .data and .sdata of the 3370 piece (not C yet). */
 extern UnkStruct_8008EBD0 D_8008EBD0;

@@ -18,27 +18,28 @@ typedef struct UnkStruct_80055930 {
 SIZE_CHECK(UnkStruct_80055930, 0x8);
 
 /* A node of D_801F88D4's or D_801F88DC's list: func_80057B58 clears it
-   (its node, unk20..unk2A).  1F950 drives one towards a target (its
-   func_80057C70): a unit's speed, its heading. */
+   (its node, unk20..unk2A).  One of a unit's controlled quantities (a
+   speed, a heading: 1F950), driven towards a target within limits by
+   func_80057C70. */
 typedef struct UnkStruct_80057B58 {
     /* 0x00 */ UnkStruct_80055930 unk0;
     /* 0x08 */ s32 unk8;
-    /* 0x0C */ s32 unkC;
-    /* 0x10 */ s32 unk10;
+    /* 0x0C */ s32 unkC;  /* the rate forwards (x a command's 4096ths) */
+    /* 0x10 */ s32 unk10; /* the rate backwards */
     /* 0x14 */ s32 unk14;
     /* 0x18 */ s32 unk18;
     /* 0x1C */ s32 unk1C;
-    /* 0x20 */ s32 unk20;
+    /* 0x20 */ s32 unk20; /* the rate now */
     /* 0x24 */ s32 unk24;
     /* 0x28 */ s16 unk28;
-    /* 0x2A */ s16 unk2A;
+    /* 0x2A */ s16 unk2A; /* non-zero: unk20 and unk24 are held */
 } UnkStruct_80057B58;
 SIZE_CHECK(UnkStruct_80057B58, 0x2C);
 
 /* On D_801F88D8's list (func_80057C00 adds, func_80057C3C removes). */
 typedef struct UnkStruct_80057C00 {
     /* 0x00 */ UnkStruct_80057B58 unk0;
-    /* 0x2C */ s32 unk2C;
+    /* 0x2C */ s32 unk2C; /* the value now (an angle, << 12: 1F950) */
     /* 0x30 */ s32 unk30;
     /* 0x34 */ s32 unk34;
 } UnkStruct_80057C00;
@@ -148,10 +149,7 @@ typedef struct UnkStruct_80058058 {
     /* 0xA8 */ s32 unkA8;
     /* 0xAC */ s32 unkAC;
     /* 0xB0 */ s32 unkB0;
-    /* 0xB4 */ u16 unkB4; /* angles (4096 a turn) */
-    /* 0xB6 */ u16 unkB6;
-    /* 0xB8 */ u16 unkB8;
-    /* 0xBA */ s16 unkBA;
+    /* 0xB4 */ SVECTOR unkB4; /* angles (4096 a turn); a unit's rotation (1F950) */
     /* 0xBC */ SVECTOR unkBC; /* where it is */
     /* 0xC4 */ s32 unkC4;
     /* 0xC8 */ s32 unkC8;
@@ -175,6 +173,7 @@ void func_80057B24(UnkStruct_80057A54 *p);
 void func_80057B58(UnkStruct_80057B58 *p);
 void func_80057C00(UnkStruct_80057C00 *p);
 void func_80057C3C(UnkStruct_80057C00 *p);
+void func_80057C70(UnkStruct_80057DE8 *axis, s32 target);
 void func_80057DE8(UnkStruct_80057DE8 *p);
 void func_80057E24(UnkStruct_80057DE8 *p);
 void func_80057E58(UnkStruct_80057E58 *p);

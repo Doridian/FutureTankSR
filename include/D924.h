@@ -19,6 +19,8 @@
 #include "5DD08.h"
 #include "46130.h"
 
+struct UnkStruct_8002F184; /* 1F950's script context (include/1F950.h) */
+
 /* Sets up an object 46130 keeps on its list D_801F88D8 (inline in the
    pools' objects' set-ups, func_8001E154 and others). */
 static inline void func_8001E154_initC(UnkStruct_80057C00 *p) {
@@ -40,14 +42,15 @@ extern s32 D_801F8558;
 
 /* --- D924's own --- */
 
-/* what D_8010149C points at, D_80101490 of them (3370's) */
+/* what D_8010149C points at, D_80101490 of them (3370's; game/level.h's
+   D_80101484.unk18; 1F950's scripts name them by unk0.unk0) */
 typedef struct UnkStruct_8001DB40 {
     /* 0x00 */ UnkStruct_8001D42C unk0;
     /* 0x34 */ u8 unk34[0x8];
     /* 0x3C */ s32 unk3C;
     /* 0x40 */ u16 unk40; /* an angle, turning */
     /* 0x42 */ u8 unk42[0x2];
-    /* 0x44 */ s32 unk44; /* set once it went off */
+    /* 0x44 */ s32 unk44; /* set once it went off; set and cleared by the scripts */
     /* 0x48 */ s32 unk48; /* how far from the view */
 } UnkStruct_8001DB40;
 SIZE_CHECK(UnkStruct_8001DB40, 0x4C);
@@ -265,15 +268,6 @@ extern UnkStruct_800D1074 D_800D1074;
 
 /* --- other objects' (not C yet), as D924 uses them --- */
 
-/* 1F950's: D_800D63D0's pool (func_80032ED0 takes one of its objects) */
-struct UnkStruct_800D63D0;
-struct UnkStruct_8002F1B8;
-extern struct UnkStruct_800D63D0 D_800D63D0;
-extern struct UnkStruct_8002F1B8 *D_800D82D4; /* D_800D63D0's first free object */
-void func_8002F1B8(struct UnkStruct_8002F1B8 *p, UnkStruct_800219C4 *unit);
-void func_8002F218(struct UnkStruct_8002F1B8 *p, UnkStruct_800219C4 *target, s32 arg2);
-void func_80032ED0(struct UnkStruct_800D63D0 *pool, struct UnkStruct_8002F1B8 *p);
-
 /* 3370's: D_801F85A4 points at D_800D8EA6's */
 extern s16 D_800D8EA6;
 
@@ -355,7 +349,7 @@ s32 func_80021330(UnkStruct_800219C4 *unit);
 void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i);
 void func_800219C4(UnkStruct_800219C4 *unit);
 void func_80021B78(UnkStruct_800219C4 *unit);
-void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s32 x, s32 z, struct UnkStruct_8002F1B8 *arg5);
+void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s32 x, s32 z, struct UnkStruct_8002F184 *arg5);
 void func_80023044(UnkStruct_800219C4 *unit);
 void func_800230E4(UnkStruct_800219C4 *unit);
 void func_800231A8(UnkStruct_800219C4 *unit);

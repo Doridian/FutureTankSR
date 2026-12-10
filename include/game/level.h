@@ -91,4 +91,32 @@ SIZE_CHECK(UnkStruct_800D8DE8, 0x286BC);
 
 extern UnkStruct_800D8DE8 D_800D8DE8;
 
+/* One of D_80101484.unk1C: a place (1F950). */
+typedef struct UnkStruct_801014A0 {
+    /* 0x0 */ s16 unk0; /* x */
+    /* 0x2 */ s16 unk2;
+    /* 0x4 */ s16 unk4; /* z */
+    /* 0x6 */ s16 unk6;
+    /* 0x8 */ s16 unk8; /* its id, which the scripts name it by */
+    /* 0xA */ s16 unkA; /* set and cleared by the scripts */
+} UnkStruct_801014A0;
+SIZE_CHECK(UnkStruct_801014A0, 0xC);
+
+/* The level's units and things the scripts name by id: D_80101484, at
+   D_800D8DE8 + 0x2869C (in the level's tail above).  1F950 reaches it
+   whole; D924 through labels of its own for its parts: D_8010148C (unk8),
+   D_80101498 (unk14), D_8010149C (unk18), D_80101490 (unkC). */
+typedef struct UnkStruct_80101484 {
+    /* 0x00 */ struct UnkStruct_800219C4 *unk0[2]; /* the players' units, D_801F8578 of them */
+    /* 0x08 */ s32 unk8;  /* how many unk14 */
+    /* 0x0C */ s32 unkC;  /* how many unk18 */
+    /* 0x10 */ s32 unk10; /* how many unk1C */
+    /* 0x14 */ struct UnkStruct_8001D7C4 *unk14; /* the spawn points, the paths (game/unit.h) */
+    /* 0x18 */ struct UnkStruct_8001DB40 *unk18; /* (include/D924.h) */
+    /* 0x1C */ UnkStruct_801014A0 *unk1C;         /* the places */
+} UnkStruct_80101484;
+SIZE_CHECK(UnkStruct_80101484, 0x20);
+
+extern UnkStruct_80101484 D_80101484;
+
 #endif /* GAME_LEVEL_H */

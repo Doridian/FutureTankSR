@@ -491,7 +491,7 @@ void func_800522A8(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
     if (p < D_8008E5C0.unkC8.unk1C) {
         dx = pos.vx - arg0->unk6C.unkBC.vx;
         dz = pos.vz - arg0->unk6C.unkBC.vz;
-        angle = ratan2(-dx, dz) - (s16) arg0->unk6C.unkB6;
+        angle = ratan2(-dx, dz) - arg0->unk6C.unkB4.vy;
         dist = SquareRoot0((dz >> 7) * (dz >> 7) + (dx >> 7) * (dx >> 7));
         if (dist < 20) {
             setRGB0(p, color.r, color.g, color.b);
@@ -537,7 +537,7 @@ void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
         dz = pos.vz - arg0->unk6C.unkBC.vz;
         dx = pos.vx - arg0->unk6C.unkBC.vx;
         dist = SquareRoot0((dz >> 7) * (dz >> 7) + (dx >> 7) * (dx >> 7));
-        angle = ratan2(-dx, dz) - (s16) arg0->unk6C.unkB6;
+        angle = ratan2(-dx, dz) - arg0->unk6C.unkB4.vy;
         x = D_801F8A80 - ((dist * trig_sin(angle)) >> 11);
         y = D_801F8A84 - ((dist * trig_cos(angle)) >> 12);
         dir = ((u16) angle + 0x100 & 0xFFF) >> 9;

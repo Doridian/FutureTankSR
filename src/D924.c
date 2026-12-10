@@ -3,6 +3,7 @@
 #include "psyq/libgte.h"
 #include "psyq/libc.h"
 #include "D924.h"
+#include "1F950.h"
 
 s32 D_801F885C = 0;
 UnkStruct_8001F670 *D_801F8860 = NULL;
@@ -233,7 +234,7 @@ UnkStruct_800219C4 *func_8001D790(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *tar
 UnkStruct_800219C4 *func_8001D7C4(UnkStruct_8001D7C4 *p) {
     SVECTOR pos;
     UnkStruct_800219C4 *unit;
-    struct UnkStruct_8002F1B8 *brain;
+    UnkStruct_8002F184 *brain;
 
     func_8001D728(p, &pos);
     unit = D_800934AC.unk24304;
@@ -258,7 +259,7 @@ UnkStruct_800219C4 *func_8001D7C4(UnkStruct_8001D7C4 *p) {
 
 UnkStruct_800219C4 *func_8001D8D4(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *target, SVECTOR *pos) {
     UnkStruct_800219C4 *unit;
-    struct UnkStruct_8002F1B8 *brain;
+    UnkStruct_8002F184 *brain;
 
     if (p->unk40 != 31 && p->unk3C < 122) {
         unit = D_800934AC.unk24304;
@@ -685,13 +686,13 @@ void func_800219C4(UnkStruct_800219C4 *unit) {
     unit->unk6C.unkBC.vx = 0;
     unit->unk6C.unkBC.vy = 0;
     unit->unk6C.unkBC.vz = 0;
-    unit->unk6C.unkB4 = 0;
-    unit->unk6C.unkB6 = 0;
-    unit->unk6C.unkB8 = 0;
+    unit->unk6C.unkB4.vx = 0;
+    unit->unk6C.unkB4.vy = 0;
+    unit->unk6C.unkB4.vz = 0;
     func_80057A14(&unit->unk3C4, &unit->unk6C.unkBC.vy);
-    func_80057A14(&unit->unk3F0[0], &unit->unk6C.unkB4);
-    func_80057A14(&unit->unk3F0[1], &unit->unk6C.unkB6);
-    func_80057A14(&unit->unk3F0[2], &unit->unk6C.unkB8);
+    func_80057A14(&unit->unk3F0[0], &unit->unk6C.unkB4.vx);
+    func_80057A14(&unit->unk3F0[1], &unit->unk6C.unkB4.vy);
+    func_80057A14(&unit->unk3F0[2], &unit->unk6C.unkB4.vz);
     v.vx = 0;
     v.vy = 0;
     v.vz = 0;
@@ -950,7 +951,7 @@ void func_80028D28(UnkStruct_800219C4 *unit, s32 dy) {
 
     if (D_801F88E0 != &unit->unk2B8.unk0 && !list_linked(&unit->unk2B8.unk0)) {
         e = &unit->unk2B8;
-        rx = unit->unk6C.unkB4;
+        rx = unit->unk6C.unkB4.vx;
         unit->unk310[0].unk0.unk34 = 0;
         unit->unk310[0].unk0.unk30 = 0;
         unit->unk310[0].unk0.unk0.unk24 = 0;
@@ -964,9 +965,9 @@ void func_80028D28(UnkStruct_800219C4 *unit, s32 dy) {
         unit->unk310[2].unk0.unk0.unk24 = 0;
         unit->unk310[2].unk0.unk0.unk18 = 0;
         unit->unk310[0].unk0.unk2C = rx << 12;
-        unit->unk310[1].unk0.unk2C = (unit->unk6C.unkB6 << 16) >> 4;
-        unit->unk310[2].unk0.unk2C = (unit->unk6C.unkB8 << 16) >> 4;
-        ry = unit->unk6C.unkB6;
+        unit->unk310[1].unk0.unk2C = ((u16) unit->unk6C.unkB4.vy << 16) >> 4;
+        unit->unk310[2].unk0.unk2C = ((u16) unit->unk6C.unkB4.vz << 16) >> 4;
+        ry = unit->unk6C.unkB4.vy;
         unit->unk6C.unkBC.vy += dy;
         func_80057EE4(e, &unit->unk6C.unkBC, 0, rx, ry);
         e->unk8.unk0.unk20 = 0x800;

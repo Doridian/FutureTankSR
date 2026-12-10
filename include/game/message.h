@@ -14,23 +14,26 @@ typedef struct UnkStruct_8002BB90 {
     /* 0x00 */ struct UnkStruct_8002BB90 *next;
     /* 0x04 */ u8 unk4;  /* what it is */
     /* 0x05 */ u8 unk5;
-    /* 0x06 */ u16 unk6;
+    /* 0x06 */ s16 unk6;
     /* 0x08 */ s32 unk8;
     /* 0x0C */ s32 unkC;
-    /* 0x10 */ u32 unk10; /* when, in D_801F8538's frames */
+    /* 0x10 */ s32 unk10; /* when, in D_801F8538's frames */
     /* 0x14 */ SVECTOR unk14; /* where */
     /* 0x1C */ SVECTOR unk1C;
 } UnkStruct_8002BB90;
 SIZE_CHECK(UnkStruct_8002BB90, 0x24);
 
-/* this frame's messages: unk0[0..unk240) */
+/* this frame's messages: unk0[0..unk240) (1F950's func_800331D0 runs the
+   scripts' event handler for each) */
 typedef struct UnkStruct_80090E78 {
     /* 0x000 */ UnkStruct_8002BB90 unk0[16];
     /* 0x240 */ s32 unk240;
 } UnkStruct_80090E78;
 SIZE_CHECK(UnkStruct_80090E78, 0x244);
 
-/* messages held for later: unk240 those waiting, unk244 the free ones */
+/* messages held for later: unk240 those waiting, sorted by time (1F950's
+   scheduled script events), unk244 the free ones; 1F950 reaches them as
+   labels of their own, D_800912FC and D_80091300 */
 typedef struct UnkStruct_800910BC {
     /* 0x000 */ UnkStruct_8002BB90 unk0[16];
     /* 0x240 */ UnkStruct_8002BB90 *unk240;
