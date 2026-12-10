@@ -83,7 +83,7 @@ segments:
       - [0x3370, asm, 3370]
       - [0x8E34, asm, 8E34]
       - [0xB9E8, asm, B9E8]
-      - [0xD924, asm, D924]
+      - [0xD924, c, D924]
       - [0x1C4B8, asm, 1C4B8]
       - [0x1CCE8, asm, 1CCE8]
       - [0x1F950, asm, 1F950]
