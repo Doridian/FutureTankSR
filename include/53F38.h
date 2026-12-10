@@ -175,6 +175,11 @@ SIZE_CHECK(UnkStruct_80064D30, 0x1E4);
 /* .sdata, defined elsewhere (3370's piece) */
 extern s32 D_801F8654;
 
+/* 53F38's .sdata, not C yet: each quarter's offset in a cell (x, z) and its unkE */
+extern u8 D_801F8A38[4];
+extern u8 D_801F8A3C[4];
+extern s16 D_801F8A40[4];
+
 void func_80063738(UnkStruct_80063738 *p);
 void func_80063790(UnkStruct_80063790 *p);
 void func_80063808(UnkStruct_80063808 *p);

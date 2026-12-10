@@ -5,8 +5,30 @@
 #include "game/level.h"
 #include "game/globals.h"
 #include "game/stack.h"
+#include "game/display.h"
+#include "psyq/gte.h"
 #include "259C4.h"
 #include "53F38.h"
+
+/* an image's texture page and corners into two quads, through t */
+#define TEX_GT4_2(q, r, im, t)          \
+    do {                                \
+        t = UV((im)->unk24[0]);         \
+        UV((q)->u0) = t;                \
+        UV((r)->u0) = t;                \
+        t = (im)->unk20;                \
+        (q)->tpage = t;                 \
+        (r)->tpage = t;                 \
+        t = UV((im)->unk24[2]);         \
+        UV((q)->u1) = t;                \
+        UV((r)->u1) = t;                \
+        t = UV((im)->unk24[4]);         \
+        UV((q)->u2) = t;                \
+        UV((r)->u2) = t;                \
+        t = UV((im)->unk24[6]);         \
+        UV((q)->u3) = t;                \
+        UV((r)->u3) = t;                \
+    } while (0)
 
 /* the next of func_80064D30's commands; the list is full at 40 */
 static inline UnkStruct_80064D30_4 *cmd_new(UnkStruct_80064D30 *cmds) {
@@ -467,9 +489,99 @@ void func_80064924(UnkStruct_800D8DE8 *map) {
 }
 
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_800649EC);
+void func_800649EC(UnkStruct_800D8DE8 *map) {
+    s32 i;
+    s32 z;
+    s32 x;
+    s32 j;
+    s32 y;
+    UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_800639DC *p;
+    s32 f;
+    POLY_G4 *g;
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80064BF4);
+    i = 0;
+    while (1) {
+        if (i >= map->unk28698->unk0) {
+            return;
+        }
+        z = map->unk28698->unk4[i][0];
+        while (1) {
+            if (map->unk28698->unk4[i][1] < z) {
+                break;
+            }
+            x = map->unk28698->unk1 + i;
+            cell = &map->unk5F8[x][z];
+            if ((f = cell->unkC) & 0x1000) {
+                cell->unkC = f &= ~0x1000;
+                p = func_80064270(&map->unk285F8);
+                if (p == NULL) {
+                    return;
+                }
+                p->unk24 = cell;
+                y = cell->unk8 - (cell->unk10.unk2000->unk0 << 8);
+                p->unk4[0].vx = (x << 8) + 0x100;
+                p->unk4[0].vz = z << 8;
+                p->unk4[1].vx = x << 8;
+                p->unk4[1].vz = z << 8;
+                p->unk4[2].vx = (x << 8) + 0x100;
+                p->unk4[2].vz = (z << 8) + 0x100;
+                p->unk4[3].vx = x << 8;
+                p->unk4[3].vz = (z << 8) + 0x100;
+                p->unk4[0].vy = y;
+                p->unk4[1].vy = y;
+                p->unk4[2].vy = y;
+                p->unk4[3].vy = y;
+                g = p->unk28;
+                for (j = 0; j < 2; j++) {
+                    g->r0 = 0;
+                    g->g0 = 0;
+                    g->b0 = 0;
+                    g->r1 = 0;
+                    g->g1 = 0;
+                    g->b1 = 0;
+                    g->r2 = 0;
+                    g->g2 = 0;
+                    g->b2 = 0;
+                    g->r3 = 0;
+                    g->g3 = 0;
+                    g->b3 = 0;
+                    g++;
+                }
+                p->unk0 = map->unk28674[D_801F857C];
+                map->unk28674[D_801F857C] = p;
+            }
+            z++;
+        }
+        i++;
+    }
+}
+
+void func_80064BF4(UnkStruct_800D8DE8 *map) {
+    s32 otz;
+    UnkStruct_800639DC *p;
+    s32 k;
+
+    p = map->unk28674[D_801F857C];
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        gte_ldv3(&p->unk4[0], &p->unk4[1], &p->unk4[2]);
+        gte_rtpt();
+        k = D_801F8654;
+        gte_avsz3();
+        gte_stotz(&otz);
+        if (otz > 0 && otz < 0x800) {
+            gte_stsxy3_g4(&p->unk28[k]);
+            gte_ldv0(&p->unk4[3]);
+            gte_rtps();
+            gte_stsxy(&p->unk28[k].x3);
+            addPrim(D_8008E5C0.unk0 + otz, &p->unk28[k]);
+        }
+        p = p->unk0;
+    }
+}
 
 void func_80064D30(UnkStruct_800D8DE8 *map) {
     s32 top = D_8008EBC8.unk0;
@@ -506,7 +618,156 @@ void func_80064D30(UnkStruct_800D8DE8 *map) {
     D_8008EBC8.unk0 = top;
 }
 
+#ifdef NON_MATCHING
+/* 4 differing words (us 4, eu 4): an addition's operands swapped, two stores scheduled the other way */
+s32 func_80064E7C(UnkStruct_800D8DE8 *map, s32 row, UnkStruct_80064D30 *cmds) {
+    s32 z;
+    s32 x;
+    s32 q;
+    s32 quarters;
+    s32 b;
+    s32 n;
+    s32 i;
+    s32 kind;
+    u16 bits;
+    s32 qb;
+    UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_80064E7C *layers;
+    UnkStruct_80063938 *p;
+    POLY_GT4 *pq;
+    POLY_GT4 *pr;
+    s16 *img;
+    UnkStruct_801F85A4 *im;
+    u16 t;
+    UnkStruct_80064D30_4 *c;
+
+    while (1) {
+        if (row >= map->unk28698->unk0) {
+            break;
+        }
+        z = map->unk28698->unk4[row][0];
+        while (1) {
+            if (map->unk28698->unk4[row][1] < z) {
+                break;
+            }
+            x = map->unk28698->unk1 + row;
+            cell = &map->unk5F8[x][z];
+            quarters = cell->unkC & 0xF;
+            if (quarters != 0) {
+                layers = cell->unk10.unk53F38;
+                q = 0;
+                while (1) {
+                    if (q >= 4) {
+                        break;
+                    }
+                    b = map->unk58[q];
+                    if ((quarters >> q) & 1) {
+                        p = func_80065328(&map->unk285F8);
+                        if (p == NULL) {
+                            return map->unk28698->unk0;
+                        }
+                        p->unk0 = map->unk2866C[D_801F857C];
+                        map->unk2866C[D_801F857C] = p;
+                        p->unk4 = 1 << q;
+                        p->unk5 = layers->unk0;
+                        p->unk10 = cell;
+                        p->unkA = cell->unk8;
+                        p->unk8 = (D_801F8A38[q] + x) << 8;
+                        p->unkC = (D_801F8A3C[q] + z) << 8;
+                        p->unkE = D_801F8A40[q];
+                        img = layers->unk4[0];
+                        pq = p->unk14;
+                        pr = &p->unk14[5];
+                        n = layers->unk0;
+                        while (1) {
+                            if (n == 0) {
+                                break;
+                            }
+                            im = &D_801F85A4[D_801F85D4[img[q]].unkA0];
+                            t = UV(im->unk24[0]);
+                            UV(pq->u0) = t;
+                            UV(pr->u0) = t;
+                            t = im->unk20;
+                            pq->tpage = t;
+                            pr->tpage = t;
+                            t = UV(im->unk24[2]);
+                            UV(pq->u1) = t;
+                            UV(pr->u1) = t;
+                            t = UV(im->unk24[4]);
+                            img += 4;
+                            UV(pq->u2) = t;
+                            UV(pr->u2) = t;
+                            t = UV(im->unk24[6]);
+                            UV(pq->u3) = t;
+                            UV(pr->u3) = t;
+                            pq->r0 = pq->g0 = pq->b0 = b;
+                            pq->r1 = pq->g1 = pq->b1 = b;
+                            pq->r2 = pq->g2 = pq->b2 = b;
+                            pq->r3 = pq->g3 = pq->b3 = b;
+                            pq++;
+                            pr->r0 = pr->g0 = pr->b0 = b;
+                            pr->r1 = pr->g1 = pr->b1 = b;
+                            pr->r2 = pr->g2 = pr->b2 = b;
+                            pr->r3 = pr->g3 = pr->b3 = b;
+                            pr++;
+                            n--;
+                        }
+                        bits = layers->unk2;
+                        if ((bits & 0x1249) != (s16) bits) {
+                            p->unk6 = 1;
+                            qb = 1 << q;
+                            i = 0;
+                            while (1) {
+                                if (i >= layers->unk0) {
+                                    break;
+                                }
+                                switch (bits & 7) {
+                                case 2:
+                                    kind = 4;
+                                    break;
+                                case 4:
+                                    kind = 8;
+                                    break;
+                                case 1:
+                                default:
+                                    goto next;
+                                }
+                                c = cmd_new(cmds);
+                                c->unk0 = kind;
+                                c->unk8.unk1 = &p->unk21C[0][i];
+                                c->unk4 = cell;
+                                c->unk2 = qb;
+                                c->unk3 = i;
+                                c = cmd_new(cmds);
+                                bits = (s16) bits >> 3;
+                                c->unk0 = kind;
+                                c->unk8.unk1 = &p->unk21C[1][i];
+                                c->unk4 = cell;
+                                c->unk2 = qb;
+                                c->unk3 = i;
+                            next:
+                                i++;
+                            }
+                        } else {
+                            p->unk6 = 0;
+                        }
+                    }
+                    q++;
+                }
+                cell->unkC &= 0xFFF0;
+                if (cmds->unk0 + 20 > 40) {
+                    break;
+                }
+            }
+            z++;
+        }
+        row++;
+    }
+    return row;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/53F38", func_80064E7C);
+#endif
 
 UnkStruct_80063938 *func_80065328(UnkStruct_80063C64 *pools) {
     UnkStruct_80063938 *p;
@@ -743,7 +1004,7 @@ void func_800659A0(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds) {
 }
 
 #ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): the pointer to the next image is stepped a load later */
+/* 11 differing words (us 11, eu 11): the map and the image pointer in each other's registers */
 void func_80065A10(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
     UnkStruct_80063880 *p;
     POLY_GT4 *q;
@@ -763,20 +1024,20 @@ void func_80065A10(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
         r = &p->unk8[16];
         switch (c->unk2) {
         case 1:
-            b = map->unk58[0];
             src = D_801F85D4[img[0]].unk80;
+            b = map->unk58[0];
             break;
         case 2:
-            b = map->unk58[1];
             src = D_801F85D4[img[1]].unk80;
+            b = map->unk58[1];
             break;
         case 4:
-            b = map->unk58[2];
             src = D_801F85D4[img[2]].unk80;
+            b = map->unk58[2];
             break;
         case 8:
-            b = map->unk58[3];
             src = D_801F85D4[img[3]].unk80;
+            b = map->unk58[3];
             break;
         }
         i = 0;
@@ -792,12 +1053,15 @@ void func_80065A10(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
             t = im->unk20;
             q->tpage = t;
             r->tpage = t;
-            t = UV(im->unk24[2]);
-            UV(q->u1) = t;
-            UV(r->u1) = t;
-            t = UV(im->unk24[4]);
-            UV(q->u2) = t;
-            UV(r->u2) = t;
+            do {
+                t = UV(im->unk24[2]);
+                UV(q->u1) = t;
+                UV(r->u1) = t;
+                t = UV(im->unk24[4]);
+                src++;
+                UV(q->u2) = t;
+                UV(r->u2) = t;
+            } while (0);
             t = UV(im->unk24[6]);
             UV(q->u3) = t;
             UV(r->u3) = t;
@@ -811,7 +1075,6 @@ void func_80065A10(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
             r->r2 = r->g2 = r->b2 = b;
             r->r3 = r->g3 = r->b3 = b;
             r++;
-            src++;
         }
         *c->unk8.unk1 = (UnkStruct_80065804 *) p;
     }
@@ -849,8 +1112,6 @@ void func_80065CE4(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds) {
 }
 
 
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): the pointer to the next image is stepped a load later */
 void func_80065D54(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
     UnkStruct_800638DC *p;
     POLY_GT4 *q;
@@ -894,13 +1155,15 @@ void func_80065D54(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
             t = im->unk20;
             q->tpage = t;
             r->tpage = t;
-            t = UV(im->unk24[2]);
-            UV(q->u1) = t;
-            UV(r->u1) = t;
-            t = UV(im->unk24[4]);
-            src++;
-            UV(q->u2) = t;
-            UV(r->u2) = t;
+            do {
+                t = UV(im->unk24[2]);
+                UV(q->u1) = t;
+                UV(r->u1) = t;
+                t = UV(im->unk24[4]);
+                src++;
+                UV(q->u2) = t;
+                UV(r->u2) = t;
+            } while (0);
             t = UV(im->unk24[6]);
             UV(q->u3) = t;
             q++;
@@ -910,9 +1173,6 @@ void func_80065D54(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
         *c->unk8.unk1 = (UnkStruct_80065804 *) p;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80065D54);
-#endif
 
 UnkStruct_800638DC *func_80065EF4(UnkStruct_80063C64 *pools) {
     UnkStruct_800638DC *p;
