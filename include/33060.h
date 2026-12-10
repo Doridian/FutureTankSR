@@ -47,10 +47,8 @@ typedef struct UnkStruct_80042860 {
     /* 0x122 */ s16 unk122; /* heading */
     /* 0x124 */ s16 unk124; /* tilt about z */
     /* 0x126 */ u8 unk126[2];
-    /* 0x128 */ s16 unk128; /* x */
-    /* 0x12A */ s16 unk12A; /* y */
-    /* 0x12C */ s16 unk12C; /* z */
-    /* 0x12E */ u8 unk12E[0xAE];
+    /* 0x128 */ SVECTOR unk128; /* position */
+    /* 0x130 */ u8 unk130[0xAC];
     /* 0x1DC */ s32 unk1DC;
     /* 0x1E0 */ u8 unk1E0[0x58];
     /* 0x238 */ s32 unk238; /* added to unk122 (>> 12) when func_80021330 says so */
@@ -82,14 +80,8 @@ typedef struct UnkStruct_80043310_580 {
     /* 0x10 */ u8 unk10[0x44];
     /* 0x54 */ s16 unk54; /* heading */
     /* 0x56 */ u8 unk56[2];
-    /* 0x58 */ s16 unk58;
-    /* 0x5A */ s16 unk5A;
-    /* 0x5C */ s16 unk5C;
-    /* 0x5E */ u8 unk5E[2];
-    /* 0x60 */ s16 unk60;
-    /* 0x62 */ u8 unk62[2];
-    /* 0x64 */ s16 unk64;
-    /* 0x66 */ u8 unk66[2];
+    /* 0x58 */ SVECTOR unk58; /* position */
+    /* 0x60 */ SVECTOR unk60;
 } UnkStruct_80043310_580;
 SIZE_CHECK(UnkStruct_80043310_580, 0x68);
 
@@ -115,6 +107,63 @@ SIZE_CHECK(UnkStruct_80042D7C, 0x6);
 /* the sine table, 4096 = 1.0, for angles below 0x800 (.data, its owner
    isn't C yet); sin(a) is -D_8008EED0[a - 0x800] above */
 extern s16 D_8008EED0[0x800];
+
+/* a kind of vehicle (D_80091304, .data, its owner isn't C yet) */
+typedef struct UnkStruct_80091304 {
+    /* 0x00 */ u8 unk0[0xE];
+    /* 0x0E */ u16 unkE;
+    /* 0x10 */ u16 unk10;
+    /* 0x12 */ u8 unk12[4];
+    /* 0x16 */ u16 unk16;
+    /* 0x18 */ u8 unk18[0x14];
+} UnkStruct_80091304;
+SIZE_CHECK(UnkStruct_80091304, 0x2C);
+
+extern UnkStruct_80091304 D_80091304[];
+
+/* .sdata, defined elsewhere (3370's piece) */
+extern s32 D_801F8538;
+extern u16 D_801F8540;
+extern s32 D_801F8578;
+
+/* the two grids func_80043C68 fills (.data, their owner isn't C yet): an
+   8 by 8 grid of cells over 9 by 9 vertices and a 4 by 4 one over 5 by 5,
+   numbered row by row.  The cells on the diagonals are two triangles each,
+   the others a quad; each list ends with a copy of its last entry. */
+typedef struct UnkStruct_80101B34 {
+    /* 0x0 */ s16 unk0; /* the cell */
+    /* 0x2 */ s16 unk2; /* its four vertices */
+    /* 0x4 */ s16 unk4;
+    /* 0x6 */ s16 unk6;
+    /* 0x8 */ s16 unk8;
+} UnkStruct_80101B34;
+SIZE_CHECK(UnkStruct_80101B34, 0xA);
+
+/* a triangle's corner: a texture coordinate (0 or 0xFF) and a vertex */
+typedef struct UnkStruct_80101D20_4 {
+    /* 0x0 */ s16 unk0;
+    /* 0x2 */ s16 unk2;
+    /* 0x4 */ s32 unk4;
+} UnkStruct_80101D20_4;
+SIZE_CHECK(UnkStruct_80101D20_4, 0x8);
+
+typedef struct UnkStruct_80101D20 {
+    /* 0x0 */ s16 unk0; /* the cell */
+    /* 0x2 */ s16 unk2;
+    /* 0x4 */ UnkStruct_80101D20_4 unk4[3];
+} UnkStruct_80101D20;
+SIZE_CHECK(UnkStruct_80101D20, 0x1C);
+
+extern UnkStruct_80101B34 D_80101B34[49];
+extern UnkStruct_80101D20 D_80101D20[33];
+extern UnkStruct_80101B34 D_801020BC[9];
+extern UnkStruct_80101D20 D_80102118[17];
+
+/* added to a wheel's height by its unk2E (.rodata) */
+extern s16 D_800114CC[8];
+
+/* from D924 (until its header has it) */
+s32 func_80021330(UnkStruct_80042860 *vehicle);
 
 /* from 2E710 (until its header has them) */
 s16 func_8003E214(UnkStruct_800D8DE8 *ground, s16 x, s16 z, s16 y, UnkStruct_80042860 *vehicle);
