@@ -4,27 +4,100 @@
 #include "psyq/libc.h"
 #include "D924.h"
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001D124);
+void func_8001D124(UnkStruct_8001D124 *p) {
+    p->unk2 -= p->unk8;
+    if (p->unk2 <= 0) {
+        p->unk2 = 0;
+        p->unk1 = 1;
+    }
+    if (p->unkA > 0 && p->unkC > 0) {
+        p->unkC--;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001D184);
+void func_8001D184(UnkStruct_8001D124 *p) {
+    if (p->unk0 != 0) {
+        if (D_801F8550 != 0) {
+            p->unk1 = 0;
+            p->unk2 = p->unk4;
+            p->unkC = p->unkA;
+            return;
+        }
+        p->unk2 += p->unk6 * D_801F8540;
+        if (p->unk2 >= p->unk4) {
+            p->unk2 = p->unk4;
+            p->unk1 = 0;
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001D210);
+s32 func_8001D210(UnkStruct_8001D124 *p) {
+    if (p->unkA != 0) {
+        return p->unkC <= 0;
+    }
+    return 0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001D234);
+s32 func_8001D234(UnkStruct_8001D124 *p) {
+    if (p->unk0 == 0 || p->unk1 != 0) {
+        return 0;
+    }
+    if (p->unkA == 0) {
+        return 1;
+    }
+    return p->unkC > 0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001D27C);
+s32 func_8001D27C(s32 id) {
+    UnkStruct_8001D7C4 *p;
+    s32 i;
+    s32 n = 0;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001D310);
+    for (i = 0; i < D_8010148C; i++) {
+        p = &D_80101498[i];
+        if (p->unk0 == id) {
+            if (p->unk32 == 0) {
+                return 0;
+            }
+            if (p->unk32 < p->unk20 || p->unk58 != 0) {
+                n++;
+            }
+        }
+    }
+    return n == 0;
+}
+
+void func_8001D310(void) {
+    s32 i;
+
+    for (i = 0; i < D_8010148C; i++) {
+        if (D_80101498[i].unk40 == 31) {
+            func_8001D7C4(&D_80101498[i]);
+            return;
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001D388);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001D42C);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001D70C);
+void func_8001D70C(UnkStruct_8001D7C4 *p) {
+    p->unk58--;
+    p->unk2C = D_801F8538;
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001D728);
+void func_8001D728(UnkStruct_8001D7C4 *p, SVECTOR *pos) {
+    if (p->unk50 != 0) {
+        *pos = *p->unk54;
+    } else {
+        *pos = p->unk4;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001D790);
+UnkStruct_800219C4 *func_8001D790(UnkStruct_8001D7C4 *p, s32 arg1) {
+    return func_8001D8D4(p, arg1, p->unk50 ? p->unk54 : &p->unk4);
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001D7C4);
 
