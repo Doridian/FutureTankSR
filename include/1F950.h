@@ -50,15 +50,23 @@ typedef struct UnkStruct_80057C70 {
 } UnkStruct_80057C70;
 SIZE_CHECK(UnkStruct_80057C70, 0x3C);
 
-/* A unit's path: points to go to, in order. */
+/* A path: points to go to, in order (the level's, D_80101484's unk14;
+   a unit follows one, its unk564).  D924's func_8001D790 and
+   func_8001D8D4 put a unit on one. */
 typedef struct UnkStruct_8001D790 {
     /* 0x00 */ s32 unk0;         /* its id, which the scripts name it by */
     /* 0x04 */ SVECTOR unk4;     /* the point when there are no points */
-    /* 0x0C */ s32 unkC[0x11];
+    /* 0x0C */ s32 unkC[5];
+    /* 0x20 */ s32 unk20;        /* what unk32 is set back to */
+    /* 0x24 */ s32 unk24[3];
+    /* 0x30 */ s16 unk30;
+    /* 0x32 */ s16 unk32;
+    /* 0x34 */ s32 unk34[7];
     /* 0x50 */ s32 unk50;        /* how many points */
     /* 0x54 */ SVECTOR *unk54;   /* the points */
+    /* 0x58 */ s32 unk58;
 } UnkStruct_8001D790;
-SIZE_CHECK(UnkStruct_8001D790, 0x58);
+SIZE_CHECK(UnkStruct_8001D790, 0x5C);
 
 /* One of a unit's 0x12-byte records from 0x7A8 on. */
 typedef struct UnkStruct_80031FAC {
@@ -213,6 +221,44 @@ typedef struct UnkStruct_800D82D8 {
 } UnkStruct_800D82D8;
 SIZE_CHECK(UnkStruct_800D82D8, 0xB00);
 
+/* One of the level's D_80101484.unk18. */
+typedef struct UnkStruct_8010149C {
+    /* 0x00 */ s32 unk0;  /* its id, which the scripts name it by */
+    /* 0x04 */ s32 unk4[7];
+    /* 0x20 */ s32 unk20; /* what unk32 is set back to */
+    /* 0x24 */ s32 unk24[3];
+    /* 0x30 */ s16 unk30;
+    /* 0x32 */ s16 unk32;
+    /* 0x34 */ s32 unk34[4];
+    /* 0x44 */ s32 unk44; /* set and cleared by the scripts */
+    /* 0x48 */ s32 unk48;
+} UnkStruct_8010149C;
+SIZE_CHECK(UnkStruct_8010149C, 0x4C);
+
+/* One of the level's D_80101484.unk1C: a place. */
+typedef struct UnkStruct_801014A0 {
+    /* 0x0 */ s16 unk0; /* x */
+    /* 0x2 */ s16 unk2;
+    /* 0x4 */ s16 unk4; /* z */
+    /* 0x6 */ s16 unk6;
+    /* 0x8 */ s16 unk8; /* its id, which the scripts name it by */
+    /* 0xA */ s16 unkA; /* set and cleared by the scripts */
+} UnkStruct_801014A0;
+SIZE_CHECK(UnkStruct_801014A0, 0xC);
+
+/* The level's things the scripts name by id. */
+typedef struct UnkStruct_80101484 {
+    /* 0x00 */ UnkStruct_8002F248 *unk0; /* the player's unit */
+    /* 0x04 */ s32 unk4;
+    /* 0x08 */ s32 unk8;  /* how many unk14 */
+    /* 0x0C */ s32 unkC;  /* how many unk18 */
+    /* 0x10 */ s32 unk10; /* how many unk1C */
+    /* 0x14 */ UnkStruct_8001D790 *unk14;
+    /* 0x18 */ UnkStruct_8010149C *unk18;
+    /* 0x1C */ UnkStruct_801014A0 *unk1C;
+} UnkStruct_80101484;
+SIZE_CHECK(UnkStruct_80101484, 0x20);
+
 /* The camera's parameters the scripts set (func_80031204 on), passed to
    D924's func_8001ECC4 and func_8001F04C; D_800D4288 has 8 presets. */
 typedef struct UnkStruct_800D6368 {
@@ -278,18 +324,28 @@ extern UnkStruct_800D6368 D_800D4288[8];
 
 /* other objects' units: D924's lists of them, and the player's */
 extern UnkStruct_8002F248 *D_800B77AC;
-extern UnkStruct_8002F248 *D_80101484;
+extern UnkStruct_80101484 D_80101484;
+/* D924's list of units being removed (its type isn't known yet) */
+typedef struct UnkStruct_800934AC UnkStruct_800934AC;
+extern UnkStruct_800934AC D_800934AC;
 /* the scripts' code's size, for the debug display? (.sdata) */
 extern s32 D_801F8628;
 
-/* D924's, declared here until D924.h has it */
+/* D924's, declared here until D924.h has them */
+void func_8001D70C(UnkStruct_8001D790 *path);
+void func_8001D790(UnkStruct_8001D790 *path, UnkStruct_8002F248 *unit);
+UnkStruct_8002F248 *func_8001D8D4(UnkStruct_8001D790 *path, UnkStruct_8002F248 *unit, SVECTOR *at);
+void func_800292A8(UnkStruct_8002F248 *unit, s32 arg1, s32 arg2);
+void func_8002A6E4(UnkStruct_800934AC *list, UnkStruct_8002F248 *unit);
 void func_8002BB50(UnkStruct_80090E78 *events);
 
 void func_8002F150(UnkStruct_8002F184 *ctx);
 void func_8002F184(UnkStruct_8002F184 *ctx);
 void func_8002F248(UnkStruct_8002F184 *ctx);
 void func_8002F600(UnkStruct_8002F184 *ctx, s32 angle);
+void func_80032694(UnkStruct_8002F184 *ctx, s32 id);
 void func_80032AA8(UnkStruct_8002F184 *ctx);
+void func_80032F44(UnkStruct_800D63D0 *pool, UnkStruct_8002F184 *ctx);
 void func_800331D0(UnkStruct_800D82D8 *scripts);
 void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc);
 
