@@ -11,6 +11,7 @@
 #define GAME_LEVEL_H
 
 #include "common.h"
+#include "53F38.h" /* the ground's patches and their pools, which the level holds */
 
 /* What stands on a cell of kind 0x1000 (2E710) */
 typedef struct UnkStruct_8003E0FC {
@@ -27,6 +28,16 @@ typedef struct UnkStruct_8003E0FC_2000 {
     /* 0x0 */ u8 unk0; /* how far below the ground's height (in 256ths) */
 } UnkStruct_8003E0FC_2000;
 SIZE_CHECK(UnkStruct_8003E0FC_2000, 0x1);
+
+/* A cell's layers, which 53F38 draws over its ground: unk0 of them, each
+   with an image (D_801F85D4's index) per brightness */
+typedef struct UnkStruct_80064E7C {
+    /* 0x0 */ u8 unk0;       /* how many */
+    /* 0x1 */ u8 unk1;
+    /* 0x2 */ s16 unk2;      /* three bits a layer, the first's lowest */
+    /* 0x4 */ s16 unk4[1][4]; /* [unk0]: a layer's images, one per D_800D8DE8.unk58 */
+} UnkStruct_80064E7C;
+SIZE_CHECK(UnkStruct_80064E7C, 0xC);
 
 /* What stands on a cell of kind 0x3000 */
 typedef struct UnkStruct_8003E4F8 {
@@ -46,12 +57,15 @@ typedef struct UnkStruct_800D8DE8_5F8 {
     /* 0x08 */ s16 unk8; /* the height at its centre */
     /* 0x0A */ u8 unkA;
     /* 0x0B */ u8 unkB;
-    /* 0x0C */ s32 unkC;
+    /* 0x0C */ s16 unkC; /* flags (53F38): 0xF the quarters with layers to draw, 0x1000 a
+                            flat patch to make, 0x20/0x100/0x810/0x80 a patch kept */
+    /* 0x0E */ s16 unkE;
     /* 0x10 */ union {
         UnkStruct_8003E0FC *unk1000;
         UnkStruct_8003E0FC_2000 *unk2000;
         UnkStruct_8003E4F8 *unk3000;
         s32 unk4000; /* kinds 0x4000 and 0x5000: what 2E710's func_8003F498 and func_8003F61C take */
+        UnkStruct_80064E7C *unk53F38; /* its layers (53F38) */
     } unk10;
 } UnkStruct_800D8DE8_5F8;
 SIZE_CHECK(UnkStruct_800D8DE8_5F8, 0x14);
@@ -67,7 +81,9 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x0001E */ u16 unk1E;      /* the largest z */
     /* 0x00020 */ u8 unk20[0x30];
     /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
-    /* 0x00054 */ u8 unk54[0xC0 - 0x54];
+    /* 0x00054 */ u8 unk54[4];
+    /* 0x00058 */ s16 unk58[4];   /* a brightness per layer of a cell (53F38) */
+    /* 0x00060 */ u8 unk60[0xC0 - 0x60];
     /* 0x000C0 */ s16 unkC0;
     /* 0x000C2 */ u8 unkC2[4];
     /* 0x000C6 */ s16 unkC6;       /* an image of D_801F85A4, centred on the screen (34B68) */
@@ -82,10 +98,19 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x005F4 */ u16 unk5F4;     /* cells along z */
     /* 0x005F6 */ u16 unk5F6;
     /* 0x005F8 */ UnkStruct_800D8DE8_5F8 unk5F8[64][128]; /* the ground's cells, [x][z] */
-    /* 0x285F8 */ u8 unk285F8[0x286BC - 0x285F8]; /* the ground's primitive pools (53F38's
-                                                    UnkStruct_80063C64), which 259C4's and 53F38's
-                                                    drawing functions are given; at 0x2869C, 3370's
-                                                    D_80101484 */
+    /* 0x285F8 */ UnkStruct_80063C64 unk285F8; /* the ground's primitive pools (53F38) */
+    /* each player's patches being drawn (53F38) */
+    /* 0x2863C */ UnkStruct_80063D24 *unk2863C[2];
+    /* 0x28644 */ UnkStruct_80063E60 *unk28644[2];
+    /* 0x2864C */ UnkStruct_80063F9C *unk2864C[2];
+    /* 0x28654 */ UnkStruct_80063D24 *unk28654[2];
+    /* 0x2865C */ UnkStruct_80063E60 *unk2865C[2];
+    /* 0x28664 */ UnkStruct_80063F9C *unk28664[2];
+    /* 0x2866C */ UnkStruct_80063938 *unk2866C[2]; /* the cells' layers */
+    /* 0x28674 */ UnkStruct_800639DC *unk28674[2]; /* the flat patches */
+    /* 0x2867C */ u8 unk2867C[0x28698 - 0x2867C];
+    /* 0x28698 */ struct UnkStruct_80036344 *unk28698; /* the rows of cells in view (259C4) */
+    /* 0x2869C */ u8 unk2869C[0x286BC - 0x2869C]; /* 3370's D_80101484 (below) */
 } UnkStruct_800D8DE8;
 SIZE_CHECK(UnkStruct_800D8DE8, 0x286BC);
 

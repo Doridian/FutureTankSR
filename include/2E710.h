@@ -15,7 +15,9 @@
 /* Others' (not C yet), declared here until their owners are. */
 /* A record D_801F85D4 points to an array of (.sdata, not 2E710's) */
 typedef struct UnkStruct_801F85D4 {
-    /* 0x00 */ u8 unk0[0xA2];
+    /* 0x00 */ u16 unk0[64]; /* images (D_801F85A4), an 8 by 8 grid's (53F38) */
+    /* 0x80 */ u16 unk80[16]; /* a 4 by 4 grid's */
+    /* 0xA0 */ u16 unkA0;     /* one for the whole */
     /* 0xA2 */ s16 unkA2; /* another record's index, or negative */
 } UnkStruct_801F85D4;
 SIZE_CHECK(UnkStruct_801F85D4, 0xA4);

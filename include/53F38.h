@@ -6,7 +6,17 @@
 #define OBJ_53F38_H
 
 #include "common.h"
+#include "psyq/libgte.h"
 #include "psyq/libgpu.h"
+
+/* level.h includes this header: its types are struct tags here */
+struct UnkStruct_800D8DE8;
+struct UnkStruct_800D8DE8_5F8;
+struct UnkStruct_80036344; /* 259C4.h */
+
+/* a primitive's or an image's u and v as one halfword: the game copies them
+   that way */
+#define UV(u) (*(u16 *) &(u))
 
 /* a 2 by 2 grid's primitives: the 4 triangles of its diagonals */
 typedef struct UnkStruct_80063738 {
@@ -54,11 +64,15 @@ SIZE_CHECK(UnkStruct_80065804, 0x8);
 
 typedef struct UnkStruct_80063938 {
     /* 0x000 */ struct UnkStruct_80063938 *unk0;
-    /* 0x004 */ u8 unk4;
-    /* 0x005 */ u8 unk5;
+    /* 0x004 */ u8 unk4;  /* the cell's quarter (1, 2, 4, 8) */
+    /* 0x005 */ u8 unk5;  /* the cell's layers */
     /* 0x006 */ u8 unk6;
-    /* 0x007 */ u8 unk7[9];
-    /* 0x010 */ s32 unk10;
+    /* 0x007 */ u8 unk7;
+    /* 0x008 */ s16 unk8; /* x */
+    /* 0x00A */ s16 unkA; /* the cell's centre height */
+    /* 0x00C */ s16 unkC; /* z */
+    /* 0x00E */ s16 unkE;
+    /* 0x010 */ struct UnkStruct_800D8DE8_5F8 *unk10; /* the cell */
     /* 0x014 */ POLY_GT4 unk14[10];
     /* 0x21C */ UnkStruct_80065804 *unk21C[2][5];
     /* 0x244 */
@@ -67,8 +81,8 @@ SIZE_CHECK(UnkStruct_80063938, 0x244);
 
 typedef struct UnkStruct_800639DC {
     /* 0x00 */ struct UnkStruct_800639DC *unk0;
-    /* 0x04 */ u8 unk4[0x20];
-    /* 0x24 */ s32 unk24;
+    /* 0x04 */ SVECTOR unk4[4]; /* the corners */
+    /* 0x24 */ struct UnkStruct_800D8DE8_5F8 *unk24; /* the cell */
     /* 0x28 */ POLY_G4 unk28[2];
 } UnkStruct_800639DC;
 SIZE_CHECK(UnkStruct_800639DC, 0x70);
@@ -82,8 +96,10 @@ SIZE_CHECK(UnkStruct_80063A18, 0x44);
 /* a patch at each level of detail, with two sets of its primitives */
 typedef struct UnkStruct_80063D24 {
     /* 0x00 */ struct UnkStruct_80063D24 *unk0;
-    /* 0x04 */ u8 unk4[0x2C];
-    /* 0x30 */ s32 unk30;
+    /* 0x04 */ s16 unk4;
+    /* 0x06 */ s16 unk6;
+    /* 0x08 */ u8 unk8[0x28];
+    /* 0x30 */ struct UnkStruct_800D8DE8_5F8 *unk30; /* the cell */
     /* 0x34 */ UnkStruct_80063738 *unk34;
     /* 0x38 */ UnkStruct_80063738 *unk38;
 } UnkStruct_80063D24;
@@ -91,8 +107,9 @@ SIZE_CHECK(UnkStruct_80063D24, 0x3C);
 
 typedef struct UnkStruct_80063E60 {
     /* 0x00 */ struct UnkStruct_80063E60 *unk0;
-    /* 0x04 */ u8 unk4[0xCC];
-    /* 0xD0 */ s32 unkD0;
+    /* 0x04 */ s16 unk4;
+    /* 0x06 */ u8 unk6[0xCA];
+    /* 0xD0 */ struct UnkStruct_800D8DE8_5F8 *unkD0; /* the cell */
     /* 0xD4 */ UnkStruct_80063790 *unkD4;
     /* 0xD8 */ UnkStruct_80063790 *unkD8;
 } UnkStruct_80063E60;
@@ -100,8 +117,9 @@ SIZE_CHECK(UnkStruct_80063E60, 0xDC);
 
 typedef struct UnkStruct_80063F9C {
     /* 0x000 */ struct UnkStruct_80063F9C *unk0;
-    /* 0x004 */ u8 unk4[0x28C];
-    /* 0x290 */ s32 unk290;
+    /* 0x004 */ s16 unk4;
+    /* 0x006 */ u8 unk6[0x28A];
+    /* 0x290 */ struct UnkStruct_800D8DE8_5F8 *unk290; /* the cell */
     /* 0x294 */ UnkStruct_80063808 *unk294;
     /* 0x298 */ UnkStruct_80063808 *unk298;
 } UnkStruct_80063F9C;
@@ -130,6 +148,29 @@ typedef struct UnkStruct_80063C64 {
     /* 0x40 */ UnkStruct_80063938 *unk40;
 } UnkStruct_80063C64;
 SIZE_CHECK(UnkStruct_80063C64, 0x44);
+
+/* what func_80064D30 asks to be done to a cell's layers, on D_8008EBC4's
+   stack */
+typedef struct UnkStruct_80064D30_4 {
+    /* 0x0 */ s16 unk0; /* 0x20: free the layers (unk8.unk20); 1, 2: free a grid
+                           (unk8.unk1, kind 1 or 2); 4-6, 8-10: make one of kind 1, 2
+                           (func_80065A10, func_80065D54) */
+    /* 0x2 */ u8 unk2;  /* the quarter (1, 2, 4, 8) */
+    /* 0x3 */ u8 unk3;  /* the layer */
+    /* 0x4 */ struct UnkStruct_800D8DE8_5F8 *unk4; /* the cell */
+    /* 0x8 */ union {
+        UnkStruct_80063938 *unk20;
+        UnkStruct_80065804 **unk1; /* where the grid is (UnkStruct_80063938's unk21C) */
+    } unk8;
+} UnkStruct_80064D30_4;
+SIZE_CHECK(UnkStruct_80064D30_4, 0xC);
+
+typedef struct UnkStruct_80064D30 {
+    /* 0x0 */ s16 unk0; /* how many */
+    /* 0x2 */ s16 unk2; /* set when full */
+    /* 0x4 */ UnkStruct_80064D30_4 unk4[40];
+} UnkStruct_80064D30;
+SIZE_CHECK(UnkStruct_80064D30, 0x1E4);
 
 /* .sdata, defined elsewhere (3370's piece) */
 extern s32 D_801F8654;
@@ -160,8 +201,26 @@ void func_800641E8(UnkStruct_80063C64 *pools, UnkStruct_80063F9C *p);
 UnkStruct_800639DC *func_80064270(UnkStruct_80063C64 *pools);
 void func_8006431C(UnkStruct_80063C64 *pools, UnkStruct_800639DC *p);
 void func_8006433C(UnkStruct_80063C64 *pools);
+void func_80064558(struct UnkStruct_800D8DE8 *map, struct UnkStruct_80036344 *rows);
+void func_800648EC(struct UnkStruct_800D8DE8 *map);
+void func_80064924(struct UnkStruct_800D8DE8 *map);
+void func_800649EC(struct UnkStruct_800D8DE8 *map);
+void func_80064BF4(struct UnkStruct_800D8DE8 *map);
+void func_80064D30(struct UnkStruct_800D8DE8 *map);
+s32 func_80064E7C(struct UnkStruct_800D8DE8 *map, s32 row, UnkStruct_80064D30 *cmds);
+UnkStruct_80063938 *func_80065328(UnkStruct_80063C64 *pools);
+UnkStruct_80063938 **func_800653D4(struct UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds, UnkStruct_80063938 **link);
+void func_800656BC(struct UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds);
+void func_80065740(struct UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds);
 void func_800657E4(UnkStruct_80063C64 *pools, UnkStruct_80063880 *p);
 void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p);
+void func_800658DC(struct UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds);
 void func_80065980(UnkStruct_80063C64 *pools, UnkStruct_800638DC *p);
+void func_800659A0(struct UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds);
+void func_80065A10(struct UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *cmd);
+UnkStruct_80063880 *func_80065C38(UnkStruct_80063C64 *pools);
+void func_80065CE4(struct UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds);
+void func_80065D54(struct UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *cmd);
+UnkStruct_800638DC *func_80065EF4(UnkStruct_80063C64 *pools);
 
 #endif /* OBJ_53F38_H */
