@@ -46,15 +46,80 @@ segments:
     vram: 0x80010000
     bss_size: 0x55B8
     subsegments:
-      - [0x800, rodata, rodata]
-      - [0x3300, asm, text]
-      - [0x705F0, textbin, text_8007FDF0]  # data, not code
-      - [0x705F8, asm, text_8007FDF8]
-      - [0x70D50, textbin, text_80080550]  # data, not code
-      - [0x70D58, asm, text_80080558]
-      - [0x75DF8, data, data]
-      - [0x1E9224, sdata, sdata]
-      - { start: 0x1E9768, type: bss, vram: 0x801F8F68 }
+      - [0x800, rodata, 3370]
+      - [0xA14, rodata, 9FC]
+      - [0xE78, rodata, 8E34]
+      - [0x10C0, rodata, D924]
+      - [0x1430, rodata, 1C4B8]
+      - [0x1448, rodata, 1CCE8]
+      - [0x1460, rodata, 1F950]
+      - [0x1A74, rodata, 259C4]
+      - [0x1BE8, rodata, 28D28]
+      - [0x1C74, rodata, 2E710]
+      - [0x1CE4, rodata, 33060]
+      - [0x1D08, rodata, 34B68]
+      - [0x1D34, rodata, 49BA0]
+      - [0x2498, rodata, 4B16C]
+      - [0x27B8, rodata, 624C8]
+      - [0x2858, rodata, 69728]
+      - [0x2918, rodata, 6AF14]
+      - [0x2D54, rodata, 70954]
+      - [0x3234, rodata, 73B50]
+      - [0x324C, rodata, 74A68]
+      - [0x3300, asm, 32B4]
+      - [0x33BC, asm, 3370]
+      - [0x8F8C, asm, 8E34]
+      - [0xBB40, asm, B9E8]
+      - [0xDA8C, asm, D924]
+      - [0x1C620, asm, 1C4B8]
+      - [0x1CE50, asm, 1CCE8]
+      - [0x1FAB8, asm, 1F950]
+      - [0x25B2C, asm, 259C4]
+      - [0x28E84, asm, 28D28]
+      - [0x2E86C, asm, 2E710]
+      - [0x331BC, asm, 33060]
+      - [0x34CC4, asm, 34B68]
+      - [0x463EC, asm, 46130]
+      - [0x48CE0, asm, 48A24]
+      - [0x49170, asm, 48EB4]
+      - [0x49E48, asm, 49BA0]
+      - [0x4B414, asm, 4B16C]
+      - [0x53C44, asm, 53738]
+      - [0x54444, asm, 53F38]
+      - [0x5E214, asm, 5DD08]
+      - [0x629D4, asm, 624C8]
+      - [0x69C34, asm, 69728]
+      - [0x6B420, asm, 6AF14]
+      - [0x705F0, textbin, 6AF14_8007FDF0]  # data, not code
+      - [0x705F8, asm, 6AF14_8007FDF8]
+      - [0x70D50, textbin, 6AF14_80080550]  # data, not code
+      - [0x70D58, asm, 6AF14_80080558]
+      - [0x70E60, asm, 70954]
+      - [0x7405C, asm, 73B50]
+      - [0x74F74, asm, 74A68]
+      - [0x75A8C, asm, 75580]
+      - [0x75DF8, data, 3370]
+      - [0x1D1650, data, 624C8]
+      - [0x1D2004, data, 69728]
+      - [0x1D3138, data, 6AF14]
+      - [0x1D7C44, data, 70954]
+      - [0x1D8080, data, 73B50]
+      - [0x1D80D0, data, 74A68]
+      - [0x1E9224, sdata, 3370]
+      - [0x1E9754, sdata, 53F38]
+      - { type: sbss, vram: 0x801F8F68, name: 8E34 }
+      - { type: sbss, vram: 0x801F8F70, name: 28D28 }
+      - { type: sbss, vram: 0x801F8F90, name: 34B68 }
+      - { type: sbss, vram: 0x801F8FB0, name: 46130 }
+      - { type: sbss, vram: 0x801F8FC8, name: 4B16C }
+      - { type: sbss, vram: 0x801F8FCC, name: 5DD08 }
+      - { type: sbss, vram: 0x801F8FD0, name: 69728 }
+      - { type: sbss, vram: 0x801F8FE0, name: 6AF14 }
+      - { type: sbss, vram: 0x801F8FF0, name: 75580 }
+      - { type: bss, vram: 0x801F9018, name: 8E34 }
+      - { type: bss, vram: 0x801F9088, name: 46130 }
+      - { type: bss, vram: 0x801F9148, name: 48EB4 }
+      - { type: bss, vram: 0x801F91C8, name: 624C8 }
   - [0x1E9768]
 # The image runs 0x3098 bytes of zeros past the bss start
 # (tools/psxexe.py writes them).

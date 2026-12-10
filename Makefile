@@ -101,8 +101,11 @@ extract: check stamp $(CDSECTOR_LIB)
 find-abs: $(ELF)
 	$(PYTHON) $(TOOLS_DIR)/find_abs.py $(VERSION) $(ELF)
 
+# sr.<v>.yaml and objects.<v>.txt are what the tools write (objects.py reads
+# both versions' executables; without one it says so and checks nothing)
 layout-check:
 	$(PYTHON) $(TOOLS_DIR)/layout.py --check $(VERSION)
+	$(PYTHON) $(TOOLS_DIR)/objects.py --check
 
 # The executable: assembled, linked, made a PS-X EXE, sha1-checked
 # against the original (sr.<v>.yaml's sha1).

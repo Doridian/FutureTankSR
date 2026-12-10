@@ -14,8 +14,9 @@ their tools need adapting, not copying blind.
 
 docs/ROADMAP.md has the phases. Phases 0 and 1 are done: both discs
 rebuild from their pieces. Phase 2 is done but for the emulator check: the
-executable rebuilds from splat's asm, nothing in it is absolute, and a
-shifted build links; it hasn't been run.
+executable rebuilds from splat's asm, cut into the original's objects
+(`objects.<v>.txt`, docs/LAYOUT.md "Objects"), nothing in it is absolute,
+and a shifted build links; it hasn't been run.
 
 ## Versions
 
@@ -32,10 +33,11 @@ make VERSION=us extract        # disc sha1s, assets/disc/, sr.us.yaml, splat, po
 make VERSION=us                # assemble, link, PS-X EXE, disc; every step sha1-checked
 make VERSION=us find-abs       # addresses in the image without a relocation (must be 0)
 make VERSION=us SHIFT=1        # shifted build in build/us-shift/, not sha1-checked
-make VERSION=us layout-check   # sr.us.yaml is what tools/layout.py writes
+make VERSION=us layout-check   # sr.us.yaml and objects.*.txt are what the tools write
 make selftest                  # the disc-free checks CI runs
 tools/disc.py ls us            # the data track's ISO 9660 tree, with LBAs and subheaders
 tools/layout.py --info us      # the executable's memory map
+tools/objects.py --explain     # the evidence for each object boundary (us)
 ```
 
 `asm/` and `assets/` hold one version at a time. The Makefile refuses to
@@ -57,9 +59,11 @@ outlive the session belongs in either.
   `sr.<v>.yaml`'s `sha1` the original executable. Every change keeps
   `make` passing for both versions.
 - **Configs are generated.** `sr.<v>.yaml` comes from `tools/layout.py
-  <v>`, which reads the executable. Change the generator, not the yaml,
-  then run `make layout-check`. `assets/disc/layout.yaml` comes from
-  `tools/disc.py extract`.
+  <v>`, which reads the executable and `objects.<v>.txt`; those come from
+  `tools/objects.py` (both versions at once, eu mapped from us), and
+  `lib_objects.<v>.txt`, if there, gives the libraries' objects. Change
+  the generators, not their output, then run `make layout-check`.
+  `assets/disc/layout.yaml` comes from `tools/disc.py extract`.
 - **Pad bytes are data.** Sector tails, the executable's tail of zeros
   and the one sector each disc's mastering got wrong are kept as they are
   (docs/LAYOUT.md), never assumed.

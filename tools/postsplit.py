@@ -8,7 +8,8 @@ with an absolute value for every symbol it saw referenced, including the
 many it then defined as labels in asm/: a linker-script assignment wins over
 the label, so those would never move.  This:
 
-- drops from undefined_syms_auto.<v>.txt every symbol asm/ defines;
+- drops from undefined_syms_auto.<v>.txt and undefined_funcs_auto.<v>.txt
+  every symbol asm/ defines;
 - makes the bss end (crt0 clears the bss up to it) the linker's
   `main_BSS_END`;
 - writes the constants spimdisasm took for addresses (a lui/addiu pair
@@ -145,6 +146,19 @@ def main():
                 keep.append(line)
     with open(path, "w") as f:
         f.writelines(keep)
+    # the same for functions: a jal from one object to an entry inside a
+    # function of another (an `alabel`) is a defined label too
+    path = os.path.join(ROOT, f"undefined_funcs_auto.{v}.txt")
+    with open(path) as f:
+        funcs = f.readlines()
+    with open(path, "w") as f:
+        for line in funcs:
+            m = re.match(r"(\S+) = (0x[0-9A-Fa-f]+);", line)
+            if m and m.group(1) in defined:
+                continue
+            if m and lo <= int(m.group(2), 16) <= hi:
+                sys.exit(f"{m.group(1)} = {m.group(2)} is in the image but no label: give it a rule here")
+            f.write(line)
 
     if rename:
         pat = re.compile(r"\b(" + "|".join(map(re.escape, rename)) + r")\b")

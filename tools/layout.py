@@ -35,9 +35,34 @@ def hi_lo(hi, lo):
     return ((hi & 0xFFFF) << 16) + struct.unpack("<h", struct.pack("<H", lo & 0xFFFF))[0]
 
 
-def analyse(v):
-    with open(exe_path(v), "rb") as f:
-        d = f.read()
+def have_exe(v):
+    """Whether exe_bytes(v) can read it."""
+    import disc
+    return os.path.exists(exe_path(v)) or os.path.exists(disc.track_path(v, 1))
+
+
+def exe_bytes(v):
+    """The executable: assets/disc/files/ once extracted, else read from the
+    disc image in disc/<v>/ (so tools can look at a version that isn't the
+    tree's)."""
+    if os.path.exists(exe_path(v)):
+        with open(exe_path(v), "rb") as f:
+            return f.read()
+    import mmap
+    import disc
+    with open(disc.track_path(v, 1), "rb") as f:
+        m = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+        track = disc.Track(m)
+        files, _ = disc.walk_iso(track)
+        for path, lba, size in files:
+            if path == "/" + EXE[v]:
+                return track.user(lba, (size + 2047) // 2048)[:size]
+    sys.exit(f"{EXE[v]} not found: run make VERSION={v} extract, or put the disc in disc/{v}/")
+
+
+def analyse(v, d=None):
+    if d is None:
+        d = exe_bytes(v)
     assert d[:8] == b"PS-X EXE", "not a PS-X EXE"
     pc0, gp0, t_addr, t_size = struct.unpack_from("<4I", d, 0x10)
     assert gp0 == 0 and len(d) == 0x800 + t_size
@@ -104,13 +129,82 @@ def analyse(v):
     }
 
 
+SECTIONS = ("rdata", "data", "sdata", "sbss", "bss")
+SPLAT_TYPE = {"rdata": "rodata", "data": "data", "sdata": "sdata", "sbss": "sbss", "bss": "bss"}
+
+
+def objects_path(v):
+    return os.path.join(ROOT, f"objects.{v}.txt")
+
+
+def read_objects(v):
+    """objects.<v>.txt (tools/objects.py writes it): [(name, text start,
+    {section: start})] in text order, or None if it isn't there."""
+    p = objects_path(v)
+    if not os.path.exists(p):
+        return None
+    out = []
+    with open(p) as f:
+        for line in f:
+            cols = line.split("#", 1)[0].split()
+            if not cols:
+                continue
+            assert len(cols) == 2 + len(SECTIONS), f"{p}: {line!r}"
+            starts = {s: int(x, 16) for s, x in zip(SECTIONS, cols[2:]) if x != "-"}
+            out.append((cols[0], int(cols[1], 16) if cols[1] != "-" else None, starts))
+    return out
+
+
+def subsegments(a, objs):
+    """splat's subsegments: each object's text (split around the data in
+    the libraries' code), then each section's pieces, each named after the
+    object whose part it starts."""
+    off = lambda addr: addr - a["t_addr"] + 0x800  # noqa: E731
+    texts = [(t, name) for name, t, _ in objs if t is not None]
+    assert texts[0][0] == a["text"], "the first object isn't at the entry"
+    assert all(x[0] < y[0] for x, y in zip(texts, texts[1:])), "text starts out of order"
+    pieces = {s: sorted((st[s], name) for name, _, st in objs if s in st) for s in SECTIONS}
+    starts = {"rdata": a["rodata"], "data": a["text_end"], "sdata": a["sdata"], "sbss": a["bss_start"]}
+    for s, start in starts.items():
+        assert pieces[s] and pieces[s][0][0] == start, f"{s}: the first piece isn't at the section's start"
+    for s in SECTIONS:
+        assert all(x[0] < y[0] for x, y in zip(pieces[s], pieces[s][1:])), f"{s}: two pieces start together"
+    lines = []
+    for addr, name in pieces["rdata"]:
+        lines.append(f"[0x{off(addr):X}, rodata, {name}]")
+    bounds = [t for t, _ in texts] + [a["text_end"]]
+    for (t, name), end in zip(texts, bounds[1:]):
+        lines.append(f"[0x{off(t):X}, asm, {name}]")
+        for x in a["data_in_text"]:
+            if t <= x < end:
+                lines.append(f"[0x{off(x):X}, textbin, {name}_{x:08X}]  # data, not code")
+                lines.append(f"[0x{off(x + 8):X}, asm, {name}_{x + 8:08X}]")
+    for s in ("data", "sdata"):
+        for addr, name in pieces[s]:
+            lines.append(f"[0x{off(addr):X}, {SPLAT_TYPE[s]}, {name}]")
+    for s in ("sbss", "bss"):
+        for addr, name in pieces[s]:
+            lines.append(f"{{ type: {SPLAT_TYPE[s]}, vram: 0x{addr:08X}, name: {name} }}")
+    return lines
+
+
 def config(v):
     a = analyse(v)
     off = lambda addr: addr - a["t_addr"] + 0x800  # noqa: E731
-    text = f"      - [0x{off(a['text']):X}, asm, text]\n"
-    for addr in a["data_in_text"]:
-        text += f"      - [0x{off(addr):X}, textbin, text_{addr:08X}]  # data, not code\n"
-        text += f"      - [0x{off(addr + 8):X}, asm, text_{addr + 8:08X}]\n"
+    objs = read_objects(v)
+    if objs:
+        subs = "\n".join("      - " + x for x in subsegments(a, objs))
+    else:
+        # no objects.<v>.txt: one piece per section
+        text = f"      - [0x{off(a['text']):X}, asm, text]\n"
+        for addr in a["data_in_text"]:
+            text += f"      - [0x{off(addr):X}, textbin, text_{addr:08X}]  # data, not code\n"
+            text += f"      - [0x{off(addr + 8):X}, asm, text_{addr + 8:08X}]\n"
+        subs = (f"      - [0x{off(a['rodata']):X}, rodata, rodata]\n"
+                + text
+                + f"      - [0x{off(a['text_end']):X}, data, data]\n"
+                + f"      - [0x{off(a['sdata']):X}, sdata, sdata]\n"
+                + f"      - {{ start: 0x{off(a['bss_start']):X}, type: bss, vram: 0x{a['bss_start']:08X} }}")
     lines = f"""\
 # Generated by tools/layout.py from {a['exe']}: don't edit, change the tool.
 name: Steel Reign ({v})
@@ -160,11 +254,7 @@ segments:
     vram: 0x{a['t_addr']:08X}
     bss_size: 0x{a['bss_end'] - a['bss_start']:X}
     subsegments:
-      - [0x{off(a['rodata']):X}, rodata, rodata]
-{text.rstrip()}
-      - [0x{off(a['text_end']):X}, data, data]
-      - [0x{off(a['sdata']):X}, sdata, sdata]
-      - {{ start: 0x{off(a['bss_start']):X}, type: bss, vram: 0x{a['bss_start']:08X} }}
+{subs}
   - [0x{off(a['bss_start']):X}]
 # The image runs 0x{a['image_end'] - a['bss_start']:X} bytes of zeros past the bss start
 # (tools/psxexe.py writes them).
@@ -177,8 +267,7 @@ exe:
 
 def sha1_of_exe(v):
     import hashlib
-    with open(exe_path(v), "rb") as f:
-        return hashlib.sha1(f.read()).hexdigest()
+    return hashlib.sha1(exe_bytes(v)).hexdigest()
 
 
 def main():
