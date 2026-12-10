@@ -4,14 +4,21 @@
 #include "psyq/libetc.h"
 #include "psyq/libgpu.h"
 #include "game/display.h"
+#include "game/heap.h"
+#include "game/level.h"
 #include "game/globals.h"
 #include "game/pad.h"
 #include "1C4B8.h"
+#include "259C4.h"
+#include "28D28.h"
 #include "3370.h"
 #include "49BA0.h"
 #include "4B16C.h"
 #include "B9E8.h"
 #include "8E34.h"
+
+/* 8E34's .sbss (a common: the file reaches it through $gp) */
+s32 D_801F8A4C; /* a level (the debug menus') */
 
 /* 8E34's .bss (still asm): the Polygon Statistics menu */
 extern UnkStruct_8001AED4 D_801F8AF8;
@@ -181,20 +188,29 @@ s32 func_8001906C(UnkStruct_8008E6AC *pads, s32 i) {
 
 /* Polygon Statistics: the primitives drawn last frame, by kind */
 #ifdef NON_MATCHING
-/* 52 differing words (us 52): each count is loaded before the items' pointer, the original the other way round, and the first count's address is kept in a register */
+/* 8 differing words (us 8): each count is loaded after the items' pointer, the original the other way round (v0 and v1 swap) */
+typedef struct UnkStruct_8008E640_8E34 {
+    /* 0x0 */ s32 unk0;
+} UnkStruct_8008E640_8E34;
+extern UnkStruct_8008E640_8E34 D_8008E640_8E34 __asm__("D_8008E640"); /* POLY_GT3 */
+extern UnkStruct_8008E640_8E34 D_8008E644_8E34 __asm__("D_8008E644"); /* POLY_GT4 */
+extern UnkStruct_8008E640_8E34 D_8008E648_8E34 __asm__("D_8008E648"); /* POLY_FT3 */
+extern UnkStruct_8008E640_8E34 D_8008E64C_8E34 __asm__("D_8008E64C"); /* POLY_FT4 */
+extern UnkStruct_8008E640_8E34 D_8008E650_8E34 __asm__("D_8008E650"); /* POLY_G3 */
+extern UnkStruct_8008E640_8E34 D_8008E654_8E34 __asm__("D_8008E654"); /* POLY_G4 */
+extern UnkStruct_8008E640_8E34 D_8008E658_8E34 __asm__("D_8008E658"); /* POLY_F3 */
+extern UnkStruct_8008E640_8E34 D_8008E65C_8E34 __asm__("D_8008E65C"); /* POLY_F4 */
 void func_800190FC(void) {
-    D_801F8AF8.unk4[0].unk14 = D_80085CE8.unk88D8.unk80.unk4;
-    D_801F8AF8.unk4[1].unk14 = D_80085CE8.unk88D8.unk80.unk0;
-    D_801F8AF8.unk4[2].unk14 = D_80085CE8.unk88D8.unk80.unk14;
-    D_801F8AF8.unk4[3].unk14 = D_80085CE8.unk88D8.unk80.unk10;
-    D_801F8AF8.unk4[4].unk14 = D_80085CE8.unk88D8.unk80.unkC;
-    D_801F8AF8.unk4[5].unk14 = D_80085CE8.unk88D8.unk80.unk8;
-    D_801F8AF8.unk4[6].unk14 = D_80085CE8.unk88D8.unk80.unk1C;
-    D_801F8AF8.unk4[7].unk14 = D_80085CE8.unk88D8.unk80.unk18;
-    D_801F8AF8.unk4[8].unk14 = D_80085CE8.unk88D8.unk80.unk0 + D_80085CE8.unk88D8.unk80.unk4 +
-                               D_80085CE8.unk88D8.unk80.unk8 + D_80085CE8.unk88D8.unk80.unkC +
-                               D_80085CE8.unk88D8.unk80.unk10 + D_80085CE8.unk88D8.unk80.unk14 +
-                               D_80085CE8.unk88D8.unk80.unk18 + D_80085CE8.unk88D8.unk80.unk1C;
+    D_801F8AF8.unk4[0].unk14 = D_8008E644_8E34.unk0;
+    D_801F8AF8.unk4[1].unk14 = D_8008E640_8E34.unk0;
+    D_801F8AF8.unk4[2].unk14 = D_8008E654_8E34.unk0;
+    D_801F8AF8.unk4[3].unk14 = D_8008E650_8E34.unk0;
+    D_801F8AF8.unk4[4].unk14 = D_8008E64C_8E34.unk0;
+    D_801F8AF8.unk4[5].unk14 = D_8008E648_8E34.unk0;
+    D_801F8AF8.unk4[6].unk14 = D_8008E65C_8E34.unk0;
+    D_801F8AF8.unk4[7].unk14 = D_8008E658_8E34.unk0;
+    D_801F8AF8.unk4[8].unk14 = D_8008E640_8E34.unk0 + D_8008E644_8E34.unk0 + D_8008E648_8E34.unk0 + D_8008E64C_8E34.unk0 +
+                               D_8008E650_8E34.unk0 + D_8008E654_8E34.unk0 + D_8008E658_8E34.unk0 + D_8008E65C_8E34.unk0;
 }
 #else
 INCLUDE_ASM("asm/nonmatchings/8E34", func_800190FC);
@@ -296,7 +312,95 @@ INCLUDE_ASM("asm/nonmatchings/8E34", func_800194E8);
 
 INCLUDE_ASM("asm/nonmatchings/8E34", func_80019D30);
 
+#ifdef NON_MATCHING
+/* 124 differing words (us 124): the loop keeps &D_801F8AF8 in a register the original doesn't use, and each list's first value is stored through the list's address in a register, the original's by its symbol */
+void func_8001A0E4(s32 *level) {
+    while (1) {
+        if (D_801F8544 == 13 || D_801F8544 == 14 || D_801F8544 == 8 || D_801F8544 == 9) {
+            break;
+        }
+        switch (D_801F8544) {
+        case 25:
+        case 26:
+            func_80019D30(level);
+            break;
+        case 31:
+            D_801F8544 = func_8001B130(&D_801F8AF8, 0);
+            break;
+        case 27:
+            while (D_801F8544 == 27) {
+                func_8002C340();
+            }
+            D_801F8544 = 26;
+            break;
+        case 32: {
+            UnkStruct_8001AED4 menu;
+
+            D_800906C0[0].unk14 = 0x36DB8 * 4;
+            menu.unk8 = "Memory Usage";
+            menu.unk4 = D_800906C0;
+            menu.unk0 = 0;
+            menu.unkC = 1;
+            D_800906C0[1].unk14 = (0x36DB8 - D_8010304C.unk0) * 4;
+            D_800906C0[4].unk14 = D_801F85E8 * 4;
+            D_800906C0[2].unk14 = D_8010304C.unk4 * 4;
+            D_800906C0[6].unk14 = D_801F8618 * 4;
+            D_800906C0[5].unk14 = D_801F85EC * 4;
+            D_800906C0[7].unk14 = D_801F8630 * 4;
+            D_800906C0[8].unk14 = D_801F8634 * 4;
+            D_800906C0[10].unk14 = (0x36DB8 - (D_801F861C + D_801F8630)) * 4;
+            D_800906C0[9].unk14 = D_801F8628 * 4;
+            D_801F8544 = func_8001B130(&menu, 0);
+            break;
+        }
+        case 33: {
+            UnkStruct_8001AED4 menu;
+
+            menu.unk8 = "Level Breakdown";
+            menu.unkC = 1;
+            menu.unk4 = D_80090870;
+            menu.unk0 = 0;
+            D_80090870[0].unk14 = D_801F8618 * 4;
+            D_80090870[1].unk14 = D_801F85F0 * 4;
+            D_80090870[2].unk14 = D_801F85F4 * 4;
+            D_80090870[3].unk14 = D_801F85F8 * 4;
+            D_80090870[4].unk14 = D_801F85FC * 4;
+            D_80090870[5].unk14 = D_801F8600 * 4;
+            D_80090870[6].unk14 = D_801F8604 * 4;
+            D_80090870[7].unk14 = D_801F8608 * 4;
+            D_80090870[8].unk14 = D_801F860C * 4;
+            D_80090870[9].unk14 = D_801F8610 * 4;
+            D_80090870[10].unk14 = D_801F8614 * 4;
+            D_80090870[11].unk14 = D_801F8620 * 4;
+            D_80090870[12].unk14 = D_801F8624 * 4;
+            D_80090870[13].unk14 = D_801F862C * 4;
+            D_801F8544 = func_8001B130(&menu, 0);
+            break;
+        }
+        case 28:
+        case 29:
+            func_8002C31C();
+            D_801F8544 = 26;
+            break;
+        case 46:
+            func_8002C338();
+            D_801F8544 = 26;
+            break;
+        case 37:
+            func_8002C330(&D_800D8DE8);
+            D_801F8544 = 26;
+            break;
+        case 34:
+            func_800351C4(D_801F8A4C, D_801F8584, D_801F8578);
+            *level = D_801F8A4C;
+            D_801F8544 = 8;
+            break;
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/8E34", func_8001A0E4);
+#endif
 
 /* An item's value down: by its step to its least, or round. */
 void func_8001A460(UnkStruct_8001A460 *item, s32 sound) {
