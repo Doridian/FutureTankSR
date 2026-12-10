@@ -353,9 +353,80 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_800524CC);
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8005292C);
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80053B2C);
+void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1) {
+    POLY_FT4 *p;
+    UnkStruct_801F85A4 *img;
+    s32 x;
+    s32 y;
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80053DE0);
+    if (arg0->unkC8 >= 0 && arg1->unk558 != NULL && (arg1->unk558->unk540 & 0x80)) {
+        p = D_8008E5C0.unkB0;
+        if (p < D_8008E5C0.unkD4) {
+            SetSemiTrans(p, 1);
+            img = &D_801F85A4[arg0->unkC8];
+            p->clut = img->unk0;
+            p->tpage = img->unk20;
+            x = arg1->unk558->unk538 - (img->unk2C >> 1);
+            y = arg1->unk558->unk53A - (img->unk32 >> 1);
+            setXY4(p, x, y, img->unk2C + x, y, x, img->unk32 + y, img->unk2C + x, img->unk32 + y);
+            p->u0 = img->unk24[0];
+            p->u1 = img->unk24[2];
+            p->u2 = img->unk24[4];
+            p->u3 = img->unk24[6];
+            p->v0 = img->unk24[1];
+            p->v1 = img->unk24[3];
+            p->v2 = img->unk24[5];
+            p->v3 = img->unk24[7];
+            setRGB0(p, D_8008EEC0.r, D_8008EEC0.g, D_8008EEC0.b);
+            {
+                u32 *ot = D_8008E5C0.unk0;
+                addPrim(ot + 1, p);
+            }
+            D_8008E5C0.unkB0++;
+            if (arg1->unk558->unk564 != NULL && (u32) (*arg1->unk558->unk564 - 500) < 6) {
+                if (func_8005A6C8(&D_8008EBD0, 0) != 25) {
+                    func_8005A644(&D_8008EBD0, 24, D_801F857C + 1, 0);
+                }
+            } else {
+                func_8005A688(&D_8008EBD0, 24, D_801F857C + 1, 0);
+            }
+        }
+    }
+}
+
+void func_80053DE0(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1) {
+    POLY_FT4 *p;
+    UnkStruct_801F85A4 *img;
+    s32 x;
+    s32 y;
+
+    if (arg0->unkC6 >= 0 && arg1->unkC == 0 && func_80021330(arg1) != 0) {
+        p = D_8008E5C0.unkB0;
+        if (p < D_8008E5C0.unkD4) {
+            SetSemiTrans(p, 1);
+            img = &D_801F85A4[arg0->unkC6];
+            p->clut = img->unk0;
+            p->tpage = img->unk20;
+            x = (D_801F85DC - img->unk2C) >> 1;
+            y = (D_801F85D8 - img->unk32) >> 1;
+            setXY4(p, x, y, img->unk2C + x, y, x, img->unk32 + y, img->unk2C + x, img->unk32 + y);
+            p->u0 = img->unk24[0];
+            p->u1 = img->unk24[2];
+            p->u2 = img->unk24[4];
+            p->u3 = img->unk24[6];
+            p->v0 = img->unk24[1];
+            p->v1 = img->unk24[3];
+            p->v2 = img->unk24[5];
+            p->v3 = img->unk24[7];
+            setRGB0(p, D_8008EEC0.r, D_8008EEC0.g, D_8008EEC0.b);
+            {
+                u32 *ot = D_8008E5C0.unk0;
+                addPrim(ot + 1, p);
+            }
+            D_8008E5C0.unkB0++;
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80053FF4);
 
@@ -363,7 +434,7 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_800541AC);
 
 void func_800547B8(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1) {
     if (arg1->unk580 == 0) {
-        func_80053DE0();
+        func_80053DE0(arg0, arg1);
         func_80053B2C(arg0, arg1);
         func_800541AC(arg0, arg1);
         func_80053FF4(arg0, arg1);

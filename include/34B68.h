@@ -66,7 +66,10 @@ extern UnkStruct_801F85A4 *D_801F85A4;
 typedef struct UnkStruct_800D8DE8 {
     /* 0x000 */ u8 unk0[0xC0];
     /* 0x0C0 */ s16 unkC0;
-    /* 0x0C2 */ u8 unkC2[0x18];
+    /* 0x0C2 */ u8 unkC2[4];
+    /* 0x0C6 */ s16 unkC6;       /* an image of D_801F85A4, centred on the screen */
+    /* 0x0C8 */ s16 unkC8;       /* an image of D_801F85A4, on unk558's spot */
+    /* 0x0CA */ u8 unkCA[0x10];
     /* 0x0DA */ s16 unkDA[2][3]; /* an image of D_801F85A4 per side, first */
     /* 0x0E6 */ u8 unkE6[0x60];
     /* 0x146 */ s16 unk146[8];   /* the radar's arrow, an image per eighth of a turn */
@@ -95,7 +98,19 @@ typedef struct UnkStruct_80101484 {
     /* 0x010 */ u8 unk10[0x110];
     /* 0x120 */ SVECTOR unk120;   /* vy: the heading */
     /* 0x128 */ SVECTOR unk128;   /* the position */
-    /* 0x130 */ u8 unk130[0x450];
+    /* 0x130 */ u8 unk130[0x408];
+    /* 0x538 */ s16 unk538;       /* on the screen: x */
+    /* 0x53A */ s16 unk53A;       /* on the screen: y */
+    /* 0x53C */ u8 unk53C[4];
+    /* 0x540 */ s32 unk540;       /* flags */
+    /* 0x544 */ u8 unk544[0x10];
+    /* 0x554 */ s32 unk554;
+    /* 0x558 */ struct UnkStruct_80101484 *unk558; /* another of these, the nearest */
+    /* 0x55C */ struct UnkStruct_80101484 *unk55C;
+    /* 0x560 */ u8 unk560[4];
+    /* 0x564 */ s32 *unk564;      /* a kind: 500..505 */
+    /* 0x568 */ s32 unk568;
+    /* 0x56C */ u8 unk56C[0x14];
     /* 0x580 */ s32 unk580;
     /* 0x584 */ u8 unk584[0x21C];
     /* 0x7A0 */ s32 unk7A0;      /* an index into unk7A8, drawn on the right */
@@ -105,6 +120,18 @@ typedef struct UnkStruct_80101484 {
 SIZE_CHECK(UnkStruct_80101484, 0x7BC); /* as far as known */
 
 extern UnkStruct_80101484 *D_80101484;
+
+/* D924's */
+s32 func_80021330(UnkStruct_80101484 *arg0);
+
+/* 49BA0's: D_8008EBD0 is what its func_8005A644, func_8005A688,
+   func_8005A6C8, func_8005A740 and func_8005A8AC take first */
+typedef struct UnkStruct_8008EBD0 UnkStruct_8008EBD0;
+extern UnkStruct_8008EBD0 D_8008EBD0;
+void func_8005A644(UnkStruct_8008EBD0 *arg0, s32 arg1, s32 arg2, s32 arg3);
+void func_8005A688(UnkStruct_8008EBD0 *arg0, s32 arg1, s32 arg2, s32 arg3);
+s32 func_8005A6C8(UnkStruct_8008EBD0 *arg0, s32 arg1);
+extern s32 D_801F857C;
 
 /* the screen's height and width (other objects') */
 extern s32 D_801F85D8;
@@ -127,6 +154,7 @@ extern CVECTOR D_8008EE74;
 extern CVECTOR D_8008EE78;
 extern CVECTOR D_8008EEB4;
 extern CVECTOR D_8008EEB8;
+extern CVECTOR D_8008EEC0;
 
 /* D_8008EED0: a sine table, 0x800 entries for half a turn (4096 = 1.0);
    the other half is the first negated.  Shared with many objects (D924,
@@ -141,7 +169,7 @@ void func_800522A8(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color);
 void func_800524CC(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color);
 void func_8005292C(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
 void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
-void func_80053DE0(void);
+void func_80053DE0(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
 void func_80053FF4(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
 void func_800541AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
 void func_800547B8(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
