@@ -174,7 +174,7 @@ typedef struct UnkStruct_8002F184 {
     /* 0x6C */ s16 unk6C;
     /* 0x6E */ s16 unk6E;
     /* 0x70 */ s16 unk70;
-    /* 0x72 */ s16 unk72; /* the path point's heading from the unit */
+    /* 0x72 */ u16 unk72; /* the path point's heading from the unit */
     /* 0x74 */ s32 unk74;
     /* 0x78 */ UnkStruct_80090E78 *unk78; /* the event being handled */
 } UnkStruct_8002F184;
@@ -223,6 +223,12 @@ void func_80055AF8(UnkStruct_80055930 *node);
 void func_80057C70(UnkStruct_80057C70 *axis, s32 target);
 
 extern UnkStruct_800D6368 D_800D6368;
+/* the scheduled events, by time, and the free ones */
+extern UnkStruct_80090E78 *D_800912FC;
+extern UnkStruct_80090E78 *D_80091300;
+extern s32 D_8008E6C8;
+/* a frame count (3370's .sdata; 3370's func_800141DC steps it) */
+extern s32 D_801F8538;
 extern UnkStruct_800D6368 D_800D4288[8];
 
 void func_8002F150(UnkStruct_8002F184 *ctx);
