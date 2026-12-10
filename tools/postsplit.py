@@ -33,13 +33,14 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fdiff  # noqa: E402
 import layout  # noqa: E402
 
 ROOT = layout.ROOT
 LABEL = re.compile(r"^\s*(?:glabel|dlabel|alabel|jlabel)\s+(\S+)", re.M)
 ADDR = re.compile(r"/\* (?:[0-9A-F]+ )?([0-9A-F]{8})(?: [0-9A-F]{8})? \*/")
 WORD = re.compile(r"^(\s*/\* [0-9A-F]+ [0-9A-F]{8} [0-9A-F]{8} \*/ \.word )0x([0-9A-F]{8})$")
-REF = re.compile(r"\b(D_[0-9A-F]{8})\b")
+REF = re.compile(r"\b(D_[0-9A-F]{8}(?:_eu)?)\b")
 SHORT = re.compile(r"^(\s*)/\* ([0-9A-F]+) ([0-9A-F]{8}) \*/ \.short 0x([0-9A-F]{4})$")
 
 
@@ -200,9 +201,10 @@ def main():
     for p in asm_files():
         with open(p) as f:
             refs.update(REF.findall(f.read()))
+    names = fdiff.name_addresses(v)
     for name in sorted(refs - listed - defined - set(ALIASES)):
-        val = int(name[2:], 16)
-        if any(b <= val < e for b, e in c_data):
+        val = fdiff.original_address(v, name, names)
+        if val is not None and any(b <= val < e for b, e in c_data):
             keep.append(f"{name} = 0x{val:08X};\n")
     with open(path, "w") as f:
         f.writelines(keep)
