@@ -4,6 +4,7 @@
 #define OBJ_4B16C_H
 
 #include "common.h"
+#include "game/globals.h"
 #include "psyq/libapi.h"
 
 /* the memory card's files (D_801DED1C, in .data of the 3370 piece) */
@@ -62,8 +63,6 @@ typedef struct UnkStruct_800609B8 UnkStruct_800609B8;
 extern UnkStruct_801014A4 D_801014A4;
 extern UnkStruct_801DED1C D_801DED1C;
 extern char *D_801DECDC[];  /* the files' titles' words: " ALPHA", " BRAVO", ... */
-extern s32 D_801F8588;      /* the player whose items are counted */
-extern s32 D_801F8550;
 extern s32 D_801F8AF0;      /* a common, after the libraries' .sbss */
 
 /* What 3370 defines that 4B16C calls (not C yet). */

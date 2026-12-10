@@ -66,4 +66,20 @@ static inline void *heap_alloc_bottom(UnkStruct_8010304C *heap, s32 size) {
     return &heap->unk8[heap->unk4] - words;
 }
 
+/* Takes words off the heap's bottom, NULL (and D_801DE738 set) when there
+   isn't room: heap_alloc_bottom counted in words, with one return (53F38's
+   pools; written as heap_alloc_bottom, GCC makes other code). */
+static inline void *heap_alloc_bottom_words(UnkStruct_8010304C *heap, u32 words) {
+    u32 *p;
+
+    if ((u32) (heap->unk0 - heap->unk4) < words) {
+        D_801DE738 = 1;
+        p = NULL;
+    } else {
+        heap->unk4 += words;
+        p = &heap->unk8[heap->unk4] - words;
+    }
+    return p;
+}
+
 #endif /* GAME_HEAP_H */

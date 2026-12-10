@@ -5,16 +5,6 @@
 #include "psyq/inline_c.h"
 #include "34B68.h"
 
-static inline s32 sin_8008EED0(s32 a) {
-    a &= 0xFFF;
-    return a >= 0x800 ? -D_8008EED0[a - 0x800] : D_8008EED0[a];
-}
-
-static inline s32 cos_8008EED0(s32 a) {
-    a = (a + 0x400) & 0xFFF;
-    return a >= 0x800 ? -D_8008EED0[a - 0x800] : D_8008EED0[a];
-}
-
 /* The HUD's pen: where the next gauge is drawn, and its sizes. */
 static s32 D_801F8A70; /* x */
 static s32 D_801F8A74; /* y: the bottom of the next gauge */
@@ -57,7 +47,7 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_8004EAAC);
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8004F540);
 
-void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam) {
+void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam) {
     UnkStruct_800BCA4C *n;
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
@@ -87,8 +77,8 @@ void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
             w->unkE = w->unkE * cam->unk40 / w->unk14;
             if ((w->unkC < 0x65 && w->unkE < 0x65) || (i & 1)) {
                 a = n->unk1BC >> 12;
-                c = cos_8008EED0(a);
-                sn = sin_8008EED0(a);
+                c = trig_cos(a);
+                sn = trig_sin(a);
                 w->unk18.m[0][0] = c;
                 w->unk18.m[0][1] = sn;
                 w->unk18.m[0][2] = 0;
@@ -159,7 +149,7 @@ void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
     }
 }
 
-void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam) {
+void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam) {
     UnkStruct_800BCA4C *n;
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
@@ -205,7 +195,7 @@ void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
     }
 }
 
-void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam) {
+void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam) {
     UnkStruct_800BCA4C *n;
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
@@ -263,7 +253,7 @@ void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
     }
 }
 
-void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam) {
+void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam) {
     UnkStruct_800D106C *n;
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
@@ -310,7 +300,7 @@ void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
     }
 }
 
-void func_80050B00(UnkStruct_800D8DE8 *arg0, UnkStruct_80037164 *cam) {
+void func_80050B00(UnkStruct_800D8DE8 *arg0, UnkStruct_80043310 *cam) {
     s32 top;
     UnkStruct_80050B00 *w;
 
@@ -334,20 +324,20 @@ void func_800516DC(s16 angle, POLY_FT4 *p, UnkStruct_801F85A4 *img, s32 x, s32 y
     (void) &angle; /* angle lives on the stack: its address was taken */
     r = (u32) (img->unk2C * 181) >> 8;
     angle = (angle + 0x600) & 0xFFF;
-    p->x0 = x + ((cos_8008EED0(angle) * r) >> 11);
-    p->y0 = y + ((-sin_8008EED0(angle) * r) >> 12);
+    p->x0 = x + ((trig_cos(angle) * r) >> 11);
+    p->y0 = y + ((-trig_sin(angle) * r) >> 12);
     angle = (angle - 0x400) & 0xFFF;
-    p->x1 = x + ((cos_8008EED0(angle) * r) >> 11);
-    p->y1 = y + ((-sin_8008EED0(angle) * r) >> 12);
+    p->x1 = x + ((trig_cos(angle) * r) >> 11);
+    p->y1 = y + ((-trig_sin(angle) * r) >> 12);
     angle = (angle - 0x400) & 0xFFF;
-    p->x3 = x + ((cos_8008EED0(angle) * r) >> 11);
-    p->y3 = y + ((-sin_8008EED0(angle) * r) >> 12);
+    p->x3 = x + ((trig_cos(angle) * r) >> 11);
+    p->y3 = y + ((-trig_sin(angle) * r) >> 12);
     angle = (angle - 0x400) & 0xFFF;
-    p->x2 = x + ((cos_8008EED0(angle) * r) >> 11);
-    p->y2 = y + ((-sin_8008EED0(angle) * r) >> 12);
+    p->x2 = x + ((trig_cos(angle) * r) >> 11);
+    p->y2 = y + ((-trig_sin(angle) * r) >> 12);
 }
 
-void func_80051A10(s32 right, UnkStruct_80101484_7A8 *arg1) {
+void func_80051A10(s32 right, UnkStruct_8001D124 *arg1) {
     POLY_F4 *p;
     UnkStruct_801F85A4 *img;
     s32 w;
@@ -393,7 +383,7 @@ void func_80051A10(s32 right, UnkStruct_80101484_7A8 *arg1) {
 
 #ifdef NON_MATCHING
 /* 2 differing words (us 2, eu 2): the second gauge's width and height load in the other order */
-void func_80051CD8(s32 right, UnkStruct_80101484_7A8 *arg1) {
+void func_80051CD8(s32 right, UnkStruct_8001D124 *arg1) {
     POLY_F4 *p;
     UnkStruct_801F85A4 *img;
     s16 w;
@@ -488,7 +478,7 @@ void func_80052024(s32 right, s16 image, s32 arg2) {
     }
 }
 
-void func_800522A8(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
+void func_800522A8(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
     POLY_F4 *p;
     s16 dx;
     s16 dz;
@@ -505,8 +495,8 @@ void func_800522A8(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
         dist = SquareRoot0((dz >> 7) * (dz >> 7) + (dx >> 7) * (dx >> 7));
         if (dist < 20) {
             setRGB0(p, color.r, color.g, color.b);
-            x = D_801F8A80 - ((dist * sin_8008EED0(angle)) >> 11);
-            y = D_801F8A84 - ((dist * cos_8008EED0(angle)) >> 12);
+            x = D_801F8A80 - ((dist * trig_sin(angle)) >> 11);
+            y = D_801F8A84 - ((dist * trig_cos(angle)) >> 12);
             setXY4(p, x - 1, y - 1, x + 1, y - 1, x - 1, y + 1, x + 1, y + 1);
             {
                 u32 *ot = D_8008E5C0.unk0;
@@ -519,7 +509,7 @@ void func_800522A8(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
 
 #ifdef NON_MATCHING
 /* 117 differing words (us 117, eu 117): the arrow's clamping to the radar allocates registers differently */
-void func_800524CC(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
+void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
     s16 dx;
@@ -548,8 +538,8 @@ void func_800524CC(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
         dx = pos.vx - arg0->unk128.vx;
         dist = SquareRoot0((dz >> 7) * (dz >> 7) + (dx >> 7) * (dx >> 7));
         angle = ratan2(-dx, dz) - arg0->unk120.vy;
-        x = D_801F8A80 - ((dist * sin_8008EED0(angle)) >> 11);
-        y = D_801F8A84 - ((dist * cos_8008EED0(angle)) >> 12);
+        x = D_801F8A80 - ((dist * trig_sin(angle)) >> 11);
+        y = D_801F8A84 - ((dist * trig_cos(angle)) >> 12);
         dir = ((u16) angle + 0x100 & 0xFFF) >> 9;
         if (D_800D8DE8.unk146[0] >= 0) {
             img = &D_801F85A4[D_800D8DE8.unk146[0]];
@@ -633,7 +623,7 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_80052A88_eu);
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8005292C);
 
-void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1) {
+void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
     s32 x;
@@ -674,7 +664,7 @@ void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1) {
     }
 }
 
-void func_80053DE0(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1) {
+void func_80053DE0(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
     s32 x;
@@ -712,7 +702,7 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_80053FF4);
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_800541AC);
 
-void func_800547B8(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1) {
+void func_800547B8(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
     if (arg1->unk580 == 0) {
         func_80053DE0(arg0, arg1);
         func_80053B2C(arg0, arg1);
@@ -723,7 +713,7 @@ void func_800547B8(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1) {
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80054820);
 
-void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1, s32 arg2) {
+void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1, s32 arg2) {
     UnkStruct_801F85A4 *img;
     s32 top;
     s32 bottom;

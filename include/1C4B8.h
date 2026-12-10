@@ -5,6 +5,7 @@
 #define OBJ_1C4B8_H
 
 #include "common.h"
+#include "game/globals.h"
 #include "game/hud.h"
 
 /* Read whole from the .TUN file (func_8002BEA0 reads 0x42 bytes into it,
@@ -53,12 +54,10 @@ extern s16 D_801014CE;
 extern s32 D_801F8544; /* set to 7 by func_8002C31C */
 extern s32 D_801F8568; /* with D_800D62E0.unk40, func_8002BCB8 */
 extern s32 D_801F856C; /* non-zero: the slot walkers answer a fixed slot */
-/* what the file names' pattern characters stand for (func_8002C348) */
+/* what the file names' pattern characters stand for (func_8002C348; '%',
+   '@' and '#' are game/globals.h's D_801F8578, D_801F8580, D_801F8588) */
 extern s32 D_801F8560; /* '{' */
-extern s32 D_801F8578; /* '%' */
-extern s32 D_801F8580; /* '@' */
 extern s32 D_801F8584; /* '$' */
-extern s32 D_801F8588; /* '#' */
 extern s32 D_801F858C; /* '^' */
 
 s32 func_8002BCB8(UnkStruct_800D62E0 *slots);

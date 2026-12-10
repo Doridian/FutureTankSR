@@ -15,7 +15,10 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00010 */ u8 unk10[4];
     /* 0x00014 */ char unk14[4];  /* the last chunk's tag (28D28's func_80038CA8) */
     /* 0x00018 */ char unk18;     /* its terminator */
-    /* 0x00019 */ u8 unk19[0xC0 - 0x19];
+    /* 0x00019 */ u8 unk19[3];
+    /* 0x0001C */ u16 unk1C;      /* the largest x (33060) */
+    /* 0x0001E */ u16 unk1E;      /* the largest z */
+    /* 0x00020 */ u8 unk20[0xC0 - 0x20];
     /* 0x000C0 */ s16 unkC0;
     /* 0x000C2 */ u8 unkC2[4];
     /* 0x000C6 */ s16 unkC6;       /* an image of D_801F85A4, centred on the screen (34B68) */
@@ -24,7 +27,9 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x000DA */ s16 unkDA[2][3]; /* an image of D_801F85A4 per side, first (34B68) */
     /* 0x000E6 */ u8 unkE6[0x60];
     /* 0x00146 */ s16 unk146[8];   /* the radar's arrow, an image per eighth of a turn (34B68) */
-    /* 0x00156 */ u8 unk156[0x286BC - 0x156];
+    /* 0x00156 */ u8 unk156[0x286BC - 0x156]; /* at 0x285F8: the ground's primitive pools
+                                                (53F38's UnkStruct_80063C64), which 259C4's and
+                                                53F38's drawing functions are given */
 } UnkStruct_800D8DE8;
 SIZE_CHECK(UnkStruct_800D8DE8, 0x286BC);
 

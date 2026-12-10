@@ -11,6 +11,10 @@
 #include "psyq/libgte.h"
 #include "game/level.h"
 #include "game/hud.h"
+#include "game/globals.h"
+#include "game/camera.h"
+#include "game/unit.h"
+#include "game/trig.h"
 #include "49BA0.h"
 
 /* The primitive buffer the frame is drawn from: an ordering table and one
@@ -47,20 +51,6 @@ typedef struct UnkStruct_8008E5C0 {
 SIZE_CHECK(UnkStruct_8008E5C0, 0xEC);
 
 extern UnkStruct_8008E5C0 D_8008E5C0;
-
-/* The camera 3370 passes to 259C4's func_80037164 (third argument) and
-   that passes on to func_80050B00 and others here: RotMatrix() turns
-   unk0 into its matrix. */
-typedef struct UnkStruct_80037164 {
-    /* 0x00 */ SVECTOR unk0;     /* rotation */
-    /* 0x08 */ s32 unk8;
-    /* 0x0C */ s32 unkC;
-    /* 0x10 */ s32 unk10;
-    /* 0x14 */ u8 unk14[0x28];
-    /* 0x3C */ s32 unk3C;        /* the projection's scale across */
-    /* 0x40 */ s32 unk40;        /* the projection's scale down */
-} UnkStruct_80037164;
-SIZE_CHECK(UnkStruct_80037164, 0x44); /* as far as known */
 
 /* func_80050B00's work area: 0x15 words taken off the word stack
    D_8008EBC4 (D_8008EBC8 words in use, counted down). */
@@ -121,11 +111,11 @@ extern UnkStruct_800BCA4C *D_800BCA4C;
 extern UnkStruct_800BCA4C *D_800D0B64;
 extern UnkStruct_800BCA4C *D_800C3D54; /* func_8004FB54's */
 
-/* func_800507AC's list: a sprite on one of UnkStruct_80101484's */
+/* func_800507AC's list: a sprite on one of UnkStruct_800219C4's */
 typedef struct UnkStruct_800D106C {
     /* 0x00 */ struct UnkStruct_800D106C *unk0; /* the next */
     /* 0x04 */ u8 unk4[4];
-    /* 0x08 */ struct UnkStruct_80101484 *unk8;
+    /* 0x08 */ struct UnkStruct_800219C4 *unk8;
     /* 0x0C */ u8 unkC[8];
     /* 0x14 */ UnkStruct_800BCA4C_68 *unk14;
     /* 0x18 */ s16 unk18;        /* the frame */
@@ -153,82 +143,33 @@ SIZE_CHECK(UnkStruct_801F85A4, 0x34);
 extern UnkStruct_801F85A4 *D_801F85A4;
 
 
-/* One of the 0x12-byte entries of UnkStruct_80101484's unk7A8 */
-typedef struct UnkStruct_80101484_7A8 {
-    /* 0x0 */ u8 unk0;
-    /* 0x1 */ u8 unk1;
-    /* 0x2 */ s16 unk2;
-    /* 0x4 */ u8 unk4[6];
-    /* 0xA */ s16 unkA;
-    /* 0xC */ s16 unkC;
-    /* 0xE */ u8 unkE[4];
-} UnkStruct_80101484_7A8;
-SIZE_CHECK(UnkStruct_80101484_7A8, 0x12);
 
-/* *D_80101484 is what 3370 passes as func_800547B8's and func_80055514's
-   second argument. */
-typedef struct UnkStruct_80101484 {
-    /* 0x000 */ u8 unk0[0xC];
-    /* 0x00C */ s32 unkC;
-    /* 0x010 */ u8 unk10[0x110];
-    /* 0x120 */ SVECTOR unk120;   /* vy: the heading */
-    /* 0x128 */ SVECTOR unk128;   /* the position */
-    /* 0x130 */ u8 unk130[0x408];
-    /* 0x538 */ s16 unk538;       /* on the screen: x */
-    /* 0x53A */ s16 unk53A;       /* on the screen: y */
-    /* 0x53C */ u8 unk53C[4];
-    /* 0x540 */ s32 unk540;       /* flags */
-    /* 0x544 */ u8 unk544[0x10];
-    /* 0x554 */ s32 unk554;
-    /* 0x558 */ struct UnkStruct_80101484 *unk558; /* another of these, the nearest */
-    /* 0x55C */ struct UnkStruct_80101484 *unk55C;
-    /* 0x560 */ u8 unk560[4];
-    /* 0x564 */ s32 *unk564;      /* a kind: 500..505 */
-    /* 0x568 */ s32 unk568;
-    /* 0x56C */ u8 unk56C[0x14];
-    /* 0x580 */ s32 unk580;
-    /* 0x584 */ u8 unk584[0x21C];
-    /* 0x7A0 */ s32 unk7A0;      /* an index into unk7A8, drawn on the right */
-    /* 0x7A4 */ s32 unk7A4;      /* an index into unk7A8, drawn on the left */
-    /* 0x7A8 */ UnkStruct_80101484_7A8 unk7A8[1];
-} UnkStruct_80101484;
-SIZE_CHECK(UnkStruct_80101484, 0x7BC); /* as far as known */
 
-extern UnkStruct_80101484 *D_80101484;
+
 
 /* D924's */
-s32 func_80021330(UnkStruct_80101484 *arg0);
-
-/* the screen's height and width (other objects') */
-extern s32 D_801F85D8;
-extern s32 D_801F85DC;
-
-
-/* D_8008EED0: a sine table, 0x800 entries for half a turn (4096 = 1.0);
-   the other half is the first negated.  Shared with many objects (D924,
-   1CCE8, 1F950, 259C4, 33060, 46130, 4B16C). */
-extern s16 D_8008EED0[];
+s32 func_80021330(UnkStruct_800219C4 *unit);
 
 /* in address order */
-void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam);
-void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam);
-void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam);
-void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam);
-void func_80050B00(UnkStruct_800D8DE8 *arg0, UnkStruct_80037164 *cam);
+void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);
+void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);
+void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);
+void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);
+void func_80050B00(UnkStruct_800D8DE8 *arg0, UnkStruct_80043310 *cam);
 void func_800516DC(s16 angle, POLY_FT4 *p, UnkStruct_801F85A4 *img, s32 x, s32 y);
-void func_80051A10(s32 right, UnkStruct_80101484_7A8 *arg1);
-void func_80051CD8(s32 right, UnkStruct_80101484_7A8 *arg1);
+void func_80051A10(s32 right, UnkStruct_8001D124 *arg1);
+void func_80051CD8(s32 right, UnkStruct_8001D124 *arg1);
 void func_80052024(s32 right, s16 image, s32 arg2);
-void func_800522A8(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color);
-void func_800524CC(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color);
-void func_8005292C(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
-void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
-void func_80053DE0(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
-void func_80053FF4(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
-void func_800541AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
-void func_800547B8(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
-void func_80054820(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
-void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1, s32 arg2);
+void func_800522A8(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color);
+void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color);
+void func_8005292C(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1);
+void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1);
+void func_80053DE0(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1);
+void func_80053FF4(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1);
+void func_800541AC(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1);
+void func_800547B8(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1);
+void func_80054820(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1);
+void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1, s32 arg2);
 void func_80055928(void);
 
 #endif /* OBJ_34B68_H */

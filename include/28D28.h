@@ -8,6 +8,7 @@
 #define OBJ_28D28_H
 
 #include "common.h"
+#include "game/globals.h"
 #include "game/level.h"
 
 
@@ -26,7 +27,6 @@ typedef struct UnkStruct_8009130C {
 SIZE_CHECK(UnkStruct_8009130C, 0x2C);
 extern UnkStruct_8009130C D_8009130C[]; /* the vehicles (.data) */
 extern s32 D_801F8514[];                /* the level's vehicles, by number (.sdata) */
-extern s32 D_801F857C;                  /* the vehicle being loaded (.sdata) */
 extern s32 D_801F85EC;                  /* heap words: the time spent... measured as heap use (.sdata) */
 extern s32 D_801F8618;
 extern s32 D_801F861C;

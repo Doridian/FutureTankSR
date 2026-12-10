@@ -13,6 +13,7 @@
 #define OBJ_49BA0_H
 
 #include "common.h"
+#include "game/globals.h"
 #include "psyq/libcd.h"
 
 /* the manager (D_8008EBD0) */
@@ -101,9 +102,6 @@ extern UnkStruct_801DE8CC D_801DE8CC[];
 extern char *D_801DEA58[];  /* the messages ("Shield Failure", ...) */
 extern s32 D_801DEC30[];    /* offsets into LEVELS.XA, in sectors */
 extern UnkStruct_801DEC44 D_801DEC44[];
-extern u32 D_801F8538;      /* a frame counter: the messages' and the one-shots' time */
-extern u32 D_801F853C;      /* a frame counter: the CD track's time */
-extern s32 D_801F857C;      /* the player whose messages are shown */
 extern char D_801F8950[];   /* ".VH;1" */
 extern char D_801F8958[];   /* ".VB;1" */
 
