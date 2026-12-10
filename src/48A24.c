@@ -6,7 +6,7 @@
 #include "3370.h"
 #include "48A24.h"
 
-void func_80058224(void) {
+void func_80058224(s32 *pos) {
     CdInit();
 }
 

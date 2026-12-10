@@ -784,7 +784,7 @@ void func_80032534(UnkStruct_8002F184 *ctx, s32 id) {
 }
 
 #ifdef NON_MATCHING
-/* 43 differing words (us 43): the original keeps the call inside the loop, so the count is reloaded and only D_80101484's address hoisted */
+/* 44 differing words (us 44): the original keeps the call inside the loop, so the count is reloaded and only D_80101484's address hoisted */
 void func_800325CC(UnkStruct_8002F184 *ctx, s32 id) {
     s32 i = 0;
     UnkStruct_8002F248 *unit;
