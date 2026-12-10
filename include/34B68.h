@@ -45,6 +45,64 @@ SIZE_CHECK(UnkStruct_8008E5C0, 0xEC);
 
 extern UnkStruct_8008E5C0 D_8008E5C0;
 
+/* The camera 3370 passes to 259C4's func_80037164 (third argument) and
+   that passes on to func_80050B00 and others here: RotMatrix() turns
+   unk0 into its matrix. */
+typedef struct UnkStruct_80037164 {
+    /* 0x00 */ SVECTOR unk0;     /* rotation */
+    /* 0x08 */ s32 unk8;
+    /* 0x0C */ s32 unkC;
+    /* 0x10 */ s32 unk10;
+    /* 0x14 */ u8 unk14[0x28];
+    /* 0x3C */ s32 unk3C;        /* the projection's scale across */
+    /* 0x40 */ s32 unk40;        /* the projection's scale down */
+} UnkStruct_80037164;
+SIZE_CHECK(UnkStruct_80037164, 0x44); /* as far as known */
+
+/* func_80050B00's work area: 0x15 words taken off the word stack
+   D_8008EBC4 (D_8008EBC8 words in use, counted down). */
+typedef struct UnkStruct_80050B00 {
+    /* 0x00 */ s32 unk0;         /* the ordering table entry: unk14 / 4 */
+    /* 0x04 */ SVECTOR unk4;     /* a position */
+    /* 0x0C */ s16 unkC;         /* half the width, then on the screen */
+    /* 0x0E */ s16 unkE;         /* half the height, then on the screen */
+    /* 0x10 */ DVECTOR unk10;    /* unk4 on the screen */
+    /* 0x14 */ s32 unk14;        /* unk4's depth */
+    /* 0x18 */ u8 unk18[0x20];
+    /* 0x38 */ SVECTOR unk38;
+    /* 0x40 */ VECTOR unk40;
+    /* 0x50 */ s16 unk50;
+    /* 0x52 */ u8 unk52[2];
+} UnkStruct_80050B00;
+SIZE_CHECK(UnkStruct_80050B00, 0x54);
+
+extern s32 *D_8008EBC4;
+extern s32 D_8008EBC8;
+
+/* what D_800BCA4C's list's unk68 points to */
+typedef struct UnkStruct_800BCA4C_68 {
+    /* 0x0 */ u8 unk0[0xC];
+    /* 0xC */ s16 *unkC;         /* an image of D_801F85A4 per frame */
+} UnkStruct_800BCA4C_68;
+SIZE_CHECK(UnkStruct_800BCA4C_68, 0x10); /* as far as known */
+
+/* a list of things func_800500D4 draws as sprites (its owner isn't known) */
+typedef struct UnkStruct_800BCA4C {
+    /* 0x00 */ struct UnkStruct_800BCA4C *unk0; /* the next */
+    /* 0x04 */ u8 unk4[0x4C];
+    /* 0x50 */ SVECTOR unk50;    /* the position */
+    /* 0x58 */ u8 unk58[0x10];
+    /* 0x68 */ UnkStruct_800BCA4C_68 *unk68;
+    /* 0x6C */ s16 unk6C;        /* the frame */
+    /* 0x6E */ u8 unk6E[0xA];
+    /* 0x78 */ s16 unk78;        /* width */
+    /* 0x7A */ s16 unk7A;        /* height */
+    /* 0x7C */ CVECTOR unk7C;
+} UnkStruct_800BCA4C;
+SIZE_CHECK(UnkStruct_800BCA4C, 0x80); /* as far as known */
+
+extern UnkStruct_800BCA4C *D_800BCA4C;
+
 /* An image the HUD draws, D_801F85A4's array (its owner isn't known). */
 typedef struct UnkStruct_801F85A4 {
     /* 0x00 */ u16 unk0;        /* a CLUT */
@@ -162,6 +220,11 @@ extern CVECTOR D_8008EEC0;
 extern s16 D_8008EED0[];
 
 /* in address order */
+void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam);
+void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam);
+void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam);
+void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam);
+void func_80050B00(UnkStruct_800D8DE8 *arg0, UnkStruct_80037164 *cam);
 void func_800516DC(s16 angle, POLY_FT4 *p, UnkStruct_801F85A4 *img, s32 x, s32 y);
 void func_80051A10(s32 right, UnkStruct_80101484_7A8 *arg1);
 void func_80051CD8(s32 right, UnkStruct_80101484_7A8 *arg1);

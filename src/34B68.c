@@ -2,6 +2,7 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
+#include "psyq/inline_c.h"
 #include "34B68.h"
 
 static inline s32 sin_8008EED0(s32 a) {
@@ -58,7 +59,51 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_8004F540);
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8004FB54);
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_800500D4);
+void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam) {
+    UnkStruct_800BCA4C *n;
+    POLY_FT4 *p;
+    UnkStruct_801F85A4 *img;
+    u32 *ot;
+
+    for (n = D_800BCA4C; n != NULL; n = n->unk0) {
+        w->unk4 = n->unk50;
+        w->unkC = n->unk78 >> 1;
+        w->unkE = n->unk7A >> 1;
+        gte_ldv0(&w->unk4);
+        gte_rtps();
+        gte_stsxy(&w->unk10);
+        gte_stsz(&w->unk14);
+        w->unk0 = w->unk14 >> 2;
+        if (w->unk0 > 8 && w->unk0 < 0x800) {
+            w->unkC = w->unkC * cam->unk3C / w->unk14;
+            w->unkE = w->unkE * cam->unk40 / w->unk14;
+            p = D_8008E5C0.unkB0;
+            if (p >= D_8008E5C0.unkD4) {
+                return;
+            }
+            p->x0 = p->x2 = w->unk10.vx - w->unkC;
+            p->x1 = p->x3 = w->unk10.vx + w->unkC;
+            p->y0 = p->y1 = w->unk10.vy - w->unkE;
+            p->y2 = p->y3 = w->unk10.vy + w->unkE;
+            SetSemiTrans(p, 1);
+            img = &D_801F85A4[n->unk68->unkC[n->unk6C]];
+            p->clut = img->unk0;
+            p->tpage = img->unk20;
+            p->u0 = img->unk24[0];
+            p->u1 = img->unk24[2];
+            p->u2 = img->unk24[4];
+            p->u3 = img->unk24[6];
+            p->v0 = img->unk24[1];
+            p->v1 = img->unk24[3];
+            p->v2 = img->unk24[5];
+            p->v3 = img->unk24[7];
+            setRGB0(p, n->unk7C.r, n->unk7C.g, n->unk7C.b);
+            ot = D_8008E5C0.unk0 + w->unk0;
+            addPrim(ot, p);
+            D_8008E5C0.unkB0++;
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80050424);
 
