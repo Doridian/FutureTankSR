@@ -95,7 +95,7 @@ outlive the session belongs in either.
   Psy-Q's library functions from matching, crt0's calls, strings,
   asserts. The evidence goes on the line above each name in
   `symbol_addrs.<v>.txt`. Everything else keeps its `func_`/`D_` address
-  name (us's addresses in every version, once `vermap` exists).
+  name (us's addresses in every version: `vermap.eu.txt` maps them).
 - **Everything typed, every field a field.** Objects get their real
   struct types: no byte offsets (`M2C_FIELD`, `p + 0x40` casts), no
   `u8 *`/`void *` placeholders for objects, and no sizes or offsets
@@ -107,7 +107,11 @@ outlive the session belongs in either.
   `Doridian/FutureTankSR`), as the user decided while the project is
   young. Agents work in worktree branches, which are merged into `main`
   once their checks pass (`make` for both versions, `make find-abs` 0,
-  `make shift-check` after a change to the split or the tools).
+  `make layout-check`, `make nonmatching-check`, `make shift-check` after
+  a change to the split, the data or the tools).
+- **Decompiling: one object per agent**, in `src/<object>.c` and its own
+  `include/<object>.h`; shared structs in `include/game/`, each defined
+  once (`tools/structs.py --check`). docs/DECOMPILING.md, "The loop".
   This will become pull requests later, as in the siblings.
 
 ## Pointers
@@ -116,7 +120,9 @@ outlive the session belongs in either.
   disassembly's fix-ups, the object split (`tools/objects.py`).
 - docs/LIBRARIES.md: Psy-Q's release, how the libraries are matched, what
   is named and what isn't, `lib_objects.<v>.txt`'s format.
-- docs/DECOMPILING.md: names; the compiler and its evidence.
+- docs/DECOMPILING.md: the C pipeline, the loop for one object (claim,
+  draft, fdiff, data, eu, near misses, checks), data placement
+  (`data_split.txt`), headers, pitfalls; names; the compiler.
 - docs/ROADMAP.md: phases 0-7.
 - `../DozerEncore` and `../Fuse64`: docs/DECOMPILING.md (the loop, data
   as C, types), docs/PORT.md (the port's architecture), and their tools.

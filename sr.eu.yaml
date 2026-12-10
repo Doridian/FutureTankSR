@@ -14,6 +14,7 @@ options:
   ld_script_path: sr.eu.ld
   symbol_addrs_path:
     - symbol_addrs.eu.txt
+    - vermap.eu.txt
   undefined_funcs_auto_path: undefined_funcs_auto.eu.txt
   undefined_syms_auto_path: undefined_syms_auto.eu.txt
   section_order: [".rodata", ".text", ".data", ".sdata", ".sbss", ".bss"]
@@ -25,7 +26,7 @@ options:
   asm_jtbl_label_macro: jlabel
   asm_data_macro: dlabel
   asm_function_macro: glabel
-  symbol_name_format: $VRAM
+  symbol_name_format: $VRAM_eu
   subalign: 4
   ld_align_segment_vram_end: False
   ld_align_section_vram_end: False
@@ -93,11 +94,12 @@ segments:
       - [0x331BC, asm, 33060]
       - [0x34CC4, asm, 34B68]
       - [0x463EC, asm, 46130]
-      - [0x48CE0, asm, 48A24]
+      - [0x48CE0, c, 48A24]
       - [0x49170, asm, 48EB4]
       - [0x49E48, asm, 49BA0]
       - [0x4B414, asm, 4B16C]
-      - [0x53C44, asm, 53738]
+      - [0x53C44, c, 53738]
+      - [0x540FC, asm, 53BF0]
       - [0x54444, asm, 53F38]
       - [0x5E214, asm, 5DD08]
       - [0x629D4, asm, 624C8]
@@ -270,6 +272,8 @@ segments:
       - [0x75BF0, asm, libcard/patch]
       - [0x75D90, asm, 75884]
       - [0x75DF8, data, 3370]
+      - [0x1D0518, .data, 53738]
+      - [0x1D0738, data, 3370_801DFF38]
       - [0x1D1650, data, libspu/s_ini]
       - [0x1D1E34, data, libsnd/ssinit]
       - [0x1D1E6C, data, libsnd/ssstart]

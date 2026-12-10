@@ -1,7 +1,169 @@
 # Decompiling
 
-How the C is written and checked.  Nothing is decompiled yet
-(docs/ROADMAP.md, phase 4); this file starts with what that needs.
+How the C is written and checked (docs/ROADMAP.md, phase 4).  The C is in
+`src/<object>.c`, one file per object of `objects.us.txt` (the game's
+objects, named by us's image offset, the same in every version); C for
+`48A24` (the CD file loader) and `53738` (a timing meter) matches in both
+versions and shows each step below.
+
+## The pipeline
+
+- **An object is C when `src/<object>.c` exists.**  `tools/layout.py`
+  then makes its text a `c` subsegment of `sr.<v>.yaml`; splat writes no
+  `asm/<object>.s` but one `asm/nonmatchings/<object>/<function>.s` per
+  function the file still has as `INCLUDE_ASM("asm/nonmatchings/<object>",
+  <function>);` (include/common.h; the asm goes in through maspsx's
+  `__maspsx_include_asm_hack_`, since GCC 2.7.2 puts top-level asm before
+  everything).  `tools/c_stub.py <object>` writes the file with every
+  function `INCLUDE_ASM`: it builds and matches as it is, and is where an
+  object starts.
+- **The rule** (Makefile): `cpp -P -undef -nostdinc -I include -I src
+  -DVERSION_<V>=1 | cc1 -quiet -G8 -O2 | maspsx --aspsx-version=2.56
+  --expand-div -G8 --use-comm-section --macro-inc | as`.  A file that
+  needs other flags gets a target-specific line (`$(OBJ_DIR)/src/X.c.o:
+  OPT_FLAGS := -O1`); none does yet.  `tools/cc.sh` is the same pipeline
+  as one command (the permuter's compiler).
+- **Data** stays in `asm/data/` until the C defines it, then
+  `data_split.txt` places the C's (below, "Data").
+- **The link**: `tools/data_split.py <v> --prelink` checks every C object
+  against `data_split.txt` and writes the link's list of undefined symbols
+  without what the C defines; a reference from asm into the middle of C
+  data (`D_801DF9CE`, a field of `D_801DF9C4`) becomes relative to the C's
+  symbol (`D_801DF9CE = D_801DF9C4 + 0xA;`), so it moves with it.
+- **eu** builds from the same C: `vermap.eu.txt` (`tools/vermap.py`) names
+  eu's functions and data with us's names at eu's addresses, from the
+  alignment `tools/objects.py` already makes (same object, same function
+  order; a function whose code differs is still mapped, and `--functions`
+  says which); eu's own symbols that have no us counterpart are
+  `<name>_eu` (`func_800584E0_eu`).  Differences are `#if VERSION_EU`.
+
+## The loop
+
+One object at a time, leaves first (the objects that call least of the
+others; `tools/objects.py --explain` and the call graph).  For object `X`
+(us extracted, `make clean && make VERSION=us extract` first):
+
+1. **Claim it.**  `tools/c_stub.py X`, then `tools/layout.py us && make
+   VERSION=us extract && make VERSION=us`: still matching, now with
+   `asm/nonmatchings/X/*.s`.  Write `include/X.h` with the prototypes of
+   X's functions, in address order, as they become known (other objects
+   include it; one header per object keeps parallel work out of each
+   other's files).
+2. **Draft a function.**  `tools/m2c.sh <function>` (m2c with every header
+   of `include/` as context; `--valid-syntax`, `--globals=none` help).
+   Type it: Psy-Q's calls from `include/psyq/` (our declarations of the
+   documented API), the game's structs from `include/game/` or the owner's
+   `include/<object>.h`; no byte offsets, no `void *` for an object.
+3. **Replace its `INCLUDE_ASM`** with the C, `make VERSION=us`, and
+   `tools/fdiff.py <function>` (the original's words against the build's;
+   relocated fields masked; `-a` shows the bytes).  Iterate on the C
+   until it says OK.  `tools/permute.sh <function> [draft.c]` sets up the
+   permuter when the difference is register allocation or scheduling:
+   `nice -n 10 .env/bin/python3 tools/decomp-permuter/permuter.py -j8
+   permuter/nonmatchings/<function>`; read what it finds for the idea, not
+   the code (it finds `x++; x--;` too).
+4. **Data.**  When X's functions are C, its data is next: define it in
+   the C (typed, in the original's order, `tools/data_c.py` for a first
+   initializer), `tools/data_split.py us --add X` for the
+   `data_split.txt` lines, then `tools/layout.py us && tools/layout.py eu`,
+   extract and build (below).
+5. **eu.**  `make clean && make VERSION=eu extract && make VERSION=eu`;
+   `tools/vermap.py --functions X` lists X's functions eu changed; fix
+   them with `#if VERSION_EU` and `tools/fdiff.py` (eu extracted).
+6. **Near misses** that resist stay `INCLUDE_ASM` with their C beside them
+   (below), so the build keeps matching.
+7. **Check and commit**: both versions from `make clean` (extract, build,
+   `find-abs`, `layout-check`, `nonmatching-check`), `make SHIFT=1` and
+   `shift-check` after data moved, `make selftest`; `make progress`.
+
+## Data
+
+Each C object's `.rodata`, `.data`, `.sdata`, `.sbss` and `.bss` is placed
+by a line of `data_split.txt`:
+
+    # object  section  size    us          eu
+    53738     data     0x220   0x801DF804  0x801DFD18
+
+The size is the compiler's (`tools/data_split.py` fails the link when it
+isn't; `us=..,eu=..` where the versions' C differs, `-` for none); the
+addresses are where the data starts in each version (`--add` reads them
+from the C's first symbol and `vermap.eu.txt`).  `tools/layout.py` cuts
+the asm's data pieces there, so the rest stays asm around it.  A C object
+may have data only where `data_split.txt` places it: anything else fails
+the link's check.
+
+- Globals in `.data` need an initializer (`= { 0 }`), or GCC makes them
+  commons (`.comm`, with `--use-comm-section`): a common is not the
+  object's, and goes where the libraries' bss is.  Define them in the
+  original's order: GCC 2.7.2 emits them in definition order.
+- Data the C only uses stays `extern` (in the owner's header) until the
+  owner is C.
+- `$gp`: maspsx makes an access `$gp`-relative only for a symbol the file
+  defines in `.sdata`/`.sbss` or declares as a common; an `extern` gets
+  `lui`/`addiu` (48A24's `D_801F88F0`, in `.sdata`, is reached that way:
+  the file declares it `extern`).
+
+## Headers
+
+- `include/common.h`: the types (`s32`, `u8`, ...), `INCLUDE_ASM`,
+  `SIZE_CHECK`, `ARRAY_COUNT`, the version macros.
+- `include/psyq/`: Psy-Q's libraries as we declare them (`libcd.h`,
+  `libgpu.h`, `libapi.h`, ...), from the documented API, not Sony's
+  headers: add what a function needs, with Sony's names and types.
+- `include/<object>.h`: what object X exports (prototypes, its globals as
+  `extern`, structs only it owns), in address order.
+- `include/game/<topic>.h`: structs and globals shared by several objects
+  (`heap.h`: the arena `D_8010304C`).
+- A struct whose meaning isn't known is `UnkStruct_<address>` (the
+  address of a global of the type, or of the function that shows it best),
+  its fields `unkXX` by offset, each with a comment when something is
+  known; `SIZE_CHECK(type, size)` after it.  `tools/structs.py --check`
+  (in `make layout-check`) fails on a struct defined twice, one in
+  `include/` without a `SIZE_CHECK`, or headers that don't compile
+  together.
+
+## Near misses
+
+A function that doesn't match yet keeps its C next to its asm:
+
+    #ifdef NON_MATCHING
+    /* 4 differing words (us 4, eu 4): the wrap's constant folded */
+    void func_80063344(s32 slot) { ... }
+    #else
+    INCLUDE_ASM("asm/nonmatchings/53738", func_80063344);
+    #endif
+
+`tools/nonmatching.py` (`make nonmatching-check`) compiles every such file
+with `-DNON_MATCHING` and fails when a function differs in more words than
+its comment records for the version.
+
+## Pitfalls
+
+- **Inline functions.**  `func_800584B8` matched only once the heap
+  arithmetic was three `static inline` functions taking the heap's
+  address: GCC 2.7.2 keeps an inlined function's pointer parameter in a
+  register of its own, which decides where `&D_8010304C` is computed and
+  which loads are shared.  When a load is shared (or not) where it
+  shouldn't be, try a small inline function.
+- **Statement order is register order.**  Loop variables (`i * 8 + 30`)
+  become induction variables in the order the loop first uses them, and
+  a chain (`a = b = x`) or a temporary decides whether a value is copied
+  before it's stepped; a `move` too many or too few is usually order.
+- **Constants fold.**  `now - (start - 0x10000)` compiles to `(now +
+  0x10000) - start`; the original kept `start - 0x10000` in a temporary.
+- **Psy-Q macros are bitfields.**  `addPrim` is `setaddr(p, getaddr(ot)),
+  setaddr(ot, p)` on `P_TAG`'s 24-bit `addr`: written with masks, the
+  constants load in another order.
+- **Unused locals take frame space.**  `func_80058284`'s frame has room
+  for an 8-byte array it never uses (`u8 result[8]`); the frame size
+  tells.
+- **`--use-comm-section` and `.comm`**: an uninitialised global is a
+  common, not the object's data (above, "Data").
+- **The assembler's dependencies**: `as --MD` names the `.include`d
+  `asm/nonmatchings/*.s`; the Makefile adds empty rules for them, so a
+  function that became C doesn't leave a stale dependency.
+- **asm-differ** (`diff_settings.py`) needs the venv's Levenshtein, which
+  may not load on NixOS (`libstdc++.so.6`); `tools/fdiff.py` needs nothing.
 
 ## Names
 
@@ -9,7 +171,8 @@ How the C is written and checked.  Nothing is decompiled yet
 it.  Names given by hand (crt0's `__SN_ENTRY_POINT`, `InitHeap`, `main`)
 are above the marker line; below it, Psy-Q's library names are generated
 by `tools/gen_symbols.py` (docs/LIBRARIES.md) and edits there are lost.
-Everything else keeps its address name (`func_8001D790`, `D_801F8860`).
+Everything else keeps its address name (`func_8001D790`, `D_801F8860`),
+us's address in every version (eu's through `vermap.eu.txt`).
 
 ## The compiler
 
@@ -17,8 +180,8 @@ Chantemar's code was built with **Psy-Q's GCC 2.7.2 (cc1psx) at `-O2
 -G8`**, assembled by Psy-Q's ASPSX, which maspsx reproduces as
 **`--aspsx-version=2.56 --expand-div -G8`** (any of 2.56 to 2.81 gives the
 same bytes so far).  The Makefile has it as `CC1`, `CFLAGS`, `MASPSX`,
-`MASPSX_FLAGS` (and `CPP`: cc1 wants preprocessed C).  No C is built into
-the executable yet.
+`MASPSX_FLAGS` (and `CPP`: cc1 wants preprocessed C), plus maspsx's
+`--use-comm-section --macro-inc` for the build (above, "The pipeline").
 
     cpp -P -undef -nostdinc f.c | tools/gcc/2.7.2/cc1 -quiet -O2 -G8 -o - \
       | .env/bin/python3 tools/maspsx/maspsx.py --aspsx-version=2.56 --expand-div -G8 \

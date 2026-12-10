@@ -128,13 +128,24 @@ def main():
     path = os.path.join(ROOT, f"undefined_syms_auto.{v}.txt")
     keep, rename = [], {}
     with open(path) as f:
-        for line in f:
-            m = re.match(r"(\S+) = (0x[0-9A-Fa-f]+);", line)
+        lines = f.readlines()
+    # Data the C defines (data_split.txt) has no labels in asm/, but the asm
+    # may still refer to it (INCLUDE_ASM'd functions, other objects): those
+    # stay, for tools/data_split.py --prelink to resolve against the C
+    # objects' symbols when linking (D_801DF9CE = D_801DF9C4 + 0xA).
+    c_data = [(addr, addr + size) for _, _, addr, size in layout.data_split(v)]
+    sym_re = re.compile(r"(\S+) = (0x[0-9A-Fa-f]+);")
+    for line in lines:
+        if True:
+            m = sym_re.match(line)
             if not m:
                 keep.append(line)
                 continue
             name, val = m.group(1), int(m.group(2), 16)
             if name in defined:
+                continue
+            if any(b <= val < e for b, e in c_data):
+                keep.append(line)
                 continue
             if val == a["bss_end"]:
                 rename[name] = "main_BSS_END"
@@ -170,7 +181,10 @@ def main():
                 with open(p, "w") as f:
                     f.write(t)
     words = fix_words(lo, hi)
-    print(f"postsplit {v}: {len(keep)} absolute symbols left (the kernel's), "
+    in_c = sum(1 for line in keep if (m := sym_re.match(line))
+               and any(b <= int(m.group(2), 16) < e for b, e in c_data))
+    print(f"postsplit {v}: {len(keep) - in_c} absolute symbols left (the kernel's), "
+          f"{in_c} in C data for the link, "
           f"{len(rename)} references and {words} data words rewritten")
 
 

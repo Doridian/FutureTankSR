@@ -135,15 +135,22 @@ Matching C for all of Chantemar's code, leaves first, one object at a
 time, in `src/` (DozerEncore's and Fuse64's docs/DECOMPILING.md are the
 model):
 
-- [ ] `INCLUDE_ASM` (splat's) for what isn't C yet; `tools/progress.py`
-      counts C against asm, per version.
-- [ ] `tools/m2c.sh`, `tools/fdiff.py` (one function, the original against
-      the build), the permuter, with maspsx in the loop.
-- [ ] **The data as C.**  Each object's `.data`, `.rodata` and `.sdata`
+- [x] `INCLUDE_ASM` (splat's) for what isn't C yet; `tools/progress.py`
+      counts C against asm, per version (`make progress`).
+- [x] `tools/m2c.sh`, `tools/fdiff.py` (one function, the original against
+      the build), the permuter (`tools/permute.sh`), with maspsx in the
+      loop; `diff_settings.py` for asm-differ.
+- [x] **The data as C.**  Each object's `.data`, `.rodata` and `.sdata`
       defined by its C, typed; the bss too.  Sizes from the compiler, cut
-      from the asm at those (Fuse64's `data_split.txt`).
-- [ ] **eu** from the same C, its differences `#if VERSION_EU`.
-- [ ] **NON_MATCHING drafts**: near misses kept, as in Fuse64.
+      from the asm at those (`data_split.txt`, `tools/data_split.py`).
+- [x] **eu** from the same C, its differences `#if VERSION_EU`
+      (`vermap.eu.txt`: us's names at eu's addresses).
+- [x] **NON_MATCHING drafts**: near misses kept beside their asm,
+      `make nonmatching-check`.
+- [x] The first objects: `48A24` (CD file loading) and `53738` (a timing
+      meter), C and data, matching in us and eu.
+- [ ] The rest of the game's 19 objects (`53BF0` is handwritten asm and
+      stays asm), leaves first (docs/DECOMPILING.md, "The loop").
 
 Rules for the C, from the start, so it ports cleanly (CLAUDE.md, "Rules"):
 

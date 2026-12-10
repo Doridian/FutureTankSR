@@ -487,13 +487,14 @@ def prune(adj, starts, need):
         starts.remove(max(weak)[2])
 
 
-def cut_text(ev, lo, hi, located, explain, game=True):
+def cut_text(ev, lo, hi, located, explain, game=True, hand=()):
     """Cut functions lo..hi-1 into objects: [(function index, evidence)].
     For the libraries (game False), .sbss's and .bss's order doesn't count
     (their .bss holds commons and buffers in no order the text shows), and
     their objects' jump tables come with each function's strings, not
     after all of them (libcd's 80080C18 has its jump table before the next
-    function's strings)."""
+    function's strings).  hand: [(a, b, why)], runs of handwritten
+    functions (hand_blocks()), each an object of its own."""
     im = ev.im
     f = im.funcs
     glue, cuts = ev.rdata_constraints(lo, hi, jtbls_last=game)
@@ -502,6 +503,11 @@ def cut_text(ev, lo, hi, located, explain, game=True):
     forbid = set()
     for a, b, why in glue:
         forbid |= set(range(a + 1 - lo, b + 1 - lo))
+    for a, b, why in hand:
+        forbid |= set(range(a + 1 - lo, b - lo))
+        cuts.append((a - 1, a, f"handwritten from {f[a]:08X}"))
+        if b < hi:
+            cuts.append((b - 1, b, f"handwritten to {f[b - 1]:08X}"))
     need = [(a - lo, b - lo) for a, b, why in cuts]
     adj = graph(ev, lo, hi, located)
     starts, stats = prune(adj, segment(adj, forbid, need), need)
@@ -519,7 +525,12 @@ def cut_text(ev, lo, hi, located, explain, game=True):
         else:
             link, exp = stats[s]
             ev_s = f"graph: link {link:.2f}, chance {exp:.2f}"
-            if why:
+            h = [w for a, b, w in hand if a == k]
+            if h:
+                ev_s = f"handwritten: {h[0]}"
+            elif any(b == k for a, b, w in hand):
+                ev_s = f"after handwritten code; {ev_s}"
+            elif why:
                 ev_s = f"rdata: {why[0]}; {ev_s}"
         out.append((k, ev_s))
     return out
@@ -710,6 +721,67 @@ def claim_pointed_rdata(ev, objs, first_lib, lo_addr):
         objs[i].starts["rdata"] = new & ~3
 
 
+def handwritten(im, k):
+    """What in function k GCC (with maspsx as ASPSX) never emits: addi,
+    add and sub (it uses addiu, addu, subu), a move as `or` with $zero (it
+    moves with addu), `xor r,x,x` or `and r,$0,$0` for a zero, a frame
+    without the 16 bytes for a call's arguments.  [] for compiled code;
+    the GTE's coprocessor instructions (inline asm in C) don't count."""
+    why = set()
+    calls = False
+    for x in range(im.funcs[k], im.fend(k), 4):
+        if x in im.data_in_text:
+            continue
+        i = im.w(x)
+        op, fn = i >> 26, i & 63
+        rs, rt, rd = (i >> 21) & 31, (i >> 16) & 31, (i >> 11) & 31
+        if op == 0x08:
+            why.add("addi")
+        elif op == 0 and fn in (0x20, 0x22):
+            why.add("add/sub")
+        elif op == 0 and fn == 0x25 and rd and 0 in (rs, rt):
+            why.add("or as a move")
+        elif op == 0 and fn == 0x26 and rd and rs == rt:
+            why.add("xor for zero")
+        elif op == 0 and fn == 0x24 and rd and rs == 0 and rt == 0:
+            why.add("and for zero")
+        if op == 3 or (op == 0 and fn == 9):
+            calls = True
+    first = im.w(im.funcs[k])
+    if calls and first >> 16 == 0x27BD and -s16(first & 0xFFFF) < 0x18:
+        why.add("a frame with no room for arguments")
+    return sorted(why)
+
+
+def compiled(im, k):
+    """Whether function k starts as GCC's do: a frame of 0x18 or more
+    saving ra, or (a leaf) none."""
+    first = im.w(im.funcs[k])
+    return first >> 16 == 0x27BD and -s16(first & 0xFFFF) >= 0x18
+
+
+def hand_blocks(im, lo, hi):
+    """[(a, b, why)]: runs of functions a..b-1 in lo..hi-1 that are
+    handwritten (handwritten()), joined across functions that show
+    nothing either way (no GCC frame) between two that are."""
+    hand = {k: handwritten(im, k) for k in range(lo, hi)}
+    out = []
+    k = lo
+    while k < hi:
+        if not hand[k]:
+            k += 1
+            continue
+        a, b, why = k, k + 1, set(hand[k])
+        j = b
+        while j < hi and not (hand[j] == [] and compiled(im, j)):
+            if hand[j]:
+                b, why = j + 1, why | set(hand[j])
+            j += 1
+        out.append((a, b, ", ".join(sorted(why))))
+        k = b
+    return out
+
+
 def find_objects(im, explain=None):
     """us's objects: [Obj] in text order."""
     ev = Evidence(im)
@@ -734,7 +806,13 @@ def find_objects(im, explain=None):
                        "their data: " + ", ".join(f"{s} {a:08X}" for s, a in lds.items() if a))
         explain.append("game:")
     cuts = [(f[0], "crt0 (Psy-Q's __SN_ENTRY_POINT)", None)]
-    cuts += [(f[k], why, None) for k, why in cut_text(ev, 1, L, in_game, explain)]
+    # handwritten asm is an object of its own (a .s file, not C): the C on
+    # either side of it is cut there
+    hand = hand_blocks(im, 1, L)
+    for a, b, why in hand:
+        if explain is not None:
+            explain.append(f"  hand {f[a]:08X}..{f[b - 1]:08X}: {why}")
+    cuts += [(f[k], why, None) for k, why in cut_text(ev, 1, L, in_game, explain, hand=hand)]
     if libs:
         # the libraries' list (from their signatures) is their objects;
         # where it leaves a hole or stops short, a piece of its own

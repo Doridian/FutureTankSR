@@ -185,6 +185,14 @@ evidence is what the code refers to (`objects.py --explain` lists it):
   weight joining its two sides is at most half what chance would put
   there and chance would put at least 0.5 (so a function nothing ties to
   anything joins the object before it).
+- **Handwritten code** is an object of its own: a run of functions with
+  what GCC 2.7.2 never emits (`add`/`sub`/`addi` rather than the `u`
+  forms, `or x,y,$zero` or `xor x,x,x` as moves and zeroes, `and
+  x,$zero,..`, a frame under 0x18 bytes in a function that calls) is cut
+  out before the graph runs, and everything else keeps its cuts.  In us
+  that is `53BF0` (0x800633F0-0x80063738, 0x348 bytes): it stays asm.
+  (34B68, 259C4 and 5DD08 have functions with GTE `cop2` code, which is
+  compiled C with inline asm, not handwritten.)
 - **The libraries** start at the first function from which on nothing
   calls back (0x80071CC8 in us, where `lib_objects` starts too; Psy-Q's
   libraries don't call the game),

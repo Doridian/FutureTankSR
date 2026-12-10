@@ -26,8 +26,9 @@ D924                 8001D124 800108A8 -        -        -        -         # gr
 48EB4                800586B4 -        -        -        -        801F8C28  # graph: link 0.11, chance 0.77
 49BA0                800593A0 8001151C -        -        -        -         # graph: link 0.67, chance 2.89
 4B16C                8005A96C 80011C70 -        -        801F8AA8 -         # graph: link 5.43, chance 12.58
-53738                80062F38 -        -        -        -        -         # graph: link 0.00, chance 3.35
-53F38                80063738 -        -        801F8A38 -        -         # graph: link 0.00, chance 2.14
+53738                80062F38 -        -        -        -        -         # graph: link 0.00, chance 2.76
+53BF0                800633F0 -        -        -        -        -         # handwritten: add/sub, addi, and for zero, or as a move, xor for zero
+53F38                80063738 -        -        801F8A38 -        -         # after handwritten code; graph: link 0.00, chance 0.38
 5DD08                8006D508 -        -        -        801F8AAC -         # graph: link 5.94, chance 12.09
 624C8                80071CC8 -        -        -        -        801F8CA8  # lib_objects: LIBSND.LIB|LIBSND.LIB SSINIT_C.OBJ|SSINIT_H.OBJ (the same code, not named)
 624F8                80071CF8 -        -        -        -        -         # lib_objects: LIBSND.LIB|LIBSPU.LIB UT_ROFF.OBJ|S_I.OBJ (the same code, not named)
