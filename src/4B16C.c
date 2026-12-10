@@ -1,40 +1,226 @@
+/* 4B16C: the memory card, the saved game and the menus (include/4B16C.h). */
 #include "common.h"
+#include "psyq/libapi.h"
+#include "psyq/libc.h"
+#include "4B16C.h"
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005A96C);
+/* .sdata and .sbss the C reaches through $gp: tentative definitions until
+   the object's data is C (D_801F8960 "BASCUS-94902", D_801F8964 "STEEL
+   REIGN": the save files' name and title; D_801F8AA8, .sbss: the menu
+   shown) */
+char *D_801F8960;
+char *D_801F8964;
+UnkStruct_800609B8 *D_801F8AA8;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005A9D0);
+void func_8005A96C(UnkStruct_801DED1C *card) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AA24);
+    s32 none;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AA44);
+    func_80016ED0();
+    func_8005ACD0(card);
+    none = -1;
+    card->unk4A8 = 0;
+    card->unk0 = 0;
+    card->unk4 = 11;
+    for (i = 14; i >= 0; i--) {
+        card->unk46C[i] = none;
+    }
+    card->unk4EC = 1;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AA74);
+void func_8005A9D0(UnkStruct_801DED1C *card) {
+    if (card->unk4 == 4) {
+        card->unk4 = 0;
+    }
+    if (card->unk4 == 10) {
+        card->unk4 = 5;
+    }
+    if (card->unk4 == 6 || card->unk4 == 7) {
+        card->unk4 = 5;
+    }
+    D_801F8AF0 = 0;
+}
 
+void func_8005AA24(UnkStruct_801DED1C *card) {
+    func_80017204();
+}
+
+void func_8005AA44(UnkStruct_801DED1C *card, s32 file) {
+    func_800175A8(card->unkC[file].name);
+}
+
+/* Whether file `file`'s name starts with `prefix`. */
+s32 func_8005AA74(UnkStruct_801DED1C *card, s32 file, char *prefix) {
+    char *name;
+
+    if (file >= card->unk8) {
+        return 0;
+    }
+    name = card->unkC[file].name;
+    while (*prefix != 0) {
+        if (*name++ != *prefix++) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Appends the first letter no save file uses yet ("A".."P", or its word
+   with as_word). */
+#ifdef NON_MATCHING
+/* 48 differing words (us 48): the letter's - 'A' is folded into the store's offset, so the rest is shifted */
+void func_8005AADC(UnkStruct_801DED1C *card, char *dst, s32 as_word) {
+    s32 used[16];
+    s32 i;
+    char *end;
+
+    for (i = 15; i >= 0; i--) {
+        used[i] = 0;
+    }
+    for (i = 0; i < card->unk8; i++) {
+        if (func_8005AA74(card, i, D_801F8960)) {
+            used[(u32) (card->unkC[i].name[strlen(D_801F8960)] - 'A')] = 1;
+        }
+    }
+    for (i = 0; i < 16; i++) {
+        if (!used[i]) {
+            if (as_word) {
+                strcat(dst, D_801DECDC[i]);
+            } else {
+                end = dst + strlen(dst);
+                end[0] = 'A' + i;
+                end[1] = 0;
+            }
+            return;
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AADC);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AC20);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AC80);
+char *func_8005AC80(UnkStruct_801DED1C *card) {
+    strcpy(card->unk4CA, D_801F8964);
+    func_8005AADC(card, card->unk4CA, 1);
+    return card->unk4CA;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005ACD0);
+void func_8005ACD0(UnkStruct_801DED1C *card) {
+    s32 i;
+
+    s32 none;
+
+    none = -1;
+    card->unk4A8 = 0;
+    card->unk8 = 0;
+    for (i = 14; i >= 0; i--) {
+        card->unk46C[i] = none;
+    }
+    if (D_801F8AA8 != NULL) {
+        func_800609B8(D_801F8AA8, none);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AD24);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B090);
+s8 func_8005B090(UnkStruct_801DED1C *card, s32 file, void *buf, s32 size) {
+    return func_800179AC(card->unkC[file].name, buf, size);
+}
 
+/* Writes a save file, trying 7 times. */
+#ifdef NON_MATCHING
+/* 2 differing words (us 2): the test of ok after close() is threaded once, not twice, to the loop's head */
+s32 func_8005B0CC(UnkStruct_801DED1C *card, char *name, void *buf, s32 size) {
+    s32 tries;
+    s32 ok;
+    s32 fd;
+    s32 i;
+    s32 blocks;
+
+    tries = 7;
+    ok = 0;
+    blocks = 1;
+    if (func_80017300() == blocks) {
+        while (1) {
+            if (tries-- <= 0 || ok) {
+                break;
+            }
+            fd = open(name, (blocks << 16) | FCREAT);
+            if (fd >= 0) {
+                close(fd);
+                fd = open(name, FWRITE);
+                if (fd >= 0) {
+                    if (write(fd, buf, size) == size) {
+                        ok = close(fd) == fd;
+                    }
+                    if (!ok) {
+                        func_800175A8(name);
+                    }
+                }
+            }
+            if (ok) {
+                continue;
+            }
+            D_801F8AF0 = 0;
+            for (i = 0; i < 7; i++) {
+                if (func_80017300() == 1) {
+                    break;
+                }
+            }
+        }
+    }
+    return ok;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B0CC);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B208);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B37C);
+s32 func_8005B37C(UnkStruct_801014A4 *save) {
+    return save->unk2C > 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B388);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B3C4);
+void func_8005B3C4(UnkStruct_801014A4 *save) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B434);
+    for (i = 0; i < 16; i++) {
+        save->unk278[i] = (i < 3 || D_801F8550 != 0) ? 1 : 0;
+    }
+    func_8005B434(save);
+    save->unk2A = 0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B47C);
+void func_8005B434(UnkStruct_801014A4 *save) {
+    s32 i;
+    s32 j;
+
+    save->unk2C = 0;
+    for (i = 0; i < 16; i++) {
+        for (j = 5; j >= 0; j--) {
+            save->unk1D8[i][j] = 0;
+        }
+        save->unk238[i] = 0;
+        save->unk258[i] = 0;
+    }
+}
+
+/* The sum of the saved game's words before unk288. */
+s32 func_8005B47C(UnkStruct_801014A4 *save) {
+    s32 *p;
+    s32 sum;
+
+    sum = 0;
+    for (p = (s32 *) save; p < &save->unk288; p++) {
+        sum += *p;
+    }
+    return sum;
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B4AC);
 
@@ -42,15 +228,38 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B750);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B8C4);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B98C);
+void func_8005B98C(UnkStruct_801014A4 *save, s32 item) {
+    if (item >= 0) {
+        save->unk238[D_801F8588]++;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B9C0);
+void func_8005B9C0(UnkStruct_801014A4 *save, s32 item) {
+    if ((u32) (item - 500) < 51) {
+        save->unk258[D_801F8588]++;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B9FC);
+s32 func_8005B9FC(UnkStruct_801014A4 *save) {
+    s32 i;
+    s32 n;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005BA4C);
+    n = 0;
+    for (i = 0; i < 6; i++) {
+        if (save->unk1D8[D_801F8588][i] != 0) {
+            n++;
+        }
+    }
+    return n;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005BA6C);
+u16 func_8005BA4C(UnkStruct_801014A4 *save) {
+    return save->unk238[D_801F8588];
+}
+
+u16 func_8005BA6C(UnkStruct_801014A4 *save) {
+    return save->unk258[D_801F8588];
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005BA8C);
 
@@ -64,7 +273,35 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C3F0);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C564);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C6CC);
+/* n in decimal, with a '-' when negative. */
+void func_8005C6CC(s32 n, char *dst) {
+    char digits[16];
+    s32 len;
+    s32 i;
+
+    len = 0;
+    i = 0;
+    if (n == 0) {
+        len = 1;
+        digits[0] = '0';
+        digits[1] = 0;
+    } else {
+        if (n < 0) {
+            dst[0] = '-';
+            i = 1;
+            n = -n;
+        }
+        while (n > 0) {
+            digits[len++] = n % 10 + '0';
+            n /= 10;
+            digits[len] = 0;
+        }
+    }
+    for (len--; len >= 0; len--) {
+        dst[i++] = digits[len];
+    }
+    dst[i] = 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C79C);
 

@@ -48,6 +48,21 @@ void DeliverEvent(u32 ev1, u32 ev2);
 void UnDeliverEvent(u32 ev1, u32 ev2);
 
 /* files (the BIOS's: the memory cards are "bu00:"...) */
+/* a file as firstfile2()/nextfile() describe it (the BIOS's) */
+struct DIRENTRY {
+    char name[20];
+    s32 attr;
+    s32 size;
+    struct DIRENTRY *next;
+    s32 head;
+    char system[4];
+};
+/* open()'s flags (sys/file.h); FCREAT takes the blocks in the top half */
+#define FREAD   0x0001
+#define FWRITE  0x0002
+#define FNBLOCK 0x0004
+#define FCREAT  0x0200
+#define FASYNC  0x8000
 s32 open(char *devname, s32 flag);
 s32 close(s32 fd);
 s32 read(s32 fd, void *buf, s32 n);
