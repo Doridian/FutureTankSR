@@ -1,4 +1,8 @@
+/* D924: the pools of objects (include/D924.h). */
 #include "common.h"
+#include "psyq/libgte.h"
+#include "psyq/libc.h"
+#include "D924.h"
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001D124);
 
@@ -210,88 +214,701 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_8002A398);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002A4A8);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002A594);
+void func_8002A594(UnkStruct_800934AC *pool) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002A64C);
+    pool->unk24300 = NULL;
+    pool->unk24304 = NULL;
+    for (i = 0; i < 64; i++) {
+        func_800219C4(&pool->unk0[i]);
+    }
+    for (i = 0; i < 64; i++) {
+        if (pool->unk24304 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk24304, (UnkStruct_80055930 *) &pool->unk0[i]);
+        }
+        pool->unk24304 = &pool->unk0[i];
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002A6E4);
+void func_8002A64C(UnkStruct_800934AC *pool, UnkStruct_800219C4 *item) {
+    if (item != NULL) {
+        if (pool->unk24304 == item) {
+            pool->unk24304 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk24300 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk24300, (UnkStruct_80055930 *) item);
+        }
+        pool->unk24300 = item;
+        func_80023044(item);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002A77C);
+void func_8002A6E4(UnkStruct_800934AC *pool, UnkStruct_800219C4 *item) {
+    if (item != NULL) {
+        if (pool->unk24300 == item) {
+            pool->unk24300 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk24304 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk24304, (UnkStruct_80055930 *) item);
+        }
+        pool->unk24304 = item;
+        func_800230E4(item);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002A7FC);
+void func_8002A77C(UnkStruct_800934AC *pool) {
+    UnkStruct_800219C4 *item;
+    s32 count = 0;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002A88C);
+    for (item = pool->unk24300; item != NULL; item = item->next) {
+        count++;
+        if (count > 64) {
+            break;
+        }
+    }
+    for (item = pool->unk24304; item != NULL; item = item->next) {
+        count++;
+        if (count > 64) {
+            break;
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002A900);
+void func_8002A7FC(UnkStruct_800B77B4 *pool) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002A974);
+    pool->unk880 = NULL;
+    pool->unk884 = NULL;
+    for (i = 0; i < 32; i++) {
+        func_80055930((UnkStruct_80055930 *) &pool->unk0[i]);
+    }
+    for (i = 0; i < 32; i++) {
+        if (pool->unk884 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk884, (UnkStruct_80055930 *) &pool->unk0[i]);
+        }
+        pool->unk884 = &pool->unk0[i];
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002A9E4);
+void func_8002A88C(UnkStruct_800B77B4 *pool, UnkStruct_8002A88C *item) {
+    if (item != NULL) {
+        if (pool->unk884 == item) {
+            pool->unk884 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk880 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk880, (UnkStruct_80055930 *) item);
+        }
+        pool->unk880 = item;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002AA74);
+void func_8002A900(UnkStruct_800B77B4 *pool, UnkStruct_8002A88C *item) {
+    if (item != NULL) {
+        if (pool->unk880 == item) {
+            pool->unk880 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk884 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk884, (UnkStruct_80055930 *) item);
+        }
+        pool->unk884 = item;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002AAF8);
+void func_8002A974(UnkStruct_800B77B4 *pool) {
+    UnkStruct_8002A88C *item;
+    s32 count = 0;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002AB7C);
+    for (item = pool->unk880; item != NULL; item = item->next) {
+        count++;
+        if (count > 32) {
+            break;
+        }
+    }
+    for (item = pool->unk884; item != NULL; item = item->next) {
+        count++;
+        if (count > 32) {
+            break;
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002ABEC);
+void func_8002A9E4(UnkStruct_800B803C *pool) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002AC7C);
+    pool->unkC00 = NULL;
+    pool->unkC04 = NULL;
+    for (i = 0; i < 16; i++) {
+        func_8001FADC(&pool->unk0[i]);
+    }
+    for (i = 0; i < 16; i++) {
+        if (pool->unkC04 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unkC04, (UnkStruct_80055930 *) &pool->unk0[i]);
+        }
+        pool->unkC04 = &pool->unk0[i];
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002AD20);
+void func_8002AA74(UnkStruct_800B803C *pool, UnkStruct_8001FADC *item) {
+    if (item != NULL) {
+        if (pool->unkC04 == item) {
+            pool->unkC04 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unkC00 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unkC00, (UnkStruct_80055930 *) item);
+        }
+        pool->unkC00 = item;
+        func_80057E58(&item->unk10);
+        func_80057DE8(&item->unk68);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002ADC4);
+void func_8002AAF8(UnkStruct_800B803C *pool, UnkStruct_8001FADC *item) {
+    if (item != NULL) {
+        if (pool->unkC00 == item) {
+            pool->unkC00 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unkC04 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unkC04, (UnkStruct_80055930 *) item);
+        }
+        pool->unkC04 = item;
+        func_80057E9C(&item->unk10);
+        func_80057E24(&item->unk68);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002AE34);
+void func_8002AB7C(UnkStruct_800B803C *pool) {
+    UnkStruct_8001FADC *item;
+    s32 count = 0;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002AEC4);
+    for (item = pool->unkC00; item != NULL; item = item->next) {
+        count++;
+        if (count > 16) {
+            break;
+        }
+    }
+    for (item = pool->unkC04; item != NULL; item = item->next) {
+        count++;
+        if (count > 16) {
+            break;
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002AF48);
+void func_8002ABEC(UnkStruct_800B8C44 *pool) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002AFCC);
+    pool->unk1C00 = NULL;
+    pool->unk1C04 = NULL;
+    for (i = 0; i < 32; i++) {
+        func_8001E154(&pool->unk0[i]);
+    }
+    for (i = 0; i < 32; i++) {
+        if (pool->unk1C04 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk1C04, (UnkStruct_80055930 *) &pool->unk0[i]);
+        }
+        pool->unk1C04 = &pool->unk0[i];
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B03C);
+void func_8002AC7C(UnkStruct_800B8C44 *pool, UnkStruct_8001E154 *item) {
+    if (item != NULL) {
+        if (pool->unk1C04 == item) {
+            pool->unk1C04 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk1C00 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk1C00, (UnkStruct_80055930 *) item);
+        }
+        pool->unk1C00 = item;
+        func_80057E58(&item->unk8);
+        func_80057E58(&item->unk60);
+        if (item->unkBC == 15 || item->unkBC == 7) {
+            func_800577DC(&item->unkCC);
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B0F0);
+void func_8002AD20(UnkStruct_800B8C44 *pool, UnkStruct_8001E154 *item) {
+    if (item != NULL) {
+        if (pool->unk1C00 == item) {
+            pool->unk1C00 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk1C04 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk1C04, (UnkStruct_80055930 *) item);
+        }
+        pool->unk1C04 = item;
+        func_80057E9C(&item->unk8);
+        func_80057E9C(&item->unk60);
+        if (item->unkBC == 15 || item->unkBC == 7) {
+            func_8005782C(&item->unkCC);
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B1A8);
+void func_8002ADC4(UnkStruct_800B8C44 *pool) {
+    UnkStruct_8001E154 *item;
+    s32 count = 0;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B260);
+    for (item = pool->unk1C00; item != NULL; item = item->next) {
+        count++;
+        if (count > 32) {
+            break;
+        }
+    }
+    for (item = pool->unk1C04; item != NULL; item = item->next) {
+        count++;
+        if (count > 32) {
+            break;
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B2E0);
+void func_8002AE34(UnkStruct_800BA84C *pool) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B370);
+    pool->unk2200 = NULL;
+    pool->unk2204 = NULL;
+    for (i = 0; i < 64; i++) {
+        func_8001E62C(&pool->unk0[i]);
+    }
+    for (i = 0; i < 64; i++) {
+        if (pool->unk2204 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk2204, (UnkStruct_80055930 *) &pool->unk0[i]);
+        }
+        pool->unk2204 = &pool->unk0[i];
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B3EC);
+void func_8002AEC4(UnkStruct_800BA84C *pool, UnkStruct_8001E62C *item) {
+    if (item != NULL) {
+        if (pool->unk2204 == item) {
+            pool->unk2204 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk2200 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk2200, (UnkStruct_80055930 *) item);
+        }
+        pool->unk2200 = item;
+        func_80057E58(&item->unk8);
+        func_800577DC(&item->unk60);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B468);
+void func_8002AF48(UnkStruct_800BA84C *pool, UnkStruct_8001E62C *item) {
+    if (item != NULL) {
+        if (pool->unk2200 == item) {
+            pool->unk2200 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk2204 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk2204, (UnkStruct_80055930 *) item);
+        }
+        pool->unk2204 = item;
+        func_80057E9C(&item->unk8);
+        func_8005782C(&item->unk60);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B4D8);
+void func_8002AFCC(UnkStruct_800BA84C *pool) {
+    UnkStruct_8001E62C *item;
+    s32 count = 0;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B568);
+    for (item = pool->unk2200; item != NULL; item = item->next) {
+        count++;
+        if (count > 64) {
+            break;
+        }
+    }
+    for (item = pool->unk2204; item != NULL; item = item->next) {
+        count++;
+        if (count > 64) {
+            break;
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B5E4);
+void func_8002B03C(UnkStruct_800C7B64 *pool) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B660);
+    pool->unk9000 = NULL;
+    pool->unk9004 = NULL;
+    for (i = 0; i < 128; i++) {
+        func_8001F240(&pool->unk0[i]);
+    }
+    for (i = 0; i < 128; i++) {
+        if (pool->unk9004 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk9004, (UnkStruct_80055930 *) &pool->unk0[i]);
+        }
+        pool->unk9004 = &pool->unk0[i];
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B6D0);
+void func_8002B0F0(UnkStruct_800C7B64 *pool, UnkStruct_8001F240 *item) {
+    if (item != NULL) {
+        if (pool->unk9004 == item) {
+            pool->unk9004 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk9000 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk9000, (UnkStruct_80055930 *) item);
+        }
+        pool->unk9000 = item;
+        func_80057E58(&item->unk8);
+        func_800577DC(&item->unk60);
+        func_80057C00(&item->unk74[0]);
+        func_80057C00(&item->unk74[1]);
+        func_80057C00(&item->unk74[2]);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B760);
+void func_8002B1A8(UnkStruct_800C7B64 *pool, UnkStruct_8001F240 *item) {
+    if (item != NULL) {
+        if (pool->unk9000 == item) {
+            pool->unk9000 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk9004 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk9004, (UnkStruct_80055930 *) item);
+        }
+        pool->unk9004 = item;
+        func_80057E9C(&item->unk8);
+        func_8005782C(&item->unk60);
+        func_80057C3C(&item->unk74[0]);
+        func_80057C3C(&item->unk74[1]);
+        func_80057C3C(&item->unk74[2]);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B814);
+void func_8002B260(UnkStruct_800C7B64 *pool) {
+    UnkStruct_8001F240 *item;
+    s32 count = 0;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B8C8);
+    for (item = pool->unk9000; item != NULL; item = item->next) {
+        count++;
+        if (count > 128) {
+            break;
+        }
+    }
+    for (item = pool->unk9004; item != NULL; item = item->next) {
+        count++;
+        if (count > 128) {
+            break;
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B938);
+void func_8002B2E0(UnkStruct_800D0B6C *pool) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002B9C8);
+    pool->unk500 = NULL;
+    pool->unk504 = NULL;
+    for (i = 0; i < 32; i++) {
+        func_8001F550(&pool->unk0[i]);
+    }
+    for (i = 0; i < 32; i++) {
+        if (pool->unk504 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk504, (UnkStruct_80055930 *) &pool->unk0[i]);
+        }
+        pool->unk504 = &pool->unk0[i];
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002BA54);
+void func_8002B370(UnkStruct_800D0B6C *pool, UnkStruct_8001F550 *item) {
+    if (item != NULL) {
+        if (pool->unk504 == item) {
+            pool->unk504 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk500 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk500, (UnkStruct_80055930 *) item);
+        }
+        pool->unk500 = item;
+        func_800577DC(&item->unkC);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002BAE0);
+void func_8002B3EC(UnkStruct_800D0B6C *pool, UnkStruct_8001F550 *item) {
+    if (item != NULL) {
+        if (pool->unk500 == item) {
+            pool->unk500 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk504 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk504, (UnkStruct_80055930 *) item);
+        }
+        pool->unk504 = item;
+        func_8005782C(&item->unkC);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002BB50);
+void func_8002B468(UnkStruct_800D0B6C *pool) {
+    UnkStruct_8001F550 *item;
+    s32 count = 0;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002BB58);
+    for (item = pool->unk500; item != NULL; item = item->next) {
+        count++;
+        if (count > 32) {
+            break;
+        }
+    }
+    for (item = pool->unk504; item != NULL; item = item->next) {
+        count++;
+        if (count > 32) {
+            break;
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002BB90);
+void func_8002B4D8(UnkStruct_800D1074 *pool) {
+    s32 i;
+
+    pool->unkE80 = NULL;
+    pool->unkE84 = NULL;
+    for (i = 0; i < 32; i++) {
+        func_8001F84C(&pool->unk0[i]);
+    }
+    for (i = 0; i < 32; i++) {
+        if (pool->unkE84 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unkE84, (UnkStruct_80055930 *) &pool->unk0[i]);
+        }
+        pool->unkE84 = &pool->unk0[i];
+    }
+}
+
+void func_8002B568(UnkStruct_800D1074 *pool, UnkStruct_8001F84C *item) {
+    if (item != NULL) {
+        if (pool->unkE84 == item) {
+            pool->unkE84 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unkE80 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unkE80, (UnkStruct_80055930 *) item);
+        }
+        pool->unkE80 = item;
+        func_80057E58(&item->unk8);
+    }
+}
+
+void func_8002B5E4(UnkStruct_800D1074 *pool, UnkStruct_8001F84C *item) {
+    if (item != NULL) {
+        if (pool->unkE80 == item) {
+            pool->unkE80 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unkE84 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unkE84, (UnkStruct_80055930 *) item);
+        }
+        pool->unkE84 = item;
+        func_80057E9C(&item->unk8);
+    }
+}
+
+void func_8002B660(UnkStruct_800D1074 *pool) {
+    UnkStruct_8001F84C *item;
+    s32 count = 0;
+
+    for (item = pool->unkE80; item != NULL; item = item->next) {
+        count++;
+        if (count > 32) {
+            break;
+        }
+    }
+    for (item = pool->unkE84; item != NULL; item = item->next) {
+        count++;
+        if (count > 32) {
+            break;
+        }
+    }
+}
+
+void func_8002B6D0(UnkStruct_800BCA54 *pool) {
+    s32 i;
+
+    pool->unk7300 = NULL;
+    pool->unk7304 = NULL;
+    for (i = 0; i < 64; i++) {
+        func_8001EC14(&pool->unk0[i]);
+    }
+    for (i = 0; i < 64; i++) {
+        if (pool->unk7304 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk7304, (UnkStruct_80055930 *) &pool->unk0[i]);
+        }
+        pool->unk7304 = &pool->unk0[i];
+    }
+}
+
+void func_8002B760(UnkStruct_800BCA54 *pool, UnkStruct_8001EC14 *item) {
+    if (item != NULL) {
+        if (pool->unk7304 == item) {
+            pool->unk7304 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk7300 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk7300, (UnkStruct_80055930 *) item);
+        }
+        pool->unk7300 = item;
+        func_80057E58(&item->unk8);
+        func_800577DC(&item->unk60);
+        func_80057C00(&item->unk74[0]);
+        func_80057C00(&item->unk74[1]);
+        func_80057C00(&item->unk74[2]);
+        func_80057C00(&item->unk74[3]);
+        func_80057C00(&item->unk74[4]);
+        func_80057DE8(&item->unk190);
+    }
+}
+
+void func_8002B814(UnkStruct_800BCA54 *pool, UnkStruct_8001EC14 *item) {
+    if (item != NULL) {
+        if (pool->unk7300 == item) {
+            pool->unk7300 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk7304 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk7304, (UnkStruct_80055930 *) item);
+        }
+        pool->unk7304 = item;
+        func_80057E9C(&item->unk8);
+        func_8005782C(&item->unk60);
+        func_80057C3C(&item->unk74[0]);
+        func_80057C3C(&item->unk74[1]);
+        func_80057C3C(&item->unk74[2]);
+        func_80057C3C(&item->unk74[3]);
+        func_80057C3C(&item->unk74[4]);
+        func_80057E24(&item->unk190);
+    }
+}
+
+void func_8002B8C8(UnkStruct_800BCA54 *pool) {
+    UnkStruct_8001EC14 *item;
+    s32 count = 0;
+
+    for (item = pool->unk7300; item != NULL; item = item->next) {
+        count++;
+        if (count > 64) {
+            break;
+        }
+    }
+    for (item = pool->unk7304; item != NULL; item = item->next) {
+        count++;
+        if (count > 64) {
+            break;
+        }
+    }
+}
+
+void func_8002B938(UnkStruct_800C3D5C *pool) {
+    s32 i;
+
+    pool->unk3E00 = NULL;
+    pool->unk3E04 = NULL;
+    for (i = 0; i < 64; i++) {
+        func_8001EFC4(&pool->unk0[i]);
+    }
+    for (i = 0; i < 64; i++) {
+        if (pool->unk3E04 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk3E04, (UnkStruct_80055930 *) &pool->unk0[i]);
+        }
+        pool->unk3E04 = &pool->unk0[i];
+    }
+}
+
+void func_8002B9C8(UnkStruct_800C3D5C *pool, UnkStruct_8001EFC4 *item) {
+    if (item != NULL) {
+        if (pool->unk3E04 == item) {
+            pool->unk3E04 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk3E00 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk3E00, (UnkStruct_80055930 *) item);
+        }
+        pool->unk3E00 = item;
+        func_80057E58(&item->unk8);
+        func_80057DE8(&item->unk70);
+        func_80057DE8(&item->unkAC);
+    }
+}
+
+void func_8002BA54(UnkStruct_800C3D5C *pool, UnkStruct_8001EFC4 *item) {
+    if (item != NULL) {
+        if (pool->unk3E00 == item) {
+            pool->unk3E00 = item->next;
+        }
+        func_80055AF8((UnkStruct_80055930 *) item);
+        if (pool->unk3E04 != NULL) {
+            func_800559D0((UnkStruct_80055930 *) pool->unk3E04, (UnkStruct_80055930 *) item);
+        }
+        pool->unk3E04 = item;
+        func_80057E9C(&item->unk8);
+        func_80057E24(&item->unk70);
+        func_80057E24(&item->unkAC);
+    }
+}
+
+void func_8002BAE0(UnkStruct_800C3D5C *pool) {
+    UnkStruct_8001EFC4 *item;
+    s32 count = 0;
+
+    for (item = pool->unk3E00; item != NULL; item = item->next) {
+        count++;
+        if (count > 64) {
+            break;
+        }
+    }
+    for (item = pool->unk3E04; item != NULL; item = item->next) {
+        count++;
+        if (count > 64) {
+            break;
+        }
+    }
+}
+
+void func_8002BB50(UnkStruct_80090E78 *queue) {
+    queue->unk240 = 0;
+}
+
+void func_8002BB58(UnkStruct_800910BC *pool) {
+    s32 i;
+
+    pool->unk240 = NULL;
+    pool->unk244 = pool->unk0;
+    for (i = 0; i < 15; i++) {
+        pool->unk0[i].next = &pool->unk0[i + 1];
+    }
+    pool->unk240 = NULL;
+}
+
+void func_8002BB90(UnkStruct_800910BC *pool) {
+    UnkStruct_8002BB90 *held;
+    UnkStruct_8002BB90 *msg;
+    UnkStruct_8002BB90 **waiting = &pool->unk240;
+
+    for (;;) {
+        held = *waiting;
+        if (held == NULL || D_801F8538 < held->unk10) {
+            return;
+        }
+        msg = func_8002BB90_new();
+        if (msg == NULL) {
+            return;
+        }
+        *waiting = held->next;
+        msg->unk4 = held->unk4;
+        msg->unk5 = held->unk5;
+        msg->unk6 = held->unk6;
+        msg->unk8 = held->unk8;
+        msg->unkC = held->unkC;
+        msg->unk10 = held->unk10;
+        msg->unk14 = held->unk14;
+        msg->unk1C = held->unk1C;
+        held->next = pool->unk244;
+        pool->unk244 = held;
+    }
+}
