@@ -225,8 +225,13 @@ void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
         gte_stsxy(&w->unk10);
         gte_stsz(&w->unk14);
         w->unk0 = w->unk14 >> 2;
+#if VERSION_EU
+        if (w->unk0 > 8 && w->unk0 < 0x800 && w->unk10.vx >= -0x7F && w->unk10.vx < 0x280 &&
+            w->unk10.vy >= -0x3F && w->unk10.vy < 0x140) {
+#else
         if (w->unk0 > 8 && w->unk0 < 0x800 && w->unk10.vx >= -0x7F && w->unk10.vx < 0x280 &&
             w->unk10.vy >= -0x3B && w->unk10.vy < 0x12C) {
+#endif
             w->unkC = w->unkC * cam->unk3C / w->unk14;
             w->unkE = w->unkE * cam->unk40 / w->unk14;
             p = D_8008E5C0.unkB0;
@@ -387,7 +392,7 @@ void func_80051A10(s32 right, UnkStruct_80101484_7A8 *arg1) {
 }
 
 #ifdef NON_MATCHING
-/* 2 differing words (us 2, eu ?): the second gauge's width and height load in the other order */
+/* 2 differing words (us 2, eu 2): the second gauge's width and height load in the other order */
 void func_80051CD8(s32 right, UnkStruct_80101484_7A8 *arg1) {
     POLY_F4 *p;
     UnkStruct_801F85A4 *img;
@@ -513,7 +518,7 @@ void func_800522A8(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
 }
 
 #ifdef NON_MATCHING
-/* 117 differing words (us 117, eu ?): the arrow's clamping to the radar allocates registers differently */
+/* 117 differing words (us 117, eu 117): the arrow's clamping to the radar allocates registers differently */
 void func_800524CC(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
@@ -620,6 +625,10 @@ void func_800524CC(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
 }
 #else
 INCLUDE_ASM("asm/nonmatchings/34B68", func_800524CC);
+#endif
+
+#if VERSION_EU
+INCLUDE_ASM("asm/nonmatchings/34B68", func_80052A88_eu);
 #endif
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8005292C);
@@ -736,7 +745,11 @@ void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1, s32 arg2)
         if (arg1->unkC != 4) {
             D_801F8A70 = 0x18;
             if (arg2 != 0) {
+#if VERSION_EU
+                D_801F8A74 = D_801F85D8 - 0x14;
+#else
                 D_801F8A74 = D_801F85D8 - 0x10;
+#endif
             } else {
                 D_801F8A74 = D_801F85D8 - 3;
             }
@@ -762,7 +775,11 @@ void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1, s32 arg2)
             func_8005292C(arg0, arg1);
             D_801F8A70 = D_801F85DC - 0x18;
             if (arg2 != 0) {
+#if VERSION_EU
+                D_801F8A74 = D_801F85D8 - 0x14;
+#else
                 D_801F8A74 = D_801F85D8 - 0x10;
+#endif
             } else {
                 D_801F8A74 = D_801F85D8 - 3;
             }
