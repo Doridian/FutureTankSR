@@ -45,7 +45,93 @@ INCLUDE_ASM("asm/nonmatchings/259C4", func_800352C0);
 
 INCLUDE_ASM("asm/nonmatchings/259C4", func_80035BA8);
 
+#ifdef NON_MATCHING
+/* 215 differing words (us 215): registers and the order of the differences' sign extensions */
+/* Widens rows' rows along the line from a to b (Bresenham's). */
+void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b) {
+    DVECTOR t;
+    s16 dx;
+    s16 dy;
+    s16 adx;
+    s16 step;
+    s16 err;
+    s16 n;
+
+    if (b.vx < a.vx) {
+        t = a;
+        a = b;
+        b = t;
+    }
+    dx = b.vx - a.vx;
+    dy = b.vy - a.vy;
+    if ((dy < 0 ? -dy : dy) < dx) {
+        if (dy >= 0) {
+            step = dy * 2;
+            err = step - dx;
+            func_800362AC(rows, &a);
+            n = dx;
+            while (--n != -1) {
+                if (err >= 0) {
+                    err += step - dx * 2;
+                    a.vy++;
+                } else {
+                    err += step;
+                }
+                a.vx++;
+                func_800362AC(rows, &a);
+            }
+        } else {
+            step = -dy * 2;
+            err = step - dx;
+            func_800362AC(rows, &a);
+            n = dx;
+            while (--n != -1) {
+                if (err >= 0) {
+                    err += step - dx * 2;
+                    a.vy--;
+                } else {
+                    err += step;
+                }
+                a.vx++;
+                func_800362AC(rows, &a);
+            }
+        }
+    } else if (dy >= 0) {
+        step = dx * 2;
+        err = step - dy;
+        func_800362AC(rows, &a);
+        n = dy;
+        while (--n != -1) {
+            if (err >= 0) {
+                err += step - dy * 2;
+                a.vx++;
+            } else {
+                err += step;
+            }
+            a.vy++;
+            func_800362AC(rows, &a);
+        }
+    } else {
+        adx = -dy;
+        step = dx * 2;
+        err = step - adx;
+        func_800362AC(rows, &a);
+        n = adx;
+        while (--n != -1) {
+            if (err >= 0) {
+                err += step - adx * 2;
+                a.vx++;
+            } else {
+                err += step;
+            }
+            a.vy--;
+            func_800362AC(rows, &a);
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/259C4", func_80035F34);
+#endif
 
 static inline s16 func_800362AC_min(s16 a, s16 b) {
     return (a < b) ? a : b;

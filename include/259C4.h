@@ -47,6 +47,7 @@ SIZE_CHECK(UnkStruct_80036344, 0x84);
 s32 func_800351C4(s32 a, s32 b, s32 c);
 void func_800351CC(UnkStruct_800D8DE8 *map, DRAWENV *env);
 void func_800351E4(s32 unused, s16 dist, UnkStruct_800351E4 *e, s16 near, s16 far);
+void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b);
 void func_800362AC(UnkStruct_800363B4 *rows, DVECTOR *p);
 void func_80036344(UnkStruct_80036344 *dst, UnkStruct_800363B4 *rows);
 void func_800363B4(UnkStruct_800363B4 *rows);
