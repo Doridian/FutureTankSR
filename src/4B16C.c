@@ -68,19 +68,19 @@ s32 func_8005AA74(UnkStruct_801DED1C *card, s32 file, char *prefix) {
 
 /* Appends the first letter no save file uses yet ("A".."P", or its word
    with as_word). */
-#ifdef NON_MATCHING
-/* 48 differing words (us 48): the letter's - 'A' is folded into the store's offset, so the rest is shifted */
 void func_8005AADC(UnkStruct_801DED1C *card, char *dst, s32 as_word) {
     s32 used[16];
     s32 i;
     char *end;
+    s32 letter;
 
     for (i = 15; i >= 0; i--) {
         used[i] = 0;
     }
     for (i = 0; i < card->unk8; i++) {
         if (func_8005AA74(card, i, D_801F8960)) {
-            used[(u32) (card->unkC[i].name[strlen(D_801F8960)] - 'A')] = 1;
+            letter = card->unkC[i].name[strlen(D_801F8960)] - 'A';
+            used[letter] = 1;
         }
     }
     for (i = 0; i < 16; i++) {
@@ -96,9 +96,6 @@ void func_8005AADC(UnkStruct_801DED1C *card, char *dst, s32 as_word) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AADC);
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AC20);
 
@@ -131,8 +128,6 @@ s8 func_8005B090(UnkStruct_801DED1C *card, s32 file, void *buf, s32 size) {
 }
 
 /* Writes a save file, trying 7 times. */
-#ifdef NON_MATCHING
-/* 2 differing words (us 2): the test of ok after close() is threaded once, not twice, to the loop's head */
 s32 func_8005B0CC(UnkStruct_801DED1C *card, char *name, void *buf, s32 size) {
     s32 tries;
     s32 ok;
@@ -156,9 +151,10 @@ s32 func_8005B0CC(UnkStruct_801DED1C *card, char *name, void *buf, s32 size) {
                     if (write(fd, buf, size) == size) {
                         ok = close(fd) == fd;
                     }
-                    if (!ok) {
-                        func_800175A8(name);
+                    if (ok) {
+                        continue;
                     }
+                    func_800175A8(name);
                 }
             }
             if (ok) {
@@ -174,9 +170,6 @@ s32 func_8005B0CC(UnkStruct_801DED1C *card, char *name, void *buf, s32 size) {
     }
     return ok;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B0CC);
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B208);
 
