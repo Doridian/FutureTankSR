@@ -10,7 +10,7 @@
 32B4                 80012B00 -        -        -        -        -         # crt0 (Psy-Q's __SN_ENTRY_POINT)
 3370                 80012BBC 80010000 800855F8 801F8A24 -        -         # the game's first function
 9FC                  -        80010214 -        -        -        -         # rdata with no code: strings after a jump table that the next object's jump tables say aren't its
-8E34                 8001878C 80010678 -        -        801F8F68 801F9018  # rdata: string 8001067C after jump table 800101D0; graph: link 45.66, chance 27.38
+8E34                 8001878C 80010238 -        -        801F8F68 801F9018  # rdata: string 8001067C after jump table 800101D0; graph: link 45.66, chance 27.38
 B9E8                 8001B340 -        -        -        -        -         # graph: link 0.79, chance 3.93
 D924                 8001D28C 800108C0 -        -        -        -         # graph: link 0.06, chance 14.27
 1C4B8                8002BE20 80010C30 -        -        -        -         # rdata: string 80010C18 after jump table 80010BD0; graph: link 9.30, chance 9.69
@@ -23,9 +23,9 @@ D924                 8001D28C 800108C0 -        -        -        -         # gr
 34B68                800444C4 80011508 -        -        801F8F90 -         # rdata: string 800114F0 after jump table 800114DC; graph: link 1.95, chance 2.56
 46130                80055BEC -        -        -        801F8FB0 801F9088  # graph: link 5.28, chance 17.00
 48A24                800584E0 -        -        -        -        -         # graph: link 0.00, chance 1.36
-48EB4                80058970 -        -        -        -        801F9148  # graph: link 0.11, chance 0.77
-49BA0                80059648 80011534 -        -        -        -         # graph: link 0.67, chance 2.89
-4B16C                8005AC14 80011C98 -        -        801F8FC8 -         # graph: link 5.43, chance 12.58
+48EB4                80058970 80011534 -        -        -        801F9148  # graph: link 0.11, chance 0.77
+49BA0                80059648 800115F8 -        -        -        -         # graph: link 0.67, chance 2.89
+4B16C                8005AC14 80011C48 -        -        801F8FC8 -         # graph: link 5.43, chance 12.58
 53738                80063444 -        -        -        -        -         # graph: link 0.00, chance 2.76
 53BF0                800638FC -        -        -        -        -         # handwritten: add/sub, addi, and for zero, or as a move, xor for zero
 53F38                80063C44 -        -        801F8F54 -        -         # after handwritten code; graph: link 0.00, chance 0.38

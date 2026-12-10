@@ -231,6 +231,17 @@ class Evidence:
         self.bss = min((t for t in hilo if t > gp_max), default=a["bss_start"])
         self.rdata_items()
 
+    def data_item_users(self, x, obj_of):
+        """The objects whose code uses the datum a word of .data or .sdata
+        at x is part of: the nearest address at or below x that code
+        refers to, in the same section ({} if there is none)."""
+        if not hasattr(self, "_data_refs"):
+            self._data_refs = sorted(t for t in self.users if self.im.sect(t) in ("data", "sdata"))
+        i = bisect.bisect_right(self._data_refs, x) - 1
+        if i < 0 or self.im.sect(self._data_refs[i]) != self.im.sect(x):
+            return set()
+        return {obj_of[k] for k in self.users[self._data_refs[i]]}
+
     def section(self, t):
         s = self.im.sect(t)
         if s == "bss" and t < self.bss:
@@ -568,7 +579,7 @@ def cut_section(ev, sec, lo_addr, hi_addr, obj_of, min_items, jtbls_last):
     first datum there; an object needs min_items in that run for a cut.  What
     lies between stays with the cut before; the first cut moves down to
     lo_addr."""
-    seq = []
+    seq, claimed = [], {}
     code_stub = {t for t, end, kind, u in ev.ritems if kind == "C"}
     for t in sorted(ev.users):
         if not lo_addr <= t < hi_addr or ev.section(t) != sec or t in code_stub:
@@ -577,6 +588,30 @@ def cut_section(ev, sec, lo_addr, hi_addr, obj_of, min_items, jtbls_last):
         # crt0's few words are the libraries' (it sets them up for them)
         if len(objs) == 1 and 0 not in objs:
             seq.append((t, objs.pop()))
+    if sec == "rdata" and jtbls_last:
+        # a string only data points at is the object's whose data holds the
+        # pointer (a literal is emitted by the file that uses it): where the
+        # pointing words' data is used by one object's code alone, the
+        # string is that object's datum too (48EB4's movies' names, 4B16C's
+        # "BASCUS-94902", 8E34's "SteelReign 1.4"); unless that object's jump
+        # tables come before it (3370 points at 800101FC, the font's
+        # characters, from .sdata it reaches through $gp: as a common, or
+        # from a file of its own)
+        last_j = {}
+        for t, end, kind, u in ev.ritems:
+            objs = {obj_of[k] for k in u}
+            if kind == "J" and len(objs) == 1:
+                last_j[objs.pop()] = t
+        for t in sorted(ev.ptr_from_data):
+            if not lo_addr <= t < hi_addr or ev.section(t) != sec or t in ev.users:
+                continue
+            objs = set()
+            for x in ev.ptr_from_data[t]:
+                objs |= ev.data_item_users(x, obj_of)
+            if len(objs) == 1 and 0 not in objs and last_j.get(next(iter(objs)), t) >= t:
+                claimed[t] = objs.pop()
+                seq.append((t, claimed[t]))
+        seq.sort()
     chain = [seq[i] for i in lis(seq)]
     count = collections.Counter(o for _, o in chain)
     first = {}
@@ -605,8 +640,12 @@ def cut_section(ev, sec, lo_addr, hi_addr, obj_of, min_items, jtbls_last):
         for o, t in sorted(first.items(), key=lambda x: x[1]):
             i = bisect.bisect_left(starts, t)
             j = i - 1
-            while j >= 0 and items[j][0] >= lo_addr and items[j][2] != "J" and not (
-                    items[j][3] and {obj_of[k] for k in items[j][3]} != {o}):
+            def others(item):
+                if item[3]:
+                    return {obj_of[k] for k in item[3]} != {o}
+                return item[0] in claimed and claimed[item[0]] != o
+
+            while j >= 0 and items[j][0] >= lo_addr and items[j][2] != "J" and not others(items[j]):
                 j -= 1
             if j < 0 or items[j][0] < lo_addr or items[j][2] != "J" or items[j][1] >= t:
                 continue

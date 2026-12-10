@@ -204,11 +204,20 @@ evidence is what the code refers to (`objects.py --explain` lists it):
 
 The data are cut per object where it has data only it uses: the longest
 run of those in link order gives each object's first datum, and a cut is
-kept only if no such datum lies on the wrong side of it.  In `.rdata` the
-strings only data points at, after an object's last jump table, go with
-the next object, unless its jump tables' alignment says its `.rdata`
-starts later: then they are an object with no code of their own (`9FC`,
-string tables), and the next one starts where its jump tables allow.
+kept only if no such datum lies on the wrong side of it.  In the game's
+`.rdata` a string only data points at is the object's whose code uses
+that data (the nearest address at or below the pointing word that code
+refers to), as a literal is emitted by the file whose initializer uses it:
+`48EB4`'s movies' names (its table at 0x80102EAC), `4B16C`'s
+"BASCUS-94902" (its `.sdata` at 0x801F8960), `8E34`'s "SteelReign 1.4"
+(`.sdata` it reaches through `$gp`) and its debug menu's tables' names.
+Not when that object's jump tables come before the string (its own
+strings come first).  The strings left, after an object's last jump table,
+go with the next object, unless its jump tables' alignment says its
+`.rdata` starts later: then they are an object with no code of their own
+(`9FC`: the font's characters, which 0x801F8530 points at; 3370 reaches
+that through `$gp`, so it is a common there or 3370's text is two files),
+and the next one starts where its jump tables allow.
 In the libraries' `.rdata`, such strings go with the object whose `.data`
 holds the words pointing at them (libcd's command and interrupt names:
 their tables are `libcd/bios`'s, and with them its jump table is 8-aligned
