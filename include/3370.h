@@ -16,6 +16,10 @@ void func_800141DC(void);
 s32 func_800144E8(void);
 void func_80017C34(UnkStruct_80018284 *pad);
 void func_80017C84(UnkStruct_8008E6AC *pads);
+/* the pad's kind: 0 digital, 1 and 2 analog, 3 none */
+s32 func_80017D0C(UnkStruct_8008E6AC *pads, s32 i);
 void func_800181AC(UnkStruct_8008E6AC *pads);
+/* an analog axis (a byte of the pad's buffer), -0x1000..0x1000 */
+s32 func_800182AC(UnkStruct_8008E6AC *pads, s32 i, s32 byte);
 
 #endif /* OBJ_3370_H */
