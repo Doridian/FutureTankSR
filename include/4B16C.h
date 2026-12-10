@@ -78,6 +78,9 @@ void func_8005A9D0(UnkStruct_801DED1C *card);
 void func_8005AA24(UnkStruct_801DED1C *card);
 void func_8005AA44(UnkStruct_801DED1C *card, s32 file);
 s32 func_8005AA74(UnkStruct_801DED1C *card, s32 file, char *prefix);
+#if VERSION_EU
+s32 func_8005ADA4_eu(UnkStruct_801DED1C *card, s32 file, char *prefix);
+#endif
 void func_8005AADC(UnkStruct_801DED1C *card, char *dst, s32 as_word);
 char *func_8005AC20(UnkStruct_801DED1C *card);
 char *func_8005AC80(UnkStruct_801DED1C *card);

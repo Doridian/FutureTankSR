@@ -10,6 +10,9 @@
    shown) */
 char *D_801F8960;
 char *D_801F8964;
+#if VERSION_EU
+char *D_801F8E7C_eu;
+#endif
 UnkStruct_800609B8 *D_801F8AA8;
 
 void func_8005A96C(UnkStruct_801DED1C *card) {
@@ -22,13 +25,22 @@ void func_8005A96C(UnkStruct_801DED1C *card) {
     none = -1;
     card->unk4A8 = 0;
     card->unk0 = 0;
+#if VERSION_EU
+    card->unk4 = 12;
+#else
     card->unk4 = 11;
+#endif
     for (i = 14; i >= 0; i--) {
         card->unk46C[i] = none;
     }
     card->unk4EC = 1;
 }
 
+#if VERSION_EU
+/* eu also leaves state 4 alone while the menu's unkA8 is 0 (the menu's
+   struct isn't typed yet) */
+INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005A9D0);
+#else
 void func_8005A9D0(UnkStruct_801DED1C *card) {
     if (card->unk4 == 4) {
         card->unk4 = 0;
@@ -41,6 +53,7 @@ void func_8005A9D0(UnkStruct_801DED1C *card) {
     }
     D_801F8AF0 = 0;
 }
+#endif
 
 void func_8005AA24(UnkStruct_801DED1C *card) {
     func_80017204();
@@ -66,6 +79,20 @@ s32 func_8005AA74(UnkStruct_801DED1C *card, s32 file, char *prefix) {
     return 1;
 }
 
+#if VERSION_EU
+/* Whether file `file`'s name starts with `prefix` or D_801F8E7C_eu (eu's
+   other product code). */
+s32 func_8005ADA4_eu(UnkStruct_801DED1C *card, s32 file, char *prefix) {
+    s32 found;
+
+    found = 0;
+    if (func_8005AA74(card, file, prefix) || func_8005AA74(card, file, D_801F8E7C_eu)) {
+        found = 1;
+    }
+    return found;
+}
+#endif
+
 /* Appends the first letter no save file uses yet ("A".."P", or its word
    with as_word). */
 void func_8005AADC(UnkStruct_801DED1C *card, char *dst, s32 as_word) {
@@ -78,7 +105,11 @@ void func_8005AADC(UnkStruct_801DED1C *card, char *dst, s32 as_word) {
         used[i] = 0;
     }
     for (i = 0; i < card->unk8; i++) {
+#if VERSION_EU
+        if (func_8005ADA4_eu(card, i, D_801F8960)) {
+#else
         if (func_8005AA74(card, i, D_801F8960)) {
+#endif
             letter = card->unkC[i].name[strlen(D_801F8960)] - 'A';
             used[letter] = 1;
         }
@@ -442,6 +473,10 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_800621DC);
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006241C);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062424);
+
+#if VERSION_EU
+INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062920_eu);
+#endif
 
 void func_800624C4(void) {
 }

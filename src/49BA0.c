@@ -124,7 +124,7 @@ void func_80059588(UnkStruct_8008EBD0 *snd) {
 
 /* Loads and opens the VAB name.VH;1 and name.VB;1. */
 #ifdef NON_MATCHING
-/* 89 differing words (us 89): one copy short (the words' count), so the rest is shifted; the words' shift is scheduled after the heap's loads, with no copy for the inline's parameter */
+/* 89 differing words (us 89, eu 89): one copy short (the words' count), so the rest is shifted; the words' shift is scheduled after the heap's loads, with no copy for the inline's parameter */
 void func_800596F4(UnkStruct_8008EBD0 *snd, char *name) {
     char vh[40];
     char vb[40];
@@ -189,7 +189,7 @@ void func_800599F0(UnkStruct_8008EBD0 *snd) {
 /* Each frame: eases the looping sounds' volumes, and restarts the CD
    track when the drive has stopped playing it. */
 #ifdef NON_MATCHING
-/* 23 differing words (us 23): snd and the pointer to the volumes swap $s2 and $s3 */
+/* 23 differing words (us 23, eu 23): snd and the pointer to the volumes swap $s2 and $s3 */
 void func_80059A14(UnkStruct_8008EBD0 *snd) {
     u8 result[8];
     s32 i;
