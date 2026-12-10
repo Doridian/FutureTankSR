@@ -314,7 +314,7 @@ void func_8002F918(UnkStruct_8002F184 *ctx, s32 speed) {
 }
 
 #ifdef NON_MATCHING
-/* 95 differing words (us 95): one word short, so all after it shift; the free list's head is copied to the event with a move */
+/* 95 differing words (us 95, eu 95): one word short, so all after it shift; the free list's head is copied to the event with a move */
 void func_8002F978(UnkStruct_8002F184 *ctx, s32 delay, s32 kind, s32 unused, s32 arg4, s32 arg5, s32 arg6,
                    s32 arg7) {
     UnkStruct_8002F978 *event;
@@ -621,7 +621,7 @@ void func_80031EC8(UnkStruct_8002F184 *ctx, s32 angle) {
 }
 
 #ifdef NON_MATCHING
-/* 14 differing words (us 14): where |dx| and |dz| are cut to 16 bits */
+/* 14 differing words (us 14, eu 14): where |dx| and |dz| are cut to 16 bits */
 s32 func_80031F30(UnkStruct_8002F184 *ctx) {
     UnkStruct_8002F248 *unit = ctx->unk8;
     s32 dx = unit->unk68 - unit->unk128.vx;
@@ -657,7 +657,7 @@ void func_800320E0(UnkStruct_8002F184 *ctx, s16 arg1) {
 }
 
 #ifdef NON_MATCHING
-/* 9 differing words (us 9): |dx| and |dz| are cut to 16 bits in other registers */
+/* 9 differing words (us 9, eu 9): |dx| and |dz| are cut to 16 bits in other registers */
 s32 func_800320EC(UnkStruct_8002F184 *ctx, s32 id) {
     s32 i = 0;
     s16 dx;
@@ -784,7 +784,7 @@ void func_80032534(UnkStruct_8002F184 *ctx, s32 id) {
 }
 
 #ifdef NON_MATCHING
-/* 44 differing words (us 44): the original keeps the call inside the loop, so the count is reloaded and only D_80101484's address hoisted */
+/* 44 differing words (us 44, eu 44): the original keeps the call inside the loop, so the count is reloaded and only D_80101484's address hoisted */
 void func_800325CC(UnkStruct_8002F184 *ctx, s32 id) {
     s32 i = 0;
     UnkStruct_8002F248 *unit;
@@ -879,7 +879,7 @@ s32 func_8003295C(UnkStruct_8002F184 *ctx, s32 id) {
 }
 
 #ifdef NON_MATCHING
-/* 9 differing words (us 9): |dx| and |dz| are cut to 16 bits in other registers */
+/* 9 differing words (us 9, eu 9): |dx| and |dz| are cut to 16 bits in other registers */
 s32 func_800329A4(UnkStruct_8002F184 *ctx, s32 id) {
     s32 i = 0;
     s16 dx;

@@ -51,9 +51,32 @@ void func_800141C8(void) {
     D_801F8534 = 1;
 }
 
+#if VERSION_EU
+/* eu's own (50 Hz): VSyncs since the counts last skipped one.  eu's
+   3370 .sdata starts with it (still asm); a common gives the $gp access. */
+u32 D_801F8A24_eu;
+#endif
+
+/* The VSync callback: steps the frame counts; eu steps them by one more
+   every fifth VSync (50 Hz to us's 60). */
 void func_800141DC(void) {
+#if VERSION_EU
+    s32 b;
+    s32 a;
+
+    a = D_801F8538;
+    b = D_801F853C;
+    D_801F8538 = a + 1;
+    D_801F853C = b + 1;
+    if (++D_801F8A24_eu >= 5) {
+        D_801F8538 = a + 2;
+        D_801F8A24_eu = 0;
+        D_801F853C = b + 2;
+    }
+#else
     D_801F8538++;
     D_801F853C++;
+#endif
 }
 
 void func_8001420C(void) {
@@ -287,7 +310,7 @@ s32 func_80018284(UnkStruct_8008E6AC *pads, s32 i, s32 byte) {
 }
 
 #ifdef NON_MATCHING
-/* 6 differing words (us 6): the pad's byte is loaded after the four limits, not before */
+/* 6 differing words (us 6, eu 6): the pad's byte is loaded after the four limits, not before */
 s32 func_800182AC(UnkStruct_8008E6AC *pads, s32 i, s32 byte) {
     s32 v = pads->unk68[i].unk0[byte];
     s32 lo = pads->unk68[i].unk28[byte];
