@@ -292,7 +292,7 @@ segments:
       - [0x1E9238, sdata, 53F38]
       - { type: sbss, vram: 0x801F8A48, name: 8E34 }
       - { type: sbss, vram: 0x801F8A50, name: 28D28 }
-      - { type: sbss, vram: 0x801F8A70, name: 34B68 }
+      - { type: .sbss, vram: 0x801F8A70, name: 34B68 }
       - { type: sbss, vram: 0x801F8A90, name: 46130 }
       - { type: sbss, vram: 0x801F8AA8, name: 4B16C }
       - { type: sbss, vram: 0x801F8AAC, name: 5DD08 }

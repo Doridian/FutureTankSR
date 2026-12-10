@@ -7,4 +7,5 @@
 # rest of a piece stays asm.  Hand-written: keep it in link order.
 #
 # object  section  size    us          eu
+34B68     sbss     0x20    0x801F8A70  0x801F8F90
 53738     data     0x220   0x801DF804  0x801DFD18
