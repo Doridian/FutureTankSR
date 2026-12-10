@@ -21,7 +21,7 @@ SIZE_CHECK(UnkStruct_800584B8, 0x10);
    0x801F88F0, before 48EB4's .sdata) */
 extern s32 D_801F88F0;
 
-void func_80058224(void);
+void func_80058224(s32 *pos);
 s32 func_80058244(s32 *pos, char *name);
 s32 func_80058284(s32 *pos, char *name);
 s32 func_800582EC(s32 *pos, u32 *buf, s32 sectors);

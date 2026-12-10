@@ -36,6 +36,11 @@ static inline s32 heap_mark(UnkStruct_8010304C *heap) {
     return heap->unk0;
 }
 
+/* The heap's bottom: where the words taken from it so far end. */
+static inline s32 heap_bottom(UnkStruct_8010304C *heap) {
+    return heap->unk4;
+}
+
 /* Takes size bytes, in words, off the heap's top; NULL (and D_801DE738
    set) when there isn't room. */
 static inline void *heap_alloc_top(UnkStruct_8010304C *heap, s32 size) {
