@@ -116,14 +116,69 @@ static inline void drive(UnkStruct_80057B58 *q, s32 v) {
     }
 }
 
+static inline void stop(UnkStruct_80057B58 *q) {
+    if (q->unk2A == 0) {
+        q->unk24 = 0;
+        q->unk20 = 0;
+    }
+}
+
 void func_8002D97C(UnkStruct_8002D324 *ctl, s32 turn, s32 speed) {
     drive(&ctl->unk18->unk6C.unk8, speed);
     drive(&ctl->unk18->unk6C.unk60.unk0.unk0, turn);
 }
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002DA34);
+/* Commands to the turret: turn (or, for a unit that flies, climb) and tilt. */
+void func_8002DA34(UnkStruct_8002D324 *ctl, s32 turn, s32 tilt) {
+    if ((u32)(tilt + 0x800) > 0x1000) {
+        ctl->unk18->unk290 = D_801F8538 + 0x78;
+    }
+    if (ctl->unk24 != 0) {
+        drive(&ctl->unk18->unk248.unk0.unk0, tilt);
+    }
+    if (ctl->unk1C != 0) {
+        drive(&ctl->unk18->unk6C.unk34, turn);
+        stop(&ctl->unk18->unk20C.unk0.unk0);
+    } else {
+        stop(&ctl->unk18->unk6C.unk34);
+        if (ctl->unk20 != 0) {
+            drive(&ctl->unk18->unk20C.unk0.unk0, turn);
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002DBD8);
+/* The sticks drive the unit: one stick, or (scheme 0) both, a track each. */
+void func_8002DBD8(UnkStruct_8002D324 *ctl) {
+    s32 turn;
+    s32 speed;
+    UnkStruct_8008E6AC *pads = &D_8008E6AC;
+
+    if (func_80017D0C(pads, ctl->unk0) == 1) {
+        switch (ctl->unk14) {
+        case 1:
+            func_8002D97C(ctl, -func_800182AC(pads, ctl->unk0, 6), -func_800182AC(pads, ctl->unk0, 7));
+            break;
+        case 2:
+            func_8002D97C(ctl, -func_800182AC(pads, ctl->unk0, 4), -func_800182AC(pads, ctl->unk0, 5));
+            break;
+        case 0:
+            goto tracks;
+        }
+    } else {
+        switch (ctl->unk14) {
+        case 1:
+        case 2:
+            func_8002D97C(ctl, -func_800182AC(pads, ctl->unk0, 6), -func_800182AC(pads, ctl->unk0, 7));
+            break;
+        case 0:
+        tracks:
+            turn = (func_800182AC(pads, ctl->unk0, 7) - func_800182AC(pads, ctl->unk0, 5)) >> 1;
+            speed = (func_800182AC(pads, ctl->unk0, 7) + func_800182AC(pads, ctl->unk0, 5)) >> 1;
+            func_8002D97C(ctl, turn, -speed);
+            break;
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002DD88);
 
@@ -134,13 +189,6 @@ INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002E240);
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002E5E0);
 
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002EAF8);
-
-static inline void stop(UnkStruct_80057B58 *q) {
-    if (q->unk2A == 0) {
-        q->unk24 = 0;
-        q->unk20 = 0;
-    }
-}
 
 /* The unit's speed, turning and climb stopped. */
 void func_8002EC98(UnkStruct_8002D324 *ctl) {
