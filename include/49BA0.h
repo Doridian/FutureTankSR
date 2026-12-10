@@ -86,11 +86,15 @@ typedef struct UnkStruct_800593A0 {
 } UnkStruct_800593A0;
 SIZE_CHECK(UnkStruct_800593A0, 0x8);
 
-/* the pad state 8E34's func_80017EEC and func_80018F6C read (not C yet) */
-typedef struct UnkStruct_8008E6AC UnkStruct_8008E6AC;
+/* The pad (game/pad.h), as this file's original saw it: a type GCC can't
+   size, so it isn't taken for small data (func_8005A458 keeps its address
+   in a register). */
+struct UnkStruct_8008E6AC;
+extern struct UnkStruct_8008E6AC D_8008E6AC;
+void func_80017EEC(struct UnkStruct_8008E6AC *pad);
+s32 func_80018F6C(struct UnkStruct_8008E6AC *pad, s32 button);
 
 /* The data, all in .data and .sdata of the 3370 piece (not C yet). */
-extern UnkStruct_8008E6AC D_8008E6AC;
 extern UnkStruct_8008EBD0 D_8008EBD0;
 extern UnkStruct_801DE73C D_801DE73C[];
 extern UnkStruct_801DE8CC D_801DE8CC[];
@@ -104,8 +108,6 @@ extern char D_801F8950[];   /* ".VH;1" */
 extern char D_801F8958[];   /* ".VB;1" */
 
 /* What other objects define that 49BA0 calls (not C yet). */
-void func_80017EEC(UnkStruct_8008E6AC *pad);
-s32 func_80018F6C(UnkStruct_8008E6AC *pad, s32 button);
 void func_80056278(void);
 void func_800562FC(void);
 void func_80056360(s32 sector, s32 arg1, s32 channel, s32 arg3);

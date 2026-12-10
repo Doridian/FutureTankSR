@@ -55,6 +55,8 @@ segments:
       - [0x1448, rodata, 1F950]
       - [0x1A5C, rodata, 259C4]
       - [0x1BD0, rodata, 28D28]
+      - [0x1C30, .rodata, 28D28]
+      - [0x1C48, rodata, 28D28_80011448]
       - [0x1C5C, rodata, 2E710]
       - [0x1CCC, rodata, 33060]
       - [0x1CF0, rodata, 34B68]
@@ -84,17 +86,17 @@ segments:
       - [0x8E34, asm, 8E34]
       - [0xB9E8, asm, B9E8]
       - [0xD924, asm, D924]
-      - [0x1C4B8, asm, 1C4B8]
+      - [0x1C4B8, c, 1C4B8]
       - [0x1CCE8, asm, 1CCE8]
       - [0x1F950, asm, 1F950]
       - [0x259C4, asm, 259C4]
-      - [0x28D28, asm, 28D28]
+      - [0x28D28, c, 28D28]
       - [0x2E710, asm, 2E710]
       - [0x33060, asm, 33060]
       - [0x34B68, asm, 34B68]
       - [0x46130, asm, 46130]
       - [0x48A24, c, 48A24]
-      - [0x48EB4, asm, 48EB4]
+      - [0x48EB4, c, 48EB4]
       - [0x49BA0, c, 49BA0]
       - [0x4B16C, c, 4B16C]
       - [0x53738, c, 53738]
@@ -302,7 +304,7 @@ segments:
       - { type: sbss, vram: 0x801F8AE0, name: 75884 }
       - { type: bss, vram: 0x801F8AF8, name: 8E34 }
       - { type: bss, vram: 0x801F8B68, name: 46130 }
-      - { type: bss, vram: 0x801F8C28, name: 48EB4 }
+      - { type: .bss, vram: 0x801F8C28, name: 48EB4 }
       - { type: bss, vram: 0x801F8CA8, name: 624C8 }
   - [0x1E9248]
 # The image runs 0x2DB8 bytes of zeros past the bss start

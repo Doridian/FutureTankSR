@@ -12,35 +12,6 @@
    tentative definition, so that it is reached through $gp */
 char *D_801F890C;
 
-/* Takes size bytes, in words, off the heap's bottom. */
-static inline void *heap_alloc_low(UnkStruct_8010304C *heap, s32 size) {
-    u32 words = (u32) (size + 3) >> 2;
-
-    if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
-        return NULL;
-    }
-    heap->unk4 += words;
-    return &heap->unk8[heap->unk4] - words;
-}
-
-/* The heap's top: where it goes back to. */
-static inline s32 heap_mark(UnkStruct_8010304C *heap) {
-    return heap->unk0;
-}
-
-/* Takes size bytes, in words, off the heap's top. */
-static inline void *heap_alloc_high(UnkStruct_8010304C *heap, s32 size) {
-    u32 words = (u32) (size + 3) >> 2;
-
-    if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
-        return NULL;
-    }
-    heap->unk0 -= words;
-    return &heap->unk8[heap->unk0];
-}
-
 /* Copies the next block of a stream (a word with its size, up to 80 bytes,
    then the bytes) into words taken off the heap's bottom. */
 void func_800593A0(UnkStruct_800593A0 *stream, void **dst) {
@@ -51,7 +22,7 @@ void func_800593A0(UnkStruct_800593A0 *stream, void **dst) {
     stream->unk4 = p + 4;
     size = *(u32 *) p;
     if (size <= 80 && size != 0) {
-        *dst = heap_alloc_low(&D_8010304C, size);
+        *dst = heap_alloc_bottom(&D_8010304C, size);
         memcpy(*dst, stream->unk4, size);
         stream->unk4 += size;
         return;
@@ -93,7 +64,7 @@ void func_80059588(UnkStruct_8008EBD0 *snd) {
     snd->unk10 = 0;
     func_8005A57C(snd);
     snd->unk12 = 0;
-    table = heap_alloc_low(&D_8010304C, 0x158);
+    table = heap_alloc_bottom(&D_8010304C, 0x158);
     snd->unk1 = 0;
     snd->unk0 = 0;
     snd->unk8 = NULL;
@@ -150,9 +121,9 @@ void func_800596F4(UnkStruct_8008EBD0 *snd, char *name) {
         vb[i++] = vbx[j];
     }
     vb[i] = 0;
-    snd->unk8 = heap_alloc_low(&D_8010304C, (func_80058244(&D_801F88F0, vh) + 0x7FF) & 0xFF80);
+    snd->unk8 = heap_alloc_bottom(&D_8010304C, (func_80058244(&D_801F88F0, vh) + 0x7FF) & 0xFF80);
     top = heap_mark(&D_8010304C);
-    body = heap_alloc_high(&D_8010304C, 0x80000);
+    body = heap_alloc_top(&D_8010304C, 0x80000);
     if (func_800583C4(&D_801F88F0, vh, snd->unk8) && func_800583C4(&D_801F88F0, vb, body)) {
         snd->unkC = SsVabOpenHead((u8 *) snd->unk8, -1);
         if (snd->unkC >= 0 && SsVabTransBody((u8 *) body, snd->unkC) == snd->unkC) {
