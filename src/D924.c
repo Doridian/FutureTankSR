@@ -550,7 +550,22 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_8001FBBC);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002092C);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002119C);
+void func_8002119C(UnkStruct_800219C4 *unit, s16 *pitch, s16 *yaw, SVECTOR *from, s16 h) {
+    SVECTOR d;
+    s32 dist;
+
+    if (func_80021330(unit) != 3 && unit->unk558 != NULL) {
+        d.vx = unit->unk558->unk6C.unkBC.vx - from->vx;
+        d.vy = unit->unk558->unk6C.unkBC.vy + unit->unk558->unk532 - from->vy;
+        d.vz = unit->unk558->unk6C.unkBC.vz - from->vz;
+        dist = SquareRoot0(d.vx * d.vx + d.vz * d.vz);
+        *yaw = ratan2(h, dist);
+        *pitch = ratan2(-d.vy, dist);
+    } else {
+        *pitch = unit->unk248.unk0.unk2C >> 12;
+        *yaw = ratan2(h, 0x300);
+    }
+}
 
 #ifdef NON_MATCHING
 /* 7 differing words (us 7, eu 7): register allocation */
@@ -631,7 +646,7 @@ void func_80021B78(UnkStruct_800219C4 *unit) {
     unit->unk554 = 0x7D00;
     unit->unk7A0 = 4;
     unit->unk2B6 = 0;
-    unit->unk558 = 0;
+    unit->unk558 = NULL;
     unit->unk55C = 0;
     unit->unk580 = 0;
     unit->unk7A4 = 2;
@@ -682,7 +697,22 @@ void func_800230E4(UnkStruct_800219C4 *unit) {
     func_80057E24(&unit->unk310[2]);
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_800231A8);
+void func_800231A8(UnkStruct_800219C4 *unit) {
+    s32 i;
+
+    for (i = 0; i < 4; i++) {
+        unit->unk6B4[i] = unit->unk6BC[i];
+        unit->unk6C4[i] = unit->unk6CC[i];
+        if (unit->unk568 != 0) {
+            unit->unk6E4[i] = (D_801F85A4[D_800D8EA6].unk2C * 181) >> 8;
+            func_80057A54(&unit->unk6EC[i], &unit->unk6E4[i]);
+            unit->unk6EC[i].unk8 = D_800D45C8[3];
+            unit->unk6EC[i].unkC = D_800D45C8[2];
+            unit->unk6EC[i].unk10 = D_800D45C8[1];
+            unit->unk6EC[i].unk14 = D_800D45C8[0];
+        }
+    }
+}
 
 void func_800232E0(UnkStruct_800219C4 *unit) {
     if (unit->unk6C.unk8.unk2A == 0) {

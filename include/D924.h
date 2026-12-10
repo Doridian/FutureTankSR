@@ -142,6 +142,7 @@ void func_8005779C(UnkStruct_800577DC *p);
 void func_800577DC(UnkStruct_800577DC *p);
 void func_8005782C(UnkStruct_800577DC *p);
 void func_80057A14(UnkStruct_80057A54 *p, s16 *value);
+void func_80057A54(UnkStruct_80057A54 *p, s16 *value);
 void func_80057A78(UnkStruct_80057A54 *p);
 void func_80057AB4(UnkStruct_80057A54 *p);
 void func_80057AE8(UnkStruct_80057A54 *p);
@@ -295,12 +296,14 @@ typedef struct UnkStruct_800219C4 {
     /* 0x48C */ s32 unk48C; /* which of unk490 there are, a bit each */
     /* 0x490 */ SVECTOR unk490[16];
     /* 0x510 */ s16 unk510[16];
-    /* 0x530 */ u8 unk530[0x10];
+    /* 0x530 */ u8 unk530[0x2];
+    /* 0x532 */ s16 unk532; /* the height it is aimed at */
+    /* 0x534 */ u8 unk534[0xC];
     /* 0x540 */ s32 unk540;
     /* 0x544 */ u8 unk544[0xE];
     /* 0x552 */ s16 unk552;
     /* 0x554 */ s32 unk554;
-    /* 0x558 */ s32 unk558;
+    /* 0x558 */ struct UnkStruct_800219C4 *unk558; /* what it aims at */
     /* 0x55C */ s32 unk55C;
     /* 0x560 */ s32 unk560;
     /* 0x564 */ struct UnkStruct_8001D7C4 *unk564; /* where it came from */
@@ -309,7 +312,12 @@ typedef struct UnkStruct_800219C4 {
     /* 0x580 */ s32 unk580;
     /* 0x584 */ u8 unk584[0x2C];
     /* 0x5B0 */ s32 unk5B0;
-    /* 0x5B4 */ u8 unk5B4[0x130];
+    /* 0x5B4 */ u8 unk5B4[0x100];
+    /* 0x6B4 */ s16 unk6B4[4];
+    /* 0x6BC */ s16 unk6BC[4];
+    /* 0x6C4 */ s16 unk6C4[4];
+    /* 0x6CC */ s16 unk6CC[4];
+    /* 0x6D4 */ u8 unk6D4[0x10];
     /* 0x6E4 */ s16 unk6E4[4];
     /* 0x6EC */ UnkStruct_80057A54 unk6EC[4];
     /* 0x79C */ u8 unk79C[0x4];
@@ -584,6 +592,17 @@ struct UnkStruct_800D8DE8;
 extern struct UnkStruct_800D8DE8 D_800D8DE8;
 s16 func_8003DF10(struct UnkStruct_800D8DE8 *map, s32 x, s32 z);
 
+/* 3370's: D_801F85A4 points at D_800D8EA6's */
+typedef struct UnkStruct_801F85A4 {
+    /* 0x00 */ u8 unk0[0x2C];
+    /* 0x2C */ s16 unk2C;
+    /* 0x2E */ u8 unk2E[0x6];
+} UnkStruct_801F85A4;
+SIZE_CHECK(UnkStruct_801F85A4, 0x34);
+extern UnkStruct_801F85A4 *D_801F85A4;
+extern s16 D_800D8EA6;
+extern s32 D_800D45C8[4]; /* the last word has a label of its own, D_800D45D4 */
+
 /* 5DD08's */
 void func_80071CA0(void);
 
@@ -692,6 +711,7 @@ void func_8001FA40(UnkStruct_8001F84C *p);
 void func_8001FADC(UnkStruct_8001FADC *p);
 void func_8001FB48(UnkStruct_8001FADC *p, s32 kind);
 void func_8001FBBC(UnkStruct_8001FADC *p);
+void func_8002119C(UnkStruct_800219C4 *unit, s16 *pitch, s16 *yaw, SVECTOR *from, s16 h);
 void func_800212DC(UnkStruct_800219C4 *unit, SVECTOR *out, s32 i);
 s32 func_80021330(UnkStruct_800219C4 *unit);
 void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i);
@@ -700,6 +720,7 @@ void func_80021B78(UnkStruct_800219C4 *unit);
 void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s32 x, s32 z, struct UnkStruct_8002F1B8 *arg5);
 void func_80023044(UnkStruct_800219C4 *unit);
 void func_800230E4(UnkStruct_800219C4 *unit);
+void func_800231A8(UnkStruct_800219C4 *unit);
 void func_800232E0(UnkStruct_800219C4 *unit);
 void func_80023348(UnkStruct_800219C4 *unit, s32 k);
 void func_80023388(UnkStruct_800219C4 *unit);
