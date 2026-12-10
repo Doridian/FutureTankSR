@@ -1,24 +1,125 @@
+/* 1CCE8: the players' controls and the cameras' set-up (include/1CCE8.h). */
 #include "common.h"
+#include "psyq/libgte.h"
+#include "game/globals.h"
+#include "game/list.h"
+#include "game/pad.h"
+#include "3370.h"
+#include "D924.h"
+#include "1CCE8.h"
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002C4E8);
+void func_8002C4E8(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
+    view->unk8 = 8;
+    view->unkC = 4;
+    view->unk10 = 8;
+    view->unk14 = 2;
+    view->unk18 = 4;
+    view->unk1C = 0x30;
+    view->unk20 = 0;
+    view->unk24 = 1;
+    view->unk28 = 0;
+    camera->unk38 = 0x40;
+    camera->unk3C = 0x180;
+    camera->unk40 = camera->unk38 * 3;
+    SetGeomOffset(0x100, 0x78);
+    SetGeomScreen(camera->unk38);
+    camera->unk2C = 0;
+    camera->unk30 = 0;
+    camera->unk34 = 0x200;
+    D_801F8638 = camera->unk38;
+}
 
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002C59C);
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002CF00);
+void func_8002CF00(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
+    view->unk8 = 8;
+    view->unkC = 4;
+    view->unk10 = 8;
+    view->unk14 = 2;
+    view->unk18 = 4;
+    view->unk1C = 0x30;
+    view->unk20 = 0;
+    view->unk24 = 1;
+    view->unk28 = 0;
+    camera->unk8.vy = 0x78;
+    camera->unk8.vz = 0x100;
+    camera->unk38 = 0x40;
+    camera->unk8.vx = 0;
+    camera->unk0.vx = 0;
+    camera->unk0.vy = 0;
+    camera->unk0.vz = 0;
+    camera->unk3C = 0x180;
+    camera->unk40 = camera->unk38 * 3;
+    SetGeomOffset(0x100, 0x78);
+    SetGeomScreen(camera->unk38);
+    camera->unk2C = 0;
+    camera->unk30 = 0;
+    camera->unk34 = 0x200;
+    D_801F8638 = camera->unk38;
+}
 
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002CFD4);
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002D324);
+void func_8002D324(UnkStruct_8002D324 *ctl, s32 pad, UnkStruct_8002D324_4 *digital, UnkStruct_8002D324_4 *analog2,
+                   UnkStruct_8002D324_4 *analog1, s32 scheme, UnkStruct_800219C4 *unit, UnkStruct_800219C4 *target) {
+    s32 flies;
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002D390);
+    ctl->unk8 = digital;
+    ctl->unk18 = unit;
+    ctl->unk0 = pad;
+    ctl->unkC = analog2;
+    ctl->unk10 = analog1;
+    ctl->unk4 = ctl->unk8;
+    ctl->unk14 = scheme;
+    ctl->unk2C = target;
+    flies = 0;
+    if ((ctl->unk18->unk540 & 2) || ctl->unk18->unk8 == 0x13) {
+        flies = 1;
+    }
+    ctl->unk1C = flies;
+}
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002D460);
+void func_8002D390(UnkStruct_8002D324 *ctl) {
+    SVECTOR gun;
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002D48C);
+    func_800212DC(ctl->unk18, &gun, 10);
+    ctl->unk40 = ctl->unk2C->unk6C.unkBC.vx - gun.vx;
+    ctl->unk42 = ctl->unk2C->unk6C.unkBC.vy + ctl->unk2C->unk532 - gun.vy;
+    ctl->unk44 = ctl->unk2C->unk6C.unkBC.vz - gun.vz;
+    ctl->unk30 = SquareRoot0(ctl->unk40 * ctl->unk40 + ctl->unk44 * ctl->unk44);
+    ctl->unk4A = ratan2(-ctl->unk40, ctl->unk44);
+    ctl->unk48 = ratan2(-ctl->unk42, ctl->unk30);
+}
+
+void func_8002D460(UnkStruct_8002D324 *ctl) {
+    func_80057C70(&ctl->unk18->unk248, ctl->unk48 << 12);
+}
+
+void func_8002D48C(UnkStruct_8002D324 *ctl) {
+    UnkStruct_800219C4 *unit = ctl->unk18;
+
+    func_80057C70(&unit->unk20C, (s16)(ctl->unk4A - (unit->unk6C.unk60.unk0.unk2C >> 12)) << 12);
+}
 
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002D4C8);
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002D97C);
+/* A command (-0x1000..0x1000) to the rate of one of a unit's controlled
+   quantities, unless it is held. */
+static inline void drive(UnkStruct_80057B58 *q, s32 v) {
+    if (q->unk2A == 0) {
+        if (v == 0) {
+            q->unk24 = 0;
+            q->unk20 = 0;
+        } else {
+            q->unk20 = (v >= 0 ? q->unkC * v : q->unk10 * -v) >> 12;
+        }
+    }
+}
+
+void func_8002D97C(UnkStruct_8002D324 *ctl, s32 turn, s32 speed) {
+    drive(&ctl->unk18->unk6C.unk8, speed);
+    drive(&ctl->unk18->unk6C.unk60.unk0.unk0, turn);
+}
 
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002DA34);
 
@@ -34,6 +135,18 @@ INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002E5E0);
 
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002EAF8);
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002EC98);
+static inline void stop(UnkStruct_80057B58 *q) {
+    if (q->unk2A == 0) {
+        q->unk24 = 0;
+        q->unk20 = 0;
+    }
+}
+
+/* The unit's speed, turning and climb stopped. */
+void func_8002EC98(UnkStruct_8002D324 *ctl) {
+    stop(&ctl->unk18->unk6C.unk60.unk0.unk0);
+    stop(&ctl->unk18->unk6C.unk8);
+    stop(&ctl->unk18->unk6C.unk34);
+}
 
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002ED00);
