@@ -98,10 +98,34 @@ typedef struct UnkStruct_800BCA4C {
     /* 0x78 */ s16 unk78;        /* width */
     /* 0x7A */ s16 unk7A;        /* height */
     /* 0x7C */ CVECTOR unk7C;
+    /* 0x80 */ u8 unk80[0x20];
+    /* 0xA0 */ s32 unkA0;        /* width, 8192 = 1 */
+    /* 0xA4 */ u8 unkA4[0x34];
+    /* 0xD8 */ s32 unkD8;        /* height, 8192 = 1 */
+    /* 0xDC */ u8 unkDC[0x34];
+    /* 0x110 */ s32 unk110;      /* brightness, 4096 = 1 */
 } UnkStruct_800BCA4C;
-SIZE_CHECK(UnkStruct_800BCA4C, 0x80); /* as far as known */
+SIZE_CHECK(UnkStruct_800BCA4C, 0x114); /* as far as known */
 
+/* func_800500D4's list and func_80050424's (the same layout) */
 extern UnkStruct_800BCA4C *D_800BCA4C;
+extern UnkStruct_800BCA4C *D_800D0B64;
+
+/* func_800507AC's list: a sprite on one of UnkStruct_80101484's */
+typedef struct UnkStruct_800D106C {
+    /* 0x00 */ struct UnkStruct_800D106C *unk0; /* the next */
+    /* 0x04 */ u8 unk4[4];
+    /* 0x08 */ struct UnkStruct_80101484 *unk8;
+    /* 0x0C */ u8 unkC[8];
+    /* 0x14 */ UnkStruct_800BCA4C_68 *unk14;
+    /* 0x18 */ s16 unk18;        /* the frame */
+    /* 0x1A */ u8 unk1A[6];
+    /* 0x20 */ s16 unk20;        /* width */
+    /* 0x22 */ s16 unk22;        /* height */
+} UnkStruct_800D106C;
+SIZE_CHECK(UnkStruct_800D106C, 0x24); /* as far as known */
+
+extern UnkStruct_800D106C *D_800D106C;
 
 /* An image the HUD draws, D_801F85A4's array (its owner isn't known). */
 typedef struct UnkStruct_801F85A4 {

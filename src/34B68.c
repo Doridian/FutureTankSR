@@ -105,11 +105,119 @@ void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80050424);
+void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam) {
+    UnkStruct_800BCA4C *n;
+    POLY_FT4 *p;
+    UnkStruct_801F85A4 *img;
+    u32 *ot;
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_800507AC);
+    n = D_800D0B64;
+    while (1) {
+        if (n == NULL) {
+            return;
+        }
+        w->unk4 = n->unk50;
+        w->unkC = n->unkA0 >> 13;
+        w->unkE = n->unkD8 >> 13;
+        w->unk50 = n->unk110 >> 12;
+        gte_ldv0(&w->unk4);
+        gte_rtps();
+        gte_stsxy(&w->unk10);
+        gte_stsz(&w->unk14);
+        w->unk0 = w->unk14 >> 2;
+        if (w->unk0 > 8 && w->unk0 < 0x800 && w->unk10.vx >= -0x7F && w->unk10.vx < 0x280 &&
+            w->unk10.vy >= -0x3B && w->unk10.vy < 0x12C) {
+            w->unkC = w->unkC * cam->unk3C / w->unk14;
+            w->unkE = w->unkE * cam->unk40 / w->unk14;
+            p = D_8008E5C0.unkB0;
+            if (p >= D_8008E5C0.unkD4) {
+                return;
+            }
+            p->x0 = p->x2 = w->unk10.vx - w->unkC;
+            p->x1 = p->x3 = w->unk10.vx + w->unkC;
+            p->y0 = p->y1 = w->unk10.vy - w->unkE;
+            p->y2 = p->y3 = w->unk10.vy + w->unkE;
+            SetSemiTrans(p, 1);
+            img = &D_801F85A4[n->unk68->unkC[n->unk6C]];
+            p->clut = img->unk0;
+            p->tpage = img->unk20;
+            p->u0 = img->unk24[0];
+            p->u1 = img->unk24[2];
+            p->u2 = img->unk24[4];
+            p->u3 = img->unk24[6];
+            p->v0 = img->unk24[1];
+            p->v1 = img->unk24[3];
+            p->v2 = img->unk24[5];
+            p->v3 = img->unk24[7];
+            setRGB0(p, w->unk50, w->unk50, w->unk50);
+            ot = D_8008E5C0.unk0 + w->unk0;
+            addPrim(ot, p);
+            D_8008E5C0.unkB0++;
+        }
+        n = n->unk0;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80050B00);
+void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam) {
+    UnkStruct_800D106C *n;
+    POLY_FT4 *p;
+    UnkStruct_801F85A4 *img;
+    u32 *ot;
+
+    for (n = D_800D106C; n != NULL; n = n->unk0) {
+        w->unk4 = n->unk8->unk128;
+        w->unkC = n->unk20 >> 1;
+        w->unkE = n->unk22 >> 1;
+        w->unk50 = 0x80;
+        gte_ldv0(&w->unk4);
+        gte_rtps();
+        gte_stsxy(&w->unk10);
+        gte_stsz(&w->unk14);
+        w->unk0 = w->unk14 >> 2;
+        if (w->unk0 > 8 && w->unk0 < 0x800) {
+            w->unkC = w->unkC * cam->unk3C / w->unk14;
+            w->unkE = w->unkE * cam->unk40 / w->unk14;
+            p = D_8008E5C0.unkB0;
+            if (p >= D_8008E5C0.unkD4) {
+                return;
+            }
+            p->x0 = p->x2 = w->unk10.vx - w->unkC;
+            p->x1 = p->x3 = w->unk10.vx + w->unkC;
+            p->y0 = p->y1 = w->unk10.vy - w->unkE;
+            p->y2 = p->y3 = w->unk10.vy + w->unkE;
+            SetSemiTrans(p, 1);
+            img = &D_801F85A4[n->unk14->unkC[n->unk18]];
+            p->clut = img->unk0;
+            p->tpage = img->unk20;
+            p->u0 = img->unk24[0];
+            p->u1 = img->unk24[2];
+            p->u2 = img->unk24[4];
+            p->u3 = img->unk24[6];
+            p->v0 = img->unk24[1];
+            p->v1 = img->unk24[3];
+            p->v2 = img->unk24[5];
+            p->v3 = img->unk24[7];
+            setRGB0(p, w->unk50, w->unk50, w->unk50);
+            ot = D_8008E5C0.unk0 + w->unk0;
+            addPrim(ot, p);
+            D_8008E5C0.unkB0++;
+        }
+    }
+}
+
+void func_80050B00(UnkStruct_800D8DE8 *arg0, UnkStruct_80037164 *cam) {
+    s32 top;
+    UnkStruct_80050B00 *w;
+
+    top = D_8008EBC8;
+    D_8008EBC8 = top - 0x15;
+    w = (UnkStruct_80050B00 *) &D_8008EBC4[D_8008EBC8];
+    func_800500D4(arg0, w, cam);
+    func_80050424(arg0, w, cam);
+    func_800507AC(arg0, w, cam);
+    func_8004FB54(arg0, w, cam);
+    D_8008EBC8 = top;
+}
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80050BA8);
 
