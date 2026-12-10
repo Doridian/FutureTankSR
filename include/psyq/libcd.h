@@ -113,4 +113,7 @@ u32 StFreeRing(u32 *base);
 u32 StGetNext(u32 **addr, u32 **header);
 void StSetMask(u32 mask, u32 start, u32 end);
 
+/* CdRead2()'s mode bit for streaming (StSetRing), with CdlMode* */
+#define CdlModeStream 0x100
+
 #endif /* PSYQ_LIBCD_H */

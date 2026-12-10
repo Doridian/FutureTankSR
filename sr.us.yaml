@@ -302,7 +302,7 @@ segments:
       - { type: sbss, vram: 0x801F8AE0, name: 75884 }
       - { type: bss, vram: 0x801F8AF8, name: 8E34 }
       - { type: bss, vram: 0x801F8B68, name: 46130 }
-      - { type: bss, vram: 0x801F8C28, name: 48EB4 }
+      - { type: .bss, vram: 0x801F8C28, name: 48EB4 }
       - { type: bss, vram: 0x801F8CA8, name: 624C8 }
   - [0x1E9248]
 # The image runs 0x2DB8 bytes of zeros past the bss start
