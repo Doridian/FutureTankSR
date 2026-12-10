@@ -289,11 +289,13 @@ segments:
       - [0x1D7B6C, data, libcd/c_011]
       - [0x1D7BBC, data, libpress/libpress]
       - [0x1E8D10, sdata, 3370]
+      - [0x1E90B4, .sdata, 46130]
+      - [0x1E90F0, sdata, 3370_801F88F0]
       - [0x1E9238, sdata, 53F38]
       - { type: sbss, vram: 0x801F8A48, name: 8E34 }
       - { type: sbss, vram: 0x801F8A50, name: 28D28 }
       - { type: sbss, vram: 0x801F8A70, name: 34B68 }
-      - { type: sbss, vram: 0x801F8A90, name: 46130 }
+      - { type: .sbss, vram: 0x801F8A90, name: 46130 }
       - { type: sbss, vram: 0x801F8AA8, name: 4B16C }
       - { type: sbss, vram: 0x801F8AAC, name: 5DD08 }
       - { type: sbss, vram: 0x801F8AB0, name: libapi/patch }

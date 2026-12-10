@@ -1,7 +1,33 @@
 /* 46130: a doubly-linked list and a tree on it (include/46130.h), CD
    streaming, ... */
 #include "common.h"
+#include "psyq/libcd.h"
+#include "psyq/libetc.h"
+#include "psyq/libsnd.h"
 #include "46130.h"
+
+s32 D_801F88B4 = 0;
+s32 D_801F88B8 = 0;
+s32 D_801F88BC = 0;
+CdlCB D_801F88C0 = NULL;
+UnkStruct_80055930 *D_801F88C4 = NULL;
+UnkStruct_80055930 *D_801F88C8 = NULL;
+UnkStruct_80055930 *D_801F88CC = NULL;
+UnkStruct_80055930 *D_801F88D0 = NULL;
+UnkStruct_80055930 *D_801F88D4 = NULL;
+UnkStruct_80055930 *D_801F88D8 = NULL;
+UnkStruct_80055930 *D_801F88DC = NULL;
+UnkStruct_80055930 *D_801F88E0 = NULL;
+UnkStruct_80055930 *D_801F88E4 = NULL;
+s32 D_801F88E8 = 0;
+u32 *D_801F88EC = NULL;
+
+static UnkStruct_80056360 *D_801F8A90; /* the queue's next to play */
+static UnkStruct_80056360 *D_801F8A94; /* the queue's next free */
+static s32 D_801F8A98;                 /* the playing file's first sector */
+static u32 D_801F8A9C;                 /* its channel's length (from the header) */
+static u32 D_801F8AA0;                 /* how far it played */
+static s32 D_801F8AA4;                 /* its channel */
 
 void func_80055930(UnkStruct_80055930 *l) {
     l->unk0 = NULL;
@@ -427,35 +453,242 @@ void func_80056238(UnkStruct_80055C70 *a, UnkStruct_80055C70 *b) {
     b->unkC = a->unkC;
 }
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80056278);
+/* Starts the ADPCM player: its CdReadyCallback, double speed, real-time
+   ADPCM. */
+void func_80056278(void) {
+    u8 mode;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800562FC);
+    D_801F88C0 = CdReadyCallback((CdlCB) func_8005666C);
+    mode = CdlModeSpeed | CdlModeRT | CdlModeSF;
+    CdControlB(CdlSetmode, &mode, NULL);
+    VSync(0);
+    VSync(0);
+    VSync(0);
+    CdControlF(CdlPause, NULL);
+    func_80056638();
+    D_801F88B4 = 0;
+    SsSetSerialAttr(0, 0, 1);
+}
 
+/* Stops it: the CdReadyCallback it replaced, double speed. */
+void func_800562FC(void) {
+    u8 mode;
+
+    if (D_801F88B4 != 0) {
+        func_8005649C();
+    }
+    CdReadyCallback(D_801F88C0);
+    mode = CdlModeSpeed;
+    CdControlB(CdlSetmode, &mode, NULL);
+    VSync(0);
+    VSync(0);
+    VSync(0);
+}
+
+/* Plays channel chan of the ADPCM file at sector pos now, or queues it
+   while one plays (unless now). */
+#ifdef NON_MATCHING
+/* 10 differing words (us 10, eu 10): pos and chan in each other's saved registers */
+void func_80056360(s32 pos, s32 unused, s32 chan, s32 now) {
+    CdlFILTER filter;
+    u8 mode;
+
+    if (D_801F88B4 == 0 || now != 0) {
+        mode = CdlModeSpeed | CdlModeRT | CdlModeSF;
+        CdControlF(CdlSetmode, &mode);
+        if (D_801F88B4 == 0) {
+            D_801F8A9C = 0x40;
+            filter.file = 1;
+            D_801F8AA4 = filter.chan = chan;
+            D_801F8A98 = pos;
+            D_801F8AA0 = 0;
+            D_801F88BC = 0;
+            CdControlF(CdlSetfilter, (u8 *) &filter);
+            func_80056798(CdlReadN, D_801F8A98);
+        } else {
+            D_801F8A94->unk0 = pos;
+            D_801F8A94->unk4 = chan;
+            D_801F8A94++;
+            if (D_801F8A94 > &D_801F8B68[15]) {
+                D_801F8A94 = D_801F8B68;
+            }
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/46130", func_80056360);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80056438);
+/* Pauses the playing. */
+void func_80056438(void) {
+    if (D_801F88B4 != 0) {
+        CdControlF(CdlPause, NULL);
+        D_801F88B8 = 1;
+        D_801F88B4 = 0;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80056470);
+/* Goes on after func_80056438. */
+void func_80056470(void) {
+    if (D_801F88B8 != 0) {
+        func_80056798(CdlReadN, D_801F8AA0);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005649C);
+/* Stops the playing. */
+void func_8005649C(void) {
+    D_801F88B8 = 0;
+    D_801F88B4 = 0;
+    CdControlF(CdlPause, NULL);
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800564C8);
+/* Whether it plays. */
+s32 func_800564C8(void) {
+    return D_801F88B4;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800564D4);
+u32 func_800564D4(void) {
+    return D_801F8AA0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800564E0);
+/* A position as a sector number (CdPosToInt's). */
+s32 func_800564E0(CdlLOC *loc) {
+    return (btoi(loc->minute) * 60 + btoi(loc->second)) * 75 + btoi(loc->sector) - 150;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80056560);
+/* A sector number as a position (CdIntToPos's). */
+CdlLOC *func_80056560(u32 pos, CdlLOC *loc) {
+    u32 sector;
+    u32 second;
+    u32 minute;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80056638);
+    pos += 150;
+    second = pos / 75;
+    minute = second / 60;
+    sector = pos % 75;
+    second %= 60;
+    loc->sector = itob(sector);
+    loc->second = itob(second);
+    loc->minute = itob(minute);
+    return loc;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005666C);
+/* Empties the queue. */
+void func_80056638(void) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80056798);
+    for (i = 9; i >= 0; i--) {
+        D_801F8B68[i].unk0 = 0;
+    }
+    D_801F8A90 = D_801F8B68;
+    D_801F8A94 = D_801F8B68;
+}
 
+/* The CdReadyCallback: at each sector, counts it; past the ADPCM file's
+   end, starts the next queued one or pauses; reads the first sector's
+   header for the channel's length. */
+void func_8005666C(s32 intr, u8 *result) {
+    CdlFILTER filter;
+
+    if (intr == CdlDataReady) {
+        D_801F8AA0 += 0x20;
+        if (D_801F8A9C < D_801F8AA0) {
+            if (D_801F8A90->unk0 != 0) {
+                D_801F8A98 = D_801F8A90->unk0;
+                D_801F8A9C = 0x40;
+                D_801F8AA0 = 0;
+                D_801F88BC = 0;
+                filter.file = 1;
+                D_801F8AA4 = filter.chan = D_801F8A90->unk4;
+                CdControlF(CdlSetfilter, (u8 *) &filter);
+                func_80056798(CdlReadN, D_801F8A98);
+                D_801F8A90->unk0 = 0;
+                D_801F8A90++;
+                if (D_801F8A90 > &D_801F8B68[15]) {
+                    D_801F8A90 = D_801F8B68;
+                }
+            } else {
+                CdControlF(CdlPause, NULL);
+                D_801F88B4 = 0;
+            }
+        } else if (D_801F88BC == 0) {
+            D_801F88BC = intr;
+            CdGetSector(D_801F8BE8, 0x10);
+            D_801F8A9C = D_801F8BE8[D_801F8AA4];
+        }
+    }
+}
+
+/* Sends com with the position of sector pos. */
+void func_80056798(s32 com, u32 pos) {
+    CdlLOC loc;
+
+    func_80056560(pos, &loc);
+    D_801F8AA0 = 0;
+    D_801F88B8 = 0;
+    D_801F88B4 = 1;
+    CdControlF(com, (u8 *) &loc);
+}
+
+/* Unpacks run-length data into dst (at most D_801F88E8 bytes): a byte
+   with bit 7 set is that many zeroes (bits 0-6), any other is that many
+   bytes copied. */
+#ifdef NON_MATCHING
+/* 39 differing words (us 39, eu 39): registers, and the zeroing loop's word pointer */
+void func_800567E4(u8 *dst, u8 *src, s32 size) {
+    u8 *end = src + size;
+    u8 *limit = dst + D_801F88E8;
+    u8 *stop;
+    u8 *words;
+    u32 *w;
+    u8 c;
+
+    while (src < end) {
+        c = *src++;
+        if (c & 0x80) {
+            stop = dst + (c & 0x7F);
+            if (stop > limit) {
+                return;
+            }
+            while (dst < stop && ((u32) dst & 3)) {
+                *dst++ = 0;
+            }
+            words = (u8 *) ((u32) stop & ~3);
+            w = (u32 *) dst;
+            while (dst < words) {
+                *w++ = 0;
+                dst += 4;
+            }
+            while (dst < stop) {
+                *dst++ = 0;
+            }
+        } else {
+            stop = c + dst;
+            if (stop > limit) {
+                return;
+            }
+            while (dst < stop) {
+                *dst++ = *src++;
+            }
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/46130", func_800567E4);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800568E8);
+/* Empties the nine lists. */
+void func_800568E8(void) {
+    D_801F88C4 = NULL;
+    D_801F88C8 = NULL;
+    D_801F88CC = NULL;
+    D_801F88D0 = NULL;
+    D_801F88D4 = NULL;
+    D_801F88D8 = NULL;
+    D_801F88DC = NULL;
+    D_801F88E0 = NULL;
+    D_801F88E4 = NULL;
+}
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_80056914);
 

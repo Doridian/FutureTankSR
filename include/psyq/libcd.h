@@ -113,4 +113,16 @@ u32 StFreeRing(u32 *base);
 u32 StGetNext(u32 **addr, u32 **header);
 void StSetMask(u32 mask, u32 start, u32 end);
 
+/* CdlSetfilter's parameter: the ADPCM sectors to play, by file and
+   channel */
+typedef struct CdlFILTER {
+    u8 file;
+    u8 chan;
+    u16 pad;
+} CdlFILTER;
+
+/* BCD to binary and back */
+#define btoi(b) ((b) / 16 * 10 + (b) % 16)
+#define itob(i) ((i) / 10 * 16 + (i) % 10)
+
 #endif /* PSYQ_LIBCD_H */
