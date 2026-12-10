@@ -274,7 +274,9 @@ typedef struct UnkStruct_800219C4 {
     /* 0x13C */ UnkStruct_80058058 unk13C;
     /* 0x20C */ UnkStruct_80057DE8 unk20C;
     /* 0x248 */ UnkStruct_80057DE8 unk248;
-    /* 0x284 */ u8 unk284[0x2C];
+    /* 0x284 */ u8 unk284[0xC];
+    /* 0x290 */ u32 unk290; /* a frame count (D_801F8538) */
+    /* 0x294 */ u8 unk294[0x1C];
     /* 0x2B0 */ s16 unk2B0;
     /* 0x2B2 */ u8 unk2B2[0x4];
     /* 0x2B6 */ s16 unk2B6;
@@ -282,9 +284,16 @@ typedef struct UnkStruct_800219C4 {
     /* 0x310 */ UnkStruct_80057DE8 unk310[3];
     /* 0x3C4 */ UnkStruct_80057A54 unk3C4;
     /* 0x3F0 */ UnkStruct_80057A54 unk3F0[3];
-    /* 0x474 */ u8 unk474[0xCC];
+    /* 0x474 */ u8 unk474[0x4];
+    /* 0x478 */ u8 unk478[0x4]; /* where each of D_800D2F60's rows is */
+    /* 0x47C */ u8 unk47C[0x10];
+    /* 0x48C */ s32 unk48C; /* which of unk490 there are, a bit each */
+    /* 0x490 */ SVECTOR unk490[16];
+    /* 0x510 */ s16 unk510[16];
+    /* 0x530 */ u8 unk530[0x10];
     /* 0x540 */ s32 unk540;
-    /* 0x544 */ u8 unk544[0x10];
+    /* 0x544 */ u8 unk544[0xE];
+    /* 0x552 */ s16 unk552;
     /* 0x554 */ s32 unk554;
     /* 0x558 */ s32 unk558;
     /* 0x55C */ s32 unk55C;
@@ -607,6 +616,30 @@ static inline UnkStruct_8001F550 *func_8002B370_free(UnkStruct_800D0B6C *pool) {
     return pool->unk504;
 }
 
+/* 3370's .data */
+extern u8 D_800D2F60[][4];
+extern s32 D_801F8590[];
+/* a table of sines (4096 = 1): D_8008EED0[a] is the sine of a (4096 a
+   turn), for a below 0x800 (also 46130's) */
+extern s16 D_8008EED0[];
+
+/* The sine and cosine of an angle (4096 a turn; 4096 = 1). */
+static inline s32 func_80025370_sin(s32 a) {
+    s32 v;
+
+    a &= 0xFFF;
+    if (a >= 0x800) {
+        v = -D_8008EED0[a - 0x800];
+    } else {
+        v = D_8008EED0[a];
+    }
+    return v;
+}
+
+static inline s32 func_80025370_cos(s32 a) {
+    return func_80025370_sin(a + 0x400);
+}
+
 /* D924's .sdata */
 extern s32 D_801F885C;
 extern UnkStruct_8001F670 *D_801F8860; /* a list of them (func_8001F7DC adds) */
@@ -646,12 +679,22 @@ void func_8001F978(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102CFC *a, U
 void func_8001FA40(UnkStruct_8001F84C *p);
 void func_8001FADC(UnkStruct_8001FADC *p);
 void func_8001FB48(UnkStruct_8001FADC *p, s32 kind);
+void func_800212DC(UnkStruct_800219C4 *unit, SVECTOR *out, s32 i);
+s32 func_80021330(UnkStruct_800219C4 *unit);
+void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i);
 void func_800219C4(UnkStruct_800219C4 *p);
 void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s32 x, s32 z, struct UnkStruct_8002F1B8 *arg5);
 void func_80023044(UnkStruct_800219C4 *p);
 void func_800230E4(UnkStruct_800219C4 *p);
+void func_800232E0(UnkStruct_800219C4 *unit);
+void func_80023348(UnkStruct_800219C4 *unit, s32 k);
+void func_80025370(UnkStruct_800219C4 *unit, s16 angle);
+void func_80025410(UnkStruct_800219C4 *unit);
+void func_80025424(UnkStruct_800219C4 *unit);
 void func_80028BD0(UnkStruct_800219C4 *unit);
 void func_80028C44(UnkStruct_800219C4 *unit);
+void func_80029660(UnkStruct_800219C4 *unit);
+void func_800296AC(UnkStruct_800219C4 *unit);
 void func_8002A594(UnkStruct_800934AC *pool);
 void func_8002A64C(UnkStruct_800934AC *pool, UnkStruct_800219C4 *item);
 void func_8002A6E4(UnkStruct_800934AC *pool, UnkStruct_800219C4 *item);

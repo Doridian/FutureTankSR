@@ -548,11 +548,44 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_8002092C);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002119C);
 
+#ifdef NON_MATCHING
+/* 7 differing words (us 7): register allocation */
+void func_800212DC(UnkStruct_800219C4 *unit, SVECTOR *out, s32 i) {
+    u8 j = D_800D2F60[i][unit->unk478[i]];
+
+    *out = unit->unk490[j];
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_800212DC);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80021330);
+s32 func_80021330(UnkStruct_800219C4 *unit) {
+    s32 kind = unit->unk568;
 
+    if (kind == 0) {
+        return unit->unk552;
+    }
+    if (D_801F8538 < unit->unk290) {
+        return 3;
+    }
+    return D_801F8590[kind];
+}
+
+#ifdef NON_MATCHING
+/* 19 differing words (us 19): register allocation */
+void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i) {
+    u8 j = D_800D2F60[i][unit->unk478[i]];
+
+    *out = unit->unk490[j];
+    *arg2 = unit->unk510[j];
+    unit->unk478[i] = (unit->unk478[i] + 1) & 3;
+    if (!((unit->unk48C >> D_800D2F60[i][unit->unk478[i]]) & 1)) {
+        unit->unk478[i] = 0;
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_80021380);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80021420);
 
@@ -570,9 +603,31 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_800230E4);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_800231A8);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_800232E0);
+void func_800232E0(UnkStruct_800219C4 *unit) {
+    if (unit->unk6C.unk8.unk2A == 0) {
+        unit->unk6C.unk8.unk24 = 0;
+        unit->unk6C.unk8.unk20 = 0;
+    }
+    if (unit->unk6C.unk60.unk0.unk0.unk2A == 0) {
+        unit->unk6C.unk60.unk0.unk0.unk24 = 0;
+        unit->unk6C.unk60.unk0.unk0.unk20 = 0;
+    }
+    if (unit->unk248.unk0.unk0.unk2A == 0) {
+        unit->unk248.unk0.unk0.unk24 = 0;
+        unit->unk248.unk0.unk0.unk20 = 0;
+    }
+    if (unit->unk20C.unk0.unk0.unk2A == 0) {
+        unit->unk20C.unk0.unk0.unk24 = 0;
+        unit->unk20C.unk0.unk0.unk20 = 0;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80023348);
+void func_80023348(UnkStruct_800219C4 *unit, s32 k) {
+    if (k != 0) {
+        unit->unk6C.unk8.unk24 = (unit->unk6C.unk8.unk24 * k) >> 12;
+        unit->unk6C.unk34.unk24 = (unit->unk6C.unk34.unk24 * k) >> 12;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80023388);
 
@@ -598,11 +653,30 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_80025310);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80025344);
 
+#ifdef NON_MATCHING
+/* 3 differing words (us 3): the angle's register */
+void func_80025370(UnkStruct_800219C4 *unit, s16 angle) {
+    unit->unk3F0[0].unk28 = ((func_80025370_sin(angle + 0x400) * 3) >> 9) << 12;
+    unit->unk3F0[2].unk28 = ((func_80025370_sin(angle) * 3) >> 9) << 12;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_80025370);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80025410);
+void func_80025410(UnkStruct_800219C4 *unit) {
+    unit->unk3F0[1].unk28 = 0x40000;
+    unit->unk3F0[2].unk28 = 0x40000;
+    unit->unk3C4.unk28 = 0x40000;
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80025424);
+void func_80025424(UnkStruct_800219C4 *unit) {
+    unit->unk3F0[1].unk10 += 16;
+    unit->unk3F0[1].unk14 -= 16;
+    unit->unk3F0[2].unk10 += 16;
+    unit->unk3F0[2].unk14 -= 16;
+    unit->unk3C4.unk10 += 16;
+    unit->unk3C4.unk14 -= 16;
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80025470);
 
@@ -676,9 +750,20 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_8002911C);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_800292A8);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80029660);
+void func_80029660(UnkStruct_800219C4 *unit) {
+    func_8001F818(&unit->unk8EC);
+    func_80057E9C(&unit->unk2B8);
+    func_80057E24(&unit->unk310[0]);
+    func_80057E24(&unit->unk310[1]);
+    func_80057E24(&unit->unk310[2]);
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_800296AC);
+void func_800296AC(UnkStruct_800219C4 *unit) {
+    func_80057E9C(&unit->unk2B8);
+    func_80057E24(&unit->unk310[0]);
+    func_80057E24(&unit->unk310[1]);
+    func_80057E24(&unit->unk310[2]);
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_800296F0);
 
