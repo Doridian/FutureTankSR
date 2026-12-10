@@ -10,11 +10,12 @@
 
 /* --- 46130's (us 0x80055930-0x80058224, not C yet): what D924 uses --- */
 
-/* a node of a doubly linked list: func_80055930 clears it,
+/* A list's link: the first member of what goes in the list (as 46130's
+   agent has it in include/46130.h): func_80055930 clears it,
    func_800559D0(a, b) links b before a, func_80055AF8 unlinks it */
 typedef struct UnkStruct_80055930 {
-    /* 0x0 */ struct UnkStruct_80055930 *next;
-    /* 0x4 */ struct UnkStruct_80055930 *prev;
+    /* 0x0 */ struct UnkStruct_80055930 *unk0; /* the next */
+    /* 0x4 */ struct UnkStruct_80055930 *unk4; /* the previous */
 } UnkStruct_80055930;
 SIZE_CHECK(UnkStruct_80055930, 0x8);
 
@@ -113,9 +114,9 @@ typedef struct UnkStruct_80058058 {
 } UnkStruct_80058058;
 SIZE_CHECK(UnkStruct_80058058, 0xD0);
 
-void func_80055930(UnkStruct_80055930 *node);
-void func_800559D0(UnkStruct_80055930 *at, UnkStruct_80055930 *node);
-void func_80055AF8(UnkStruct_80055930 *node);
+void func_80055930(UnkStruct_80055930 *l);
+void func_800559D0(UnkStruct_80055930 *a, UnkStruct_80055930 *b);
+void func_80055AF8(UnkStruct_80055930 *l);
 void func_8005779C(UnkStruct_800577DC *p);
 void func_800577DC(UnkStruct_800577DC *p);
 void func_8005782C(UnkStruct_800577DC *p);
@@ -223,10 +224,10 @@ SIZE_CHECK(UnkStruct_8001D124, 0x12);
 /* func_8001F670 sets it up */
 typedef struct UnkStruct_8001F670 {
     /* 0x00 */ UnkStruct_80055930 unk0;
-    /* 0x08 */ s32 unk8;
+    /* 0x08 */ struct UnkStruct_800219C4 *unk8;
     /* 0x0C */ s32 unkC;
     /* 0x10 */ s32 unk10;
-    /* 0x14 */ s32 unk14;
+    /* 0x14 */ u32 unk14;
     /* 0x18 */ u32 unk18; /* frame counts (D_801F8538) */
     /* 0x1C */ u32 unk1C;
 } UnkStruct_8001F670;
@@ -273,23 +274,38 @@ typedef struct UnkStruct_800219C4 {
 } UnkStruct_800219C4;
 SIZE_CHECK(UnkStruct_800219C4, 0x90C);
 
+/* what a spawn point (UnkStruct_8001D7C4) and a UnkStruct_8001DB40
+   start with: func_8001D42C says when it goes off */
+typedef struct UnkStruct_8001D42C {
+    /* 0x00 */ s32 unk0;
+    /* 0x04 */ SVECTOR unk4; /* where */
+    /* 0x0C */ u32 unkC;
+    /* 0x10 */ u8 unk10[0x4];
+    /* 0x14 */ s16 unk14;
+    /* 0x16 */ s16 unk16; /* another spawn point's unk0 */
+    /* 0x18 */ u8 unk18[0x2];
+    /* 0x1A */ s16 unk1A;
+    /* 0x1C */ s16 unk1C;
+    /* 0x1E */ u8 unk1E[0x2];
+    /* 0x20 */ s32 unk20; /* how many times it goes off */
+    /* 0x24 */ u32 unk24; /* frames between two */
+    /* 0x28 */ u32 unk28;
+    /* 0x2C */ u32 unk2C; /* a frame count (D_801F8538): the last time */
+    /* 0x30 */ s16 unk30;
+    /* 0x32 */ s16 unk32; /* how many times it went off */
+} UnkStruct_8001D42C;
+SIZE_CHECK(UnkStruct_8001D42C, 0x34);
+
 /* what D_80101498 points at, D_8010148C of them: where the objects of
    D_800934AC's pool come from (also 3370's, 1F950's, 8E34's, 4B16C's) */
 typedef struct UnkStruct_8001D7C4 {
-    /* 0x00 */ s32 unk0;
-    /* 0x04 */ SVECTOR unk4; /* where */
-    /* 0x0C */ u8 unkC[0x14];
-    /* 0x20 */ s32 unk20;
-    /* 0x24 */ u8 unk24[0x8];
-    /* 0x2C */ u32 unk2C; /* a frame count (D_801F8538) */
-    /* 0x30 */ u8 unk30[0x2];
-    /* 0x32 */ s16 unk32;
+    /* 0x00 */ UnkStruct_8001D42C unk0;
     /* 0x34 */ u8 unk34[0x8];
     /* 0x3C */ u32 unk3C;
     /* 0x40 */ s32 unk40;
-    /* 0x44 */ s32 unk44;
+    /* 0x44 */ s32 unk44; /* how many of its objects may be out */
     /* 0x48 */ u8 unk48[0x8];
-    /* 0x50 */ s32 unk50; /* unk54 is where, not unk4 */
+    /* 0x50 */ s32 unk50; /* unk54 is where, not unk0.unk4 */
     /* 0x54 */ SVECTOR *unk54;
     /* 0x58 */ s32 unk58; /* how many of its objects are out */
 } UnkStruct_8001D7C4;
@@ -492,6 +508,58 @@ typedef struct UnkStruct_800D1074 {
 SIZE_CHECK(UnkStruct_800D1074, 0xE88);
 extern UnkStruct_800D1074 D_800D1074;
 
+/* --- other objects' (not C yet), as D924 uses them --- */
+
+/* 1F950's: D_800D63D0's pool (func_80032ED0 takes one of its objects) */
+struct UnkStruct_800D63D0;
+struct UnkStruct_8002F1B8;
+extern struct UnkStruct_800D63D0 D_800D63D0;
+extern struct UnkStruct_8002F1B8 *D_800D82D4; /* D_800D63D0's first free object */
+void func_8002F1B8(struct UnkStruct_8002F1B8 *p, UnkStruct_800219C4 *unit);
+void func_8002F218(struct UnkStruct_8002F1B8 *p, UnkStruct_800219C4 *target, s32 arg2);
+void func_80032ED0(struct UnkStruct_800D63D0 *pool, struct UnkStruct_8002F1B8 *p);
+
+/* 2E710's: the ground's height at x, z of the map D_800D8DE8 */
+struct UnkStruct_800D8DE8;
+extern struct UnkStruct_800D8DE8 D_800D8DE8;
+s16 func_8003DF10(struct UnkStruct_800D8DE8 *map, s32 x, s32 z);
+
+/* 3370's .data */
+typedef struct UnkStruct_800CFFC4 {
+    /* 0x0 */ SVECTOR unk0;
+    /* 0x8 */ s32 unk8;
+    /* 0xC */ s32 unkC;
+} UnkStruct_800CFFC4;
+SIZE_CHECK(UnkStruct_800CFFC4, 0x10);
+extern UnkStruct_800CFFC4 D_800CFFC4[];
+
+typedef struct UnkStruct_800D1EFC {
+    /* 0x0 */ s32 unk0;
+    /* 0x4 */ s32 unk4;
+    /* 0x8 */ s32 unk8;
+    /* 0xC */ s32 unkC;
+} UnkStruct_800D1EFC;
+SIZE_CHECK(UnkStruct_800D1EFC, 0x10);
+extern UnkStruct_800D1EFC D_800D1EFC[6]; /* for spawn points 500 to 505 */
+extern u32 D_801F8514;
+
+/* a cell of the map's grid, 256 units a side */
+typedef struct UnkStruct_800D93E0 {
+    /* 0x00 */ u16 unk0;
+    /* 0x02 */ u8 unk2[0xE];
+    /* 0x10 */ s32 unk10;
+} UnkStruct_800D93E0;
+SIZE_CHECK(UnkStruct_800D93E0, 0x14);
+extern UnkStruct_800D93E0 D_800D93E0[][128];
+
+/* 2E710's */
+s32 func_8003F498(s32 arg0);
+s32 func_8003F61C(s32 arg0);
+
+/* D924's .sdata */
+extern s32 D_801F885C;
+extern UnkStruct_8001F670 *D_801F8860; /* a list of them (func_8001F7DC adds) */
+
 /* D924's functions, in address order */
 void func_8001D124(UnkStruct_8001D124 *p);
 void func_8001D184(UnkStruct_8001D124 *p);
@@ -501,9 +569,9 @@ s32 func_8001D27C(s32 id);
 void func_8001D310(void);
 void func_8001D70C(UnkStruct_8001D7C4 *p);
 void func_8001D728(UnkStruct_8001D7C4 *p, SVECTOR *pos);
-UnkStruct_800219C4 *func_8001D790(UnkStruct_8001D7C4 *p, s32 arg1);
+UnkStruct_800219C4 *func_8001D790(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *target);
 UnkStruct_800219C4 *func_8001D7C4(UnkStruct_8001D7C4 *p);
-UnkStruct_800219C4 *func_8001D8D4(UnkStruct_8001D7C4 *p, s32 arg1, SVECTOR *pos);
+UnkStruct_800219C4 *func_8001D8D4(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *target, SVECTOR *pos);
 void func_8001E154(UnkStruct_8001E154 *p);
 void func_8001E62C(UnkStruct_8001E62C *p);
 void func_8001EC14(UnkStruct_8001EC14 *p);
@@ -514,7 +582,51 @@ void func_8001F84C(UnkStruct_8001F84C *p);
 void func_8001FADC(UnkStruct_8001FADC *p);
 void func_8001FB48(UnkStruct_8001FADC *p, s32 kind);
 void func_800219C4(UnkStruct_800219C4 *p);
+void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s32 x, s32 z, struct UnkStruct_8002F1B8 *arg5);
 void func_80023044(UnkStruct_800219C4 *p);
 void func_800230E4(UnkStruct_800219C4 *p);
+void func_8002A594(UnkStruct_800934AC *pool);
+void func_8002A64C(UnkStruct_800934AC *pool, UnkStruct_800219C4 *item);
+void func_8002A6E4(UnkStruct_800934AC *pool, UnkStruct_800219C4 *item);
+void func_8002A77C(UnkStruct_800934AC *pool);
+void func_8002A7FC(UnkStruct_800B77B4 *pool);
+void func_8002A88C(UnkStruct_800B77B4 *pool, UnkStruct_8002A88C *item);
+void func_8002A900(UnkStruct_800B77B4 *pool, UnkStruct_8002A88C *item);
+void func_8002A974(UnkStruct_800B77B4 *pool);
+void func_8002A9E4(UnkStruct_800B803C *pool);
+void func_8002AA74(UnkStruct_800B803C *pool, UnkStruct_8001FADC *item);
+void func_8002AAF8(UnkStruct_800B803C *pool, UnkStruct_8001FADC *item);
+void func_8002AB7C(UnkStruct_800B803C *pool);
+void func_8002ABEC(UnkStruct_800B8C44 *pool);
+void func_8002AC7C(UnkStruct_800B8C44 *pool, UnkStruct_8001E154 *item);
+void func_8002AD20(UnkStruct_800B8C44 *pool, UnkStruct_8001E154 *item);
+void func_8002ADC4(UnkStruct_800B8C44 *pool);
+void func_8002AE34(UnkStruct_800BA84C *pool);
+void func_8002AEC4(UnkStruct_800BA84C *pool, UnkStruct_8001E62C *item);
+void func_8002AF48(UnkStruct_800BA84C *pool, UnkStruct_8001E62C *item);
+void func_8002AFCC(UnkStruct_800BA84C *pool);
+void func_8002B03C(UnkStruct_800C7B64 *pool);
+void func_8002B0F0(UnkStruct_800C7B64 *pool, UnkStruct_8001F240 *item);
+void func_8002B1A8(UnkStruct_800C7B64 *pool, UnkStruct_8001F240 *item);
+void func_8002B260(UnkStruct_800C7B64 *pool);
+void func_8002B2E0(UnkStruct_800D0B6C *pool);
+void func_8002B370(UnkStruct_800D0B6C *pool, UnkStruct_8001F550 *item);
+void func_8002B3EC(UnkStruct_800D0B6C *pool, UnkStruct_8001F550 *item);
+void func_8002B468(UnkStruct_800D0B6C *pool);
+void func_8002B4D8(UnkStruct_800D1074 *pool);
+void func_8002B568(UnkStruct_800D1074 *pool, UnkStruct_8001F84C *item);
+void func_8002B5E4(UnkStruct_800D1074 *pool, UnkStruct_8001F84C *item);
+void func_8002B660(UnkStruct_800D1074 *pool);
+void func_8002B6D0(UnkStruct_800BCA54 *pool);
+void func_8002B760(UnkStruct_800BCA54 *pool, UnkStruct_8001EC14 *item);
+void func_8002B814(UnkStruct_800BCA54 *pool, UnkStruct_8001EC14 *item);
+void func_8002B8C8(UnkStruct_800BCA54 *pool);
+void func_8002B938(UnkStruct_800C3D5C *pool);
+void func_8002B9C8(UnkStruct_800C3D5C *pool, UnkStruct_8001EFC4 *item);
+void func_8002BA54(UnkStruct_800C3D5C *pool, UnkStruct_8001EFC4 *item);
+void func_8002BAE0(UnkStruct_800C3D5C *pool);
+void func_8002BB50(UnkStruct_80090E78 *queue);
+void func_8002BB58(UnkStruct_800910BC *pool);
+void func_8002BB90(UnkStruct_800910BC *pool);
 
 #endif /* OBJ_D924_H */
