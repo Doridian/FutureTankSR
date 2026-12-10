@@ -65,7 +65,11 @@ class Image:
         self.data_in_text = set()
         for x in a["data_in_text"]:
             self.data_in_text |= {x, x + 4}
-        self.funcs = self._functions()
+        # a library object starts a function (our finder misses some: a
+        # function that ends without `jr ra`, say)
+        self.libs = read_lib_objects(v)
+        self.funcs = sorted(set(self._functions()) | {
+            lo.start for lo in self.libs if self.text <= lo.start < self.text_end})
         self._refs = [self._scan(k) for k in range(len(self.funcs))]
 
     def w(self, x):
@@ -626,26 +630,84 @@ class Obj:
         self.starts = {}   # section -> address
 
 
+class LibObject:
+    """One line of lib_objects.<v>.txt."""
+
+    def __init__(self, start, end, lib, obj):
+        self.start, self.end, self.lib, self.obj = start, end, lib, obj
+        self.key = (lib, obj)
+        # named only where the line names one object: `|` is objects with
+        # the same code, `?` code no signature explains
+        if "|" in lib + obj or "?" in (lib, obj):
+            self.name = None
+        else:
+            strip = lambda x, ext: x[:-len(ext)] if x.upper().endswith(ext) else x  # noqa: E731
+            self.name = f"{strip(lib, '.LIB').lower()}/{strip(obj, '.OBJ').lower()}"
+
+    def why(self):
+        if self.name is None and "?" in (self.lib, self.obj):
+            return "lib_objects: code no signature explains"
+        if self.name is None:
+            return f"lib_objects: {self.lib} {self.obj} (the same code, not named)"
+        return f"lib_objects: {self.lib} {self.obj}"
+
+
 def read_lib_objects(v):
-    """lib_objects.<v>.txt, if it is there: [(name, start, end)].  One line
-    per library object, `<library> <object> 0x<start> 0x<end>` (its text,
-    end exclusive), `#` starting a comment; the object is named
-    `<library>/<object>`, less a .obj/.o suffix."""
+    """lib_objects.<v>.txt (tools/gen_symbols.py writes it; docs/LIBRARIES.md),
+    if it is there: [LibObject] in address order.  One line per object,
+    `start end library object releases`, `#` starting a comment: its text
+    from start to end (exclusive), e.g. `0x80071D18 0x80071E8C LIBSPU.LIB
+    S_INI.OBJ 3.6.10,3.6.11`; objects with the same code have their
+    candidates' libraries and objects as `|`-separated lists, and code no
+    signature explains is `? ? -`."""
     p = lib_path(v)
     if not os.path.exists(p):
         return []
     out = []
     with open(p) as fh:
-        for line in fh:
-            line = line.split("#", 1)[0].split()
-            if not line:
+        for n, line in enumerate(fh, 1):
+            cols = line.split("#", 1)[0].split()
+            if not cols:
                 continue
-            lib, obj, start, end = line
-            for ext in (".obj", ".OBJ", ".o"):
-                if obj.endswith(ext):
-                    obj = obj[:-len(ext)]
-            out.append((f"{lib}/{obj}", int(start, 16), int(end, 16)))
-    return sorted(out, key=lambda x: x[1])
+            assert len(cols) == 5, f"{p}:{n}: expected start end library object releases"
+            out.append(LibObject(int(cols[0], 16), int(cols[1], 16), cols[2], cols[3]))
+    out.sort(key=lambda lo: lo.start)
+    assert all(x.end <= y.start for x, y in zip(out, out[1:])), f"{p}: objects overlap"
+    return out
+
+
+def claim_pointed_rdata(ev, objs, first_lib, lo_addr):
+    """In the libraries' .rdata: strings only data points at (a table of
+    names) are the object's whose .data holds the pointers, so the .rdata
+    of an object that owns them starts with them.  (libcd's command and
+    interrupt names: their tables are in libcd/bios's .data, and so the
+    strings put its jump table 8-aligned in its .rdata, as GCC aligns
+    them.)"""
+    def owner(x):
+        sec = ev.section(x)
+        best = None
+        for i in range(first_lib, len(objs)):
+            t = objs[i].starts.get(sec)
+            if t is not None and t <= x and (best is None or t >= objs[best].starts[sec]):
+                best = i
+        return best
+
+    items = ev.ritems
+    starts = [t for t, end, kind, u in items]
+    for i in range(first_lib, len(objs)):
+        t = objs[i].starts.get("rdata")
+        if t is None or t == lo_addr:
+            continue
+        prev = max(o.starts["rdata"] for o in objs if "rdata" in o.starts and o.starts["rdata"] < t)
+        j = bisect.bisect_left(starts, t) - 1
+        new = t
+        while j >= 0 and items[j][0] > prev and not items[j][3]:
+            owners = {owner(x) for x in ev.ptr_from_data.get(items[j][0], ())}
+            if owners != {i}:
+                break
+            new = items[j][0]
+            j -= 1
+        objs[i].starts["rdata"] = new & ~3
 
 
 def find_objects(im, explain=None):
@@ -653,11 +715,12 @@ def find_objects(im, explain=None):
     ev = Evidence(im)
     f = im.funcs
     n = len(f)
-    libs = read_lib_objects(im.v)
+    libs = im.libs
     L = lib_start(ev)
-    if any(start > f[0] for _, start, _ in libs):
-        # the libraries start where their list says, if that's earlier
-        L = min(L, bisect.bisect_left(f, min(start for _, start, _ in libs if start > f[0])))
+    if libs:
+        # the libraries start where their list says
+        L = im.findex(libs[0].start)
+        assert f[L] == libs[0].start
     lds = {sec: lib_data_start(ev, sec, L) for sec in SECTIONS}
 
     def in_game(t):
@@ -670,27 +733,24 @@ def find_objects(im, explain=None):
         explain.append(f"crt0 {f[0]:08X}; the game {f[1]:08X}; the libraries {f[L]:08X}; "
                        "their data: " + ", ".join(f"{s} {a:08X}" for s, a in lds.items() if a))
         explain.append("game:")
-    cuts = [(f[0], "crt0 (Psy-Q's __SN_ENTRY_POINT)")]
-    cuts += [(f[k], why) for k, why in cut_text(ev, 1, L, in_game, explain)]
-    if explain is not None:
-        explain.append("libraries:")
-    lib_cuts = [(f[k], why) for k, why in cut_text(ev, L, n, lambda t: not in_game(t), explain, game=False)]
-    lib_cuts[0] = (f[L], "the libraries' first function: nothing from here on calls back")
-    cuts += lib_cuts
-    names = {}
+    cuts = [(f[0], "crt0 (Psy-Q's __SN_ENTRY_POINT)", None)]
+    cuts += [(f[k], why, None) for k, why in cut_text(ev, 1, L, in_game, explain)]
     if libs:
-        # the libraries' own list wins where it says something: its objects'
-        # starts (and ends, where no object follows) are cuts, ours inside
-        # them aren't
-        cuts = [(x, w) for x, w in cuts if not any(s <= x < e for _, s, e in libs)]
-        for name, s, e in libs:
-            cuts.append((s, f"lib_objects.{im.v}.txt"))
-            names[s] = name
-        for name, s, e in libs:
-            if e < im.text_end and not any(x == e for x, _ in cuts):
-                cuts.append((e, f"after {name} (lib_objects.{im.v}.txt)"))
-        cuts.sort()
-    objs = [Obj(names.get(x, f"{im.off(x):X}"), x, why) for x, why in cuts]
+        # the libraries' list (from their signatures) is their objects;
+        # where it leaves a hole or stops short, a piece of its own
+        ends = {lo.end for lo in libs}
+        cuts += [(lo.start, lo.why(), lo.name) for lo in libs]
+        cuts += [(e, "after the last object of lib_objects", None) for e in ends
+                 if e < im.text_end and not any(lo.start == e for lo in libs)]
+    else:
+        if explain is not None:
+            explain.append("libraries (no lib_objects):")
+        lib_cuts = [(f[k], why, None) for k, why in
+                    cut_text(ev, L, n, lambda t: not in_game(t), explain, game=False)]
+        lib_cuts[0] = (f[L], "the libraries' first function: nothing from here on calls back", None)
+        cuts += lib_cuts
+    cuts.sort()
+    objs = [Obj(name or f"{im.off(x):X}", x, why) for x, why, name in cuts]
     starts = [o.text for o in objs]
     obj_of = [bisect.bisect_right(starts, f[k]) - 1 for k in range(n)]
     first_lib = obj_of[L]
@@ -714,6 +774,8 @@ def find_objects(im, explain=None):
             # where nothing is cut, the libraries' with their first object's
             if not any(o.starts.get(sec) == lo_a for o in objs):
                 objs[1 if lo_a == s_lo else first_lib].starts[sec] = lo_a
+    if lds["rdata"] is not None:
+        claim_pointed_rdata(ev, objs, first_lib, lds["rdata"])
     # an object with no code goes before the first whose data comes after its
     for d in data_only:
         sec, t = next(iter(d.starts.items()))
@@ -764,14 +826,16 @@ def map_objects(us, objs, other):
     pairs = align_functions(us, other)
     amap = address_map(us, other, pairs)
     ev_us, ev_other = Evidence(us), Evidence(other)
-    libs = {name: (s, e) for name, s, e in read_lib_objects(other.v)}
+    lib_map = {}
+    if us.libs and [lo.key for lo in us.libs] == [lo.key for lo in other.libs]:
+        lib_map = {x.start: y.start for x, y in zip(us.libs, other.libs)}
     out = []
     for o in objs:
         k = us.findex(o.text) if o.text is not None else None
         if o.text is None:
             text, why = None, o.why
-        elif o.name in libs:
-            text, why = libs[o.name][0], f"lib_objects.{other.v}.txt"
+        elif o.text in lib_map:
+            text, why = lib_map[o.text], o.why
         elif k in pairs and o.text - us.funcs[k] < other.fend(pairs[k]) - other.funcs[pairs[k]]:
             # (a library object's start can be inside what we took for one
             # function: then as far into the other's)

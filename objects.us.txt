@@ -29,10 +29,169 @@ D924                 8001D124 800108A8 -        -        -        -         # gr
 53738                80062F38 -        -        -        -        -         # graph: link 0.00, chance 3.35
 53F38                80063738 -        -        801F8A38 -        -         # graph: link 0.00, chance 2.14
 5DD08                8006D508 -        -        -        801F8AAC -         # graph: link 5.94, chance 12.09
-624C8                80071CC8 80011F6C 801E093C -        -        801F8CA8  # the libraries' first function: nothing from here on calls back
-69728                80078F28 8001200C 801E12F0 -        801F8AB0 -         # graph: link 7.91, chance 66.76
-6AF14                8007A714 800120CC 801E2424 -        801F8AC0 -         # graph: link 7.18, chance 27.46
-70954                80080154 80012508 801E6F30 -        -        -         # graph: link 7.62, chance 52.80
-73B50                80083350 800129E8 801E736C -        -        -         # graph: link 6.46, chance 15.47
-74A68                80084268 80012A00 801E73BC -        -        -         # graph: link 0.08, chance 2.15
-75580                80084D80 -        -        -        801F8AD0 -         # graph: link 0.00, chance 1.11
+624C8                80071CC8 -        -        -        -        801F8CA8  # lib_objects: LIBSND.LIB|LIBSND.LIB SSINIT_C.OBJ|SSINIT_H.OBJ (the same code, not named)
+624F8                80071CF8 -        -        -        -        -         # lib_objects: LIBSND.LIB|LIBSPU.LIB UT_ROFF.OBJ|S_I.OBJ (the same code, not named)
+libspu/s_ini         80071D18 -        801E093C -        -        -         # lib_objects: LIBSPU.LIB S_INI.OBJ
+libspu/spu           80071E8C 80011F6C -        -        -        -         # lib_objects: LIBSPU.LIB SPU.OBJ
+libspu/s_dcb         80072A38 -        -        -        -        -         # lib_objects: LIBSPU.LIB S_DCB.OBJ
+libsnd/ssinit        80072A5C -        801E1120 -        -        -         # lib_objects: LIBSND.LIB SSINIT.OBJ
+libsnd/ssplay        80072B44 -        -        -        -        -         # lib_objects: LIBSND.LIB SSPLAY.OBJ
+633B4                80072BB4 -        -        -        -        -         # lib_objects: LIBGS.LIB|LIBSN.LIB|LIBSN.LIB|LIBSND.LIB|LIBSND.LIB GS_106.OBJ|_OP_VDEL.OBJ|_OP_VNEW.OBJ|SSNOFF.OBJ|SSQUIT.OBJ (the same code, not named)
+libspu/s_q           80072BD4 -        -        -        -        -         # lib_objects: LIBSPU.LIB S_Q.OBJ
+libsnd/playmode      80072C50 -        -        -        -        -         # lib_objects: LIBSND.LIB PLAYMODE.OBJ
+libsnd/sssattr       80072D50 -        -        -        -        -         # lib_objects: LIBSND.LIB SSSATTR.OBJ
+libspu/s_sca         80072DE4 80011FB4 -        -        -        -         # lib_objects: LIBSPU.LIB S_SCA.OBJ
+libsnd/sssmv         80073178 -        -        -        -        -         # lib_objects: LIBSND.LIB SSSMV.OBJ
+libsnd/ssstart       800731C8 -        801E1158 -        -        -         # lib_objects: LIBSND.LIB SSSTART.OBJ
+libsnd/sscall        800734FC -        -        -        -        -         # lib_objects: LIBSND.LIB SSCALL.OBJ
+libsnd/cres          80073774 -        -        -        -        -         # lib_objects: LIBSND.LIB CRES.OBJ
+libsnd/decres        80073A50 -        -        -        -        -         # lib_objects: LIBSND.LIB DECRES.OBJ
+libsnd/pause         80073CFC -        -        -        -        -         # lib_objects: LIBSND.LIB PAUSE.OBJ
+libsnd/play          80073DA0 -        -        -        -        -         # lib_objects: LIBSND.LIB PLAY.OBJ
+libsnd/midiread      80073DCC -        -        -        -        -         # lib_objects: LIBSND.LIB MIDIREAD.OBJ
+libsnd/miditime      80074384 -        -        -        -        -         # lib_objects: LIBSND.LIB MIDITIME.OBJ
+libsnd/next          8007443C -        -        -        -        -         # lib_objects: LIBSND.LIB NEXT.OBJ
+libsnd/replay        80074544 -        -        -        -        -         # lib_objects: LIBSND.LIB REPLAY.OBJ
+libsnd/ssstop        800745AC -        -        -        -        -         # lib_objects: LIBSND.LIB SSSTOP.OBJ
+libsnd/sssv          80074768 -        -        -        -        -         # lib_objects: LIBSND.LIB SSSV.OBJ
+libsnd/sstable       80074864 -        -        -        -        -         # lib_objects: LIBSND.LIB SSTABLE.OBJ
+libsnd/sstick        80074A44 80011FF4 -        -        -        -         # lib_objects: LIBSND.LIB SSTICK.OBJ
+libsnd/ssvkoff       80074BB0 -        -        -        -        -         # lib_objects: LIBSND.LIB SSVKOFF.OBJ
+libsnd/ssvkon        80074BEC -        -        -        -        -         # lib_objects: LIBSND.LIB SSVKON.OBJ
+libsnd/ssvol         80074C38 -        -        -        -        -         # lib_objects: LIBSND.LIB SSVOL.OBJ
+libsnd/tempo         80074D0C -        -        -        -        -         # lib_objects: LIBSND.LIB TEMPO.OBJ
+libsnd/ut_ako        80074EE8 -        -        -        -        -         # lib_objects: LIBSND.LIB UT_AKO.OBJ
+libsnd/ut_keyv       80075020 -        -        -        -        -         # lib_objects: LIBSND.LIB UT_KEYV.OBJ
+libsnd/ut_vvol       80075430 -        -        -        -        -         # lib_objects: LIBSND.LIB UT_VVOL.OBJ
+libsnd/vm_aloc2      8007560C -        -        -        -        -         # lib_objects: LIBSND.LIB VM_ALOC2.OBJ
+libsnd/vm_f          80075820 -        -        -        -        -         # lib_objects: LIBSND.LIB VM_F.OBJ
+libspu/s_snv         80075BD8 -        -        -        -        -         # lib_objects: LIBSPU.LIB S_SNV.OBJ
+libspu/s_sav         80075BFC -        -        -        -        -         # lib_objects: LIBSPU.LIB S_SAV.OBJ
+libsnd/vm_init       80075E04 -        -        -        -        -         # lib_objects: LIBSND.LIB VM_INIT.OBJ
+libspu/s_m_init      80076114 -        -        -        -        -         # lib_objects: LIBSPU.LIB S_M_INIT.OBJ
+libspu/s_it          80076168 -        -        -        -        -         # lib_objects: LIBSPU.LIB S_IT.OBJ
+libsnd/vm_key        800761AC -        -        -        -        -         # lib_objects: LIBSND.LIB VM_KEY.OBJ
+libsnd/vm_aloc1      80076974 -        -        -        -        -         # lib_objects: LIBSND.LIB VM_ALOC1.OBJ
+libsnd/vm_n2p        80076BDC -        -        -        -        -         # lib_objects: LIBSND.LIB VM_N2P.OBJ
+libsnd/vm_no1        80076D90 -        -        -        -        -         # lib_objects: LIBSND.LIB VM_NO1.OBJ
+libsnd/vm_noff       80077260 -        -        -        -        -         # lib_objects: LIBSND.LIB VM_NOFF.OBJ
+libsnd/vm_nowof      800772A4 -        -        -        -        -         # lib_objects: LIBSND.LIB VM_NOWOF.OBJ
+libsnd/vm_nowon      80077374 -        -        -        -        -         # lib_objects: LIBSND.LIB VM_NOWON.OBJ
+libsnd/vm_seq        80077858 -        -        -        -        -         # lib_objects: LIBSND.LIB VM_SEQ.OBJ
+libsnd/vm_stav       80077F28 -        -        -        -        -         # lib_objects: LIBSND.LIB VM_STAV.OBJ
+libsnd/vm_vsu        80077FDC -        -        -        -        -         # lib_objects: LIBSND.LIB VM_VSU.OBJ
+libsnd/vs_vab        800780A0 -        -        -        -        -         # lib_objects: LIBSND.LIB VS_VAB.OBJ
+libspu/s_m_f         80078124 -        -        -        -        -         # lib_objects: LIBSPU.LIB S_M_F.OBJ
+libspu/s_m_int       800781A0 -        -        -        -        -         # lib_objects: LIBSPU.LIB S_M_INT.OBJ
+libsnd/vs_vh         800784A0 -        -        -        -        -         # lib_objects: LIBSND.LIB VS_VH.OBJ
+libspu/s_m_m         80078944 -        -        -        -        -         # lib_objects: LIBSPU.LIB S_M_M.OBJ
+libsnd/vs_vtb        80078C0C -        -        -        -        -         # lib_objects: LIBSND.LIB VS_VTB.OBJ
+694CC                80078CCC -        -        -        -        -         # lib_objects: LIBSPU.LIB|LIBSPU.LIB S_R.OBJ|S_W.OBJ (the same code, not named)
+libspu/s_stsa        80078D2C -        -        -        -        -         # lib_objects: LIBSPU.LIB S_STSA.OBJ
+libspu/s_stm         80078D80 -        -        -        -        -         # lib_objects: LIBSPU.LIB S_STM.OBJ
+libsnd/vs_vtc        80078DB4 -        -        -        -        -         # lib_objects: LIBSND.LIB VS_VTC.OBJ
+libspu/s_itc         80078DE0 -        -        -        -        -         # lib_objects: LIBSPU.LIB S_ITC.OBJ
+libapi/c57           80078E88 -        -        -        -        -         # lib_objects: LIBAPI.LIB C57.OBJ
+69698                80078E98 -        -        -        -        -         # lib_objects: LIBAPI.LIB|LIBCARD.LIB C112.OBJ|C112.OBJ (the same code, not named)
+libapi/c159          80078EA8 -        -        -        -        -         # lib_objects: LIBAPI.LIB C159.OBJ
+libapi/a07           80078EB8 -        -        -        -        -         # lib_objects: LIBAPI.LIB A07.OBJ
+libapi/a08           80078EC8 -        -        -        -        -         # lib_objects: LIBAPI.LIB A08.OBJ
+libapi/a09           80078ED8 -        -        -        -        -         # lib_objects: LIBAPI.LIB A09.OBJ
+libapi/a11           80078EE8 -        -        -        -        -         # lib_objects: LIBAPI.LIB A11.OBJ
+libapi/a12           80078EF8 -        -        -        -        -         # lib_objects: LIBAPI.LIB A12.OBJ
+libapi/a13           80078F08 -        -        -        -        -         # lib_objects: LIBAPI.LIB A13.OBJ
+libapi/a32           80078F18 -        -        -        -        -         # lib_objects: LIBAPI.LIB A32.OBJ
+libapi/a36           80078F28 -        -        -        -        -         # lib_objects: LIBAPI.LIB A36.OBJ
+libapi/a37           80078F38 -        -        -        -        -         # lib_objects: LIBAPI.LIB A37.OBJ
+libapi/a50           80078F48 -        -        -        -        -         # lib_objects: LIBAPI.LIB A50.OBJ
+libapi/a52           80078F58 -        -        -        -        -         # lib_objects: LIBAPI.LIB A52.OBJ
+libapi/a53           80078F68 -        -        -        -        -         # lib_objects: LIBAPI.LIB A53.OBJ
+libapi/a54           80078F78 -        -        -        -        -         # lib_objects: LIBAPI.LIB A54.OBJ
+libapi/a66           80078F88 -        -        -        -        -         # lib_objects: LIBAPI.LIB A66.OBJ
+libapi/a67           80078F98 -        -        -        -        -         # lib_objects: LIBAPI.LIB A67.OBJ
+libapi/a69           80078FA8 -        -        -        -        -         # lib_objects: LIBAPI.LIB A69.OBJ
+libapi/a91           80078FB8 -        -        -        -        -         # lib_objects: LIBAPI.LIB A91.OBJ
+libapi/counter       80078FC8 -        801E12F0 -        -        -         # lib_objects: LIBAPI.LIB COUNTER.OBJ
+libapi/pad           80079140 -        801E1308 -        -        -         # lib_objects: LIBAPI.LIB PAD.OBJ
+libapi/a18           80079438 -        -        -        -        -         # lib_objects: LIBAPI.LIB A18.OBJ
+libapi/a19           80079448 -        -        -        -        -         # lib_objects: LIBAPI.LIB A19.OBJ
+libapi/a20           80079458 -        -        -        -        -         # lib_objects: LIBAPI.LIB A20.OBJ
+libapi/a21           80079468 -        -        -        -        -         # lib_objects: LIBAPI.LIB A21.OBJ
+libapi/l02           80079478 -        -        -        -        -         # lib_objects: LIBAPI.LIB L02.OBJ
+libapi/l03           80079488 -        -        -        -        -         # lib_objects: LIBAPI.LIB L03.OBJ
+libapi/patch         80079498 -        -        -        801F8AB0 -         # lib_objects: LIBAPI.LIB PATCH.OBJ
+libapi/c68           80079528 -        -        -        -        -         # lib_objects: LIBAPI.LIB C68.OBJ
+libcard/format       80079538 8001200C -        -        -        -         # lib_objects: LIBCARD.LIB FORMAT.OBJ
+6A07C                8007987C 80012020 -        -        -        -         # lib_objects: code no signature explains
+libapi/a65           80079908 -        -        -        -        -         # lib_objects: LIBAPI.LIB A65.OBJ
+libetc/pad           80079918 -        -        -        -        -         # lib_objects: LIBETC.LIB PAD.OBJ
+libapi/a22           800799B8 -        -        -        -        -         # lib_objects: LIBAPI.LIB A22.OBJ
+libetc/vsync         800799C8 80012024 801E131C -        -        -         # lib_objects: LIBETC.LIB VSYNC.OBJ
+libapi/l10           80079BAC -        -        -        -        -         # lib_objects: LIBAPI.LIB L10.OBJ
+libetc/intr          80079BBC 80012034 801E132C -        -        -         # lib_objects: LIBETC.LIB INTR.OBJ
+libapi/c114          8007A2CC -        -        -        -        -         # lib_objects: LIBAPI.LIB C114.OBJ
+libapi/a23           8007A2EC -        -        -        -        -         # lib_objects: LIBAPI.LIB A23.OBJ
+libapi/a24           8007A2FC -        -        -        -        -         # lib_objects: LIBAPI.LIB A24.OBJ
+libapi/a25           8007A30C -        -        -        -        -         # lib_objects: LIBAPI.LIB A25.OBJ
+libetc/intr_vb       8007A31C -        801E23C8 -        -        -         # lib_objects: LIBETC.LIB INTR_VB.OBJ
+libetc/intr_dma      8007A444 800120A0 801E23F0 -        -        -         # lib_objects: LIBETC.LIB INTR_DMA.OBJ
+libetc/vmode         8007A6EC -        -        -        -        -         # lib_objects: LIBETC.LIB VMODE.OBJ
+libgpu/ext           8007A714 -        -        -        -        -         # lib_objects: LIBGPU.LIB EXT.OBJ
+libgpu/prim          8007A9DC 800120CC -        -        -        -         # lib_objects: LIBGPU.LIB PRIM.OBJ
+libgpu/sys           8007B2D4 8001219C 801E2424 -        -        -         # lib_objects: LIBGPU.LIB SYS.OBJ
+libapi/c73           8007E138 -        -        -        -        -         # lib_objects: LIBAPI.LIB C73.OBJ
+libgpu/tmd           8007E148 800123D0 -        -        -        -         # lib_objects: LIBGPU.LIB TMD.OBJ
+libgte/msc00         8007F8E4 -        -        -        -        -         # lib_objects: LIBGTE.LIB MSC00.OBJ
+libgte/msc01         8007F974 -        -        -        -        -         # lib_objects: LIBGTE.LIB MSC01.OBJ
+libgte/reg10         8007FA04 -        -        -        -        -         # lib_objects: LIBGTE.LIB REG10.OBJ
+libgte/reg12         8007FA24 -        -        -        -        -         # lib_objects: LIBGTE.LIB REG12.OBJ
+libgte/reg13         8007FA44 -        -        -        -        -         # lib_objects: LIBGTE.LIB REG13.OBJ
+libgte/cmb_06        8007FA54 -        -        -        -        -         # lib_objects: LIBGTE.LIB CMB_06.OBJ
+libgte/cmb_07        8007FAE4 -        -        -        -        -         # lib_objects: LIBGTE.LIB CMB_07.OBJ
+libgte/fgo_01        8007FB94 -        -        -        -        -         # lib_objects: LIBGTE.LIB FGO_01.OBJ
+libgte/ratan         8007FE24 -        -        -        -        -         # lib_objects: LIBGTE.LIB RATAN.OBJ
+libgte/patchgte      8007FFA4 -        -        -        801F8AC0 -         # lib_objects: LIBGTE.LIB PATCHGTE.OBJ
+libc/a63             80080044 -        -        -        -        -         # lib_objects: LIBC.LIB A63.OBJ
+libc/c19             80080064 -        -        -        -        -         # lib_objects: LIBC.LIB C19.OBJ
+libc/c21             80080074 -        -        -        -        -         # lib_objects: LIBC.LIB C21.OBJ
+libc/c23             80080084 -        -        -        -        -         # lib_objects: LIBC.LIB C23.OBJ
+libc/c24             80080094 -        -        -        -        -         # lib_objects: LIBC.LIB C24.OBJ
+libc/c25             800800A4 -        -        -        -        -         # lib_objects: LIBC.LIB C25.OBJ
+libc/c27             800800B4 -        -        -        -        -         # lib_objects: LIBC.LIB C27.OBJ
+libc/c40             800800C4 -        -        -        -        -         # lib_objects: LIBC.LIB C40.OBJ
+libc/c42             800800D4 -        -        -        -        -         # lib_objects: LIBC.LIB C42.OBJ
+libc/c43             800800E4 -        -        -        -        -         # lib_objects: LIBC.LIB C43.OBJ
+libc/c47             800800F4 -        -        -        -        -         # lib_objects: LIBC.LIB C47.OBJ
+libc/c48             80080104 -        -        -        -        -         # lib_objects: LIBC.LIB C48.OBJ
+libc/c63             80080114 -        -        -        -        -         # lib_objects: LIBC.LIB C63.OBJ
+libcd/cdrom          80080124 -        -        -        -        -         # lib_objects: LIBCD.LIB CDROM.OBJ
+libcd/toc            80080154 80012508 -        -        -        -         # lib_objects: LIBCD.LIB TOC.OBJ
+libcd/event          8008039C 80012548 -        -        -        -         # lib_objects: LIBCD.LIB EVENT.OBJ
+libcd/sys            800804A4 80012560 -        -        -        -         # lib_objects: LIBCD.LIB SYS.OBJ
+libcd/bios           80080C18 80012568 801E6FCC -        -        -         # lib_objects: LIBCD.LIB BIOS.OBJ
+libcd/iso9660        800822E8 800127B8 801E72C4 -        -        -         # lib_objects: LIBCD.LIB ISO9660.OBJ
+libcd/cdread         80082CB4 800129A4 801E72CC -        -        -         # lib_objects: LIBCD.LIB CDREAD.OBJ
+libcd/cdread2        8008329C -        -        -        -        -         # lib_objects: LIBCD.LIB CDREAD2.OBJ
+libcd/c_002          80083350 -        -        -        -        -         # lib_objects: LIBCD.LIB C_002.OBJ
+libcd/c_004          800833B0 -        -        -        -        -         # lib_objects: LIBCD.LIB C_004.OBJ
+libcd/c_005          800834A0 -        -        -        -        -         # lib_objects: LIBCD.LIB C_005.OBJ
+libcd/c_007          80083528 -        -        -        -        -         # lib_objects: LIBCD.LIB C_007.OBJ
+libcd/c_008          800835E4 -        -        -        -        -         # lib_objects: LIBCD.LIB C_008.OBJ
+libcd/c_009          80083624 -        -        -        -        -         # lib_objects: LIBCD.LIB C_009.OBJ
+libcd/c_010          800836E8 -        -        -        -        -         # lib_objects: LIBCD.LIB C_010.OBJ
+libcd/c_011          80083708 800129E8 801E736C -        -        -         # lib_objects: LIBCD.LIB C_011.OBJ
+libpress/libpress    80084268 80012A00 801E73BC -        -        -         # lib_objects: LIBPRESS.LIB LIBPRESS.OBJ
+libpress/vlc         800849C8 -        -        -        -        -         # lib_objects: LIBPRESS.LIB VLC.OBJ
+libcard/c171         80084D60 -        -        -        -        -         # lib_objects: LIBCARD.LIB C171.OBJ
+libcard/c172         80084D70 -        -        -        -        -         # lib_objects: LIBCARD.LIB C172.OBJ
+libcard/a78          80084D80 -        -        -        -        -         # lib_objects: LIBCARD.LIB A78.OBJ
+libcard/a79          80084D90 -        -        -        -        -         # lib_objects: LIBCARD.LIB A79.OBJ
+libcard/a80          80084DA0 -        -        -        -        -         # lib_objects: LIBCARD.LIB A80.OBJ
+libcard/a92          80084DB0 -        -        -        -        -         # lib_objects: LIBCARD.LIB A92.OBJ
+libcard/card         80084DC0 -        -        -        -        -         # lib_objects: LIBCARD.LIB CARD.OBJ
+libcard/init         80084DF8 -        -        -        -        -         # lib_objects: LIBCARD.LIB INIT.OBJ
+libcard/a74          80084EB4 -        -        -        -        -         # lib_objects: LIBCARD.LIB A74.OBJ
+libcard/a75          80084EC4 -        -        -        -        -         # lib_objects: LIBCARD.LIB A75.OBJ
+libcard/a76          80084ED4 -        -        -        -        -         # lib_objects: LIBCARD.LIB A76.OBJ
+libcard/patch        80084EE4 -        -        -        801F8AD0 -         # lib_objects: LIBCARD.LIB PATCH.OBJ
+75884                80085084 -        -        -        801F8AE0 -         # lib_objects: code no signature explains

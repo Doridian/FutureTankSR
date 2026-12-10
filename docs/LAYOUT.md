@@ -109,8 +109,9 @@ PS-X EXE alone; `--info` prints what it found.  The memory map:
   `.sbss` together.
 - The image runs on past the bss start with zeros to its sector-rounded
   end (`exe: tail:` in the yaml); `tools/psxexe.py` writes them.
-- Two 8-byte pieces in the libraries' code are data, not code (they
-  decode as jumps out of RAM; one is copied elsewhere at run time).
+- Three 8-byte pieces in the libraries' code are data, not code: the
+  stamps at the start of the libapi, libgte and libc objects that carry
+  one (docs/LIBRARIES.md, "The stamps": `50 73` and a version `36 ..`).
   `tools/layout.py` finds them and makes them `textbin` subsegments.
 
 ### Stage 2: the disassembly
@@ -185,7 +186,8 @@ evidence is what the code refers to (`objects.py --explain` lists it):
   there and chance would put at least 0.5 (so a function nothing ties to
   anything joins the object before it).
 - **The libraries** start at the first function from which on nothing
-  calls back (0x80071CC8 in us; Psy-Q's libraries don't call the game),
+  calls back (0x80071CC8 in us, where `lib_objects` starts too; Psy-Q's
+  libraries don't call the game),
   and each data section's libraries' part where the data only they use
   starts (`.rdata` 0x80011F6C, `.data` 0x801E093C, `.sbss` 0x801F8AB0,
   `.bss` 0x801F8CA8).  The libraries' text is cut the same way, without
@@ -199,18 +201,22 @@ strings only data points at, after an object's last jump table, go with
 the next object, unless its jump tables' alignment says its `.rdata`
 starts later: then they are an object with no code of their own (`9FC`,
 string tables), and the next one starts where its jump tables allow.
-What lies between cuts stays with the cut before.
+In the libraries' `.rdata`, such strings go with the object whose `.data`
+holds the words pointing at them (libcd's command and interrupt names:
+their tables are `libcd/bios`'s, and with them its jump table is 8-aligned
+in its `.rdata`, as GCC puts it).  What lies between cuts stays with the
+cut before.
 
-What there is in us (eu the same):
+What there is in us (eu the same), the game's and the libraries':
 
-| | objects | pieces |
-| --- | ---: | --- |
-| `.text` | 28 | crt0, 20 of the game's, 7 of the libraries' (until `lib_objects`) |
-| `.rdata` | 20 | 13 of the game's objects and `9FC`, 6 of the libraries' |
-| `.data` | 7 | the game's whole `.data` (1.4 MB) is one piece; 6 of the libraries' |
-| `.sdata` | 2 | |
-| `.sbss` | 9 | |
-| `.bss` | 4 | |
+| | pieces | the game's | the libraries' |
+| --- | ---: | ---: | ---: |
+| `.text` | 187 | 21 (crt0 and 20) | 166 (`lib_objects`) |
+| `.rdata` | 33 | 14 (13 and `9FC`, which has no code) | 19 |
+| `.data` | 16 | 1 (all 1.4 MB of it) | 15 |
+| `.sdata` | 2 | 2 | 0 |
+| `.sbss` | 10 | 6 | 4 |
+| `.bss` | 4 | 3 | 1 |
 
 How sure each cut is:
 
@@ -232,25 +238,41 @@ Not cut: the game's `.data` (its globals aren't in link order: the data
 only `34B68`'s functions use lie in three places, 0x8008E664, 0x8008EE50
 and 0x80102978), most of `.sdata` for the same reason, and the few words
 crt0 uses (`.sbss` 0x801F8A48, where it keeps `ra`, stays with `8E34`'s
-piece; `.data` 0x801F0A20 with the last library piece's).  `.sbss` ends
+piece; `.data` 0x801F0A20 with `libpress/libpress`'s).  `.sbss` ends
 with 0x801F8AF0, a common the game uses, after the libraries' `.sbss`.
 
-**The libraries' objects.**  `lib_objects.<v>.txt`, if it is there,
-gives them (it comes from matching Psy-Q's libraries, phase 3): one line
-per object, `<library> <object> 0x<start> 0x<end>` (its text, the end
-exclusive), `#` starting a comment.  Each becomes an object named
-`<library>/<object>` (less a `.obj`/`.o` suffix: `asm/libapi/heap.s`),
-replacing every cut of ours inside it; an end that no object starts at
-starts an unnamed piece (named by offset); where the list says nothing,
-our cuts stay.  The libraries' start moves down to its first object (other
-than one at crt0) if that is earlier.  eu uses `lib_objects.eu.txt` for
-the objects it names, and maps us's for the rest.
+**The libraries' objects** are `lib_objects.<v>.txt`'s
+(docs/LIBRARIES.md; `tools/gen_symbols.py` writes it from Psy-Q's
+signatures).  One line per object, in address order, `#` starting a
+comment:
 
-**eu.**  eu's objects are us's: the two function lists are aligned on
-their bodies with what the linker fills in masked (difflib; 1210 of
-us's 1253 functions are the same, the rest changed in place; eu has
-four more), and each text start goes to the function us's aligns
-with (as far into it, for a library object starting inside one).  Each
+    start end library object releases
+    0x80071D18 0x80071E8C LIBSPU.LIB S_INI.OBJ 3.6.10,3.6.11
+
+`start` and `end` bound its `.text` (end exclusive).  Where objects
+with the same code are candidates, `library` and `object` are
+`|`-separated lists of equal length (the i-th library with the i-th
+object); `? ? -` is a range no signature explains.  Each line is an
+object: named `<library>/<object>` in lower case, less `.LIB`/`.OBJ`
+(`libspu/s_ini`: `asm/libspu/s_ini.s`), or, for a list of candidates or
+`?`, by its offset like the game's (`624C8`), since no name is known.
+Each object's start is also a function start for the evidence (the
+function finder misses some, which end without `jr ra`).  The libraries
+start at the list's first object; a hole in the list, or code past its
+end, would be a piece of its own, named by offset.  Three objects start
+with Psy-Q's 8-byte stamp (docs/LIBRARIES.md, "The stamps"), which
+`tools/layout.py` keeps as data: `<object>_stamp`, a `textbin`.  Without
+the list (a version that has none) the libraries' text is cut by the
+evidence instead, as the game's is (without the `.bss` order and the
+jump-tables-last rule), into far fewer, larger pieces.
+
+**eu.**  eu's objects are us's, with us's names: the two function lists
+are aligned on their bodies with what the linker fills in masked
+(difflib; 1296 of us's 1338 functions are the same, the rest changed in
+place; eu has three more), and each game text start goes to the function
+us's aligns with.  The libraries' objects are `lib_objects.eu.txt`'s,
+paired with us's line by line (the two lists name the same objects in
+the same order; if they didn't, they would be mapped like the game's).  Each
 data cut goes to the address the same instruction of the aligned function
 refers to in eu; a section's start to eu's; a datum no code refers to
 (strings only data points at) as far from the nearest mapped one as in
@@ -263,9 +285,72 @@ misaligned in either.
 zeros at the start of `.rdata`, `.text` and `.data` (`tools/ld_shift.py`),
 into `build/<v>-shift/`, so every address in the image moves.  The
 executable keeps its size (the tail of zeros shrinks), so it fits the
-disc as it is.  It links, and `find_abs.py` finds nothing in it; that it
-runs the same as the original is not yet checked in an emulator
-(docs/ROADMAP.md, phase 2).
+disc as it is.  It links, and `find_abs.py` finds nothing in it.
+
+`make shift-check` runs it against the original in an emulator and
+compares what the game does (`tools/shift_check.py`):
+
+- **The emulator.**  libretro's PCSX-ReARMed (tag r26l, its source
+  tarball sha256-pinned), built by `tools/get_psx_core.sh` into
+  `build/tools/pcsx_rearmed/`: the interpreter (no dynarec), and two lines
+  added so the frontend can read the GPU's VRAM and the SPU's RAM as well
+  as main RAM.  `tools/src/psx_run.c` (`build/tools/psx_run`) is the
+  frontend: it loads the cue sheet, runs frame by frame as fast as it can,
+  with no video or audio output, plays an input script on controller 1, and
+  saves main RAM, VRAM, SPU RAM and the screen at the checkpoints, and a
+  hash of every frame's picture and sound.  The CD, GPU and SPU run on the
+  emulation's thread (no read-ahead, no render or sound threads), memory
+  cards start blank, and two runs of the same disc are the same to the
+  byte.
+- **The BIOS.**  None is needed: the core's HLE BIOS boots both discs and
+  plays them as far as the scripts go.  `PSX_BIOS` can name a real BIOS
+  dump to use instead (not tried yet: none was at hand); none is in the
+  repository.
+- **The input.**  `tools/inputs/mission1.<v>.txt`: the intro movies skipped,
+  the main menu, a new one-player game, the first tank, the first
+  mission's briefing, then the mission (Hidden Desert Base) played for
+  over a minute: driving, turning, firing every weapon, until the tank
+  sinks in the water; us goes on through the lost mission's screens and
+  back into it.  The scripts' comments say what is on the screen when.
+  The checkpoints (16 in us, 14 in eu: the script's `# frames:`) are
+  spread from the logos to the end.
+- **What is compared.**  The original runs twice, the shifted build once.
+  Every frame's picture and sound (hashes of each frame's image and audio
+  samples) has to be the same, from power-on to the end (7800 frames in us,
+  6900 in eu).  At each checkpoint, VRAM (frame buffers and textures) and
+  SPU RAM (the samples) have to be the same byte for byte, and main RAM
+  word by word: the kernel's RAM (0x80000000-0x8000FFFF) and the stack
+  above the bss at the same addresses, and every label of `.rdata`,
+  `.data`, `.sdata` and the bss at its own address in each build, found by
+  name in the two ELFs (`.text` isn't: its relocated instructions differ
+  by design).  A word holding an address in the image is translated
+  first (label + offset in the original, the same label's new address +
+  offset in the shifted build), as a KSEG0 or KSEG1 address or as a 24-bit
+  physical one under a tag byte (the GPU's ordering tables and primitive
+  lists).  Also accepted: the jump that the game copies into the
+  kernel's RAM at 0x80000028 (`lui`, `addiu`, `jr`, from a stub in the
+  libraries' code, eu's at 0x800853F0, to the handler after it), and InitHeap's
+  arguments as the BIOS keeps them (the bss's end + 4, and the size from
+  there to the stack, both moved with the bss).  A handful of words differ
+  as values made from addresses would (by how far something moved, in a
+  dead stack slot, or a stale pointer under a string's terminator): they
+  are listed, not failed.  Whatever differs between the original's own two
+  runs would be left out (nothing does).  Anything else fails, reported by
+  label.
+
+Both versions pass: every frame the same, VRAM and SPU RAM the same at
+every checkpoint, and main RAM the same at every checkpoint with 3,700 to
+19,000 words of it addresses that moved and were translated.  A run takes
+about 40 seconds (the three emulators run side by side, each several times
+faster than the console).
+
+The game's random numbers need no pinning: they are the BIOS's `rand()`
+(A0:0x2F), seeded once with the constant 0x17 by `srand()` (A0:0x30) in
+`func_8001428C` (us).  Everything else the game's timing reads (vsyncs,
+root counters, the CD's responses) is emulated, the same every run.  crt0's `InitHeap` gets a negative size,
+-0x6000 in us (the bss ends at 0x801FE000, above 2 MiB less the 0x8000 of
+stack), so the BIOS's `malloc` has no room: the game's allocator must be
+its own (`Chantemar Heap:`).
 
 ## The libraries
 
@@ -275,15 +360,12 @@ Psy-Q's, linked statically; the version strings in us:
     $Id: sys.c,v 1.126 1996/09/13 06:29:54 noda Exp $
     $Id: bios.c,v 1.80 1996/09/11 07:02:15 ayako Exp $
 
-so the libraries are from the second half of 1996 (Psy-Q 3.6 or 4.0).
-GTE setup in the style of libgte's `InitGeom` is at 0x8007F8EC (us).
-Identifying every library function by matching Psy-Q's `.LIB` objects is
-phase 3 (docs/ROADMAP.md).
+and matching shows they are Psy-Q 3.6's, with a later libapi and libcard:
+docs/LIBRARIES.md, with what is named and where each object is
+(`lib_objects.<v>.txt`).  They are the end of `.text`, from 0x80071CC8
+(us) and 0x800721D4 (eu).
 
-They are linked after the game: their code from 0x80071CC8 (us; 0x800721D4
-in eu) to the end of `.text`, the first function from which on nothing
-calls back into the game, and their data at the end of each section
-("Objects", above).  Their objects' `.rdata` interleaves each function's
-strings and jump tables, where the game's puts all of an object's jump
-tables after all of its strings: a hint for finding the game's compiler
-(phase 3).
+Their data is at the end of each section ("Objects", above).  Their
+objects' `.rdata` interleaves each function's strings and jump tables,
+where the game's puts all of an object's jump tables after all of its
+strings.

@@ -100,16 +100,15 @@ def analyse(v, d=None):
         if words[i] == JR_RA:
             text_end = t_addr + 4 * (i + 2)
             break
-    # Words in the code that aren't code: a j/jal whose target is outside
-    # RAM, taken with the word after it (Psy-Q's libraries carry two such
-    # 8-byte pieces; one of them is copied elsewhere at run time).
+    # Words in the code that aren't code: Psy-Q's library stamps, 8 bytes
+    # at the start of some objects' .text: "Ps" (0x50 0x73), the library's
+    # number, a date and the version, `36` then `10`/`20` (docs/LIBRARIES.md,
+    # "The stamps").  Two of the three decode as a j/jal out of RAM, LIBAPI's
+    # as a branch; LIBGTE's is copied elsewhere at run time.
     data_in_text = []
     for i in range((pc0 - t_addr) // 4, (text_end - t_addr) // 4):
-        op = words[i] >> 26
-        if op in (2, 3):
-            target = ((t_addr + 4 * i) & 0xF0000000) | ((words[i] & 0x3FFFFFF) << 2)
-            if not 0x80000000 <= target < 0x80200000:
-                data_in_text.append(t_addr + 4 * i)
+        if words[i] & 0xFFFF == 0x7350 and (words[i + 1] >> 16) & 0xFF == 0x36:
+            data_in_text.append(t_addr + 4 * i)
     image_end = t_addr + t_size
     assert all(x == 0 for x in words[(bss_start - t_addr) // 4:]), "the image's tail isn't zero"
     return {
@@ -174,9 +173,15 @@ def subsegments(a, objs):
         lines.append(f"[0x{off(addr):X}, rodata, {name}]")
     bounds = [t for t, _ in texts] + [a["text_end"]]
     for (t, name), end in zip(texts, bounds[1:]):
-        lines.append(f"[0x{off(t):X}, asm, {name}]")
-        for x in a["data_in_text"]:
-            if t <= x < end:
+        stamps = [x for x in a["data_in_text"] if t <= x < end]
+        if t not in stamps:
+            lines.append(f"[0x{off(t):X}, asm, {name}]")
+        for x in stamps:
+            # a library's stamp starts its object (docs/LIBRARIES.md)
+            if x == t:
+                lines.append(f"[0x{off(x):X}, textbin, {name}_stamp]  # data, not code")
+                lines.append(f"[0x{off(x + 8):X}, asm, {name}]")
+            else:
                 lines.append(f"[0x{off(x):X}, textbin, {name}_{x:08X}]  # data, not code")
                 lines.append(f"[0x{off(x + 8):X}, asm, {name}_{x + 8:08X}]")
     for s in ("data", "sdata"):

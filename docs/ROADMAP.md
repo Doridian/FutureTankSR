@@ -52,7 +52,7 @@ sha1-checked (docs/LAYOUT.md, "The disc"):
 and path tables are kept as bytes; generating them from `layout.yaml`
 (with the original's dates and order, byte for byte) comes with phase 5.
 
-## Phase 2 — stage 2: the executable split and reassembled (mostly done)
+## Phase 2 — stage 2: the executable split and reassembled (done)
 
 `make extract && make` disassembles the executable and builds it, and the
 disc, back from the asm, sha1-checked, for us and eu (docs/LAYOUT.md,
@@ -60,7 +60,7 @@ disc, back from the asm, sha1-checked, for us and eu (docs/LAYOUT.md,
 
 - `sr.<v>.yaml` is generated from the PS-X EXE (`tools/layout.py`):
   `.rdata`, `.text`, `.data`, `.sdata`, `.sbss`/`.bss`, from crt0 and the
-  header; the two 8-byte data pieces in the libraries' code found and kept
+  header; the three 8-byte stamps in the libraries' code found and kept
   as data.
 - `tools/postsplit.py` leaves no address in the image absolute;
   `tools/find_abs.py` reports 0 for both.
@@ -68,23 +68,32 @@ disc, back from the asm, sha1-checked, for us and eu (docs/LAYOUT.md,
 
 **Left:**
 
-- [ ] **The shift check.**  A headless emulator run of both builds, the
-      original's and the shifted one's, with scripted input, comparing the
-      game's state, the way Fuse64's `make shift-check` does it with
-      mupen64plus.  The candidates: a libretro core (Beetle PSX or
-      PCSX-ReARMed) behind a small C frontend of ours (no video, scripted
-      pad, RAM dumps at set frames), or PCSX-Redux's Lua.  The game's
-      random seed, if it comes from a timer, is pinned in both runs.
+- [x] **The shift check.**  `make VERSION=<v> shift-check` (docs/LAYOUT.md,
+      "The shifted build"): the original's disc and the shifted one's run
+      headless in libretro's PCSX-ReARMed (pinned, built by
+      `tools/get_psx_core.sh`, the HLE BIOS, no BIOS file needed) behind
+      `tools/src/psx_run.c`, with `tools/inputs/mission1.<v>.txt` on the
+      pad: boot, the intro skipped, the menus, a new game, the first tank,
+      the first mission's briefing and over a minute of the mission
+      (driving, every weapon, the tank lost; us also the retry).  Every
+      frame's picture and sound is the same (7800 frames in us, 6900 in
+      eu), and at each of 14-16 checkpoints VRAM and SPU RAM are the same
+      and main RAM is too (the kernel's, the stack, every data and bss
+      label through the two ELFs, addresses translated).  Passes for us
+      and eu.  The random seed needed no pinning: it's a constant
+      (`srand(0x17)`).  Not covered: later missions, the two-player
+      game, saving and loading (the memory cards start blank), and code
+      only reached from those.
 - [x] **Object boundaries.**  `tools/objects.py` proposes them from the
       evidence (`.rdata`'s order and jump-table alignment, `.sbss`/`.bss`
       statics' order, the graph of what refers to what) and writes
       `objects.us.txt` and `objects.eu.txt` (eu mapped from us by
       function), which `tools/layout.py` turns into one subsegment per
-      object and section (docs/LAYOUT.md, "Objects"): 28 objects in
-      `.text` (crt0, 20 of the game's, 7 pieces of the libraries'), one
-      with only `.rdata`, and 20/7/2/9/4 pieces of `.rdata`/`.data`/
-      `.sdata`/`.sbss`/`.bss`.  `lib_objects.<v>.txt` (from matching,
-      phase 3) replaces the libraries' pieces with their real objects.
+      object and section (docs/LAYOUT.md, "Objects"): 187 objects in
+      `.text` (crt0, 20 of the game's, the libraries' 166 from
+      `lib_objects.<v>.txt`), one with only `.rdata`, and 33/16/2/10/4
+      pieces of `.rdata`/`.data`/`.sdata`/`.sbss`/`.bss`.  LIBAPI's
+      stamp is data now, like LIBGTE's and LIBC's.
       **Left:** the game's objects are bigger than its C files: where the
       evidence says nothing, nothing is cut; decompiling an object shows
       where it splits (add the evidence to the tool).  The game's `.data`
@@ -92,27 +101,26 @@ disc, back from the asm, sha1-checked, for us and eu (docs/LAYOUT.md,
       aren't in link order, so they get cut by their C, as Fuse64's
       `data_split.txt` does (phase 4).
 
-## Phase 3 — the compiler and the libraries
+## Phase 3 — the compiler and the libraries (mostly done)
 
-- [ ] **The compiler.**  Psy-Q's `ccpsx` is GCC (`cc1psx`) with Psy-Q's
-      assembler, ASPSX, whose expansion of macros (`li`, `la`, loads and
-      stores of globals, `div` checks) maspsx reproduces.  Find the GCC
-      version and flags that match: compile candidate functions with each
-      of `tools/gcc/*`, `-O2` (and `-O1`/`-O3`), `-G` 0/4/8 (`$gp` is used,
-      so probably `-G8`, Psy-Q's default), and compare.  The libraries
-      date from late 1996, so 2.7.2 is the first guess.  A hint: the
-      game's objects put all their jump tables after all their strings
-      in `.rdata`, the libraries' interleave them (docs/LAYOUT.md).
-- [ ] **The libraries.**  Identify every Psy-Q library function by
-      matching the objects of the right Psy-Q release's `.LIB` files
-      (libapi, libc, libetc, libgpu, libgs, libgte, libcd, libspu, libsnd,
-      libpress, libpad/libmcrd, ...) against the executable: name them,
-      split them into their objects (`lib_objects.<v>.txt`, one line per
-      object, `<library> <object> 0x<start> 0x<end>`, which
-      `tools/objects.py` reads: docs/LAYOUT.md, "Objects"), and record
-      the version (docs/LIBRARIES.md).  `symbol_addrs.<v>.txt` gets the names, with
-      the evidence for each, generated by a `tools/gen_symbols.py` below
-      a marker line, as in Fuse64.
+- [x] **The compiler** (docs/DECOMPILING.md, "The compiler"): GCC 2.7.2
+      `-O2 -G8`, maspsx `--aspsx-version=2.56 --expand-div -G8`, matching
+      13 of the game's functions byte for byte where 2.6.3, 2.8.1, `-O1`,
+      `-O3` and `-G0` don't.  In the Makefile as `CC1`, `CFLAGS`,
+      `MASPSX_FLAGS`; no C is built yet.  The game's objects put all
+      their jump tables after all their strings in `.rdata`, the
+      libraries' interleave them (docs/LAYOUT.md, "Objects").
+- [x] **The libraries** (docs/LIBRARIES.md): Psy-Q 3.6, with a later
+      libapi/libcard.  `tools/libmatch.py` matches every release's
+      signatures (lab313ru/psx_psyq_signatures, relocations masked);
+      `tools/gen_symbols.py` writes 413 names per version below
+      `symbol_addrs.<v>.txt`'s marker, each with its evidence, and
+      `lib_objects.<v>.txt`, the 164 objects' ranges for the object split.
+- [ ] **What the signatures leave**: four ambiguous objects (identical
+      code, different names), two unexplained ranges (0x8C and 0x68 bytes,
+      libcard's), and every library data symbol: the signatures carry no
+      relocations.  Psy-Q 3.6's `.LIB` files, parsed with their
+      relocations, would settle all three.
 - [ ] **The libraries as source.**  For the matching build, the libraries
       can stay assembled from the objects (they aren't the game's code);
       where a decompiled source is available under a usable licence, or
