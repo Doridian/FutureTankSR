@@ -386,9 +386,34 @@ UnkStruct_800639DC *func_80064270(UnkStruct_80063C64 *pools) {
     return p;
 }
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006431C);
+void func_8006431C(UnkStruct_80063C64 *pools, UnkStruct_800639DC *p) {
+    if (p != NULL) {
+        p->unk0 = pools->unk28;
+        pools->unk28 = p;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006433C);
+#define SPLICE(type, from, to)              \
+    if (pools->from != NULL) {              \
+        type *head = pools->from;           \
+        type *p = head;                     \
+        while (p->unk0 != NULL) {           \
+            p = p->unk0;                    \
+        }                                   \
+        p->unk0 = pools->to;                \
+        pools->to = head;                   \
+        pools->from = NULL;                 \
+    }
+
+void func_8006433C(UnkStruct_80063C64 *pools) {
+    SPLICE(UnkStruct_80063738, unk2C, unk0);
+    SPLICE(UnkStruct_80063790, unk30, unk4);
+    SPLICE(UnkStruct_80063808, unk34, unk8);
+    SPLICE(UnkStruct_80063880, unk38, unk18);
+    SPLICE(UnkStruct_800638DC, unk3C, unk1C);
+    SPLICE(UnkStruct_80063938, unk40, unk20);
+    SPLICE(UnkStruct_800639DC, unk28, unk24);
+}
 
 INCLUDE_ASM("asm/nonmatchings/53F38", func_80064558);
 

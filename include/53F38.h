@@ -100,8 +100,9 @@ typedef struct UnkStruct_80063F9C {
 } UnkStruct_80063F9C;
 SIZE_CHECK(UnkStruct_80063F9C, 0x29C);
 
-/* the pools' free lists (at 0x285F8 in what 259C4 and 53F38's drawing
-   functions are given) */
+/* the pools' free lists, and from 0x28 on the blocks given back, which
+   func_8006433C moves onto the free lists (at 0x285F8 in what 259C4 and
+   53F38's drawing functions are given) */
 typedef struct UnkStruct_80063C64 {
     /* 0x00 */ UnkStruct_80063738 *unk0;
     /* 0x04 */ UnkStruct_80063790 *unk4;
@@ -113,12 +114,15 @@ typedef struct UnkStruct_80063C64 {
     /* 0x1C */ UnkStruct_800638DC *unk1C;
     /* 0x20 */ UnkStruct_80063938 *unk20;
     /* 0x24 */ UnkStruct_800639DC *unk24;
-    /* 0x28 */ struct UnkStruct_8006431C *unk28;
+    /* 0x28 */ UnkStruct_800639DC *unk28;
     /* 0x2C */ UnkStruct_80063738 *unk2C; /* one of a patch's two sets goes back here */
     /* 0x30 */ UnkStruct_80063790 *unk30;
     /* 0x34 */ UnkStruct_80063808 *unk34;
+    /* 0x38 */ UnkStruct_80063880 *unk38;
+    /* 0x3C */ UnkStruct_800638DC *unk3C;
+    /* 0x40 */ UnkStruct_80063938 *unk40;
 } UnkStruct_80063C64;
-SIZE_CHECK(UnkStruct_80063C64, 0x38);
+SIZE_CHECK(UnkStruct_80063C64, 0x44);
 
 /* .sdata, defined elsewhere (3370's piece) */
 extern s32 D_801F8654;
@@ -147,5 +151,7 @@ void func_800640D8(UnkStruct_80063C64 *pools, UnkStruct_80063D24 *p);
 void func_80064160(UnkStruct_80063C64 *pools, UnkStruct_80063E60 *p);
 void func_800641E8(UnkStruct_80063C64 *pools, UnkStruct_80063F9C *p);
 UnkStruct_800639DC *func_80064270(UnkStruct_80063C64 *pools);
+void func_8006431C(UnkStruct_80063C64 *pools, UnkStruct_800639DC *p);
+void func_8006433C(UnkStruct_80063C64 *pools);
 
 #endif /* OBJ_53F38_H */
