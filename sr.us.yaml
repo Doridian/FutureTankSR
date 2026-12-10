@@ -85,7 +85,7 @@ segments:
       - [0x3370, asm, 3370]
       - [0x8E34, asm, 8E34]
       - [0xB9E8, asm, B9E8]
-      - [0xD924, asm, D924]
+      - [0xD924, c, D924]
       - [0x1C4B8, c, 1C4B8]
       - [0x1CCE8, asm, 1CCE8]
       - [0x1F950, asm, 1F950]
@@ -291,6 +291,8 @@ segments:
       - [0x1D7B6C, data, libcd/c_011]
       - [0x1D7BBC, data, libpress/libpress]
       - [0x1E8D10, sdata, 3370]
+      - [0x1E905C, .sdata, D924]
+      - [0x1E9064, sdata, 3370_801F8864]
       - [0x1E9238, sdata, 53F38]
       - { type: sbss, vram: 0x801F8A48, name: 8E34 }
       - { type: sbss, vram: 0x801F8A50, name: 28D28 }

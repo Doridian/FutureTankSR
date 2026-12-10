@@ -9,6 +9,7 @@
 
 #include "common.h"
 #include "psyq/libgte.h"
+#include "game/list.h"
 
 /* A gauge (D924's func_8001D124, func_8001D184): it empties by unk8 a step
    and fills by unk6 a frame up to unk4; 34B68 draws two of a unit's on the
@@ -54,37 +55,102 @@ typedef struct UnkStruct_800219C4_580 {
 } UnkStruct_800219C4_580;
 SIZE_CHECK(UnkStruct_800219C4_580, 0x68);
 
+/* what a spawn point (UnkStruct_8001D7C4) and a UnkStruct_8001DB40
+   start with: func_8001D42C says when it goes off */
+typedef struct UnkStruct_8001D42C {
+    /* 0x00 */ s32 unk0;
+    /* 0x04 */ SVECTOR unk4; /* where */
+    /* 0x0C */ u32 unkC;
+    /* 0x10 */ u8 unk10[0x4];
+    /* 0x14 */ s16 unk14;
+    /* 0x16 */ s16 unk16; /* another spawn point's unk0 */
+    /* 0x18 */ u8 unk18[0x2];
+    /* 0x1A */ s16 unk1A;
+    /* 0x1C */ s16 unk1C;
+    /* 0x1E */ u8 unk1E[0x2];
+    /* 0x20 */ s32 unk20; /* how many times it goes off */
+    /* 0x24 */ u32 unk24; /* frames between two */
+    /* 0x28 */ u32 unk28;
+    /* 0x2C */ u32 unk2C; /* a frame count (D_801F8538): the last time */
+    /* 0x30 */ s16 unk30;
+    /* 0x32 */ s16 unk32; /* how many times it went off */
+} UnkStruct_8001D42C;
+SIZE_CHECK(UnkStruct_8001D42C, 0x34);
+
+/* what D_80101498 points at, D_8010148C of them: where the objects of
+   D_800934AC's pool come from (also 3370's, 1F950's, 8E34's, 4B16C's) */
+typedef struct UnkStruct_8001D7C4 {
+    /* 0x00 */ UnkStruct_8001D42C unk0;
+    /* 0x34 */ u8 unk34[0x8];
+    /* 0x3C */ u32 unk3C;
+    /* 0x40 */ s32 unk40;
+    /* 0x44 */ s32 unk44; /* how many of its objects may be out */
+    /* 0x48 */ u8 unk48[0x8];
+    /* 0x50 */ s32 unk50; /* unk54 is where, not unk0.unk4 */
+    /* 0x54 */ SVECTOR *unk54;
+    /* 0x58 */ s32 unk58; /* how many of its objects are out */
+} UnkStruct_8001D7C4;
+SIZE_CHECK(UnkStruct_8001D7C4, 0x5C);
+
+/* D924's func_8001F670 sets it up (a unit's unk8EC; D_801F8860's list) */
+typedef struct UnkStruct_8001F670 {
+    /* 0x00 */ UnkStruct_80055930 unk0;
+    /* 0x08 */ struct UnkStruct_800219C4 *unk8;
+    /* 0x0C */ struct UnkStruct_80102CFC *unkC;
+    /* 0x10 */ struct UnkStruct_80102CFC *unk10;
+    /* 0x14 */ s16 unk14; /* frames between two */
+    /* 0x16 */ s16 unk16;
+    /* 0x18 */ u32 unk18; /* frame counts (D_801F8538) */
+    /* 0x1C */ u32 unk1C;
+} UnkStruct_8001F670;
+SIZE_CHECK(UnkStruct_8001F670, 0x20);
+
 typedef struct UnkStruct_800219C4 {
-    /* 0x000 */ u8 unk0[8];
+    /* 0x000 */ struct UnkStruct_800219C4 *next; /* in D_800934AC's lists */
+    /* 0x004 */ struct UnkStruct_800219C4 *prev;
     /* 0x008 */ s32 unk8;         /* its kind: index into D_80091304 (33060) */
     /* 0x00C */ s32 unkC;         /* how a camera follows it (33060's func_80043310); 4: 34B68 draws no gauges */
-    /* 0x010 */ u8 unk10[0x88];
-    /* 0x098 */ s32 unk98;
-    /* 0x09C */ u8 unk9C[0x54];
-    /* 0x0F0 */ s32 unkF0;
-    /* 0x0F4 */ u8 unkF4[0x2C];
-    /* 0x120 */ SVECTOR unk120;   /* vx: tilt about x, vy: heading, vz: tilt about z */
-    /* 0x128 */ SVECTOR unk128;   /* position */
-    /* 0x130 */ u8 unk130[0xAC];
-    /* 0x1DC */ s32 unk1DC;
-    /* 0x1E0 */ u8 unk1E0[0x58];
-    /* 0x238 */ s32 unk238;       /* added to the heading (>> 12) when D924's func_80021330 says so */
-    /* 0x23C */ u8 unk23C[0x38];
-    /* 0x274 */ s32 unk274;
-    /* 0x278 */ u8 unk278[0xC];
-    /* 0x284 */ s16 unk284;       /* unk120.vx's previous value */
-    /* 0x286 */ s16 unk286;       /* unk120.vz's previous value */
-    /* 0x288 */ u8 unk288[0x2B0];
-    /* 0x538 */ s16 unk538;       /* on the screen: x */
+    /* 0x010 */ u8 unk10[0x5C];
+    /* 0x06C */ UnkStruct_80058058 unk6C;  /* unkB4..unkB8: tilt about x, heading, tilt about z; unkBC: position */
+    /* 0x13C */ UnkStruct_80058058 unk13C;
+    /* 0x20C */ UnkStruct_80057DE8 unk20C; /* unk0.unk2C: added to the heading (>> 12) when D924's func_80021330 says so */
+    /* 0x248 */ UnkStruct_80057DE8 unk248;
+    /* 0x284 */ s16 unk284;       /* unk6C.unkB4's previous value (33060) */
+    /* 0x286 */ s16 unk286;       /* unk6C.unkB8's previous value */
+    /* 0x288 */ u8 unk288[0x8];
+    /* 0x290 */ u32 unk290;       /* a frame count (D_801F8538) */
+    /* 0x294 */ s16 unk294[2];    /* toward each player (D_80101484) */
+    /* 0x298 */ s16 unk298[2];    /* whether each player sees it */
+    /* 0x29C */ s32 unk29C[2];    /* how far from each player */
+    /* 0x2A4 */ s32 unk2A4[2];
+    /* 0x2AC */ u8 unk2AC[0x4];
+    /* 0x2B0 */ s16 unk2B0;       /* the ground's height under it */
+    /* 0x2B2 */ u8 unk2B2[0x4];
+    /* 0x2B6 */ s16 unk2B6;
+    /* 0x2B8 */ UnkStruct_80057E58 unk2B8;
+    /* 0x310 */ UnkStruct_80057DE8 unk310[3];
+    /* 0x3C4 */ UnkStruct_80057A54 unk3C4;
+    /* 0x3F0 */ UnkStruct_80057A54 unk3F0[3];
+    /* 0x474 */ u8 unk474[0x4];
+    /* 0x478 */ u8 unk478[0x4];   /* where each of D_800D2F60's rows is */
+    /* 0x47C */ u8 unk47C[0x10];
+    /* 0x48C */ s32 unk48C;       /* which of unk490 there are, a bit each */
+    /* 0x490 */ SVECTOR unk490[16];
+    /* 0x510 */ s16 unk510[16];
+    /* 0x530 */ u8 unk530[0x2];
+    /* 0x532 */ s16 unk532;       /* the height it is aimed at */
+    /* 0x534 */ u8 unk534[0x4];
+    /* 0x538 */ s16 unk538;       /* on the screen: x (34B68) */
     /* 0x53A */ s16 unk53A;       /* on the screen: y */
-    /* 0x53C */ u8 unk53C[4];
+    /* 0x53C */ u8 unk53C[0x4];
     /* 0x540 */ s32 unk540;       /* flags */
-    /* 0x544 */ u8 unk544[0x10];
+    /* 0x544 */ u8 unk544[0xE];
+    /* 0x552 */ s16 unk552;
     /* 0x554 */ s32 unk554;
-    /* 0x558 */ struct UnkStruct_800219C4 *unk558; /* another unit: the nearest, what it aims at */
+    /* 0x558 */ struct UnkStruct_800219C4 *unk558; /* another unit: what it aims at, the nearest (34B68) */
     /* 0x55C */ struct UnkStruct_800219C4 *unk55C;
-    /* 0x560 */ u8 unk560[4];
-    /* 0x564 */ s32 *unk564;      /* where it came from; *unk564 a kind: 500..505 */
+    /* 0x560 */ s32 unk560;
+    /* 0x564 */ struct UnkStruct_8001D7C4 *unk564; /* where it came from (its unk0.unk0 500..505: 34B68) */
     /* 0x568 */ s32 unk568;
     /* 0x56C */ u8 unk56C[0x14];
     /* 0x580 */ UnkStruct_800219C4_580 *unk580;
@@ -95,13 +161,22 @@ typedef struct UnkStruct_800219C4 {
     /* 0x5AA */ s16 unk5AA;
     /* 0x5AC */ s16 unk5AC;
     /* 0x5AE */ s16 unk5AE;
-    /* 0x5B0 */ u8 unk5B0[0x10];
+    /* 0x5B0 */ s32 unk5B0;
+    /* 0x5B4 */ u8 unk5B4[0xC];
     /* 0x5C0 */ UnkStruct_800219C4_5C0 unk5C0[4]; /* the wheels */
-    /* 0x6A0 */ u8 unk6A0[0x100];
+    /* 0x6A0 */ u8 unk6A0[0x14];
+    /* 0x6B4 */ s16 unk6B4[4];
+    /* 0x6BC */ s16 unk6BC[4];
+    /* 0x6C4 */ s16 unk6C4[4];
+    /* 0x6CC */ s16 unk6CC[4];
+    /* 0x6D4 */ u8 unk6D4[0x10];
+    /* 0x6E4 */ s16 unk6E4[4];
+    /* 0x6EC */ UnkStruct_80057A54 unk6EC[4];
+    /* 0x79C */ u8 unk79C[0x4];
     /* 0x7A0 */ s32 unk7A0;       /* an index into unk7A8, drawn on the HUD's right */
     /* 0x7A4 */ s32 unk7A4;       /* an index into unk7A8, drawn on the left */
     /* 0x7A8 */ UnkStruct_8001D124 unk7A8[18];
-    /* 0x8EC */ u8 unk8EC[0x20];
+    /* 0x8EC */ UnkStruct_8001F670 unk8EC;
 } UnkStruct_800219C4;
 SIZE_CHECK(UnkStruct_800219C4, 0x90C);
 

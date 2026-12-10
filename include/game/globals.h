@@ -6,6 +6,21 @@
 
 #include "common.h"
 
+/* An image (sprite) in VRAM: D_801F85A4 points at an array of them (at
+   D_800D8EA6's, D924 says); the HUD (34B68) and D924 index it. */
+typedef struct UnkStruct_801F85A4 {
+    /* 0x00 */ u16 unk0;        /* a CLUT */
+    /* 0x02 */ u8 unk2[0x1E];
+    /* 0x20 */ u16 unk20;       /* a texture page */
+    /* 0x22 */ u8 unk22[2];
+    /* 0x24 */ u8 unk24[8];     /* the corners' u, v */
+    /* 0x2C */ s16 unk2C;       /* width */
+    /* 0x2E */ u8 unk2E[4];
+    /* 0x32 */ s16 unk32;       /* height */
+} UnkStruct_801F85A4;
+SIZE_CHECK(UnkStruct_801F85A4, 0x34);
+
+extern s32 D_801F8514[]; /* the level's vehicles, by number (28D28; D924 reads the first) */
 extern u32 D_801F8538; /* a frame counter: messages', one-shots', animations' time (49BA0, 33060, D924, 46130, 5DD08) */
 extern u32 D_801F853C; /* a frame counter: the CD track's time (49BA0) */
 extern u16 D_801F8540; /* (33060 scales the cameras' steps by it; D924) */
@@ -14,6 +29,7 @@ extern s32 D_801F8578; /* the number of players, 1 or 2 ('%' in 1C4B8's file nam
 extern s32 D_801F857C; /* the player whose messages are shown; the vehicle being loaded (49BA0, 28D28, 34B68) */
 extern s32 D_801F8580; /* selects B9E8's func_8001C3DC's pool sizes ('@' in 1C4B8's file names' patterns) */
 extern s32 D_801F8588; /* the player whose items are counted ('#' in 1C4B8's file names' patterns, 4B16C) */
+extern UnkStruct_801F85A4 *D_801F85A4; /* the images (34B68, D924) */
 /* set with the drawing environment (B9E8): D_801F85D8 0xF0, 0x76 or 0x78,
    D_801F85DC 0x200 or 0xFC, as high and as wide as the part drawn into,
    give or take; 34B68 places the HUD with them */

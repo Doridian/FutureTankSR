@@ -7,6 +7,7 @@
 #include "common.h"
 #include "game/globals.h"
 #include "game/hud.h"
+#include "game/tun.h"
 
 /* Read whole from the .TUN file (func_8002BEA0 reads 0x42 bytes into it,
    and as many into D_800D6324 after it).  Defined in .data (the 3370
@@ -25,22 +26,20 @@ extern UnkStruct_800D62E0 D_800D6324;
 
 /* The rest of what func_8002BEA0 reads from the .TUN file, whole, in .data
    (the 3370 piece); their layouts aren't known yet, so their types are
-   declared, not defined (the size read into each in the comment). */
+   declared, not defined (the size read into each in the comment); those
+   D924 knows are game/tun.h's. */
 extern struct UnkStruct_800D1F5C D_800D1F5C; /* 0x18C */
 extern struct UnkStruct_800D20E8 D_800D20E8; /* 0x98 */
 extern struct UnkStruct_800D2190 D_800D2190; /* 0xB88 */
 extern struct UnkStruct_800D2D18 D_800D2D18; /* 0x248 */
-extern struct UnkStruct_800D2F60 D_800D2F60; /* 0x48 */
 extern struct UnkStruct_800D2FA8 D_800D2FA8; /* 0x908 */
 extern struct UnkStruct_800D38B0 D_800D38B0; /* 0x9D8 */
 extern struct UnkStruct_800D4288 D_800D4288; /* 0x340 */
-extern struct UnkStruct_800D45C8 D_800D45C8; /* 0x14 */
 extern struct UnkStruct_800D45DC D_800D45DC; /* 0x180 */
 extern struct UnkStruct_800D475C D_800D475C; /* 0x180 */
 extern struct UnkStruct_800D48DC D_800D48DC; /* 0x80 */
 extern struct UnkStruct_800D495C D_800D495C; /* 0x156 */
 extern struct UnkStruct_800D4AB4 D_800D4AB4; /* 0x120 */
-extern struct UnkStruct_800D4BD4 D_800D4BD4; /* 0x50C */
 extern struct UnkStruct_800D50E0 D_800D50E0; /* 0x1200 */
 
 /* four tables of D_801F8878 words each, taken off the heap's bottom by

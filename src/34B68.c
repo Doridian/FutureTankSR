@@ -260,7 +260,7 @@ void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
     u32 *ot;
 
     for (n = D_800D106C; n != NULL; n = n->unk0) {
-        w->unk4 = n->unk8->unk128;
+        w->unk4 = n->unk8->unk6C.unkBC;
         w->unkC = n->unk20 >> 1;
         w->unkE = n->unk22 >> 1;
         w->unk50 = 0x80;
@@ -489,9 +489,9 @@ void func_800522A8(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
 
     p = D_8008E5C0.unkC0;
     if (p < D_8008E5C0.unkE4) {
-        dx = pos.vx - arg0->unk128.vx;
-        dz = pos.vz - arg0->unk128.vz;
-        angle = ratan2(-dx, dz) - arg0->unk120.vy;
+        dx = pos.vx - arg0->unk6C.unkBC.vx;
+        dz = pos.vz - arg0->unk6C.unkBC.vz;
+        angle = ratan2(-dx, dz) - (s16) arg0->unk6C.unkB6;
         dist = SquareRoot0((dz >> 7) * (dz >> 7) + (dx >> 7) * (dx >> 7));
         if (dist < 20) {
             setRGB0(p, color.r, color.g, color.b);
@@ -534,10 +534,10 @@ void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
     (void) &dir;
     p = D_8008E5C0.unkB0;
     if (p < D_8008E5C0.unkD4) {
-        dz = pos.vz - arg0->unk128.vz;
-        dx = pos.vx - arg0->unk128.vx;
+        dz = pos.vz - arg0->unk6C.unkBC.vz;
+        dx = pos.vx - arg0->unk6C.unkBC.vx;
         dist = SquareRoot0((dz >> 7) * (dz >> 7) + (dx >> 7) * (dx >> 7));
-        angle = ratan2(-dx, dz) - arg0->unk120.vy;
+        angle = ratan2(-dx, dz) - (s16) arg0->unk6C.unkB6;
         x = D_801F8A80 - ((dist * trig_sin(angle)) >> 11);
         y = D_801F8A84 - ((dist * trig_cos(angle)) >> 12);
         dir = ((u16) angle + 0x100 & 0xFFF) >> 9;
@@ -653,7 +653,7 @@ void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
                 addPrim(ot + 1, p);
             }
             D_8008E5C0.unkB0++;
-            if (arg1->unk558->unk564 != NULL && (u32) (*arg1->unk558->unk564 - 500) < 6) {
+            if (arg1->unk558->unk564 != NULL && (u32) (arg1->unk558->unk564->unk0.unk0 - 500) < 6) {
                 if (func_8005A6C8(&D_8008EBD0, 0) != 25) {
                     func_8005A644(&D_8008EBD0, 24, D_801F857C + 1, 0);
                 }

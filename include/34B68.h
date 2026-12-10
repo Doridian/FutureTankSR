@@ -127,21 +127,6 @@ SIZE_CHECK(UnkStruct_800D106C, 0x24); /* as far as known */
 
 extern UnkStruct_800D106C *D_800D106C;
 
-/* An image the HUD draws, D_801F85A4's array (its owner isn't known). */
-typedef struct UnkStruct_801F85A4 {
-    /* 0x00 */ u16 unk0;        /* a CLUT */
-    /* 0x02 */ u8 unk2[0x1E];
-    /* 0x20 */ u16 unk20;       /* a texture page */
-    /* 0x22 */ u8 unk22[2];
-    /* 0x24 */ u8 unk24[8];     /* the corners' u, v */
-    /* 0x2C */ s16 unk2C;       /* width */
-    /* 0x2E */ u8 unk2E[4];
-    /* 0x32 */ s16 unk32;       /* height */
-} UnkStruct_801F85A4;
-SIZE_CHECK(UnkStruct_801F85A4, 0x34);
-
-extern UnkStruct_801F85A4 *D_801F85A4;
-
 
 
 
