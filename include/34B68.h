@@ -162,6 +162,7 @@ extern CVECTOR D_8008EEC0;
 extern s16 D_8008EED0[];
 
 /* in address order */
+void func_800516DC(s16 angle, POLY_FT4 *p, UnkStruct_801F85A4 *img, s32 x, s32 y);
 void func_80051A10(s32 right, UnkStruct_80101484_7A8 *arg1);
 void func_80051CD8(s32 right, UnkStruct_80101484_7A8 *arg1);
 void func_80052024(s32 right, s16 image, s32 arg2);

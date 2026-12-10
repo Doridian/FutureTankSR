@@ -70,7 +70,24 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_80050BA8);
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8005120C);
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_800516DC);
+void func_800516DC(s16 angle, POLY_FT4 *p, UnkStruct_801F85A4 *img, s32 x, s32 y) {
+    s16 r;
+
+    (void) &angle; /* angle lives on the stack: its address was taken */
+    r = (u32) (img->unk2C * 181) >> 8;
+    angle = (angle + 0x600) & 0xFFF;
+    p->x0 = x + ((cos_8008EED0(angle) * r) >> 11);
+    p->y0 = y + ((-sin_8008EED0(angle) * r) >> 12);
+    angle = (angle - 0x400) & 0xFFF;
+    p->x1 = x + ((cos_8008EED0(angle) * r) >> 11);
+    p->y1 = y + ((-sin_8008EED0(angle) * r) >> 12);
+    angle = (angle - 0x400) & 0xFFF;
+    p->x3 = x + ((cos_8008EED0(angle) * r) >> 11);
+    p->y3 = y + ((-sin_8008EED0(angle) * r) >> 12);
+    angle = (angle - 0x400) & 0xFFF;
+    p->x2 = x + ((cos_8008EED0(angle) * r) >> 11);
+    p->y2 = y + ((-sin_8008EED0(angle) * r) >> 12);
+}
 
 void func_80051A10(s32 right, UnkStruct_80101484_7A8 *arg1) {
     POLY_F4 *p;
