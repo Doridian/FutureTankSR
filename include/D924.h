@@ -194,6 +194,7 @@ extern UnkStruct_80057E58 *D_801F88E0;
 extern u32 D_801F8538;
 extern u16 D_801F8540;
 extern s32 D_801F8550;
+extern s32 D_801F8558;
 
 /* --- D924's own --- */
 
@@ -282,7 +283,11 @@ typedef struct UnkStruct_800219C4 {
     /* 0x248 */ UnkStruct_80057DE8 unk248;
     /* 0x284 */ u8 unk284[0xC];
     /* 0x290 */ u32 unk290; /* a frame count (D_801F8538) */
-    /* 0x294 */ u8 unk294[0x1C];
+    /* 0x294 */ s16 unk294[2]; /* toward each player (D_80101484) */
+    /* 0x298 */ s16 unk298[2]; /* whether each player sees it */
+    /* 0x29C */ s32 unk29C[2]; /* how far from each player */
+    /* 0x2A4 */ s32 unk2A4[2];
+    /* 0x2AC */ u8 unk2AC[0x4];
     /* 0x2B0 */ s16 unk2B0;
     /* 0x2B2 */ u8 unk2B2[0x4];
     /* 0x2B6 */ s16 unk2B6;
@@ -364,6 +369,18 @@ typedef struct UnkStruct_8001D7C4 {
     /* 0x58 */ s32 unk58; /* how many of its objects are out */
 } UnkStruct_8001D7C4;
 SIZE_CHECK(UnkStruct_8001D7C4, 0x5C);
+
+/* what D_8010149C points at, D_80101490 of them (3370's) */
+typedef struct UnkStruct_8001DB40 {
+    /* 0x00 */ UnkStruct_8001D42C unk0;
+    /* 0x34 */ u8 unk34[0x8];
+    /* 0x3C */ s32 unk3C;
+    /* 0x40 */ u16 unk40; /* an angle, turning */
+    /* 0x42 */ u8 unk42[0x2];
+    /* 0x44 */ s32 unk44; /* set once it went off */
+    /* 0x48 */ s32 unk48; /* how far from the view */
+} UnkStruct_8001DB40;
+SIZE_CHECK(UnkStruct_8001DB40, 0x4C);
 
 extern UnkStruct_8001D7C4 *D_80101498;
 extern s32 D_8010148C;
@@ -603,6 +620,23 @@ extern UnkStruct_801F85A4 *D_801F85A4;
 extern s16 D_800D8EA6;
 extern s32 D_800D45C8[4]; /* the last word has a label of its own, D_800D45D4 */
 
+/* 3370's: the players' units, D_801F8578 of them */
+extern struct UnkStruct_800219C4 *D_80101484[2];
+extern s32 D_801F8578;
+
+/* 3370's: a player's view, one each (func_80029CC0) */
+typedef struct UnkStruct_80029CC0 {
+    /* 0x00 */ u8 unk0[0x8];
+    /* 0x08 */ s32 unk8; /* where: x */
+    /* 0x0C */ s32 unkC;
+    /* 0x10 */ s32 unk10; /* z */
+    /* 0x14 */ u8 unk14[0x30];
+} UnkStruct_80029CC0;
+SIZE_CHECK(UnkStruct_80029CC0, 0x44);
+
+/* 2E710's: whether a sees b */
+s32 func_8003E920(struct UnkStruct_800D8DE8 *map, struct UnkStruct_800219C4 *a, struct UnkStruct_800219C4 *b);
+
 /* 5DD08's */
 void func_80071CA0(void);
 
@@ -686,6 +720,7 @@ UnkStruct_800219C4 *func_8001D790(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *tar
 UnkStruct_800219C4 *func_8001D7C4(UnkStruct_8001D7C4 *p);
 UnkStruct_800219C4 *func_8001D8D4(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *target, SVECTOR *pos);
 void func_8001DA78(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *unit);
+void func_8001DB40(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit, UnkStruct_80029CC0 *view);
 void func_8001E154(UnkStruct_8001E154 *p);
 void func_8001E1C0(UnkStruct_800219C4 *unit, s32 arg1, s32 arg2);
 void func_8001E1E4(UnkStruct_800219C4 *unit, s32 arg1, s32 arg2, s32 arg3);

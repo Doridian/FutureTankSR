@@ -294,7 +294,23 @@ void func_8001DA78(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *unit) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001DB40);
+void func_8001DB40(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit, UnkStruct_80029CC0 *view) {
+    s16 dx;
+    s16 dz;
+    s32 dist;
+
+    if (D_801F8558 != 0 || p->unk3C != 8) {
+        dx = p->unk0.unk4.vx - view->unk8;
+        dz = p->unk0.unk4.vz - view->unk10;
+        p->unk48 = SquareRoot0(dx * dx + dz * dz);
+        p->unk40 = (p->unk40 + (D_801F8540 << 5)) & 0xFFF;
+        dist = func_8001DA78_dist(unit->unk6C.unkBC.vx - p->unk0.unk4.vx,
+                                  unit->unk6C.unkBC.vz - p->unk0.unk4.vz);
+        if (p->unk44 == 0 && func_8001D42C(&p->unk0, dist) != 0) {
+            p->unk44 = 1;
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001DC80);
 
