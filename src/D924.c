@@ -36,33 +36,77 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_8001DB40);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001DC80);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001E154);
+void func_8001E154(UnkStruct_8001E154 *p) {
+    func_80055930((UnkStruct_80055930 *) p);
+    func_8001E154_initE(&p->unk8);
+    func_8001E154_initE(&p->unk60);
+    func_8005779C(&p->unkCC);
+    p->unkB8 = 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001E1C0);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001E1E4);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001E62C);
+void func_8001E62C(UnkStruct_8001E62C *p) {
+    func_80055930((UnkStruct_80055930 *) p);
+    func_8001E154_initE(&p->unk8);
+    func_8005779C(&p->unk60);
+    p->unk80 = 0;
+    p->unk78 = 0x30;
+    p->unk7A = 0x30;
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001E688);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001E6A8);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001EC14);
+void func_8001EC14(UnkStruct_8001EC14 *p) {
+    func_80055930((UnkStruct_80055930 *) p);
+    func_8001E154_initE(&p->unk8);
+    func_8005779C(&p->unk60);
+    func_8001E154_initC(&p->unk74[0]);
+    func_8001E154_initC(&p->unk74[1]);
+    func_8001E154_initC(&p->unk74[2]);
+    func_8001E154_initC(&p->unk74[3]);
+    func_8001E154_initC(&p->unk74[4]);
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001ECC4);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001EFC4);
+void func_8001EFC4(UnkStruct_8001EFC4 *p) {
+    func_80055930((UnkStruct_80055930 *) p);
+    func_8001E154_initE(&p->unk8);
+    func_8001E154_initC(&p->unk70.unk0);
+    func_8001E154_initC(&p->unkAC.unk0);
+    p->unk68 = 0;
+    p->unk60 = 0;
+    p->unk6C = 0;
+    p->unkE8 = -1;
+    p->unkEC = 0;
+    p->unkF0 = 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001F04C);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001F1DC);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001F240);
+void func_8001F240(UnkStruct_8001F240 *p) {
+    func_80055930((UnkStruct_80055930 *) p);
+    func_8001E154_initE(&p->unk8);
+    func_8005779C(&p->unk60);
+    func_8001E154_initC(&p->unk74[0]);
+    func_8001E154_initC(&p->unk74[1]);
+    func_8001E154_initC(&p->unk74[2]);
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001F2C8);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001F550);
+void func_8001F550(UnkStruct_8001F550 *p) {
+    func_80055930((UnkStruct_80055930 *) p);
+    p->unk8 = 0;
+    func_8005779C(&p->unkC);
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001F584);
 
@@ -76,7 +120,14 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_8001F7DC);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001F818);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001F84C);
+void func_8001F84C(UnkStruct_8001F84C *p) {
+    func_80055930((UnkStruct_80055930 *) p);
+    func_8001E154_initE(&p->unk8);
+    p->unk60 = 0;
+    p->unk64 = 0;
+    p->unk68 = 1;
+    p->unk6C = p->unk70 = D_801F8538;
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001F8B0);
 
@@ -84,9 +135,35 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_8001F978);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001FA40);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001FADC);
+void func_8001FADC(UnkStruct_8001FADC *p) {
+    func_80055930((UnkStruct_80055930 *) p);
+    func_8001E154_initE(&p->unk10);
+    func_8001E154_initC(&p->unk68.unk0);
+    func_8001FB48(p, 1);
+    p->unkA4 = 0;
+    p->unkA6 = 0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001FB48);
+void func_8001FB48(UnkStruct_8001FADC *p, s32 kind) {
+    switch (kind) {
+        case 1:
+            p->unk68.unk0.unk0.unk8 = 0x200;
+            p->unk68.unk0.unk0.unkC = 0x3000;
+            p->unk68.unk0.unk0.unk10 = -0x3000;
+            p->unk68.unk0.unk0.unk18 = 0x20000;
+            p->unk68.unk0.unk0.unk14 = 0;
+            p->unk68.unk0.unk0.unk1C = -0x20000;
+            break;
+        case 2:
+            p->unk68.unk0.unk0.unk8 = 0x200;
+            p->unk68.unk0.unk0.unkC = 0x1000;
+            p->unk68.unk0.unk0.unk10 = -0x1000;
+            p->unk68.unk0.unk0.unk18 = 0x10000;
+            p->unk68.unk0.unk0.unk14 = 0;
+            p->unk68.unk0.unk0.unk1C = -0x10000;
+            break;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001FBBC);
 

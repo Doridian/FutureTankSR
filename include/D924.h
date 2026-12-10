@@ -85,6 +85,21 @@ void func_80057E24(UnkStruct_80057DE8 *p);
 void func_80057E58(UnkStruct_80057E58 *p);
 void func_80057E9C(UnkStruct_80057E58 *p);
 
+/* Sets up an object 46130 keeps on its list D_801F88D8 (inline in the
+   pools' objects' set-ups, func_8001E154 and others). */
+static inline void func_8001E154_initC(UnkStruct_80057C00 *p) {
+    func_80057B58(&p->unk0);
+    p->unk2C = 0;
+    p->unk34 = 0;
+    p->unk30 = 0;
+}
+
+/* Sets up an object 46130 keeps on its list D_801F88E0. */
+static inline void func_8001E154_initE(UnkStruct_80057E58 *p) {
+    func_80055930(&p->unk0);
+    func_8001E154_initC(&p->unk8);
+}
+
 /* the frame count (3370's .sdata) */
 extern u32 D_801F8538;
 
@@ -250,8 +265,9 @@ typedef struct UnkStruct_8001F84C {
     /* 0x08 */ UnkStruct_80057E58 unk8;
     /* 0x60 */ s32 unk60;
     /* 0x64 */ s32 unk64;
-    /* 0x68 */ s32 unk68;
-    /* 0x6C */ u32 unk6C;
+    /* 0x68 */ s16 unk68;
+    /* 0x6A */ s16 unk6A;
+    /* 0x6C */ u32 unk6C; /* frame counts (D_801F8538) */
     /* 0x70 */ u32 unk70;
 } UnkStruct_8001F84C;
 SIZE_CHECK(UnkStruct_8001F84C, 0x74);
@@ -345,6 +361,7 @@ void func_8001F240(UnkStruct_8001F240 *p);
 void func_8001F550(UnkStruct_8001F550 *p);
 void func_8001F84C(UnkStruct_8001F84C *p);
 void func_8001FADC(UnkStruct_8001FADC *p);
+void func_8001FB48(UnkStruct_8001FADC *p, s32 kind);
 void func_800219C4(UnkStruct_800219C4 *p);
 void func_80023044(UnkStruct_800219C4 *p);
 void func_800230E4(UnkStruct_800219C4 *p);
