@@ -14,6 +14,9 @@
 #include "game/camera.h"
 #include "game/trig.h"
 #include "game/tun.h"
+#include "game/message.h"
+#include "2E710.h"
+#include "5DD08.h"
 
 /* Sets up an object 46130 keeps on its list D_801F88D8 (inline in the
    pools' objects' set-ups, func_8001E154 and others). */
@@ -36,51 +39,6 @@ extern s32 D_801F8558;
 
 
 /* --- D924's own --- */
-
-/* a message: queued in D_80090E78 to be handled this frame, or held in
-   D_800910BC until the frame count reaches unk10 (also 1F950's and
-   259C4's) */
-typedef struct UnkStruct_8002BB90 {
-    /* 0x00 */ struct UnkStruct_8002BB90 *next;
-    /* 0x04 */ u8 unk4;
-    /* 0x05 */ u8 unk5;
-    /* 0x06 */ u16 unk6;
-    /* 0x08 */ s32 unk8;
-    /* 0x0C */ s32 unkC;
-    /* 0x10 */ u32 unk10; /* when, in D_801F8538's frames */
-    /* 0x14 */ SVECTOR unk14;
-    /* 0x1C */ SVECTOR unk1C;
-} UnkStruct_8002BB90;
-SIZE_CHECK(UnkStruct_8002BB90, 0x24);
-
-/* this frame's messages: unk0[0..unk240) */
-typedef struct UnkStruct_80090E78 {
-    /* 0x000 */ UnkStruct_8002BB90 unk0[16];
-    /* 0x240 */ s32 unk240;
-} UnkStruct_80090E78;
-SIZE_CHECK(UnkStruct_80090E78, 0x244);
-
-/* messages held for later: unk240 those waiting, unk244 the free ones */
-typedef struct UnkStruct_800910BC {
-    /* 0x000 */ UnkStruct_8002BB90 unk0[16];
-    /* 0x240 */ UnkStruct_8002BB90 *unk240;
-    /* 0x244 */ UnkStruct_8002BB90 *unk244;
-} UnkStruct_800910BC;
-SIZE_CHECK(UnkStruct_800910BC, 0x248);
-
-extern UnkStruct_80090E78 D_80090E78;
-extern UnkStruct_800910BC D_800910BC;
-
-/* The next free message of this frame's queue, NULL when it is full
-   (inline in func_8002BB90, 1F950 and 259C4). */
-static inline UnkStruct_8002BB90 *func_8002BB90_new(void) {
-    UnkStruct_80090E78 *queue = &D_80090E78;
-
-    if (queue->unk240 < 16) {
-        return &queue->unk0[queue->unk240++];
-    }
-    return NULL;
-}
 
 /* what D_8010149C points at, D_80101490 of them (3370's) */
 typedef struct UnkStruct_8001DB40 {
@@ -316,17 +274,9 @@ void func_8002F1B8(struct UnkStruct_8002F1B8 *p, UnkStruct_800219C4 *unit);
 void func_8002F218(struct UnkStruct_8002F1B8 *p, UnkStruct_800219C4 *target, s32 arg2);
 void func_80032ED0(struct UnkStruct_800D63D0 *pool, struct UnkStruct_8002F1B8 *p);
 
-/* 2E710's: the ground's height at x, z of the level */
-s16 func_8003DF10(UnkStruct_800D8DE8 *map, s32 x, s32 z);
-
 /* 3370's: D_801F85A4 points at D_800D8EA6's */
 extern s16 D_800D8EA6;
 
-/* 2E710's: whether a sees b */
-s32 func_8003E920(UnkStruct_800D8DE8 *map, struct UnkStruct_800219C4 *a, struct UnkStruct_800219C4 *b);
-
-/* 5DD08's */
-void func_80071CA0(void);
 
 /* 3370's .data */
 typedef struct UnkStruct_800CFFC4 {
@@ -346,18 +296,6 @@ typedef struct UnkStruct_800D1EFC {
 SIZE_CHECK(UnkStruct_800D1EFC, 0x10);
 extern UnkStruct_800D1EFC D_800D1EFC[6]; /* for spawn points 500 to 505 */
 
-/* a cell of the map's grid, 256 units a side */
-typedef struct UnkStruct_800D93E0 {
-    /* 0x00 */ u16 unk0;
-    /* 0x02 */ u8 unk2[0xE];
-    /* 0x10 */ s32 unk10;
-} UnkStruct_800D93E0;
-SIZE_CHECK(UnkStruct_800D93E0, 0x14);
-extern UnkStruct_800D93E0 D_800D93E0[][128];
-
-/* 2E710's */
-s32 func_8003F498(s32 arg0);
-s32 func_8003F61C(s32 arg0);
 
 /* A free object of D_800D0B6C's pool. */
 static inline UnkStruct_8001F550 *func_8002B370_free(UnkStruct_800D0B6C *pool) {

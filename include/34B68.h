@@ -15,6 +15,7 @@
 #include "game/camera.h"
 #include "game/unit.h"
 #include "game/trig.h"
+#include "game/stack.h"
 #include "49BA0.h"
 
 /* The primitive buffer the frame is drawn from: an ordering table and one
@@ -53,7 +54,7 @@ SIZE_CHECK(UnkStruct_8008E5C0, 0xEC);
 extern UnkStruct_8008E5C0 D_8008E5C0;
 
 /* func_80050B00's work area: 0x15 words taken off the word stack
-   D_8008EBC4 (D_8008EBC8 words in use, counted down). */
+   (game/stack.h). */
 typedef struct UnkStruct_80050B00 {
     /* 0x00 */ s32 unk0;         /* the ordering table entry: unk14 / 4 */
     /* 0x04 */ SVECTOR unk4;     /* a position */
@@ -69,8 +70,6 @@ typedef struct UnkStruct_80050B00 {
 } UnkStruct_80050B00;
 SIZE_CHECK(UnkStruct_80050B00, 0x54);
 
-extern s32 *D_8008EBC4;
-extern s32 D_8008EBC8;
 
 /* what D_800BCA4C's list's unk68 points to */
 typedef struct UnkStruct_800BCA4C_68 {

@@ -38,8 +38,8 @@ typedef struct UnkStruct_800219C4_5C0 {
     /* 0x2C */ u16 unk2C; /* taken off unk12, then cleared */
     /* 0x2E */ s16 unk2E; /* index into D_800114CC */
     /* 0x30 */ u8 unk30[4];
-    /* 0x34 */ u16 unk34; /* unk36's previous value */
-    /* 0x36 */ u16 unk36; /* written by 2E710's func_8003E80C */
+    /* 0x34 */ s16 unk34; /* unk36's previous value */
+    /* 0x36 */ s16 unk36; /* written by 2E710's func_8003E80C: -1, 0 or 1 */
 } UnkStruct_800219C4_5C0;
 SIZE_CHECK(UnkStruct_800219C4_5C0, 0x38);
 

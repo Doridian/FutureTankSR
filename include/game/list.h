@@ -74,8 +74,10 @@ extern UnkStruct_80102CFC D_80102CFC[];
    46130's) */
 typedef struct UnkStruct_80102C9C {
     /* 0x00 */ s16 unk0;
-    /* 0x02 */ s16 unk2; /* unk0 << unk2 frames */
-    /* 0x04 */ u8 unk4[0x14];
+    /* 0x02 */ s16 unk2;  /* unk0 << unk2 frames (D924) */
+    /* 0x04 */ u8 unk4[8];
+    /* 0x0C */ s16 *unkC; /* each frame's index into D_801F85A4 (5DD08) */
+    /* 0x10 */ u8 unk10[8];
 } UnkStruct_80102C9C;
 SIZE_CHECK(UnkStruct_80102C9C, 0x18);
 extern UnkStruct_80102C9C D_80102C9C[];

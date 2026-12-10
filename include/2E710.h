@@ -1,0 +1,38 @@
+/* 2E710 (us 0x8003DF10-0x80042860): the ground.  The map is a grid of
+   cells, 256 units square, each with a height at its corner and one at
+   its centre; func_8003DF10 interpolates them over the four triangles a
+   cell makes.  Something can stand on a cell (its flags' 0x7000), which
+   the other height functions take into account. */
+#ifndef OBJ_2E710_H
+#define OBJ_2E710_H
+
+#include "common.h"
+#include "psyq/libgte.h"
+#include "game/level.h"
+#include "game/message.h"
+#include "game/unit.h"
+
+/* Others' (not C yet), declared here until their owners are. */
+/* A record D_801F85D4 points to an array of (.sdata, not 2E710's) */
+typedef struct UnkStruct_801F85D4 {
+    /* 0x00 */ u8 unk0[0xA2];
+    /* 0xA2 */ s16 unkA2; /* another record's index, or negative */
+} UnkStruct_801F85D4;
+SIZE_CHECK(UnkStruct_801F85D4, 0xA4);
+extern UnkStruct_801F85D4 *D_801F85D4;
+
+/* in address order */
+s16 func_8003DF10(UnkStruct_800D8DE8 *map, s16 x, s16 z);
+s16 func_8003E0FC(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y);
+s16 func_8003E214(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, UnkStruct_800219C4 *unit);
+s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y);
+s16 func_8003E80C(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s16 *on);
+s32 func_8003E920(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *a, UnkStruct_800219C4 *b); /* whether a sees b */
+s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all);
+void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos);
+s32 func_8003F498(s32 arg0);
+s32 func_8003F61C(s32 arg0);
+void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_800219C4_5C0 *wheel);
+void func_80041A74(UnkStruct_800219C4 *unit);
+
+#endif /* OBJ_2E710_H */

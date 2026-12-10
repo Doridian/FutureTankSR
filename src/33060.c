@@ -19,7 +19,7 @@ static inline void splace_(SVECTOR *out, SVECTOR *pos, s16 angle, s16 dist) {
 /* 136 differing words (us 136, eu 136): the wheels' height sums scheduled differently, registers */
 void func_80042860(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle) {
     s16 height;
-    u16 out;
+    s16 out;
     s32 dx;
     s32 dz;
     s32 front;

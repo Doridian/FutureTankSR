@@ -2,7 +2,7 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
-#include "psyq/inline_c.h"
+#include "psyq/gte.h"
 #include "34B68.h"
 
 /* The HUD's pen: where the next gauge is drawn, and its sizes. */
@@ -304,14 +304,14 @@ void func_80050B00(UnkStruct_800D8DE8 *arg0, UnkStruct_80043310 *cam) {
     s32 top;
     UnkStruct_80050B00 *w;
 
-    top = D_8008EBC8;
-    D_8008EBC8 = top - 0x15;
-    w = (UnkStruct_80050B00 *) &D_8008EBC4[D_8008EBC8];
+    top = D_8008EBC8.unk0;
+    D_8008EBC8.unk0 = top - 0x15;
+    w = (UnkStruct_80050B00 *) &D_8008EBC4[D_8008EBC8.unk0];
     func_800500D4(arg0, w, cam);
     func_80050424(arg0, w, cam);
     func_800507AC(arg0, w, cam);
     func_8004FB54(arg0, w, cam);
-    D_8008EBC8 = top;
+    D_8008EBC8.unk0 = top;
 }
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80050BA8);

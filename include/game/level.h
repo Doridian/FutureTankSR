@@ -1,13 +1,60 @@
 /* The level: D_800D8DE8, in .data (the 3370 piece, 0x800D8DE8 on, at least
    0x286BC bytes; its owner isn't C yet).  28D28 loads it from the .LVL
    files; 3370 passes &D_800D8DE8 to 34B68's HUD functions as their first
-   argument.  Used by 3370, 8E34, D924, 28D28, 34B68, 4B16C and 5DD08.
+   argument; 2E710 measures the ground's height on its cells.  The asm's
+   labels D_800D93E0 (the cells), D_801013E0 (after them) and D_80101484..
+   are inside it.  Used by 3370, 8E34, D924, 259C4, 28D28, 2E710, 33060,
+   34B68, 4B16C, 53F38 and 5DD08.
    Only the fields some object's C touches are fields; the rest isn't known
    yet. */
 #ifndef GAME_LEVEL_H
 #define GAME_LEVEL_H
 
 #include "common.h"
+
+/* What stands on a cell of kind 0x1000 (2E710) */
+typedef struct UnkStruct_8003E0FC {
+    /* 0x0 */ s16 unk0; /* its top */
+    /* 0x2 */ s16 unk2;
+    /* 0x4 */ s16 unk4;
+    /* 0x6 */ s16 unk6;
+    /* 0x8 */ s16 unk8; /* passed to func_8003EC44 */
+} UnkStruct_8003E0FC;
+SIZE_CHECK(UnkStruct_8003E0FC, 0xA);
+
+/* What stands on a cell of kind 0x2000 */
+typedef struct UnkStruct_8003E0FC_2000 {
+    /* 0x0 */ u8 unk0; /* how far below the ground's height (in 256ths) */
+} UnkStruct_8003E0FC_2000;
+SIZE_CHECK(UnkStruct_8003E0FC_2000, 0x1);
+
+/* What stands on a cell of kind 0x3000 */
+typedef struct UnkStruct_8003E4F8 {
+    /* 0x0 */ s16 unk0; /* index into D_801F85D4 */
+    /* 0x2 */ u8 unk2;  /* passed to func_8003EC44 */
+    /* 0x3 */ u8 unk3;  /* flags: 2, 4 */
+} UnkStruct_8003E4F8;
+SIZE_CHECK(UnkStruct_8003E4F8, 0x4);
+
+/* A cell of the ground's grid, 256 units square (2E710; D924 tests what
+   stands on it) */
+typedef struct UnkStruct_800D8DE8_5F8 {
+    /* 0x00 */ u16 unk0; /* & 0x7000: what stands on it (unk10) */
+    /* 0x02 */ u16 unk2; /* a nibble per quarter (x half << 3 | z half << 2) */
+    /* 0x04 */ s16 unk4; /* index into D_801F85D4 */
+    /* 0x06 */ s16 unk6; /* the height at its corner (the lowest x and z) */
+    /* 0x08 */ s16 unk8; /* the height at its centre */
+    /* 0x0A */ u8 unkA;
+    /* 0x0B */ u8 unkB;
+    /* 0x0C */ s32 unkC;
+    /* 0x10 */ union {
+        UnkStruct_8003E0FC *unk1000;
+        UnkStruct_8003E0FC_2000 *unk2000;
+        UnkStruct_8003E4F8 *unk3000;
+        s32 unk4000; /* kinds 0x4000 and 0x5000: what 2E710's func_8003F498 and func_8003F61C take */
+    } unk10;
+} UnkStruct_800D8DE8_5F8;
+SIZE_CHECK(UnkStruct_800D8DE8_5F8, 0x14);
 
 typedef struct UnkStruct_800D8DE8 {
     /* 0x00000 */ u8 unk0[0xC];
@@ -18,7 +65,9 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00019 */ u8 unk19[3];
     /* 0x0001C */ u16 unk1C;      /* the largest x (33060) */
     /* 0x0001E */ u16 unk1E;      /* the largest z */
-    /* 0x00020 */ u8 unk20[0xC0 - 0x20];
+    /* 0x00020 */ u8 unk20[0x30];
+    /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
+    /* 0x00054 */ u8 unk54[0xC0 - 0x54];
     /* 0x000C0 */ s16 unkC0;
     /* 0x000C2 */ u8 unkC2[4];
     /* 0x000C6 */ s16 unkC6;       /* an image of D_801F85A4, centred on the screen (34B68) */
@@ -27,9 +76,16 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x000DA */ s16 unkDA[2][3]; /* an image of D_801F85A4 per side, first (34B68) */
     /* 0x000E6 */ u8 unkE6[0x60];
     /* 0x00146 */ s16 unk146[8];   /* the radar's arrow, an image per eighth of a turn (34B68) */
-    /* 0x00156 */ u8 unk156[0x286BC - 0x156]; /* at 0x285F8: the ground's primitive pools
-                                                (53F38's UnkStruct_80063C64), which 259C4's and
-                                                53F38's drawing functions are given */
+    /* 0x00156 */ u8 unk156[0x5F0 - 0x156];
+    /* 0x005F0 */ u16 unk5F0;     /* cells along x (2E710) */
+    /* 0x005F2 */ u16 unk5F2;
+    /* 0x005F4 */ u16 unk5F4;     /* cells along z */
+    /* 0x005F6 */ u16 unk5F6;
+    /* 0x005F8 */ UnkStruct_800D8DE8_5F8 unk5F8[64][128]; /* the ground's cells, [x][z] */
+    /* 0x285F8 */ u8 unk285F8[0x286BC - 0x285F8]; /* the ground's primitive pools (53F38's
+                                                    UnkStruct_80063C64), which 259C4's and 53F38's
+                                                    drawing functions are given; at 0x2869C, 3370's
+                                                    D_80101484 */
 } UnkStruct_800D8DE8;
 SIZE_CHECK(UnkStruct_800D8DE8, 0x286BC);
 

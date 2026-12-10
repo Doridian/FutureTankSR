@@ -11,6 +11,7 @@
 #include "game/unit.h"
 #include "game/camera.h"
 #include "game/trig.h"
+#include "2E710.h"
 
 /* three angles, passed by value to func_80042D7C */
 typedef struct UnkStruct_80042D7C {
@@ -72,12 +73,6 @@ extern s16 D_800114CC[8];
 /* from D924 (until its header has it) */
 s32 func_80021330(UnkStruct_800219C4 *vehicle);
 
-/* from 2E710 (until its header has them) */
-s16 func_8003E214(UnkStruct_800D8DE8 *ground, s16 x, s16 z, s16 y, UnkStruct_800219C4 *vehicle);
-s16 func_8003E404(UnkStruct_800D8DE8 *ground, s16 x, s16 z, s16 y);
-s16 func_8003E80C(UnkStruct_800D8DE8 *ground, s16 x, s16 z, s16 y, u16 *out);
-void func_800406AC(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkStruct_800219C4_5C0 *wheel);
-void func_80041A74(UnkStruct_800219C4 *vehicle);
 
 void func_80042860(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle);
 void func_80042CF4(u16 *angle, s32 target);

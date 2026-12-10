@@ -103,13 +103,13 @@ void func_8001D310(void) {
 s32 func_8001D388(SVECTOR pos) {
     s32 x = pos.vx >> 8;
     s32 z = pos.vz >> 8;
-    UnkStruct_800D93E0 *cell = &D_800D93E0[x][z];
+    UnkStruct_800D8DE8_5F8 *cell = &D_800D8DE8.unk5F8[x][z];
 
     if ((cell->unk0 & 0x7000) == 0x4000) {
-        return func_8003F498(cell->unk10) == 0;
+        return func_8003F498(cell->unk10.unk4000) == 0;
     }
     if ((cell->unk0 & 0x7000) == 0x5000) {
-        return func_8003F61C(cell->unk10) == 0;
+        return func_8003F61C(cell->unk10.unk4000) == 0;
     }
     return 0;
 }
