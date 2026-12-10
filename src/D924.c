@@ -883,9 +883,91 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_80029E2C);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80029FA0);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002A398);
+void func_8002A398(void) {
+    UnkStruct_800219C4 *unit;
+    UnkStruct_800219C4 *nextUnit;
+    UnkStruct_8002A88C *p2;
+    UnkStruct_8001FADC *p3;
+    UnkStruct_8001FADC *next3;
+    UnkStruct_8001EFC4 *p10;
+    UnkStruct_8001EFC4 *next10;
+    UnkStruct_8001F84C *p8;
+    UnkStruct_8001F84C *next8;
+    UnkStruct_8001F670 *h;
+    UnkStruct_8001F670 *nextH;
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002A4A8);
+    unit = D_800934AC.unk24300;
+    while (1) {
+        if (unit == NULL) {
+            break;
+        }
+        nextUnit = unit->next;
+        func_80023388(unit);
+        unit = nextUnit;
+    }
+    p2 = D_800B77B4.unk880;
+    while (1) {
+        if (p2 == NULL) {
+            break;
+        }
+        p2 = p2->next;
+    }
+    p3 = D_800B803C.unkC00;
+    while (1) {
+        if (p3 == NULL) {
+            break;
+        }
+        next3 = p3->next;
+        func_8001FBBC(p3);
+        p3 = next3;
+    }
+    p10 = D_800C3D5C.unk3E00;
+    while (1) {
+        if (p10 == NULL) {
+            break;
+        }
+        next10 = p10->next;
+        func_8001F1DC(p10);
+        p10 = next10;
+    }
+    p8 = D_800D1074.unkE80;
+    while (1) {
+        if (p8 == NULL) {
+            break;
+        }
+        next8 = p8->next;
+        func_8001FA40(p8);
+        p8 = next8;
+    }
+    h = D_801F8860;
+    while (1) {
+        if (h == NULL) {
+            break;
+        }
+        nextH = (UnkStruct_8001F670 *) h->unk0.unk0;
+        func_8001F73C(h);
+        h = nextH;
+    }
+    func_8002BB90(&D_800910BC);
+}
+
+void func_8002A4A8(void) {
+    func_800568E8();
+    func_8002A594(&D_800934AC);
+    func_8002A7FC(&D_800B77B4);
+    func_8002A9E4(&D_800B803C);
+    func_8002ABEC(&D_800B8C44);
+    func_8002AE34(&D_800BA84C);
+    func_8002B03C(&D_800C7B64);
+    func_8002B2E0(&D_800D0B6C);
+    func_8002B4D8(&D_800D1074);
+    func_8002B6D0(&D_800BCA54);
+    func_8002B938(&D_800C3D5C);
+    func_8002BB50(&D_80090E78);
+    func_8002BB58(&D_800910BC);
+    func_80071CA0();
+    D_801F8860 = NULL;
+}
 
 void func_8002A594(UnkStruct_800934AC *pool) {
     s32 i;

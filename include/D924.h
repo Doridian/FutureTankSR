@@ -157,6 +157,7 @@ void func_80058058(UnkStruct_80058058 *p);
 void func_800580AC(UnkStruct_80058058 *p);
 void func_80058104(UnkStruct_80058058 *p, SVECTOR pos);
 void func_80058148(UnkStruct_80058058 *p);
+void func_800568E8(void);
 void func_80058194(UnkStruct_80058058 *p, SVECTOR pos, s32 a, s32 b, s32 c, s32 d);
 
 /* Whether a list's link is in a list. */
@@ -579,6 +580,9 @@ struct UnkStruct_800D8DE8;
 extern struct UnkStruct_800D8DE8 D_800D8DE8;
 s16 func_8003DF10(struct UnkStruct_800D8DE8 *map, s32 x, s32 z);
 
+/* 5DD08's */
+void func_80071CA0(void);
+
 /* 3370's .data */
 typedef struct UnkStruct_800CFFC4 {
     /* 0x0 */ SVECTOR unk0;
@@ -683,6 +687,7 @@ void func_8001F978(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102CFC *a, U
 void func_8001FA40(UnkStruct_8001F84C *p);
 void func_8001FADC(UnkStruct_8001FADC *p);
 void func_8001FB48(UnkStruct_8001FADC *p, s32 kind);
+void func_8001FBBC(UnkStruct_8001FADC *p);
 void func_800212DC(UnkStruct_800219C4 *unit, SVECTOR *out, s32 i);
 s32 func_80021330(UnkStruct_800219C4 *unit);
 void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i);
@@ -693,6 +698,7 @@ void func_80023044(UnkStruct_800219C4 *unit);
 void func_800230E4(UnkStruct_800219C4 *unit);
 void func_800232E0(UnkStruct_800219C4 *unit);
 void func_80023348(UnkStruct_800219C4 *unit, s32 k);
+void func_80023388(UnkStruct_800219C4 *unit);
 void func_8002411C(UnkStruct_800219C4 *unit, s32 weapon, s32 arg2, s32 arg3);
 void func_80024F7C(UnkStruct_800219C4 *unit);
 void func_80024FA4(UnkStruct_800219C4 *unit);
