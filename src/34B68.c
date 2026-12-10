@@ -413,7 +413,7 @@ void func_800522A8(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
 }
 
 #ifdef NON_MATCHING
-/* 197 differing words (us 197, eu ?): the arrow's clamping to the radar allocates differently */
+/* 117 differing words (us 117, eu ?): the arrow's clamping to the radar allocates registers differently */
 void func_800524CC(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
@@ -434,8 +434,9 @@ void func_800524CC(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
     s32 bottom;
     s16 adx;
     s16 ady;
-    s16 dir[4]; /* only ever stored */
+    s16 dir;
 
+    (void) &dir;
     p = D_8008E5C0.unkB0;
     if (p < D_8008E5C0.unkD4) {
         dz = pos.vz - arg0->unk128.vz;
@@ -444,11 +445,11 @@ void func_800524CC(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
         angle = ratan2(-dx, dz) - arg0->unk120.vy;
         x = D_801F8A80 - ((dist * sin_8008EED0(angle)) >> 11);
         y = D_801F8A84 - ((dist * cos_8008EED0(angle)) >> 12);
-        dir[0] = (u32) ((angle + 0x100) & 0xFFF) >> 9;
+        dir = ((u16) angle + 0x100 & 0xFFF) >> 9;
         if (D_800D8DE8.unk146[0] >= 0) {
             img = &D_801F85A4[D_800D8DE8.unk146[0]];
             h = img->unk32 >> 1;
-            image = D_800D8DE8.unk146[dir[0]];
+            image = D_800D8DE8.unk146[dir];
             w = img->unk2C;
             if (image >= 0) {
                 img = &D_801F85A4[image];
