@@ -52,20 +52,41 @@ typedef struct UnkStruct_80057DE8 {
 SIZE_CHECK(UnkStruct_80057DE8, 0x3C);
 
 /* on 46130's list D_801F88E0 (func_80057E58 adds it and unk8 to
-   D_801F88D8's, func_80057E9C removes both) */
+   D_801F88D8's, func_80057E9C removes both); func_80057EE4 places it */
 typedef struct UnkStruct_80057E58 {
     /* 0x00 */ UnkStruct_80055930 unk0;
     /* 0x08 */ UnkStruct_80057C00 unk8;
-    /* 0x40 */ u8 unk40[0x18];
+    /* 0x40 */ s16 unk40;
+    /* 0x42 */ s16 unk42;
+    /* 0x44 */ s16 unk44;
+    /* 0x46 */ s16 unk46;
+    /* 0x48 */ SVECTOR unk48; /* where */
+    /* 0x50 */ SVECTOR unk50;
 } UnkStruct_80057E58;
 SIZE_CHECK(UnkStruct_80057E58, 0x58);
+
+/* what D_80102CFC holds (also 2E710's and 4B16C's) */
+typedef struct UnkStruct_80102CFC {
+    /* 0x00 */ u8 unk0[0x48];
+} UnkStruct_80102CFC;
+SIZE_CHECK(UnkStruct_80102CFC, 0x48);
+extern UnkStruct_80102CFC D_80102CFC[];
+
+/* what D_80102C9C holds (also 28D28's, 5DD08's and 46130's) */
+typedef struct UnkStruct_80102C9C {
+    /* 0x00 */ s16 unk0;
+    /* 0x02 */ s16 unk2; /* unk0 << unk2 frames */
+    /* 0x04 */ u8 unk4[0x14];
+} UnkStruct_80102C9C;
+SIZE_CHECK(UnkStruct_80102C9C, 0x18);
+extern UnkStruct_80102C9C D_80102C9C[];
 
 /* on 46130's list D_801F88CC (func_800577DC adds it when unk8 isn't 0,
    func_8005782C removes it); func_8005779C clears it, unk10 the frame
    count D_801F8538 */
 typedef struct UnkStruct_800577DC {
     /* 0x00 */ UnkStruct_80055930 unk0;
-    /* 0x08 */ s32 unk8;
+    /* 0x08 */ struct UnkStruct_80102C9C *unk8;
     /* 0x0C */ s16 unkC;
     /* 0x0E */ s16 unkE;
     /* 0x10 */ u32 unk10;
@@ -137,6 +158,16 @@ void func_800580AC(UnkStruct_80058058 *p);
 void func_80058104(UnkStruct_80058058 *p, SVECTOR pos);
 void func_80058148(UnkStruct_80058058 *p);
 void func_80058194(UnkStruct_80058058 *p, SVECTOR pos, SVECTOR unk, s32 a, s32 b, s32 c, s32 d);
+
+/* Whether a list's link is in a list. */
+static inline s32 func_80028C44_linked(UnkStruct_80055930 *l) {
+    s32 linked = 0;
+
+    if (l->unk0 != NULL || l->unk4 != NULL) {
+        linked = 1;
+    }
+    return linked;
+}
 
 /* Sets up an object 46130 keeps on its list D_801F88D8 (inline in the
    pools' objects' set-ups, func_8001E154 and others). */
@@ -225,9 +256,10 @@ SIZE_CHECK(UnkStruct_8001D124, 0x12);
 typedef struct UnkStruct_8001F670 {
     /* 0x00 */ UnkStruct_80055930 unk0;
     /* 0x08 */ struct UnkStruct_800219C4 *unk8;
-    /* 0x0C */ s32 unkC;
-    /* 0x10 */ s32 unk10;
-    /* 0x14 */ u32 unk14;
+    /* 0x0C */ struct UnkStruct_80102CFC *unkC;
+    /* 0x10 */ struct UnkStruct_80102CFC *unk10;
+    /* 0x14 */ s16 unk14; /* frames between two */
+    /* 0x16 */ s16 unk16;
     /* 0x18 */ u32 unk18; /* frame counts (D_801F8538) */
     /* 0x1C */ u32 unk1C;
 } UnkStruct_8001F670;
@@ -389,7 +421,7 @@ typedef struct UnkStruct_8001EFC4 {
     /* 0xE8 */ s32 unkE8;
     /* 0xEC */ s32 unkEC;
     /* 0xF0 */ s32 unkF0;
-    /* 0xF4 */ u8 unkF4[0x4];
+    /* 0xF4 */ s32 unkF4;
 } UnkStruct_8001EFC4;
 SIZE_CHECK(UnkStruct_8001EFC4, 0xF8);
 
@@ -408,10 +440,24 @@ SIZE_CHECK(UnkStruct_8001F240, 0x120);
 typedef struct UnkStruct_8001F550 {
     /* 0x00 */ struct UnkStruct_8001F550 *next;
     /* 0x04 */ struct UnkStruct_8001F550 *prev;
-    /* 0x08 */ s32 unk8;
+    /* 0x08 */ struct UnkStruct_800219C4 *unk8;
     /* 0x0C */ UnkStruct_800577DC unkC;
-    /* 0x20 */ u8 unk20[0x8];
+    /* 0x20 */ s16 unk20;
+    /* 0x22 */ s16 unk22;
+    /* 0x24 */ u32 unk24; /* a frame count (D_801F8538) */
 } UnkStruct_8001F550;
+
+/* D_80090E48's: what func_8001F584 sets a UnkStruct_8001F550 up from */
+typedef struct UnkStruct_80090E48 {
+    /* 0x00 */ s32 unk0; /* index into D_80102C9C */
+    /* 0x04 */ s32 unk4;
+    /* 0x08 */ s32 unk8;
+    /* 0x0C */ s32 unkC;
+    /* 0x10 */ s32 unk10;
+    /* 0x14 */ s32 unk14;
+} UnkStruct_80090E48;
+SIZE_CHECK(UnkStruct_80090E48, 0x18);
+extern UnkStruct_80090E48 D_80090E48[2];
 SIZE_CHECK(UnkStruct_8001F550, 0x28);
 
 /* the objects of D_800D1074's pool (func_8001F84C sets one up) */
@@ -419,8 +465,8 @@ typedef struct UnkStruct_8001F84C {
     /* 0x00 */ struct UnkStruct_8001F84C *next;
     /* 0x04 */ struct UnkStruct_8001F84C *prev;
     /* 0x08 */ UnkStruct_80057E58 unk8;
-    /* 0x60 */ s32 unk60;
-    /* 0x64 */ s32 unk64;
+    /* 0x60 */ struct UnkStruct_80102CFC *unk60;
+    /* 0x64 */ struct UnkStruct_80102CFC *unk64;
     /* 0x68 */ s16 unk68;
     /* 0x6A */ s16 unk6A;
     /* 0x6C */ u32 unk6C; /* frame counts (D_801F8538) */
@@ -556,6 +602,11 @@ extern UnkStruct_800D93E0 D_800D93E0[][128];
 s32 func_8003F498(s32 arg0);
 s32 func_8003F61C(s32 arg0);
 
+/* A free object of D_800D0B6C's pool. */
+static inline UnkStruct_8001F550 *func_8002B370_free(UnkStruct_800D0B6C *pool) {
+    return pool->unk504;
+}
+
 /* D924's .sdata */
 extern s32 D_801F885C;
 extern UnkStruct_8001F670 *D_801F8860; /* a list of them (func_8001F7DC adds) */
@@ -567,24 +618,40 @@ s32 func_8001D210(UnkStruct_8001D124 *p);
 s32 func_8001D234(UnkStruct_8001D124 *p);
 s32 func_8001D27C(s32 id);
 void func_8001D310(void);
+s32 func_8001D388(SVECTOR pos);
+s32 func_8001D42C(UnkStruct_8001D42C *p, s32 dist);
 void func_8001D70C(UnkStruct_8001D7C4 *p);
 void func_8001D728(UnkStruct_8001D7C4 *p, SVECTOR *pos);
 UnkStruct_800219C4 *func_8001D790(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *target);
 UnkStruct_800219C4 *func_8001D7C4(UnkStruct_8001D7C4 *p);
 UnkStruct_800219C4 *func_8001D8D4(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *target, SVECTOR *pos);
+void func_8001DA78(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *unit);
 void func_8001E154(UnkStruct_8001E154 *p);
 void func_8001E62C(UnkStruct_8001E62C *p);
 void func_8001EC14(UnkStruct_8001EC14 *p);
 void func_8001EFC4(UnkStruct_8001EFC4 *p);
+void func_8001F1DC(UnkStruct_8001EFC4 *p);
 void func_8001F240(UnkStruct_8001F240 *p);
+void func_8001F2C8(UnkStruct_8001F240 *p, SVECTOR *pos, s32 kind);
 void func_8001F550(UnkStruct_8001F550 *p);
+void func_8001F584(UnkStruct_8001F550 *p, UnkStruct_800219C4 *unit, s32 kind);
+void func_8001F670(UnkStruct_8001F670 *p);
+void func_8001F6BC(UnkStruct_8001F670 *p, UnkStruct_800219C4 *unit, UnkStruct_80102CFC *a, UnkStruct_80102CFC *b);
+void func_8001F73C(UnkStruct_8001F670 *p);
+void func_8001F7DC(UnkStruct_8001F670 *p);
+void func_8001F818(UnkStruct_8001F670 *p);
 void func_8001F84C(UnkStruct_8001F84C *p);
+void func_8001F8B0(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102CFC *a, UnkStruct_80102CFC *b);
+void func_8001F978(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102CFC *a, UnkStruct_80102CFC *b);
+void func_8001FA40(UnkStruct_8001F84C *p);
 void func_8001FADC(UnkStruct_8001FADC *p);
 void func_8001FB48(UnkStruct_8001FADC *p, s32 kind);
 void func_800219C4(UnkStruct_800219C4 *p);
 void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s32 x, s32 z, struct UnkStruct_8002F1B8 *arg5);
 void func_80023044(UnkStruct_800219C4 *p);
 void func_800230E4(UnkStruct_800219C4 *p);
+void func_80028BD0(UnkStruct_800219C4 *unit);
+void func_80028C44(UnkStruct_800219C4 *unit);
 void func_8002A594(UnkStruct_800934AC *pool);
 void func_8002A64C(UnkStruct_800934AC *pool, UnkStruct_800219C4 *item);
 void func_8002A6E4(UnkStruct_800934AC *pool, UnkStruct_800219C4 *item);
