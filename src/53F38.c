@@ -30,6 +30,11 @@
         UV((r)->u3) = t;                \
     } while (0)
 
+/* whether a and b are on different sides of c */
+static inline s32 sides_differ(s32 a, s32 b, s32 c) {
+    return ((a - c) >> 31) != ((b - c) >> 31);
+}
+
 /* the next of func_80064D30's commands; the list is full at 40 */
 static inline UnkStruct_80064D30_4 *cmd_new(UnkStruct_80064D30 *cmds) {
     UnkStruct_80064D30_4 *c = &cmds->unk4[cmds->unk0++];
@@ -619,7 +624,7 @@ void func_80064D30(UnkStruct_800D8DE8 *map) {
 }
 
 #ifdef NON_MATCHING
-/* 4 differing words (us 4, eu 4): an addition's operands swapped, two stores scheduled the other way */
+/* 2 differing words (us 2, eu 2): an addition's operands swapped */
 s32 func_80064E7C(UnkStruct_800D8DE8 *map, s32 row, UnkStruct_80064D30 *cmds) {
     s32 z;
     s32 x;
@@ -630,7 +635,6 @@ s32 func_80064E7C(UnkStruct_800D8DE8 *map, s32 row, UnkStruct_80064D30 *cmds) {
     s32 i;
     s32 kind;
     u16 bits;
-    s32 qb;
     UnkStruct_800D8DE8_5F8 *cell;
     UnkStruct_80064E7C *layers;
     UnkStruct_80063938 *p;
@@ -715,7 +719,6 @@ s32 func_80064E7C(UnkStruct_800D8DE8 *map, s32 row, UnkStruct_80064D30 *cmds) {
                         bits = layers->unk2;
                         if ((bits & 0x1249) != (s16) bits) {
                             p->unk6 = 1;
-                            qb = 1 << q;
                             i = 0;
                             while (1) {
                                 if (i >= layers->unk0) {
@@ -736,14 +739,14 @@ s32 func_80064E7C(UnkStruct_800D8DE8 *map, s32 row, UnkStruct_80064D30 *cmds) {
                                 c->unk0 = kind;
                                 c->unk8.unk1 = &p->unk21C[0][i];
                                 c->unk4 = cell;
-                                c->unk2 = qb;
+                                c->unk2 = 1 << q;
                                 c->unk3 = i;
                                 c = cmd_new(cmds);
                                 bits = (s16) bits >> 3;
                                 c->unk0 = kind;
                                 c->unk8.unk1 = &p->unk21C[1][i];
                                 c->unk4 = cell;
-                                c->unk2 = qb;
+                                c->unk2 = 1 << q;
                                 c->unk3 = i;
                             next:
                                 i++;
@@ -1190,17 +1193,235 @@ UnkStruct_800638DC *func_80065EF4(UnkStruct_80063C64 *pools) {
     return p;
 }
 
+#ifdef NON_MATCHING
+/* 35 differing words (us 35, eu 35): registers; the second loop doesn't keep the pools' offset in a register */
+void func_80065FA0(UnkStruct_800D8DE8 *map, s16 y) {
+    UnkStruct_80063D24 **link;
+    UnkStruct_80063D24 *p;
+    UnkStruct_80063D24 *q;
+    UnkStruct_800D8DE8_5F8 *cell;
+    s32 f;
+
+    link = &map->unk2863C[D_801F857C];
+    p = *link;
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        cell = p->unk30;
+        if (!((f = cell->unkC) & 0x810)) {
+            q = p;
+            p = p->unk0;
+            *link = p;
+            func_800640D8(&map->unk285F8, q);
+        } else {
+            link = &p->unk0;
+            p->unk6 = (f & 0x800) != 0;
+            cell->unkC = f &= ~0x810;
+            p = p->unk0;
+        }
+    }
+    link = &map->unk28654[D_801F857C];
+    p = *link;
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        cell = p->unk30;
+        if (!(cell->unkC & 0x80) || sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
+            q = p;
+            p = p->unk0;
+            *link = p;
+            func_800640D8(&map->unk285F8, q);
+        } else {
+            link = &p->unk0;
+            cell->unkC &= ~0x80;
+            p = p->unk0;
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/53F38", func_80065FA0);
+#endif
 
+#ifdef NON_MATCHING
+/* 33 differing words (us 33, eu 33): registers; the second loop doesn't keep the pools' offset in a register */
+void func_80066134(UnkStruct_800D8DE8 *map, s16 y) {
+    UnkStruct_80063E60 **link;
+    UnkStruct_80063E60 *p;
+    UnkStruct_80063E60 *q;
+    UnkStruct_800D8DE8_5F8 *cell;
+    s32 f;
+
+    link = &map->unk28644[D_801F857C];
+    p = *link;
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        cell = p->unkD0;
+        if (!((f = (u16) cell->unkC) & 0x20)) {
+            q = p;
+            p = p->unk0;
+            *link = p;
+            func_80064160(&map->unk285F8, q);
+        } else {
+            link = &p->unk0;
+            cell->unkC = f & ~0x20;
+            p = p->unk0;
+        }
+    }
+    link = &map->unk2865C[D_801F857C];
+    p = *link;
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        cell = p->unkD0;
+        if (!(cell->unkC & 0x100) || sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
+            q = p;
+            p = p->unk0;
+            *link = p;
+            func_80064160(&map->unk285F8, q);
+        } else {
+            link = &p->unk0;
+            cell->unkC &= ~0x100;
+            p = p->unk0;
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/53F38", func_80066134);
+#endif
 
+#ifdef NON_MATCHING
+/* 33 differing words (us 33, eu 33): registers; the second loop doesn't keep the pools' offset in a register */
+void func_800662BC(UnkStruct_800D8DE8 *map, s16 y) {
+    UnkStruct_80063F9C **link;
+    UnkStruct_80063F9C *p;
+    UnkStruct_80063F9C *q;
+    UnkStruct_800D8DE8_5F8 *cell;
+    s32 f;
+
+    link = &map->unk2864C[D_801F857C];
+    p = *link;
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        cell = p->unk290;
+        if (!((f = (u16) cell->unkC) & 0x40)) {
+            q = p;
+            p = p->unk0;
+            *link = p;
+            func_800641E8(&map->unk285F8, q);
+        } else {
+            link = &p->unk0;
+            cell->unkC = f & ~0x40;
+            p = p->unk0;
+        }
+    }
+    link = &map->unk28664[D_801F857C];
+    p = *link;
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        cell = p->unk290;
+        if (!(cell->unkC & 0x200) || sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
+            q = p;
+            p = p->unk0;
+            *link = p;
+            func_800641E8(&map->unk285F8, q);
+        } else {
+            link = &p->unk0;
+            cell->unkC &= ~0x200;
+            p = p->unk0;
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/53F38", func_800662BC);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80066444);
+void func_80066444(UnkStruct_800D8DE8 *map, s16 y) {
+    s32 i;
+    s32 z;
+    s32 x;
+    UnkStruct_800D8DE8_5F8 *cell;
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_800665E8);
+    for (i = 0; i < map->unk28698->unk0; i++) {
+        for (z = map->unk28698->unk4[i][0]; z <= map->unk28698->unk4[i][1]; z++) {
+            x = map->unk28698->unk1 + i;
+            cell = &map->unk5F8[x][z];
+            if (cell->unkC & 0x40) {
+                func_8006B0C0(map, cell, x, z);
+                cell->unkC &= ~0x40;
+            }
+            if (cell->unkC & 0x200) {
+                func_8006BF58(map, cell, x, z, y);
+                cell->unkC &= ~0x200;
+            }
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006678C);
+void func_800665E8(UnkStruct_800D8DE8 *map, s16 y) {
+    s32 i;
+    s32 z;
+    s32 x;
+    UnkStruct_800D8DE8_5F8 *cell;
+
+    for (i = 0; i < map->unk28698->unk0; i++) {
+        for (z = map->unk28698->unk4[i][0]; z <= map->unk28698->unk4[i][1]; z++) {
+            x = map->unk28698->unk1 + i;
+            cell = &map->unk5F8[x][z];
+            if (cell->unkC & 0x20) {
+                func_8006A688(map, cell, x, z);
+                cell->unkC &= ~0x20;
+            }
+            if (cell->unkC & 0x100) {
+                func_8006C7B0(map, cell, x, z, y);
+                cell->unkC &= ~0x100;
+            }
+        }
+    }
+}
+
+void func_8006678C(UnkStruct_800D8DE8 *map, s16 y) {
+    UnkStruct_800D8DE8_5F8 *cell;
+    s32 x;
+    s32 i;
+    s32 z;
+    s32 f;
+
+    i = 0;
+    while (1) {
+        if (i >= map->unk28698->unk0) {
+            break;
+        }
+        z = map->unk28698->unk4[i][0];
+        while (1) {
+            if (map->unk28698->unk4[i][1] < z) {
+                break;
+            }
+            x = map->unk28698->unk1 + i;
+            cell = &map->unk5F8[x][z];
+            f = cell->unkC;
+            if (f & 0x810) {
+                func_8006A128(map, cell, x, z, (f & 0x800) != 0);
+                f &= ~0x810;
+            }
+            if (f & 0x80) {
+                func_8006CFF8(map, cell, x, z, y);
+                f &= ~0x80;
+            }
+            cell->unkC = f;
+            z++;
+        }
+        i++;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/53F38", func_8006691C);
 

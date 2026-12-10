@@ -227,5 +227,17 @@ UnkStruct_80063880 *func_80065C38(UnkStruct_80063C64 *pools);
 void func_80065CE4(struct UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds);
 void func_80065D54(struct UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *cmd);
 UnkStruct_800638DC *func_80065EF4(UnkStruct_80063C64 *pools);
+void func_80065FA0(struct UnkStruct_800D8DE8 *map, s16 y);
+void func_80066134(struct UnkStruct_800D8DE8 *map, s16 y);
+void func_800662BC(struct UnkStruct_800D8DE8 *map, s16 y);
+void func_80066444(struct UnkStruct_800D8DE8 *map, s16 y);
+void func_800665E8(struct UnkStruct_800D8DE8 *map, s16 y);
+void func_8006678C(struct UnkStruct_800D8DE8 *map, s16 y);
+void func_8006A128(struct UnkStruct_800D8DE8 *map, struct UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s32 high);
+void func_8006A688(struct UnkStruct_800D8DE8 *map, struct UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z);
+void func_8006B0C0(struct UnkStruct_800D8DE8 *map, struct UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z);
+void func_8006BF58(struct UnkStruct_800D8DE8 *map, struct UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s16 y);
+void func_8006C7B0(struct UnkStruct_800D8DE8 *map, struct UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s16 y);
+void func_8006CFF8(struct UnkStruct_800D8DE8 *map, struct UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s16 y);
 
 #endif /* OBJ_53F38_H */
