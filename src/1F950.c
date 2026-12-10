@@ -1,6 +1,8 @@
 /* 1F950: the units' scripts (include/1F950.h). */
 #include "common.h"
 #include "psyq/libgte.h"
+#include "game/heap.h"
+#include "48A24.h"
 #include "1F950.h"
 
 void func_8002F150(UnkStruct_8002F184 *ctx) {
@@ -43,7 +45,54 @@ void func_8002F218(UnkStruct_8002F184 *ctx, UnkStruct_8002F248 *target, s32 arg2
     ctx->unk18 = 1;
 }
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_8002F248);
+void func_8002F248(UnkStruct_8002F184 *ctx) {
+    UnkStruct_8002F248 *unit = ctx->unk8;
+    UnkStruct_8002F248 *unit2;
+    UnkStruct_8002F248 *unit3;
+
+    if (unit == NULL) {
+        return;
+    }
+    if (unit->unk2B6 != 0 || (unit->unk584 & 0x20)) {
+        if (unit->unk74.unk2A == 0) {
+            unit->unk74.unk24 = 0;
+            unit->unk74.unk20 = 0;
+        }
+        if (unit->unkA0.unk2A == 0) {
+            unit->unkA0.unk24 = 0;
+            unit->unkA0.unk20 = 0;
+        }
+        if (unit->unkCC.unk0.unk2A == 0) {
+            unit->unkCC.unk0.unk24 = 0;
+            unit->unkCC.unk0.unk20 = 0;
+        }
+        unit2 = ctx->unk8;
+        if (unit2->unk248.unk0.unk2A == 0) {
+            unit2->unk248.unk0.unk24 = 0;
+            unit2->unk248.unk0.unk20 = 0;
+        }
+        unit3 = ctx->unk8;
+        if (unit3->unk20C.unk0.unk2A == 0) {
+            unit3->unk20C.unk0.unk24 = 0;
+            unit3->unk20C.unk0.unk20 = 0;
+        }
+    }
+    unit = ctx->unk8;
+    if (!(unit->unk540 & 2) && unit->unkA0.unk2A == 0) {
+        unit->unkA0.unk24 = 0;
+        unit->unkA0.unk20 = 0;
+    }
+    if (ctx->unkC != NULL && ctx->unkC->unk2B6 != 0) {
+        if ((ctx->unkC = ctx->unk10) != NULL) {
+            ctx->unk10 = NULL;
+        }
+        ctx->unkC = ctx->unk10;
+    }
+    if (D_800D8DCC != NULL) {
+        D_800D8DD4 = ctx;
+        func_800331D0(&D_800D82D8);
+    }
+}
 
 s32 func_8002F3BC(UnkStruct_8002F184 *ctx) {
     return ctx->unk8->unk298;
@@ -268,9 +317,9 @@ void func_8002F918(UnkStruct_8002F184 *ctx, s32 speed) {
 /* 94 differing words (us 94): one word short, so all after it shift; the free list's head is copied to the event with a move */
 void func_8002F978(UnkStruct_8002F184 *ctx, s32 delay, s32 kind, s32 unused, s32 arg4, s32 arg5, s32 arg6,
                    s32 arg7) {
-    UnkStruct_80090E78 *event;
-    UnkStruct_80090E78 **at;
-    UnkStruct_80090E78 *next;
+    UnkStruct_8002F978 *event;
+    UnkStruct_8002F978 **at;
+    UnkStruct_8002F978 *next;
     s32 time;
 
     event = D_80091300;
@@ -653,7 +702,20 @@ INCLUDE_ASM("asm/nonmatchings/1F950", func_80032A60);
 
 INCLUDE_ASM("asm/nonmatchings/1F950", func_80032AA8);
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80032D00);
+void func_80032D00(UnkStruct_8002F184 *ctx, s32 path) {
+    UnkStruct_8002F248 *unit;
+
+    if (path < 0) {
+        ctx->unkC = ctx->unk10 = D_80101484;
+        return;
+    }
+    for (unit = D_800B77AC; unit != NULL; unit = unit->unk0) {
+        if (unit->unk564 != NULL && unit->unk564->unk0 == path) {
+            ctx->unkC = ctx->unk10 = unit;
+            return;
+        }
+    }
+}
 
 void func_80032D78(UnkStruct_8002F184 *ctx) {
     ctx->unkC = ctx->unk8->unk558;
@@ -673,24 +735,168 @@ s32 func_80032DB4(UnkStruct_8002F184 *ctx) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80032DE0);
+void func_80032DE0(void) {
+    UnkStruct_8002F184 *ctx;
+    UnkStruct_8002F184 *next;
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80032E40);
+    D_800D8DD4 = NULL;
+    func_800331D0(&D_800D82D8);
+    ctx = D_800D82D0;
+    while (1) {
+        if (ctx == NULL) {
+            break;
+        }
+        next = (UnkStruct_8002F184 *) ctx->unk0.unk0;
+        func_8002F248(ctx);
+        ctx = next;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80032ED0);
+void func_80032E40(UnkStruct_800D63D0 *pool) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80032F44);
+    pool->unk1F00 = NULL;
+    pool->unk1F04 = NULL;
+    for (i = 0; i < 64; i++) {
+        func_8002F150(&pool->unk0[i]);
+    }
+    for (i = 0; i < 64; i++) {
+        if (pool->unk1F04 != NULL) {
+            func_800559D0(&pool->unk1F04->unk0, &pool->unk0[i].unk0);
+        }
+        pool->unk1F04 = &pool->unk0[i];
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80032FB8);
+void func_80032ED0(UnkStruct_800D63D0 *pool, UnkStruct_8002F184 *ctx) {
+    if (ctx != NULL) {
+        if (pool->unk1F04 == ctx) {
+            pool->unk1F04 = (UnkStruct_8002F184 *) ctx->unk0.unk0;
+        }
+        func_80055AF8(&ctx->unk0);
+        if (pool->unk1F00 != NULL) {
+            func_800559D0(&pool->unk1F00->unk0, &ctx->unk0);
+        }
+        pool->unk1F00 = ctx;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80033028);
+void func_80032F44(UnkStruct_800D63D0 *pool, UnkStruct_8002F184 *ctx) {
+    if (ctx != NULL) {
+        if (pool->unk1F00 == ctx) {
+            pool->unk1F00 = (UnkStruct_8002F184 *) ctx->unk0.unk0;
+        }
+        func_80055AF8(&ctx->unk0);
+        if (pool->unk1F04 != NULL) {
+            func_800559D0(&pool->unk1F04->unk0, &ctx->unk0);
+        }
+        pool->unk1F04 = ctx;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_8003307C);
+/* Counts the contexts in both lists, up to 64 (and does nothing with it). */
+void func_80032FB8(UnkStruct_800D63D0 *pool) {
+    UnkStruct_80055930 *node;
+    s32 n = 0;
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80033094);
+    for (node = &pool->unk1F00->unk0; node != NULL; node = node->unk0) {
+        n++;
+        if (n >= 65) {
+            break;
+        }
+    }
+    for (node = &pool->unk1F04->unk0; node != NULL; node = node->unk0) {
+        n++;
+        if (n >= 65) {
+            break;
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_800331C8);
+void func_80033028(UnkStruct_800D82D8 *scripts) {
+    s32 i;
+    s32 j;
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_800331D0);
+    for (i = 0; i < 7; i++) {
+        scripts->unk4[i] = -1;
+    }
+    for (i = 0; i < 0x21; i++) {
+        for (j = 0; j < 18; j++) {
+            scripts->unk20[i][j] = -1;
+        }
+    }
+}
+
+void func_8003307C(UnkStruct_800D82D8 *scripts) {
+    scripts->unkAF4 = NULL;
+    D_80103050 = scripts->unkAEC;
+}
+
+/* Takes words off the heap's bottom: D_80103050 is its unk4 (game/heap.h),
+   reached as a symbol of its own. */
+static inline s32 *func_80033094_alloc(UnkStruct_8010304C *heap, s32 size) {
+    u32 words = (u32) (size + 3) >> 2;
+    u32 n = words;
+
+    if ((u32) (heap->unk0 - heap->unk4) < n) {
+        D_801DE738 = 1;
+        return NULL;
+    }
+    heap->unk4 += n;
+    return (s32 *) &heap->unk8[heap->unk4] - n;
+}
+
+void func_80033094(UnkStruct_800D82D8 *scripts, char *name) {
+    UnkStruct_800584B8 file;
+    u8 unused[8]; /* not used: the frame has room for it */
+    s32 size;
+
+    scripts->unkAEC = D_80103050;
+    size = func_80058244(&D_801F88F0, name) - 0xA68;
+    scripts->unkAF0 = size >> 2;
+    scripts->unkAF4 = func_80033094_alloc(&D_8010304C, size);
+    if (func_800584B8(&file, name) == 0) {
+        func_8003307C(scripts);
+    } else {
+        func_800585B4(&file, scripts, 0xA68);
+        func_800585B4(&file, scripts->unkAF4, size);
+        func_80058618(&file);
+        if (scripts->unk0 != 0xA12C) {
+            func_8003307C(scripts);
+        }
+    }
+    scripts->unkAF8 = 1;
+    D_801F8628 = D_80103050 - scripts->unkAEC;
+}
+
+void func_800331C8(void) {
+}
+
+void func_800331D0(UnkStruct_800D82D8 *scripts) {
+    s32 i;
+
+    if (scripts->unkAF4 == NULL) {
+        return;
+    }
+    if (scripts->unkAFC != NULL) {
+        func_80032AA8(scripts->unkAFC);
+        func_80033388(scripts, scripts->unk20[0][0]);
+        if (!(scripts->unkAFC->unk8->unk584 & 0x20) || (u32) (scripts->unkAFC->unk14 - 0x13) < 2) {
+            func_80033388(scripts, scripts->unk20[scripts->unkAFC->unk14][0]);
+            func_80033388(scripts, scripts->unk20[scripts->unkAFC->unk14][scripts->unkAFC->unk18]);
+        }
+    } else if ((scripts->unkAFC = D_800D82D0) != NULL) {
+        func_80032AA8(D_800D82D0);
+        func_80033388(scripts, scripts->unk4[0]);
+        func_80033388(scripts, scripts->unk4[scripts->unkAF8]);
+        for (i = 0; i < D_80090E78.unk240; i++) {
+            scripts->unkAFC->unk78 = &D_80090E78.unk0[i];
+            func_80033388(scripts, scripts->unk4[6]);
+        }
+        scripts->unkAFC->unk78 = NULL;
+        func_8002BB50(&D_80090E78);
+        scripts->unkAFC = NULL;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/1F950", func_80033388);

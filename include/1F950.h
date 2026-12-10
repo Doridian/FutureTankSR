@@ -135,8 +135,8 @@ SIZE_CHECK(UnkStruct_8002F248, 0x7BC);
 
 /* A scheduled script event: kept sorted by time (unk10) in D_800912FC,
    free ones in D_80091300. */
-typedef struct UnkStruct_80090E78 {
-    /* 0x00 */ struct UnkStruct_80090E78 *unk0;
+typedef struct UnkStruct_8002F978 {
+    /* 0x00 */ struct UnkStruct_8002F978 *unk0;
     /* 0x04 */ u8 unk4;   /* its kind */
     /* 0x05 */ u8 unk5;
     /* 0x06 */ s16 unk6;
@@ -145,8 +145,16 @@ typedef struct UnkStruct_80090E78 {
     /* 0x10 */ s32 unk10; /* when (D_801F8538's count) */
     /* 0x14 */ SVECTOR unk14; /* where */
     /* 0x1C */ SVECTOR unk1C;
+} UnkStruct_8002F978;
+SIZE_CHECK(UnkStruct_8002F978, 0x24);
+
+/* The events being handled this frame (func_800331D0 runs the scripts'
+   event handler once for each). */
+typedef struct UnkStruct_80090E78 {
+    /* 0x000 */ UnkStruct_8002F978 unk0[16];
+    /* 0x240 */ s32 unk240; /* how many */
 } UnkStruct_80090E78;
-SIZE_CHECK(UnkStruct_80090E78, 0x24);
+SIZE_CHECK(UnkStruct_80090E78, 0x244);
 
 /* A unit's script context. */
 typedef struct UnkStruct_8002F184 {
@@ -176,9 +184,34 @@ typedef struct UnkStruct_8002F184 {
     /* 0x70 */ s16 unk70;
     /* 0x72 */ u16 unk72; /* the path point's heading from the unit */
     /* 0x74 */ s32 unk74;
-    /* 0x78 */ UnkStruct_80090E78 *unk78; /* the event being handled */
+    /* 0x78 */ UnkStruct_8002F978 *unk78; /* the event being handled */
 } UnkStruct_8002F184;
 SIZE_CHECK(UnkStruct_8002F184, 0x7C);
+
+/* The script contexts: 64, each in one of two lists. */
+typedef struct UnkStruct_800D63D0 {
+    /* 0x0000 */ UnkStruct_8002F184 unk0[64];
+    /* 0x1F00 */ UnkStruct_8002F184 *unk1F00; /* the ones in use */
+    /* 0x1F04 */ UnkStruct_8002F184 *unk1F04; /* the free ones */
+} UnkStruct_800D63D0;
+SIZE_CHECK(UnkStruct_800D63D0, 0x1F08);
+
+/* The scripts, loaded from a file (func_80033094): 0xA68 bytes of header,
+   then the code.  The header's offsets into the code are where
+   func_80033388 starts. */
+typedef struct UnkStruct_800D82D8 {
+    /* 0x000 */ s32 unk0;            /* 0xA12C, or the file is no good */
+    /* 0x004 */ s32 unk4[7];         /* [0] at the start, [unkAF8] next, [6] for each event */
+    /* 0x020 */ s32 unk20[0x21][18]; /* [0][0] every frame, [ctx unk14][0] and [unk14][unk18] */
+    /* 0x968 */ u8 unk968[0xA68 - 0x968];
+    /* 0xA68 */ u8 unkA68[0xAEC - 0xA68];
+    /* 0xAEC */ s32 unkAEC;          /* the heap's bottom before the code */
+    /* 0xAF0 */ s32 unkAF0;          /* the code's size in words */
+    /* 0xAF4 */ s32 *unkAF4;         /* the code; NULL: no scripts */
+    /* 0xAF8 */ s32 unkAF8;
+    /* 0xAFC */ UnkStruct_8002F184 *unkAFC; /* the context being run */
+} UnkStruct_800D82D8;
+SIZE_CHECK(UnkStruct_800D82D8, 0xB00);
 
 /* The camera's parameters the scripts set (func_80031204 on), passed to
    D924's func_8001ECC4 and func_8001F04C; D_800D4288 has 8 presets. */
@@ -223,16 +256,41 @@ void func_80055AF8(UnkStruct_80055930 *node);
 void func_80057C70(UnkStruct_80057C70 *axis, s32 target);
 
 extern UnkStruct_800D6368 D_800D6368;
+extern UnkStruct_80090E78 D_80090E78;
+extern UnkStruct_800D63D0 D_800D63D0;
+extern UnkStruct_800D82D8 D_800D82D8;
+/* D_800D82D8's unkAF4 and unkAFC, which 1F950 reaches as symbols of their
+   own: its accesses to them don't share D_800D82D8's address */
+extern s32 *D_800D8DCC;
+extern UnkStruct_8002F184 *D_800D8DD4;
+/* D_800D63D0's unk1F00 and unk1F04, the same way */
+extern UnkStruct_8002F184 *D_800D82D0;
+extern UnkStruct_8002F184 *D_800D82D4;
+/* the heap's unk4 (game/heap.h's D_8010304C), the same way */
+extern s32 D_80103050;
 /* the scheduled events, by time, and the free ones */
-extern UnkStruct_80090E78 *D_800912FC;
-extern UnkStruct_80090E78 *D_80091300;
+extern UnkStruct_8002F978 *D_800912FC;
+extern UnkStruct_8002F978 *D_80091300;
 extern s32 D_8008E6C8;
 /* a frame count (3370's .sdata; 3370's func_800141DC steps it) */
 extern s32 D_801F8538;
 extern UnkStruct_800D6368 D_800D4288[8];
 
+/* other objects' units: D924's lists of them, and the player's */
+extern UnkStruct_8002F248 *D_800B77AC;
+extern UnkStruct_8002F248 *D_80101484;
+/* the scripts' code's size, for the debug display? (.sdata) */
+extern s32 D_801F8628;
+
+/* D924's, declared here until D924.h has it */
+void func_8002BB50(UnkStruct_80090E78 *events);
+
 void func_8002F150(UnkStruct_8002F184 *ctx);
 void func_8002F184(UnkStruct_8002F184 *ctx);
+void func_8002F248(UnkStruct_8002F184 *ctx);
 void func_8002F600(UnkStruct_8002F184 *ctx, s32 angle);
+void func_80032AA8(UnkStruct_8002F184 *ctx);
+void func_800331D0(UnkStruct_800D82D8 *scripts);
+void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc);
 
 #endif /* OBJ_1F950_H */
