@@ -5,6 +5,7 @@
 
 #include "common.h"
 #include "psyq/libcd.h"
+#include "psyq/libgpu.h"
 
 /* A list's link: the first member of what goes in the list. */
 typedef struct UnkStruct_80055930 {
@@ -27,6 +28,59 @@ typedef struct UnkStruct_80056360 {
     /* 0x4 */ s32 unk4; /* the channel */
 } UnkStruct_80056360;
 SIZE_CHECK(UnkStruct_80056360, 0x8);
+
+/* An image waiting to load (func_8005740C). */
+typedef struct UnkStruct_8005740C {
+    /* 0x0 */ u8 *unk0;   /* packed (func_800567E4) */
+    /* 0x4 */ s32 unk4;   /* its size */
+    /* 0x8 */ RECT *unk8; /* where it goes */
+} UnkStruct_8005740C;
+SIZE_CHECK(UnkStruct_8005740C, 0xC);
+
+/* A queue of images to load, a ring of 8 (D_80102C30). */
+typedef struct UnkStruct_80102C30 {
+    /* 0x00 */ s32 unk0;
+    /* 0x04 */ UnkStruct_8005740C unk4[8];
+    /* 0x64 */ s32 unk64; /* the next to load */
+    /* 0x68 */ s32 unk68; /* the next free */
+} UnkStruct_80102C30;
+SIZE_CHECK(UnkStruct_80102C30, 0x6C);
+
+/* One of an animation's frames, in one direction. */
+typedef struct UnkStruct_80057680 {
+    /* 0x0 */ s16 unk0;
+    /* 0x2 */ s16 unk2; /* its image's packed size */
+    /* 0x4 */ u8 *unk4; /* its image, packed (func_800567E4) */
+} UnkStruct_80057680;
+SIZE_CHECK(UnkStruct_80057680, 0x8);
+
+/* A place in VRAM for one of an animation's frames. */
+typedef struct UnkStruct_80057634 {
+    /* 0x0 */ RECT unk0;
+    /* 0x8 */ s16 unk8; /* the direction loaded there, -1 for none */
+    /* 0xA */ s16 unkA; /* the frame */
+} UnkStruct_80057634;
+SIZE_CHECK(UnkStruct_80057634, 0xC);
+
+/* An animation with frames in several directions, loaded into VRAM as
+   needed (D_80102C9C).  The fields without a comment aren't seen used
+   (their widths are guesses). */
+typedef struct UnkStruct_80102C9C {
+    /* 0x00 */ s16 unk0; /* the number of slots */
+    /* 0x02 */ s16 unk2;
+    /* 0x04 */ s16 unk4; /* in use */
+    /* 0x06 */ s16 unk6;
+    /* 0x08 */ s16 unk8; /* the number of frames */
+    /* 0x0A */ s16 unkA;
+    /* 0x0C */ s32 unkC;
+    /* 0x10 */ UnkStruct_80057634 *unk10; /* the slots */
+    /* 0x14 */ UnkStruct_80057680 **unk14; /* the frames, by direction */
+} UnkStruct_80102C9C;
+SIZE_CHECK(UnkStruct_80102C9C, 0x18);
+
+/* .data (3370's piece) */
+extern UnkStruct_80102C30 D_80102C30;
+extern UnkStruct_80102C9C D_80102C9C[0x16];
 
 /* .sdata */
 extern s32 D_801F88B4;   /* an ADPCM file plays */
@@ -100,5 +154,22 @@ void func_8005666C(s32 intr, u8 *result);
 void func_80056798(s32 com, u32 pos);
 void func_800567E4(u8 *dst, u8 *src, s32 size);
 void func_800568E8(void);
+void func_800573B0(UnkStruct_80102C30 *q);
+void func_80057404(void);
+void func_8005740C(UnkStruct_80102C30 *q, u8 *src, s32 size, RECT *rect);
+void func_8005751C(UnkStruct_80102C30 *q);
+void func_800575C0(void);
+void func_80057634(UnkStruct_80102C9C *anim);
+s32 func_80057680(UnkStruct_80102C9C *anim, s16 dir, s16 frame);
+void func_80057A78(UnkStruct_80055930 *l);
+void func_80057AB4(UnkStruct_80055930 *l);
+void func_80057AE8(UnkStruct_80055930 *l);
+void func_80057B24(UnkStruct_80055930 *l);
+void func_80057B90(UnkStruct_80055930 *l);
+void func_80057BCC(UnkStruct_80055930 *l);
+void func_80057C00(UnkStruct_80055930 *l);
+void func_80057C3C(UnkStruct_80055930 *l);
+void func_80057DE8(UnkStruct_80055930 *l);
+void func_80057E24(UnkStruct_80055930 *l);
 
 #endif /* OBJ_46130_H */

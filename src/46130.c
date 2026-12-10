@@ -3,6 +3,7 @@
 #include "common.h"
 #include "psyq/libcd.h"
 #include "psyq/libetc.h"
+#include "psyq/libgpu.h"
 #include "psyq/libsnd.h"
 #include "46130.h"
 
@@ -694,19 +695,109 @@ INCLUDE_ASM("asm/nonmatchings/46130", func_80056914);
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_80057180);
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800573B0);
+/* Empties a queue of images to load. */
+void func_800573B0(UnkStruct_80102C30 *q) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057404);
+    func_80057404();
+    q->unk68 = 0;
+    q->unk64 = 0;
+    q->unk0 = 0;
+    for (i = 0; i < 8; i++) {
+        q->unk4[i].unk0 = NULL;
+        q->unk4[i].unk4 = 0;
+        q->unk4[i].unk8 = NULL;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005740C);
+void func_80057404(void) {
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005751C);
+/* Unpacks src (size bytes, func_800567E4) and loads it into rect now if
+   the GPU is idle, else queues it (unless the queue is full). */
+void func_8005740C(UnkStruct_80102C30 *q, u8 *src, s32 size, RECT *rect) {
+    func_80057404();
+    if (DrawSync(1) == 0) {
+        func_800567E4((u8 *) D_801F88EC, src, size);
+        LoadImage(rect, D_801F88EC);
+        return;
+    }
+    if (q->unk68 != q->unk64 - 1 && (q->unk64 != 0 || q->unk68 != 8)) {
+        if (q->unk68 == 8) {
+            q->unk68 = 0;
+        }
+        q->unk4[q->unk68].unk0 = src;
+        q->unk4[q->unk68].unk4 = size;
+        q->unk4[q->unk68].unk8 = rect;
+        q->unk68++;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800575C0);
+/* Loads the queue's next image. */
+void func_8005751C(UnkStruct_80102C30 *q) {
+    func_80057404();
+    if (q->unk64 != q->unk68) {
+        if (q->unk64 == 8) {
+            q->unk64 = 0;
+        }
+        func_800567E4((u8 *) D_801F88EC, q->unk4[q->unk64].unk0, q->unk4[q->unk64].unk4);
+        LoadImage(q->unk4[q->unk64].unk8, D_801F88EC);
+        q->unk64++;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057634);
+/* Forgets what every animation in use has loaded. */
+void func_800575C0(void) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057680);
+    for (i = 0; i < 0x16; i++) {
+        if (D_80102C9C[i].unk4 != 0) {
+            func_80057634(&D_80102C9C[i]);
+        }
+    }
+}
+
+/* Forgets what an animation has loaded: its slots hold no frame. */
+void func_80057634(UnkStruct_80102C9C *anim) {
+    s32 i;
+
+    for (i = 0; i < anim->unk0; i++) {
+        anim->unk10[i].unk8 = -1;
+    }
+}
+
+/* The slot holding an animation's direction dir: loads frame into a free
+   one if none does; with none free, the one nearest. */
+s32 func_80057680(UnkStruct_80102C9C *anim, s16 dir, s16 frame) {
+    s32 nearest = 4;
+    s32 i;
+    s32 best = 0;
+    s32 d;
+
+    for (i = 0; i < anim->unk0; i++) {
+        if (anim->unk10[i].unk8 < 0) {
+            break;
+        }
+        if (anim->unk10[i].unk8 == dir) {
+            return i;
+        }
+        d = (anim->unk10[i].unk8 - dir) & 3;
+        if (d < nearest) {
+            nearest = d;
+            best = i;
+        }
+    }
+    if (i < anim->unk0) {
+        anim->unk10[i].unk8 = dir;
+        anim->unk10[i].unkA = frame;
+        if (anim->unk14[dir][frame].unk4 != NULL) {
+            func_8005740C(&D_80102C30, anim->unk14[dir][frame].unk4, anim->unk14[dir][frame].unk2,
+                          &anim->unk10[i].unk0);
+        }
+        return i;
+    }
+    return best;
+}
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_8005779C);
 
@@ -730,31 +821,91 @@ INCLUDE_ASM("asm/nonmatchings/46130", func_80057A14);
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_80057A54);
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057A78);
+/* Puts l at the head of D_801F88C8's list. */
+void func_80057A78(UnkStruct_80055930 *l) {
+    if (D_801F88C8 != NULL) {
+        func_800559D0(D_801F88C8, l);
+    }
+    D_801F88C8 = l;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057AB4);
+/* Takes l out of D_801F88C8's list. */
+void func_80057AB4(UnkStruct_80055930 *l) {
+    if (D_801F88C8 == l) {
+        D_801F88C8 = l->unk0;
+    }
+    func_80055AF8(l);
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057AE8);
+/* Puts l at the head of D_801F88C4's list. */
+void func_80057AE8(UnkStruct_80055930 *l) {
+    if (D_801F88C4 != NULL) {
+        func_800559D0(D_801F88C4, l);
+    }
+    D_801F88C4 = l;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057B24);
+/* Takes l out of D_801F88C4's list. */
+void func_80057B24(UnkStruct_80055930 *l) {
+    if (D_801F88C4 == l) {
+        D_801F88C4 = l->unk0;
+    }
+    func_80055AF8(l);
+}
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_80057B58);
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057B90);
+/* Puts l at the head of D_801F88D4's list. */
+void func_80057B90(UnkStruct_80055930 *l) {
+    if (D_801F88D4 != NULL) {
+        func_800559D0(D_801F88D4, l);
+    }
+    D_801F88D4 = l;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057BCC);
+/* Takes l out of D_801F88D4's list. */
+void func_80057BCC(UnkStruct_80055930 *l) {
+    if (D_801F88D4 == l) {
+        D_801F88D4 = l->unk0;
+    }
+    func_80055AF8(l);
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057C00);
+/* Puts l at the head of D_801F88D8's list. */
+void func_80057C00(UnkStruct_80055930 *l) {
+    if (D_801F88D8 != NULL) {
+        func_800559D0(D_801F88D8, l);
+    }
+    D_801F88D8 = l;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057C3C);
+/* Takes l out of D_801F88D8's list. */
+void func_80057C3C(UnkStruct_80055930 *l) {
+    if (D_801F88D8 == l) {
+        D_801F88D8 = l->unk0;
+    }
+    func_80055AF8(l);
+}
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_80057C70);
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_80057D74);
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057DE8);
+/* Puts l at the head of D_801F88DC's list. */
+void func_80057DE8(UnkStruct_80055930 *l) {
+    if (D_801F88DC != NULL) {
+        func_800559D0(D_801F88DC, l);
+    }
+    D_801F88DC = l;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057E24);
+/* Takes l out of D_801F88DC's list. */
+void func_80057E24(UnkStruct_80055930 *l) {
+    if (D_801F88DC == l) {
+        D_801F88DC = l->unk0;
+    }
+    func_80055AF8(l);
+}
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_80057E58);
 
