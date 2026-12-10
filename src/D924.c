@@ -850,7 +850,39 @@ void func_80028C44(UnkStruct_800219C4 *unit) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80028D28);
+void func_80028D28(UnkStruct_800219C4 *unit, s32 dy) {
+    UnkStruct_80057E58 *e;
+    s16 rx;
+    s16 ry;
+
+    if (D_801F88E0 != &unit->unk2B8 && !func_80028C44_linked(&unit->unk2B8.unk0)) {
+        e = &unit->unk2B8;
+        rx = unit->unk6C.unkB4;
+        unit->unk310[0].unk0.unk34 = 0;
+        unit->unk310[0].unk0.unk30 = 0;
+        unit->unk310[0].unk0.unk0.unk24 = 0;
+        unit->unk310[0].unk0.unk0.unk18 = 0;
+        unit->unk310[1].unk0.unk34 = 0;
+        unit->unk310[1].unk0.unk30 = 0;
+        unit->unk310[1].unk0.unk0.unk24 = 0x40000;
+        unit->unk310[1].unk0.unk0.unk18 = 0x40000;
+        unit->unk310[2].unk0.unk34 = 0;
+        unit->unk310[2].unk0.unk30 = 0;
+        unit->unk310[2].unk0.unk0.unk24 = 0;
+        unit->unk310[2].unk0.unk0.unk18 = 0;
+        unit->unk310[0].unk0.unk2C = rx << 12;
+        unit->unk310[1].unk0.unk2C = (unit->unk6C.unkB6 << 16) >> 4;
+        unit->unk310[2].unk0.unk2C = (unit->unk6C.unkB8 << 16) >> 4;
+        ry = unit->unk6C.unkB6;
+        unit->unk6C.unkBC.vy += dy;
+        func_80057EE4(e, &unit->unk6C.unkBC, 0, rx, ry);
+        e->unk8.unk0.unk20 = 0x800;
+        func_80057E58(e);
+        func_80057DE8(&unit->unk310[0]);
+        func_80057DE8(&unit->unk310[1]);
+        func_80057DE8(&unit->unk310[2]);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80028E4C);
 

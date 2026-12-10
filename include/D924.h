@@ -124,9 +124,9 @@ typedef struct UnkStruct_80058058 {
     /* 0xA8 */ s32 unkA8;
     /* 0xAC */ s32 unkAC;
     /* 0xB0 */ s32 unkB0;
-    /* 0xB4 */ s16 unkB4;
-    /* 0xB6 */ s16 unkB6;
-    /* 0xB8 */ s16 unkB8;
+    /* 0xB4 */ u16 unkB4; /* angles (4096 a turn) */
+    /* 0xB6 */ u16 unkB6;
+    /* 0xB8 */ u16 unkB8;
     /* 0xBA */ s16 unkBA;
     /* 0xBC */ SVECTOR unkBC; /* where it is */
     /* 0xC4 */ s32 unkC4;
@@ -153,6 +153,7 @@ void func_80057DE8(UnkStruct_80057DE8 *p);
 void func_80057E24(UnkStruct_80057DE8 *p);
 void func_80057E58(UnkStruct_80057E58 *p);
 void func_80057E9C(UnkStruct_80057E58 *p);
+void func_80057EE4(UnkStruct_80057E58 *p, SVECTOR *pos, s16 a, s16 b, s16 c);
 void func_80058058(UnkStruct_80058058 *p);
 void func_800580AC(UnkStruct_80058058 *p);
 void func_80058104(UnkStruct_80058058 *p, SVECTOR pos);
@@ -184,6 +185,9 @@ static inline void func_8001E154_initE(UnkStruct_80057E58 *p) {
     func_80055930(&p->unk0);
     func_8001E154_initC(&p->unk8);
 }
+
+/* 46130's list heads (3370's .sdata) */
+extern UnkStruct_80057E58 *D_801F88E0;
 
 /* the frame count (3370's .sdata) */
 extern u32 D_801F8538;
@@ -715,8 +719,11 @@ void func_80025410(UnkStruct_800219C4 *unit);
 void func_80025424(UnkStruct_800219C4 *unit);
 void func_80028BD0(UnkStruct_800219C4 *unit);
 void func_80028C44(UnkStruct_800219C4 *unit);
+void func_80028D28(UnkStruct_800219C4 *unit, s32 dy);
 void func_80029660(UnkStruct_800219C4 *unit);
 void func_800296AC(UnkStruct_800219C4 *unit);
+void func_8002A398(void);
+void func_8002A4A8(void);
 void func_8002A594(UnkStruct_800934AC *pool);
 void func_8002A64C(UnkStruct_800934AC *pool, UnkStruct_800219C4 *item);
 void func_8002A6E4(UnkStruct_800934AC *pool, UnkStruct_800219C4 *item);
