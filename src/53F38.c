@@ -94,7 +94,7 @@ void func_80063938(UnkStruct_80063938 *p) {
             break;
         }
         for (j = 4; j >= 0; j--) {
-            p->unk21C[i][j] = 0;
+            p->unk21C[i][j] = NULL;
         }
         i++;
     }
@@ -439,13 +439,54 @@ INCLUDE_ASM("asm/nonmatchings/53F38", func_800656BC);
 
 INCLUDE_ASM("asm/nonmatchings/53F38", func_80065740);
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_800657E4);
+void func_800657E4(UnkStruct_80063C64 *pools, UnkStruct_80063880 *p) {
+    if (p != NULL) {
+        p->unk0 = pools->unk38;
+        pools->unk38 = p;
+    }
+}
 
+#ifdef NON_MATCHING
+/* 54 differing words (us 54, eu 54): the loops aren't laid out the original's way (its inner loop compares the pointers signed, an index GCC turned into a pointer) */
+void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p) {
+    UnkStruct_80065804 **q;
+    s32 i;
+
+    if (p != NULL) {
+        i = 0;
+        while (1) {
+            if (i >= 2) {
+                break;
+            }
+            for (q = p->unk21C[i]; q < &p->unk21C[i][5]; q++) {
+                if (*q != NULL) {
+                    if ((*q)->unk4 == 1) {
+                        func_800657E4(pools, (UnkStruct_80063880 *) *q);
+                        *q = NULL;
+                    } else {
+                        func_80065980(pools, (UnkStruct_800638DC *) *q);
+                        *q = NULL;
+                    }
+                }
+            }
+            i++;
+        }
+        p->unk0 = pools->unk40;
+        pools->unk40 = p;
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/53F38", func_80065804);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/53F38", func_800658DC);
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80065980);
+void func_80065980(UnkStruct_80063C64 *pools, UnkStruct_800638DC *p) {
+    if (p != NULL) {
+        p->unk0 = pools->unk3C;
+        pools->unk3C = p;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/53F38", func_800659A0);
 

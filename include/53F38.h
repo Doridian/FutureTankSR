@@ -45,6 +45,13 @@ typedef struct UnkStruct_800638DC {
 } UnkStruct_800638DC;
 SIZE_CHECK(UnkStruct_800638DC, 0x1A08);
 
+/* how an UnkStruct_80063880 and an UnkStruct_800638DC begin */
+typedef struct UnkStruct_80065804 {
+    /* 0x0 */ struct UnkStruct_80065804 *unk0;
+    /* 0x4 */ s32 unk4; /* 1: an UnkStruct_80063880, 2: an UnkStruct_800638DC */
+} UnkStruct_80065804;
+SIZE_CHECK(UnkStruct_80065804, 0x8);
+
 typedef struct UnkStruct_80063938 {
     /* 0x000 */ struct UnkStruct_80063938 *unk0;
     /* 0x004 */ u8 unk4;
@@ -53,7 +60,7 @@ typedef struct UnkStruct_80063938 {
     /* 0x007 */ u8 unk7[9];
     /* 0x010 */ s32 unk10;
     /* 0x014 */ POLY_GT4 unk14[10];
-    /* 0x21C */ s32 unk21C[2][5];
+    /* 0x21C */ UnkStruct_80065804 *unk21C[2][5];
     /* 0x244 */
 } UnkStruct_80063938;
 SIZE_CHECK(UnkStruct_80063938, 0x244);
@@ -153,5 +160,8 @@ void func_800641E8(UnkStruct_80063C64 *pools, UnkStruct_80063F9C *p);
 UnkStruct_800639DC *func_80064270(UnkStruct_80063C64 *pools);
 void func_8006431C(UnkStruct_80063C64 *pools, UnkStruct_800639DC *p);
 void func_8006433C(UnkStruct_80063C64 *pools);
+void func_800657E4(UnkStruct_80063C64 *pools, UnkStruct_80063880 *p);
+void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p);
+void func_80065980(UnkStruct_80063C64 *pools, UnkStruct_800638DC *p);
 
 #endif /* OBJ_53F38_H */
