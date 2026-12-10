@@ -68,8 +68,10 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x0C0 */ s16 unkC0;
     /* 0x0C2 */ u8 unkC2[0x18];
     /* 0x0DA */ s16 unkDA[2][3]; /* an image of D_801F85A4 per side, first */
+    /* 0x0E6 */ u8 unkE6[0x60];
+    /* 0x146 */ s16 unk146[8];   /* the radar's arrow, an image per eighth of a turn */
 } UnkStruct_800D8DE8;
-SIZE_CHECK(UnkStruct_800D8DE8, 0xE6); /* as far as known */
+SIZE_CHECK(UnkStruct_800D8DE8, 0x156); /* as far as known */
 
 extern UnkStruct_800D8DE8 D_800D8DE8;
 
@@ -90,7 +92,10 @@ SIZE_CHECK(UnkStruct_80101484_7A8, 0x12);
 typedef struct UnkStruct_80101484 {
     /* 0x000 */ u8 unk0[0xC];
     /* 0x00C */ s32 unkC;
-    /* 0x010 */ u8 unk10[0x570];
+    /* 0x010 */ u8 unk10[0x110];
+    /* 0x120 */ SVECTOR unk120;   /* vy: the heading */
+    /* 0x128 */ SVECTOR unk128;   /* the position */
+    /* 0x130 */ u8 unk130[0x450];
     /* 0x580 */ s32 unk580;
     /* 0x584 */ u8 unk584[0x21C];
     /* 0x7A0 */ s32 unk7A0;      /* an index into unk7A8, drawn on the right */
@@ -123,10 +128,17 @@ extern CVECTOR D_8008EE78;
 extern CVECTOR D_8008EEB4;
 extern CVECTOR D_8008EEB8;
 
+/* D_8008EED0: a sine table, 0x800 entries for half a turn (4096 = 1.0);
+   the other half is the first negated.  Shared with many objects (D924,
+   1CCE8, 1F950, 259C4, 33060, 46130, 4B16C). */
+extern s16 D_8008EED0[];
+
 /* in address order */
 void func_80051A10(s32 right, UnkStruct_80101484_7A8 *arg1);
 void func_80051CD8(s32 right, UnkStruct_80101484_7A8 *arg1);
 void func_80052024(s32 right, s16 image, s32 arg2);
+void func_800522A8(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color);
+void func_800524CC(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color);
 void func_8005292C(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
 void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_80101484 *arg1);
 void func_80053DE0(void);

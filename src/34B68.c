@@ -4,6 +4,16 @@
 #include "psyq/libgte.h"
 #include "34B68.h"
 
+static inline s32 sin_8008EED0(s32 a) {
+    a &= 0xFFF;
+    return a >= 0x800 ? -D_8008EED0[a - 0x800] : D_8008EED0[a];
+}
+
+static inline s32 cos_8008EED0(s32 a) {
+    a = (a + 0x400) & 0xFFF;
+    return a >= 0x800 ? -D_8008EED0[a - 0x800] : D_8008EED0[a];
+}
+
 /* The HUD's pen: where the next gauge is drawn, and its sizes. */
 static s32 D_801F8A70; /* x */
 static s32 D_801F8A74; /* y: the bottom of the next gauge */
@@ -203,9 +213,143 @@ void func_80052024(s32 right, s16 image, s32 arg2) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_800522A8);
+void func_800522A8(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
+    POLY_F4 *p;
+    s16 dx;
+    s16 dz;
+    s16 angle;
+    s16 dist;
+    s32 x;
+    s32 y;
 
+    p = D_8008E5C0.unkC0;
+    if (p < D_8008E5C0.unkE4) {
+        dx = pos.vx - arg0->unk128.vx;
+        dz = pos.vz - arg0->unk128.vz;
+        angle = ratan2(-dx, dz) - arg0->unk120.vy;
+        dist = SquareRoot0((dz >> 7) * (dz >> 7) + (dx >> 7) * (dx >> 7));
+        if (dist < 20) {
+            setRGB0(p, color.r, color.g, color.b);
+            x = D_801F8A80 - ((dist * sin_8008EED0(angle)) >> 11);
+            y = D_801F8A84 - ((dist * cos_8008EED0(angle)) >> 12);
+            setXY4(p, x - 1, y - 1, x + 1, y - 1, x - 1, y + 1, x + 1, y + 1);
+            {
+                u32 *ot = D_8008E5C0.unk0;
+                addPrim(ot + 1, p);
+            }
+            D_8008E5C0.unkC0++;
+        }
+    }
+}
+
+#ifdef NON_MATCHING
+/* 197 differing words (us 197, eu ?): the arrow's clamping to the radar allocates differently */
+void func_800524CC(UnkStruct_80101484 *arg0, SVECTOR pos, CVECTOR color) {
+    POLY_FT4 *p;
+    UnkStruct_801F85A4 *img;
+    s16 dx;
+    s16 dz;
+    s16 angle;
+    s16 dist;
+    s32 sn;
+    s32 a;
+    s16 x;
+    s16 y;
+    s32 h;
+    u16 w;
+    s16 image;
+    s32 left;
+    s32 right;
+    s32 top;
+    s32 bottom;
+    s16 adx;
+    s16 ady;
+    s16 dir[4]; /* only ever stored */
+
+    p = D_8008E5C0.unkB0;
+    if (p < D_8008E5C0.unkD4) {
+        dz = pos.vz - arg0->unk128.vz;
+        dx = pos.vx - arg0->unk128.vx;
+        dist = SquareRoot0((dz >> 7) * (dz >> 7) + (dx >> 7) * (dx >> 7));
+        angle = ratan2(-dx, dz) - arg0->unk120.vy;
+        x = D_801F8A80 - ((dist * sin_8008EED0(angle)) >> 11);
+        y = D_801F8A84 - ((dist * cos_8008EED0(angle)) >> 12);
+        dir[0] = (u32) ((angle + 0x100) & 0xFFF) >> 9;
+        if (D_800D8DE8.unk146[0] >= 0) {
+            img = &D_801F85A4[D_800D8DE8.unk146[0]];
+            h = img->unk32 >> 1;
+            image = D_800D8DE8.unk146[dir[0]];
+            w = img->unk2C;
+            if (image >= 0) {
+                img = &D_801F85A4[image];
+                p->clut = img->unk0;
+                p->tpage = img->unk20;
+                SetSemiTrans(p, 1);
+                setRGB0(p, color.r, color.g, color.b);
+                left = D_801F8A80 - D_801F8A78;
+                right = D_801F8A80 + D_801F8A78;
+                if (left < x && x < right) {
+                    top = D_801F8A84 - (D_801F8A78 >> 1);
+                    bottom = D_801F8A84 + (D_801F8A78 >> 1);
+                    if (top < y && y < bottom) {
+                        ady = D_801F8A84 - y;
+                        if (ady < 0) {
+                            ady = -ady;
+                        }
+                        adx = D_801F8A80 - x;
+                        if (adx < 0) {
+                            adx = -adx;
+                        }
+                        if ((u16) adx < (u16) ady) {
+                            if (D_801F8A84 < y) {
+                                y = bottom;
+                            } else {
+                                y = top;
+                            }
+                        } else {
+                            if (x < D_801F8A80) {
+                                x = left;
+                            } else {
+                                x = right;
+                            }
+                        }
+                        goto draw;
+                    }
+                }
+                if (x < D_801F8A80 - D_801F8A78) {
+                    x = D_801F8A80 - D_801F8A78;
+                }
+                if (D_801F8A80 + D_801F8A78 < x) {
+                    x = D_801F8A80 + D_801F8A78;
+                }
+                if (y < D_801F8A84 - (D_801F8A78 >> 1)) {
+                    y = D_801F8A84 - (D_801F8A78 >> 1);
+                }
+                if (D_801F8A84 + (D_801F8A78 >> 1) < y) {
+                    y = D_801F8A84 + (D_801F8A78 >> 1);
+                }
+            draw:
+                setXY4(p, x - w, y - h, x + w, y - h, x - w, y + h, x + w, y + h);
+                p->u0 = img->unk24[0];
+                p->u1 = img->unk24[2];
+                p->u2 = img->unk24[4];
+                p->u3 = img->unk24[6];
+                p->v0 = img->unk24[1];
+                p->v1 = img->unk24[3];
+                p->v2 = img->unk24[5];
+                p->v3 = img->unk24[7];
+                {
+                    u32 *ot = D_8008E5C0.unk0;
+                    addPrim(ot + 1, p);
+                }
+                D_8008E5C0.unkB0++;
+            }
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/34B68", func_800524CC);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8005292C);
 
