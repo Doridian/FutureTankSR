@@ -39,6 +39,7 @@ ROOT = layout.ROOT
 LABEL = re.compile(r"^\s*(?:glabel|dlabel|alabel|jlabel)\s+(\S+)", re.M)
 ADDR = re.compile(r"/\* (?:[0-9A-F]+ )?([0-9A-F]{8})(?: [0-9A-F]{8})? \*/")
 WORD = re.compile(r"^(\s*/\* [0-9A-F]+ [0-9A-F]{8} [0-9A-F]{8} \*/ \.word )0x([0-9A-F]{8})$")
+REF = re.compile(r"\b(D_[0-9A-F]{8})\b")
 SHORT = re.compile(r"^(\s*)/\* ([0-9A-F]+) ([0-9A-F]{8}) \*/ \.short 0x([0-9A-F]{4})$")
 
 
@@ -192,6 +193,17 @@ def main():
                 sys.exit(f"{name} = 0x{val:08X} is in the image but no label: give it a rule here")
             else:
                 keep.append(line)
+    # splat leaves some of those out (word-aligned ones inside a struct the
+    # C defines, 49BA0's D_801DE744): every D_ the asm refers to there
+    listed = {sym_re.match(x).group(1) for x in keep if sym_re.match(x)}
+    refs = set()
+    for p in asm_files():
+        with open(p) as f:
+            refs.update(REF.findall(f.read()))
+    for name in sorted(refs - listed - defined - set(ALIASES)):
+        val = int(name[2:], 16)
+        if any(b <= val < e for b, e in c_data):
+            keep.append(f"{name} = 0x{val:08X};\n")
     with open(path, "w") as f:
         f.writelines(keep)
     # the same for functions: a jal from one object to an entry inside a

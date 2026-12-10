@@ -90,15 +90,24 @@ typedef struct UnkStruct_800593A0 {
 SIZE_CHECK(UnkStruct_800593A0, 0x8);
 
 
-/* The data, all in .data and .sdata of the 3370 piece (not C yet). */
+/* the manager: .data of the 3370 piece (its owner isn't known yet) */
 extern UnkStruct_8008EBD0 D_8008EBD0;
-extern UnkStruct_801DE73C D_801DE73C[];
-extern UnkStruct_801DE8CC D_801DE8CC[];
-extern char *D_801DEA58[];  /* the messages ("Shield Failure", ...) */
-extern s32 D_801DEC30[];    /* offsets into LEVELS.XA, in sectors */
-extern UnkStruct_801DEC44 D_801DEC44[];
-extern char D_801F8950[];   /* ".VH;1" */
-extern char D_801F8958[];   /* ".VB;1" */
+
+/* 49BA0's own data (src/49BA0.c) */
+extern UnkStruct_801DE73C D_801DE73C[20];
+extern UnkStruct_801DE8CC D_801DE8CC[33];
+extern char *D_801DEA58[46];  /* the messages ("Shield Failure", ...) */
+extern char *D_801DEB10[14];  /* the sound effects' names ("BFXLevel0", ...), for the debug menu */
+extern char *D_801DEB48[20];  /* ("BFSMachineGun", ...) */
+extern char *D_801DEB98[33];  /* ("BFSPlasma", ...) */
+extern s32 D_801DEC1C[5];
+extern s32 D_801DEC30[5];     /* offsets into LEVELS.XA, in sectors */
+extern UnkStruct_801DEC44 D_801DEC44[76];
+extern char *D_801F890C;      /* "\STEEL\VAB\BATT" */
+extern char *D_801F8910;
+extern char *D_801F8914;
+extern char D_801F8950[];     /* ".VH;1" */
+extern char D_801F8958[];     /* ".VB;1" */
 
 /* What other objects define that 49BA0 calls: 46130's ADPCM player
    (include/46130.h), and two library functions (not C yet). */

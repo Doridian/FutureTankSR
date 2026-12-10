@@ -8,9 +8,251 @@
 #include "48A24.h"
 #include "49BA0.h"
 
-/* the VAB's base name: .sdata, defined elsewhere ("\STEEL\VAB\BATT"); a
-   tentative definition, so that it is reached through $gp */
-char *D_801F890C;
+/* the VAB's base name (func_80059970) and two sequences' files (no code
+   refers to them) */
+char *D_801F890C = "\\STEEL\\VAB\\BATT";
+char *D_801F8910 = "\\STEEL\\VAB\\MISSION.SEQ;1";
+char *D_801F8914 = "\\STEEL\\VAB\\PRESSON.SEQ;1";
+
+/* The strings the tables point at, named: our GCC 2.7.2 emits an
+   initializer's literals last to first, the original's first to last
+   (docs/DECOMPILING.md, "Pitfalls").  Those of 8 bytes or less are .sdata. */
+static const char D_80011628[] = "Shield Failure";
+static const char D_80011638[] = "Shield Restored";
+static const char D_80011648[] = "Shields at Max";
+static const char D_80011658[] = "Weapon Bay Full";
+static const char D_80011668[] = "Missile Bay Full";
+static const char D_8001167C[] = "Cannot load weapon";
+static const char D_80011690[] = "Mine Field Detected";
+static const char D_800116A4[] = "Game Over";
+static const char D_800116B0[] = "Phoenix Missiles";
+static const char D_800116C4[] = "Guided Missiles";
+static const char D_800116D4[] = "Ion Cannon";
+static const char D_800116E0[] = "Plasma Cannon";
+static const char D_800116F0[] = "Cannon Shells";
+static const char D_80011700[] = "Mark 1 Laser";
+static const char D_80011710[] = "Mark 2 Laser";
+static const char D_80011720[] = "Chain Gun";
+static const char D_8001172C[] = "Cannon : ";
+static const char D_80011738[] = "Phoenix Missiles : ";
+static const char D_8001174C[] = "Guided Missiles : ";
+static const char D_80011760[] = "Special : ";
+static const char D_8001176C[] = "Mines : ";
+static const char D_80011778[] = "Objective Targeted";
+static const char D_8001178C[] = "Objective Destroyed";
+static const char D_800117A0[] = "Objectives Remain";
+static const char D_800117B4[] = "Follow Red Arrow";
+static const char D_800117C8[] = "Follow White Arrow";
+static const char D_800117DC[] = "Winner/Score:";
+static const char D_800117EC[] = "Convoy not destroyed in time";
+static const char D_8001180C[] = "Level Complete";
+static const char D_8001181C[] = "Loser/Score:";
+static const char D_8001182C[] = "Venom Acquired";
+static const char D_8001183C[] = "Viper Acquired";
+static const char D_8001184C[] = "Cobra Acquired";
+static const char D_8001185C[] = "Rattler Acquired";
+static const char D_80011870[] = "Fang Acquired";
+static const char D_80011880[] = "Death Adder Acquired";
+static const char D_80011898[] = "Python Acquired";
+static const char D_800118A8[] = "Desert King Acquired";
+static const char D_800118C0[] = "No Controller";
+static const char D_800118D0[] = "BFXLevel0";
+static const char D_800118DC[] = "BFXLevel1";
+static const char D_800118E8[] = "BFXLevel2";
+static const char D_800118F4[] = "BFXLevel3";
+static const char D_80011900[] = "BFXLevel4";
+static const char D_8001190C[] = "BFXLevel5";
+static const char D_80011918[] = "BFXLevel6";
+static const char D_80011924[] = "BFXLevel7";
+static const char D_80011930[] = "BFXLevel8";
+static const char D_8001193C[] = "BFXLevel9";
+static const char D_80011948[] = "BFXLevel10";
+static const char D_80011954[] = "BFXLevel11";
+static const char D_80011960[] = "BFXLevel12";
+static const char D_8001196C[] = "BFSMachineGun";
+static const char D_8001197C[] = "BFSLaser1";
+static const char D_80011988[] = "BFSLaser2";
+static const char D_80011994[] = "BFSLaser3";
+static const char D_800119A0[] = "BFSMissile";
+static const char D_800119AC[] = "BFSHelicopter";
+static const char D_800119BC[] = "BFSTankStart";
+static const char D_800119CC[] = "BFSTankForward";
+static const char D_800119DC[] = "BFSTankIdle";
+static const char D_800119E8[] = "BFSTankBackward";
+static const char D_800119F8[] = "BFSTankTurn";
+static const char D_80011A04[] = "BFSHoverForward";
+static const char D_80011A14[] = "BFSHoverIdle";
+static const char D_80011A24[] = "BFSHoverBackward";
+static const char D_80011A38[] = "BFSHoverTurn";
+static const char D_80011A48[] = "BFSHoverSlide";
+static const char D_80011A58[] = "BFSRiver";
+static const char D_80011A64[] = "BFSBoulder";
+static const char D_80011A70[] = "BFSPlasma";
+static const char D_80011A7C[] = "BFSCannon";
+static const char D_80011A88[] = "BFSGunShot";
+static const char D_80011A94[] = "BFSNoWeapon";
+static const char D_80011AA0[] = "BFSMineRelease";
+static const char D_80011AB0[] = "BFSMineLanding";
+static const char D_80011AC0[] = "BFSExplosion";
+static const char D_80011AD0[] = "BFSBlastTank";
+static const char D_80011AE0[] = "BFSSoldierScream";
+static const char D_80011AF4[] = "BFSSoldierScream2";
+static const char D_80011B08[] = "BFSSoldierScreamWoman";
+static const char D_80011B20[] = "BFSHumanSquish";
+static const char D_80011B30[] = "BFSHitWall";
+static const char D_80011B3C[] = "BFSHitTank";
+static const char D_80011B48[] = "BFSHitTree";
+static const char D_80011B54[] = "BFSHitTree2";
+static const char D_80011B60[] = "BFSHitChainLink";
+static const char D_80011B70[] = "BFSHitWood";
+static const char D_80011B7C[] = "BFSHitBush";
+static const char D_80011B88[] = "BFSHitPole";
+static const char D_80011B94[] = "BFSHitFence";
+static const char D_80011BA0[] = "BFSCrushCar";
+static const char D_80011BAC[] = "BFSSplash";
+static const char D_80011BB8[] = "BFSMenuEnter";
+static const char D_80011BC8[] = "BFSMenuSelect";
+static const char D_80011BD8[] = "BFSMenuUpDown";
+static const char D_80011BE8[] = "BFSMenuLeftRight";
+static const char D_80011BFC[] = "BFSMenuWrongKey";
+static const char D_80011C0C[] = "BFSPowerup";
+static const char D_801F8918[] = "Special";
+static const char D_801F8920[] = "Mines";
+static const char D_801F8928[] = "Sinking";
+static const char D_801F8930[] = "Demo";
+static const char D_801F8938[] = "BFSJet";
+static const char D_801F8940[] = "BFSIon";
+static const char D_801F8948[] = "BFSAir";
+
+/* the looping sound effects, ended by unk0 == 0x29 */
+UnkStruct_801DE73C D_801DE73C[20] = {
+    { 5, 0x3C, 0xFF, -1, 0, 0, 0x7F, 0x7F, 0 },
+    { 0xC, 0x3C, 0xFF, -1, 0, 0, 0x20, 0x10, 0 },
+    { 0xC, 0x50, 0xFF, -1, 0, 0, 0x20, 0x10, 0 },
+    { 0x25, 0x3C, 0xFF, -1, 0, 0, 0x20, 0x10, 0 },
+    { 0x11, 0x1E, 0xFF, -1, 0, 0, 0x20, 0x20, 0 },
+    { 0xD, 0x3C, 0xFF, -1, 0, 0, 0x7F, 1, 0 },
+    { 4, 0x3C, 0xFF, -1, 0, 0, 0x7F, 1, 0 },
+    { 0x1E, 0x3C, 0xFF, -1, 0, 0, 0x7F, 0x7F, 0 },
+    { 8, 0x3C, 0xC0, -1, 0, 0, 0x10, 0x10, 0 },
+    { 7, 0x30, 0xC0, -1, 0, 0, 0x10, 0x7F, 0 },
+    { 8, 0x3C, 0xC0, -1, 0, 0, 0x10, 0x10, 0 },
+    { 8, 0x3C, 0xC0, -1, 0, 0, 0x10, 0x10, 0 },
+    { 0x19, 0x3C, 0xC0, -1, 0, 0, 0x10, 0x10, 0 },
+    { 0x19, 0x30, 0xC0, -1, 0, 0, 0x10, 0x7F, 0 },
+    { 0x19, 0x3C, 0xC0, -1, 0, 0, 0x10, 0x10, 0 },
+    { 0x19, 0x3C, 0xC0, -1, 0, 0, 0x10, 0x10, 0 },
+    { 0x19, 0x3C, 0xC0, -1, 0, 0, 0x10, 0x10, 0 },
+    { 0xE, 0x3C, 0xFF, -1, 0, 0, 0x40, 2, 0 },
+    { 0x26, 0x3C, 0xFF, -1, 0, 0, 0x40, 2, 0 },
+    { 0x29, 0, 0, -1, 0, 0, 0, 0, 0 },
+};
+
+/* the one-shot sound effects, by number (func_8005A14C), ended by unk0 == 0x29 */
+UnkStruct_801DE8CC D_801DE8CC[33] = {
+    { 0x15, 0, 0x3C, 0xFF, 0 },
+    { 0x16, 0, 0x3C, 0xFF, 0 },
+    { 2, 0, 0x3C, 0xFF, 0 },
+    { 3, 0, 0x3C, 0xFF, 0 },
+    { 0x13, 0, 0x3C, 0xFF, 0 },
+    { 3, 0, 0x50, 0x80, 0 },
+    { 6, 0, 0x3C, 0x80, 0 },
+    { 0x17, 0, 0x3C, 0xFF, 0 },
+    { 0, 0, 0x3C, 0xFF, 0 },
+    { 1, 0, 0x3C, 0xFF, 0 },
+    { 0x14, 0, 0x3C, 0xFF, 0 },
+    { 0x12, 0, 0x3C, 0xFF, 0 },
+    { 0x1F, 0, 0x3C, 0xFF, 0 },
+    { 0x20, 0, 0x3C, 0xFF, 0 },
+    { 0x27, 0, 0x3C, 0xFF, 0 },
+    { 9, 0, 0x3C, 0xFF, 0 },
+    { 0x14, 0, 0x3C, 0xFF, 0 },
+    { 0x17, 0, 0x3C, 0xFF, 0 },
+    { 0x28, 0, 0x3C, 0xFF, 0 },
+    { 0x10, 0, 0x3C, 0xFF, 0 },
+    { 0xF, 0, 0x3C, 0xFF, 0 },
+    { 0x17, 0, 0x3C, 0xFF, 0 },
+    { 0x1D, 0, 0x3C, 0xFF, 0 },
+    { 0x10, 0, 0x3C, 0xFF, 0 },
+    { 0xA, 0, 0x3C, 0xFF, 0 },
+    { 0xB, 0, 0x3C, 0xFF, 0 },
+    { 0, 0, 0x1E, 0xFF, 0 },
+    { 6, 0, 0x4B, 0x80, 0 },
+    { 6, 0, 0x3C, 0x80, 0 },
+    { 6, 0, 0x44, 0x80, 0 },
+    { 3, 0, 0x50, 0x80, 0 },
+    { 0x24, 0, 0x3C, 0xFF, 0 },
+    { 0x29, 0, 0, 0, 0 },
+};
+
+/* the messages, by number (func_8005A740) */
+char *D_801DEA58[46] = {
+    NULL, (char *) D_80011628, (char *) D_80011638, (char *) D_80011648,
+    (char *) D_80011658, (char *) D_80011668, (char *) D_8001167C, (char *) D_80011690,
+    (char *) D_800116A4, (char *) D_800116B0, (char *) D_800116C4, (char *) D_800116D4,
+    (char *) D_800116E0, (char *) D_800116F0, (char *) D_80011700, (char *) D_80011710,
+    (char *) D_801F8918, (char *) D_801F8920, (char *) D_80011720, (char *) D_8001172C,
+    (char *) D_80011738, (char *) D_8001174C, (char *) D_80011760, (char *) D_8001176C,
+    (char *) D_80011778, (char *) D_8001178C, (char *) D_800117A0, (char *) D_800117B4,
+    (char *) D_800117C8, (char *) D_800117DC, (char *) D_801F8928, (char *) D_800117EC,
+    (char *) D_8001180C, (char *) D_8001181C, (char *) D_8001180C, (char *) D_8001182C,
+    (char *) D_8001183C, (char *) D_8001184C, (char *) D_8001185C, (char *) D_80011870,
+    (char *) D_80011880, (char *) D_80011898, (char *) D_800118A8, (char *) D_801F8930,
+    (char *) D_800118C0, NULL,
+};
+
+/* the sound effects' names, for the debug menu ("Test Sounds", 8E34's
+   tables point at these): the level's, the VAB's, more of the VAB's */
+char *D_801DEB10[14] = {
+    (char *) D_800118D0, (char *) D_800118DC, (char *) D_800118E8, (char *) D_800118F4,
+    (char *) D_80011900, (char *) D_8001190C, (char *) D_80011918, (char *) D_80011924,
+    (char *) D_80011930, (char *) D_8001193C, (char *) D_80011948, (char *) D_80011954,
+    (char *) D_80011960, NULL,
+};
+char *D_801DEB48[20] = {
+    (char *) D_8001196C, (char *) D_8001197C, (char *) D_80011988, (char *) D_80011994,
+    (char *) D_800119A0, (char *) D_801F8938, (char *) D_800119AC, (char *) D_800119BC,
+    (char *) D_800119CC, (char *) D_800119DC, (char *) D_800119E8, (char *) D_800119F8,
+    (char *) D_80011A04, (char *) D_80011A14, (char *) D_80011A24, (char *) D_80011A38,
+    (char *) D_80011A48, (char *) D_80011A58, (char *) D_80011A64, NULL,
+};
+char *D_801DEB98[33] = {
+    (char *) D_80011A70, (char *) D_801F8940, (char *) D_80011A7C, (char *) D_80011A88,
+    (char *) D_800119A0, (char *) D_80011A94, (char *) D_80011AA0, (char *) D_80011AB0,
+    (char *) D_801F8948, (char *) D_80011AC0, (char *) D_80011AD0, (char *) D_80011AE0,
+    (char *) D_80011AF4, (char *) D_80011B08, (char *) D_80011B20, (char *) D_80011B30,
+    (char *) D_80011B3C, (char *) D_80011B48, (char *) D_80011B54, (char *) D_80011B60,
+    (char *) D_80011B70, (char *) D_80011B7C, (char *) D_80011B88, (char *) D_80011B94,
+    (char *) D_80011BA0, (char *) D_80011BAC, (char *) D_80011BB8, (char *) D_80011BC8,
+    (char *) D_80011BD8, (char *) D_80011BE8, (char *) D_80011BFC, (char *) D_80011C0C,
+    NULL,
+};
+
+/* offsets into LEVELS.XA, in sectors: D_801DEC1C isn't used, D_801DEC30 is
+   (func_8005A500) */
+s32 D_801DEC1C[5] = { 0, 0x140, 0x260, 0x4C0, 0x640 };
+s32 D_801DEC30[5] = { 0, 0x180, 0x2A0, 0x540, 0x6C0 };
+
+/* the XA channels, by number (func_8005A500) */
+UnkStruct_801DEC44 D_801DEC44[76] = {
+    { 0, 0 }, { 0, 1 }, { 0, 2 }, { 0, 3 }, { 0, 4 }, { 0, 5 }, { 0, 6 }, { 0, 7 },
+    { 0, 8 }, { 0, 9 }, { 0, 0xA }, { 0, 0xB }, { 0, 0xC }, { 0, 0xD }, { 0, 0xE }, { 1, 0 },
+    { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 }, { 1, 6 }, { 1, 7 }, { 1, 8 },
+    { 1, 9 }, { 1, 0xA }, { 1, 0xB }, { 1, 0xC }, { 1, 0xD }, { 1, 0xE }, { 2, 0 }, { 2, 1 },
+    { 2, 2 }, { 2, 3 }, { 2, 4 }, { 2, 5 }, { 2, 6 }, { 2, 7 }, { 2, 8 }, { 2, 9 },
+    { 2, 0xA }, { 2, 0xB }, { 2, 0xC }, { 2, 0xD }, { 2, 0xE }, { 3, 0 }, { 3, 1 }, { 3, 2 },
+    { 3, 3 }, { 3, 4 }, { 3, 5 }, { 3, 6 }, { 3, 7 }, { 3, 8 }, { 3, 9 }, { 3, 0xA },
+    { 3, 0xB }, { 3, 0xC }, { 3, 0xD }, { 3, 0xE }, { 4, 0 }, { 4, 1 }, { 4, 2 }, { 4, 3 },
+    { 4, 4 }, { 4, 5 }, { 4, 6 }, { 4, 7 }, { 4, 8 }, { 4, 9 }, { 4, 0xA }, { 4, 0xB },
+    { 4, 0xC }, { 4, 0xD }, { 4, 0xE }, { 0, 0 },
+};
+
+#ifndef NON_MATCHING
+/* func_800596F4's literals (it is still asm) */
+char D_801F8950[] = ".VH;1";
+char D_801F8958[] = ".VB;1";
+#endif
+
 
 /* Copies the next block of a stream (a word with its size, up to 80 bytes,
    then the bytes) into words taken off the heap's bottom. */
@@ -102,8 +344,8 @@ void func_800596F4(UnkStruct_8008EBD0 *snd, char *name) {
     s32 n;
     s32 i;
     s32 j;
-    char *vhx = D_801F8950;
-    char *vbx = D_801F8958;
+    char *vhx = ".VH;1";
+    char *vbx = ".VB;1";
     u32 *body;
     s32 top;
 
@@ -391,8 +633,6 @@ void func_8005A280(UnkStruct_8008EBD0 *snd, s32 sfx, s16 vol) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 0 differing words (us 0, eu 0): matches, but its string is in .rdata, which waits for the object's data to be C */
 void func_8005A39C(UnkStruct_8008EBD0 *snd) {
     CdlFILE file;
 
@@ -401,9 +641,6 @@ void func_8005A39C(UnkStruct_8008EBD0 *snd) {
         snd->unk18 = snd->unk14 + file.size / 2340;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/49BA0", func_8005A39C);
-#endif
 
 void func_8005A408(UnkStruct_8008EBD0 *snd) {
     func_80056278();
