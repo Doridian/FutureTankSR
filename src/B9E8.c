@@ -7,6 +7,13 @@
 #include "game/display.h"
 #include "B9E8.h"
 
+/* us's value or eu's: eu is PAL, 256 lines to us's 240. */
+#if VERSION_EU
+#define NTSC_PAL(ntsc, pal) (pal)
+#else
+#define NTSC_PAL(ntsc, pal) (ntsc)
+#endif
+
 void func_8001B1E8(UnkStruct_80085CE8 *s) {
     s->unk88D0->unk0[0].isbg = 0;
     s->unk88D0->unk350->unk0[0].isbg = 0;
@@ -59,7 +66,7 @@ void func_8001B3C8(UnkStruct_80085CE8 *s) {
 }
 
 void func_8001B424(void) {
-    D_801F85D8 = 0xF0;
+    D_801F85D8 = NTSC_PAL(0xF0, 0x100);
     D_801F85DC = 0x200;
     D_8008EE2C.m[0][0] = 0x6000;
     D_8008EE2C.m[1][1] = 0x3000;
@@ -67,80 +74,80 @@ void func_8001B424(void) {
 }
 
 void func_8001B468(UnkStruct_80085CE8 *s) {
-    D_801F85D8 = 0x76;
+    D_801F85D8 = NTSC_PAL(0x76, 0x7E);
     D_801F85DC = 0x200;
     SetDrawEnv(&s->unk88D4->unk4000, &s->unk88D0->unk0[1]);
-    SetGeomOffset(0x100, 0x3C);
+    SetGeomOffset(0x100, NTSC_PAL(0x3C, 0x3F));
     D_8008EE2C.m[0][0] = 0x6000;
     D_8008EE2C.m[1][1] = 0x3000;
     D_8008EE2C.m[2][2] = 0x1000;
 }
 
 void func_8001B4EC(UnkStruct_80085CE8 *s) {
-    D_801F85D8 = 0x76;
+    D_801F85D8 = NTSC_PAL(0x76, 0x7E);
     D_801F85DC = 0x200;
     SetDrawEnv(&s->unk88D4->unk4040, &s->unk88D0->unk0[2]);
-    SetGeomOffset(0x100, 0x3C);
+    SetGeomOffset(0x100, NTSC_PAL(0x3C, 0x3F));
     D_8008EE2C.m[0][0] = 0x6000;
     D_8008EE2C.m[1][1] = 0x3000;
     D_8008EE2C.m[2][2] = 0x1000;
 }
 
 void func_8001B570(UnkStruct_80085CE8 *s) {
-    D_801F85D8 = 0xF0;
+    D_801F85D8 = NTSC_PAL(0xF0, 0x100);
     D_801F85DC = 0xFC;
     SetDrawEnv(&s->unk88D4->unk4000, &s->unk88D0->unk0[3]);
-    SetGeomOffset(0x80, 0x78);
+    SetGeomOffset(0x80, NTSC_PAL(0x78, 0x7E));
     D_8008EE2C.m[0][0] = 0x6000;
     D_8008EE2C.m[1][1] = 0x3000;
     D_8008EE2C.m[2][2] = 0x1000;
 }
 
 void func_8001B5F4(UnkStruct_80085CE8 *s) {
-    D_801F85D8 = 0xF0;
+    D_801F85D8 = NTSC_PAL(0xF0, 0x100);
     D_801F85DC = 0xFC;
     SetDrawEnv(&s->unk88D4->unk4040, &s->unk88D0->unk0[4]);
-    SetGeomOffset(0x80, 0x78);
+    SetGeomOffset(0x80, NTSC_PAL(0x78, 0x7E));
     D_8008EE2C.m[0][0] = 0x6000;
     D_8008EE2C.m[1][1] = 0x3000;
     D_8008EE2C.m[2][2] = 0x1000;
 }
 
 void func_8001B678(UnkStruct_80085CE8 *s) {
-    D_801F85D8 = 0x78;
+    D_801F85D8 = NTSC_PAL(0x78, 0x80);
     D_801F85DC = 0xFC;
     SetDrawEnv(&s->unk88D4->unk4000, &s->unk88D0->unk0[5]);
-    SetGeomOffset(0x80, 0x3C);
+    SetGeomOffset(0x80, NTSC_PAL(0x3C, 0x3F));
     D_8008EE2C.m[0][0] = 0x3000;
     D_8008EE2C.m[1][1] = 0x1800;
     D_8008EE2C.m[2][2] = 0x1000;
 }
 
 void func_8001B6FC(UnkStruct_80085CE8 *s) {
-    D_801F85D8 = 0x78;
+    D_801F85D8 = NTSC_PAL(0x78, 0x80);
     D_801F85DC = 0xFC;
     SetDrawEnv(&s->unk88D4->unk4040, &s->unk88D0->unk0[6]);
-    SetGeomOffset(0x80, 0x3C);
+    SetGeomOffset(0x80, NTSC_PAL(0x3C, 0x3F));
     D_8008EE2C.m[0][0] = 0x3000;
     D_8008EE2C.m[1][1] = 0x1800;
     D_8008EE2C.m[2][2] = 0x1000;
 }
 
 void func_8001B780(UnkStruct_80085CE8 *s) {
-    D_801F85D8 = 0x78;
+    D_801F85D8 = NTSC_PAL(0x78, 0x80);
     D_801F85DC = 0xFC;
     SetDrawEnv(&s->unk88D4->unk4094, &s->unk88D0->unk0[7]);
-    SetGeomOffset(0x80, 0xB4);
+    SetGeomOffset(0x80, NTSC_PAL(0xB4, 0xBD));
     D_8008EE2C.m[0][0] = 0x3000;
     D_8008EE2C.m[1][1] = 0x1800;
     D_8008EE2C.m[2][2] = 0x1000;
 }
 
 void func_8001B804(UnkStruct_80085CE8 *s) {
-    D_801F85D8 = 0x78;
+    D_801F85D8 = NTSC_PAL(0x78, 0x80);
     D_801F85DC = 0xFC;
     SetDrawEnv(&s->unk88D4->unk40D4, &s->unk88D0->unk0[8]);
-    SetGeomOffset(0x80, 0xB4);
+    SetGeomOffset(0x80, NTSC_PAL(0xB4, 0xBD));
     D_8008EE2C.m[0][0] = 0x3000;
     D_8008EE2C.m[1][1] = 0x1800;
     D_8008EE2C.m[2][2] = 0x1000;
@@ -169,26 +176,26 @@ void func_8001B930(UnkStruct_80085CE8 *s) {
    links, the scale. */
 void func_8001BA78(UnkStruct_80085CE8 *s) {
     func_8001BE0C();
-    SetDefDrawEnv(&s->unk0[0].unk0[0], 0, 0, 0x200, 0xF0);
-    SetDefDispEnv(&s->unk0[1].unk33C, 0, 0, 0x200, 0xF0);
-    SetDefDrawEnv(&s->unk0[1].unk0[0], 0, 0xF0, 0x200, 0xF0);
-    SetDefDispEnv(&s->unk0[0].unk33C, 0, 0xF0, 0x200, 0xF0);
-    SetDefDrawEnv(&s->unk0[1].unk0[1], 0, 0, 0x200, 0x74);
-    SetDefDrawEnv(&s->unk0[0].unk0[1], 0, 0xF0, 0x200, 0x74);
-    SetDefDrawEnv(&s->unk0[1].unk0[2], 0, 0x7A, 0x200, 0x74);
-    SetDefDrawEnv(&s->unk0[0].unk0[2], 0, 0x16A, 0x200, 0x74);
-    SetDefDrawEnv(&s->unk0[1].unk0[3], 0, 0, 0xF8, 0xF0);
-    SetDefDrawEnv(&s->unk0[0].unk0[3], 0, 0xF0, 0xF8, 0xF0);
-    SetDefDrawEnv(&s->unk0[1].unk0[4], 0x104, 0, 0xF8, 0xF0);
-    SetDefDrawEnv(&s->unk0[0].unk0[4], 0x104, 0xF0, 0xF8, 0xF0);
-    SetDefDrawEnv(&s->unk0[1].unk0[5], 0, 0, 0xF8, 0x78);
-    SetDefDrawEnv(&s->unk0[0].unk0[5], 0, 0xF0, 0xF8, 0x78);
-    SetDefDrawEnv(&s->unk0[1].unk0[8], 0x104, 0, 0xF8, 0x78);
-    SetDefDrawEnv(&s->unk0[0].unk0[8], 0x104, 0xF0, 0xF8, 0x78);
-    SetDefDrawEnv(&s->unk0[1].unk0[7], 0, 0x7A, 0xF8, 0x78);
-    SetDefDrawEnv(&s->unk0[0].unk0[7], 0, 0x16A, 0xF8, 0x78);
-    SetDefDrawEnv(&s->unk0[1].unk0[6], 0x104, 0x7A, 0xF8, 0x78);
-    SetDefDrawEnv(&s->unk0[0].unk0[6], 0x104, 0x16A, 0xF8, 0x78);
+    SetDefDrawEnv(&s->unk0[0].unk0[0], 0, 0, 0x200, NTSC_PAL(0xF0, 0x100));
+    SetDefDispEnv(&s->unk0[1].unk33C, 0, 0, 0x200, NTSC_PAL(0xF0, 0x100));
+    SetDefDrawEnv(&s->unk0[1].unk0[0], 0, NTSC_PAL(0xF0, 0x100), 0x200, NTSC_PAL(0xF0, 0x100));
+    SetDefDispEnv(&s->unk0[0].unk33C, 0, NTSC_PAL(0xF0, 0x100), 0x200, NTSC_PAL(0xF0, 0x100));
+    SetDefDrawEnv(&s->unk0[1].unk0[1], 0, 0, 0x200, NTSC_PAL(0x74, 0x7A));
+    SetDefDrawEnv(&s->unk0[0].unk0[1], 0, NTSC_PAL(0xF0, 0x100), 0x200, NTSC_PAL(0x74, 0x7A));
+    SetDefDrawEnv(&s->unk0[1].unk0[2], 0, NTSC_PAL(0x7A, 0x80), 0x200, NTSC_PAL(0x74, 0x7A));
+    SetDefDrawEnv(&s->unk0[0].unk0[2], 0, NTSC_PAL(0x16A, 0x180), 0x200, NTSC_PAL(0x74, 0x7A));
+    SetDefDrawEnv(&s->unk0[1].unk0[3], 0, 0, 0xF8, NTSC_PAL(0xF0, 0x100));
+    SetDefDrawEnv(&s->unk0[0].unk0[3], 0, NTSC_PAL(0xF0, 0x100), 0xF8, NTSC_PAL(0xF0, 0x100));
+    SetDefDrawEnv(&s->unk0[1].unk0[4], 0x104, 0, 0xF8, NTSC_PAL(0xF0, 0x100));
+    SetDefDrawEnv(&s->unk0[0].unk0[4], 0x104, NTSC_PAL(0xF0, 0x100), 0xF8, NTSC_PAL(0xF0, 0x100));
+    SetDefDrawEnv(&s->unk0[1].unk0[5], 0, 0, 0xF8, NTSC_PAL(0x78, 0x7E));
+    SetDefDrawEnv(&s->unk0[0].unk0[5], 0, NTSC_PAL(0xF0, 0x100), 0xF8, NTSC_PAL(0x78, 0x7E));
+    SetDefDrawEnv(&s->unk0[1].unk0[8], 0x104, 0, 0xF8, NTSC_PAL(0x78, 0x7E));
+    SetDefDrawEnv(&s->unk0[0].unk0[8], 0x104, NTSC_PAL(0xF0, 0x100), 0xF8, NTSC_PAL(0x78, 0x7E));
+    SetDefDrawEnv(&s->unk0[1].unk0[7], 0, NTSC_PAL(0x7A, 0x80), 0xF8, NTSC_PAL(0x78, 0x7E));
+    SetDefDrawEnv(&s->unk0[0].unk0[7], 0, NTSC_PAL(0x16A, 0x180), 0xF8, NTSC_PAL(0x78, 0x7E));
+    SetDefDrawEnv(&s->unk0[1].unk0[6], 0x104, NTSC_PAL(0x7A, 0x80), 0xF8, NTSC_PAL(0x78, 0x7E));
+    SetDefDrawEnv(&s->unk0[0].unk0[6], 0x104, NTSC_PAL(0x16A, 0x180), 0xF8, NTSC_PAL(0x78, 0x7E));
     s->unk0[0].unk0[0].dtd = 1;
     s->unk0[1].unk0[0].dtd = 1;
     s->unk0[0].unk0[1].dtd = 1;
@@ -219,11 +226,23 @@ void func_8001BA78(UnkStruct_80085CE8 *s) {
     s->unk0[1].unk0[3].isbg = 1;
     s->unk0[0].unk0[4].isbg = 1;
     s->unk0[1].unk0[4].isbg = 1;
+#if VERSION_EU
+    /* PAL's picture starts lower */
+    s->unk0[0].unk33C.screen.x = 0;
+    s->unk0[0].unk33C.screen.y = 17;
+    s->unk0[0].unk33C.screen.w = 0;
+    s->unk0[0].unk33C.screen.h = 0x100;
+    s->unk0[1].unk33C.screen.x = 0;
+    s->unk0[1].unk33C.screen.y = 17;
+    s->unk0[1].unk33C.screen.w = 0;
+    s->unk0[1].unk33C.screen.h = 0x100;
+#else
     /* a third buffer, past the two: it lies on the first ordering-table
        buffer */
     SetDefDrawEnv(&s->unk0[2].unk0[0], 0, 0, 0x200, 0xF0);
     SetDefDispEnv(&s->unk0[2].unk33C, 0, 0, 0x200, 0xF0);
     s->unk0[2].unk350 = &s->unk0[0];
+#endif
     s->unk0[0].unk350 = &s->unk0[1];
     s->unk0[1].unk350 = &s->unk0[0];
     s->unk6A8[0].unk4080 = &s->unk6A8[1];
@@ -273,12 +292,31 @@ void func_8001BEC4(UnkStruct_8001B248 *db, s32 r, s32 g, s32 b) {
 }
 
 void func_8001BEEC(UnkStruct_8001B248 *db, s32 r, s32 g, s32 b) {
+#if VERSION_EU
+    RECT rect[2];
+
+    rect[0].x = 0;
+    rect[0].y = 0;
+    rect[0].w = 0x200;
+    rect[0].h = 0x100;
+    rect[1].x = 0;
+    rect[1].y = 0x100;
+    rect[1].w = 0x200;
+    rect[1].h = 0x100;
+    VSync(0);
+    ResetGraph(1);
+    ClearImage(&rect[0], r, g, b);
+    DrawSync(0);
+    ClearImage(&rect[1], r, g, b);
+    DrawSync(0);
+#else
     VSync(0);
     ResetGraph(1);
     ClearImage(&db[0].unk0[0].clip, r, g, b);
     DrawSync(0);
     ClearImage(&db[1].unk0[0].clip, r, g, b);
     DrawSync(0);
+#endif
 }
 
 /* The bytes both frames' primitive pools take. */
