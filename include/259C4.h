@@ -7,7 +7,7 @@
 #include "psyq/libgpu.h"
 #include "2E710.h"
 
-/* An entry of func_80035F34's sound list: what func_800351E4 sets */
+/* What func_800352C0 hands 53BF0's func_80063420, a handwritten twin of func_800351E4 (which nothing calls): two levels from a distance */
 typedef struct UnkStruct_800351E4 {
     /* 0x00 */ u8 unk0[0xE];
     /* 0x0E */ u8 unkE; /* 0-15, from the distance */
