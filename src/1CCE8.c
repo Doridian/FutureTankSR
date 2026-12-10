@@ -180,7 +180,70 @@ void func_8002DBD8(UnkStruct_8002D324 *ctl) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002DD88);
+/* A stick's axis (func_800182AC), the pads' address taken as 48EB4's
+   one-word view's: GCC then loads it anew for each call instead of keeping
+   it in a register, as the original does (pad.h's full struct keeps it in
+   s0, 14 words differ). */
+static inline s32 axis(s32 pad, s32 n) {
+    return func_800182AC((UnkStruct_8008E6AC *)&D_8008E6AC_48EB4, pad, n);
+}
+
+/* The sticks or the buttons drive the turret (and a flying unit's climb). */
+void func_8002DD88(UnkStruct_8002D324 *ctl) {
+    s32 turn;
+    s32 tilt;
+
+    switch (ctl->unk14) {
+    case 1:
+        if (ctl->unk24 != 0) {
+            func_8002DA34(ctl, -axis(ctl->unk0, 4), axis(ctl->unk0, 5));
+        } else {
+            func_8002DA34(ctl, -axis(ctl->unk0, 4), 0);
+        }
+        break;
+    case 2: {
+        UnkStruct_8008E6AC *pads = &D_8008E6AC;
+
+        if (func_80017D0C(pads, ctl->unk0) == 1) {
+            if (ctl->unk24 != 0) {
+                func_8002DA34(ctl, -func_800182AC(pads, ctl->unk0, 6), func_800182AC(pads, ctl->unk0, 7));
+            } else {
+                func_8002DA34(ctl, -func_800182AC(pads, ctl->unk0, 6), 0);
+            }
+        } else {
+            if (ctl->unk24 != 0) {
+                func_8002DA34(ctl, -func_800182AC(pads, ctl->unk0, 4), func_800182AC(pads, ctl->unk0, 5));
+            } else {
+                func_8002DA34(ctl, -func_800182AC(pads, ctl->unk0, 4), 0);
+            }
+        }
+        break;
+    }
+    case 0:
+        if (ctl->unk1C != 0) {
+            turn = -axis(ctl->unk0, 6) - axis(ctl->unk0, 4);
+        } else {
+            turn = 0;
+            if (ctl->unk20 != 0) {
+                if (D_8008E6AC.unk0 & (ctl->unk4->unk2C << (ctl->unk0 * 16))) {
+                    turn = -0x1000;
+                } else {
+                    turn = ((D_8008E6AC.unk0 & (ctl->unk4->unk28 << (ctl->unk0 * 16))) != 0) << 12;
+                }
+            }
+        }
+        tilt = 0;
+        if (ctl->unk24 != 0) {
+            if (D_8008E6AC.unk0 & (ctl->unk4->unk20 << (ctl->unk0 * 16))) {
+                tilt = 0x1000;
+            } else {
+                tilt = -((D_8008E6AC.unk0 & (ctl->unk4->unk24 << (ctl->unk0 * 16))) != 0) & ~0xFFF;
+            }
+        }
+        func_8002DA34(ctl, turn, tilt);
+        break;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002E048);
 
