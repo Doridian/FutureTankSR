@@ -1,0 +1,9 @@
+// Names for eu (SCES_010.23).  The evidence for each is on the line above it
+// (docs/DECOMPILING.md, "Names"); everything else keeps its address name.
+
+// the EXE header's initial pc, Psy-Q's crt0
+__SN_ENTRY_POINT = 0x80012B00; // type:func
+// crt0's first call, with the heap's base and size (Psy-Q's crt0)
+InitHeap = 0x80079394; // type:func
+// crt0's second call (Psy-Q's crt0)
+main = 0x80016CF0; // type:func

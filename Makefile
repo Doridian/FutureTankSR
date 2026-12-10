@@ -1,0 +1,154 @@
+BASENAME  = sr
+VERSION  := us
+
+VERSIONS  := us eu
+ifeq ($(filter $(VERSION),$(VERSIONS)),)
+$(error Unknown VERSION '$(VERSION)'; expected one of $(VERSIONS))
+endif
+
+# asm/ and assets/ hold one version at a time; leftovers from another
+# VERSION would link in silently and only show as a sha1 mismatch.
+ifneq ($(filter-out clean distclean setup selftest,$(or $(MAKECMDGOALS),all)),)
+TREE_VERSION := $(shell cat .version 2>/dev/null)
+ifneq ($(TREE_VERSION),)
+ifneq ($(TREE_VERSION),$(VERSION))
+$(error tree holds $(TREE_VERSION) output; run 'make clean' first)
+endif
+endif
+endif
+
+DISC_NAME_us := Steel Reign (USA)
+DISC_NAME_eu := Steel Reign (Europe)
+EXE_us       := SCUS_949.02
+EXE_eu       := SCES_010.23
+DISC_NAME    := $(DISC_NAME_$(VERSION))
+EXE          := $(EXE_$(VERSION))
+
+# SHIFT=1: the same objects linked with SHIFT_PAD bytes of zeros at the
+# start of .rdata, .text and .data (tools/ld_shift.py), into build/<v>-shift/;
+# not sha1-checked.  Proves nothing depends on where things are.
+SHIFT     ?= 0
+SHIFT_PAD ?= 0x10
+OBJ_DIR   = build/$(VERSION)
+BUILD_DIR = build/$(VERSION)$(if $(filter-out 0,$(SHIFT)),-shift)
+TOOLS_DIR = tools
+VENV      = .env
+PYTHON    = $(VENV)/bin/python3
+
+CROSS     = mips-linux-gnu-
+AS        = $(CROSS)as
+LD        = $(CROSS)ld
+
+# The PlayStation's R3000A: MIPS I, little-endian, no $gp-relative data
+# but what the asm says (-G0), and the GTE's instructions as macros.
+ASFLAGS   = -EL -march=r3000 -mtune=r3000 -mabi=32 -no-pad-sections -G0 -I include
+
+CONFIG    = $(BASENAME).$(VERSION).yaml
+LD_SCRIPT = $(BASENAME).$(VERSION).ld
+ELF       = $(BUILD_DIR)/$(BASENAME).$(VERSION).elf
+ifneq ($(SHIFT),0)
+LINK_LD   = $(BUILD_DIR)/$(BASENAME).$(VERSION).ld
+EXE_FLAGS = --fit
+else
+LINK_LD   = $(LD_SCRIPT)
+EXE_FLAGS =
+endif
+EXE_OUT   = $(BUILD_DIR)/$(EXE)
+TRACK1    = $(BUILD_DIR)/$(BASENAME).$(VERSION).01.bin
+CUE       = $(BUILD_DIR)/$(BASENAME).$(VERSION).cue
+
+# splat writes the linker script; every object it names is built below.
+LD_OBJS  := $(shell grep -o 'build/[^ ()]*\.o' $(LD_SCRIPT) 2>/dev/null)
+O_FILES  := $(LD_OBJS)
+
+# sector framing in C (tools/cdsector.py falls back to Python)
+CDSECTOR_LIB = build/tools/libcdsector.so
+
+.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs
+
+all: disc
+
+setup:
+	git submodule update --init --recursive
+	test -d $(VENV) || python3 -m venv $(VENV)
+	$(VENV)/bin/pip install -q -r requirements.txt
+	$(TOOLS_DIR)/get_gcc.sh
+	$(MAKE) $(CDSECTOR_LIB)
+
+# The disc images come from the zips in this directory (Redump's names);
+# every track is sha1-checked against sr.<v>.sha1.
+check: .disc.$(VERSION).ok
+
+.disc.$(VERSION).ok: $(BASENAME).$(VERSION).sha1
+	@test -f "disc/$(VERSION)/$(DISC_NAME).cue" || { \
+		test -f "$(DISC_NAME).zip" || { echo "need '$(DISC_NAME).zip' (or its tracks in disc/$(VERSION)/)"; exit 1; }; \
+		mkdir -p disc/$(VERSION) && unzip -q -o "$(DISC_NAME).zip" -d disc/$(VERSION); }
+	cd disc/$(VERSION) && sha1sum -c --quiet ../../$<
+	@touch $@
+
+stamp:
+	@echo $(VERSION) > .version
+
+# The data track becomes assets/disc/ (checked to rebuild), its config is
+# generated from the executable, and splat splits the executable into asm/.
+extract: check stamp $(CDSECTOR_LIB)
+	$(PYTHON) $(TOOLS_DIR)/disc.py extract $(VERSION)
+	$(PYTHON) $(TOOLS_DIR)/layout.py $(VERSION)
+	$(PYTHON) -m splat split $(CONFIG) 2>&1 | grep -vE '%\||it/s\]' | grep -v "^File split suggestions" || true
+	$(PYTHON) $(TOOLS_DIR)/postsplit.py $(VERSION)
+
+# addresses in the image left without a relocation (should be 0)
+find-abs: $(ELF)
+	$(PYTHON) $(TOOLS_DIR)/find_abs.py $(VERSION) $(ELF)
+
+layout-check:
+	$(PYTHON) $(TOOLS_DIR)/layout.py --check $(VERSION)
+
+# The executable: assembled, linked, made a PS-X EXE, sha1-checked
+# against the original (sr.<v>.yaml's sha1).
+exe: $(EXE_OUT)
+
+$(OBJ_DIR)/%.s.o: %.s
+	@mkdir -p $(dir $@)
+	$(AS) $(ASFLAGS) -o $@ $<
+
+$(BUILD_DIR)/$(BASENAME).$(VERSION).ld: $(LD_SCRIPT) $(TOOLS_DIR)/ld_shift.py
+	@mkdir -p $(dir $@)
+	$(PYTHON) $(TOOLS_DIR)/ld_shift.py $< $@ $(SHIFT_PAD)
+
+$(ELF): $(O_FILES) $(LINK_LD) undefined_syms_auto.$(VERSION).txt undefined_funcs_auto.$(VERSION).txt
+	$(LD) -EL -T undefined_syms_auto.$(VERSION).txt -T undefined_funcs_auto.$(VERSION).txt \
+		-T $(LINK_LD) -Map $(BUILD_DIR)/$(BASENAME).$(VERSION).map --no-check-sections --emit-relocs -o $@
+
+$(EXE_OUT): $(ELF) $(TOOLS_DIR)/psxexe.py $(CONFIG)
+	$(PYTHON) $(TOOLS_DIR)/psxexe.py $(VERSION) $< $@ $(EXE_FLAGS)
+ifeq ($(SHIFT),0)
+	@echo "$$(grep '^sha1:' $(CONFIG) | cut -d' ' -f2)  $@" | sha1sum -c --quiet && echo "$@: OK"
+endif
+
+# The disc: the data track rebuilt from assets/disc/ with the built
+# executable in it, the audio tracks as they are, and a cue sheet naming
+# them; every track sha1-checked (build/<v>/sr.<v>.cue is the image).
+disc: $(CUE)
+
+$(TRACK1): $(EXE_OUT) $(TOOLS_DIR)/disc.py $(TOOLS_DIR)/cdsector.py assets/disc/layout.yaml
+	$(PYTHON) $(TOOLS_DIR)/disc.py build $(VERSION) $@ $(EXE)=$(EXE_OUT)
+
+$(CUE): $(TRACK1) $(BASENAME).$(VERSION).sha1
+	$(PYTHON) $(TOOLS_DIR)/disc.py image $(VERSION) $(BUILD_DIR) $(if $(filter-out 0,$(SHIFT)),--no-check)
+
+$(CDSECTOR_LIB): $(TOOLS_DIR)/src/cdsector.c
+	@mkdir -p $(dir $@)
+	$(CC) -O2 -shared -fPIC -o $@ $<
+
+# what CI checks without a disc
+selftest: $(CDSECTOR_LIB)
+	$(PYTHON) $(TOOLS_DIR)/disc.py selftest
+	$(PYTHON) -m py_compile $(TOOLS_DIR)/*.py
+
+clean:
+	rm -rf asm assets build/us build/eu $(BASENAME).*.ld undefined_*_auto.*.txt .version
+	rm -f include/macro.inc include/labels.inc include/gte_macros.inc include/include_asm.h
+
+distclean: clean
+	rm -rf build disc .disc.*.ok

@@ -1,0 +1,96 @@
+# Steel Reign decompilation
+
+A matching decompilation of Steel Reign (Chantemar Creations / Sony,
+PlayStation, 1997), aimed at a PC port, **FutureTankSR** (native and
+WebAssembly). The port's own names (executable, window, web page,
+docs/PORT.md once it exists) say FutureTankSR, introduced as a port of
+Steel Reign; the game, its discs and the decompilation keep Steel Reign's
+name (and `sr.*` in the build). The models are DozerEncore (Blast Corps,
+`../DozerEncore`) and Fuse64 (Bomberman 64, `../Fuse64`): same goals,
+same rules, and their tools are the first place to look before writing a
+new one. Those are N64 games (IDO, libultra, big-endian); this is a
+PlayStation game (Psy-Q's GCC and libraries, little-endian R3000A), so
+their tools need adapting, not copying blind.
+
+docs/ROADMAP.md has the phases. Phases 0 and 1 are done: both discs
+rebuild from their pieces. Phase 2 is done but for the emulator check: the
+executable rebuilds from splat's asm, nothing in it is absolute, and a
+shifted build links; it hasn't been run.
+
+## Versions
+
+`VERSION` is `us` (SCUS-94902, the working version) or `eu`
+(SCES-01023). Both build from one tree; once there is C, eu's differences
+are `#if`s in the same C (`VERSION_US`/`VERSION_EU`), with us's names
+everywhere, as in DozerEncore and Fuse64.
+
+## Build
+
+```
+make setup                     # once: submodules, .env venv, Psy-Q's GCCs, the sector helper
+make VERSION=us extract        # disc sha1s, assets/disc/, sr.us.yaml, splat, postsplit
+make VERSION=us                # assemble, link, PS-X EXE, disc; every step sha1-checked
+make VERSION=us find-abs       # addresses in the image without a relocation (must be 0)
+make VERSION=us SHIFT=1        # shifted build in build/us-shift/, not sha1-checked
+make VERSION=us layout-check   # sr.us.yaml is what tools/layout.py writes
+make selftest                  # the disc-free checks CI runs
+tools/disc.py ls us            # the data track's ISO 9660 tree, with LBAs and subheaders
+tools/layout.py --info us      # the executable's memory map
+```
+
+`asm/` and `assets/` hold one version at a time. The Makefile refuses to
+build a version other than the one in `.version`, so `make clean` first.
+`disc/<v>/` holds the unpacked discs (from the zips in the top
+directory); `build/<v>/sr.<v>.cue` is the rebuilt image.
+
+Run emulator and build commands under `nice -n 10`, headless.
+
+Drafts worth keeping (partial C, permuter bases, helper scripts) go in
+`scratch/<topic>/` of the main checkout, by absolute path even from a
+worktree: it is ignored by git and survives reboots. `/tmp` is a tmpfs
+here, and worktrees are deleted once merged, so nothing that should
+outlive the session belongs in either.
+
+## Rules that already apply
+
+- **The sha1 is the arbiter.** `sr.<v>.sha1` is the original disc, and
+  `sr.<v>.yaml`'s `sha1` the original executable. Every change keeps
+  `make` passing for both versions.
+- **Configs are generated.** `sr.<v>.yaml` comes from `tools/layout.py
+  <v>`, which reads the executable. Change the generator, not the yaml,
+  then run `make layout-check`. `assets/disc/layout.yaml` comes from
+  `tools/disc.py extract`.
+- **Pad bytes are data.** Sector tails, the executable's tail of zeros
+  and the one sector each disc's mastering got wrong are kept as they are
+  (docs/LAYOUT.md), never assumed.
+- **Nothing absolute.** After a change to the split or the tools,
+  `make find-abs` must report 0 and `make SHIFT=1` must link, for both
+  versions. A new kind of reference splat leaves as a number gets a rule
+  in `tools/postsplit.py`, not a hand-edited asm file (extract
+  regenerates them). Only the kernel's RAM below 0x80010000 and the
+  hardware's registers are fixed.
+- **Don't guess names.** Only what the evidence shows gets a real name:
+  Psy-Q's library functions from matching, crt0's calls, strings,
+  asserts. The evidence goes on the line above each name in
+  `symbol_addrs.<v>.txt`. Everything else keeps its `func_`/`D_` address
+  name (us's addresses in every version, once `vermap` exists).
+- **Everything typed, every field a field.** Objects get their real
+  struct types: no byte offsets (`M2C_FIELD`, `p + 0x40` casts), no
+  `u8 *`/`void *` placeholders for objects, and no sizes or offsets
+  written out where they aren't the point. Each struct is defined once.
+  m2c's output is typed before it goes in `src/`.
+- **Port-only changes are `#ifdef TARGET_PC`.** The port must stay
+  deterministic, and the PlayStation build matching.
+- **For now, work goes directly on `main`** (GitHub,
+  `Doridian/FutureTankSR`), as the user decided while the project is
+  young. Agents work in worktree branches, which are merged into `main`
+  once their checks pass (`make` for both versions, `make find-abs` 0).
+  This will become pull requests later, as in the siblings.
+
+## Pointers
+
+- docs/LAYOUT.md: the discs, the files, the executable's memory map, the
+  disassembly's fix-ups, the libraries' versions.
+- docs/ROADMAP.md: phases 0-7.
+- `../DozerEncore` and `../Fuse64`: docs/DECOMPILING.md (the loop, data
+  as C, types), docs/PORT.md (the port's architecture), and their tools.

@@ -1,0 +1,231 @@
+# Roadmap
+
+The end state is the one DozerEncore (a PC port of Blast Corps,
+`../DozerEncore`) and Fuse64 (Bomberman 64, `../Fuse64`) reached:
+
+- both discs rebuild byte for byte from one source tree;
+- all of the game's code is C, with no `GLOBAL_ASM` left: Chantemar's code
+  and Psy-Q's libraries (or, for the libraries, the port's own
+  replacements);
+- every object has its real type, with no byte offsets anywhere;
+- the disc's assets are editable files that rebuild to the same bytes;
+- the same C builds **FutureTankSR**, a PC port: native (Linux, Windows,
+  macOS) and in the browser (WebAssembly), playing the whole game from the
+  player's own disc, with enhancements: higher frame rates, widescreen,
+  higher resolution, and the PlayStation's rendering artefacts optional.
+
+A matching decompilation is the route there, not the goal: the sha1 checks
+are what tell us each C function is right.  The port then needs C that
+doesn't depend on addresses, data with real types, and a platform layer in
+place of Psy-Q's libraries and the PlayStation's hardware (GPU, GTE, SPU,
+MDEC, CD-ROM).
+
+Versions: **us** (`SCUS-94902`) is the working version, and **eu**
+(`SCES-01023`) builds from the same C with `#if`s, the way DozerEncore and
+Fuse64 do it.  See docs/LAYOUT.md for the discs and the executables.
+
+## Phase 0 — scaffolding (done)
+
+- Repo, submodules (asm-differ, m2c, decomp-permuter, maspsx), a venv with
+  pinned splat64/spimdisasm (`make setup`).
+- `tools/get_gcc.sh`: Psy-Q's candidate GCCs (2.6.3, 2.7.2, 2.8.1, from
+  decompals/old-gcc).
+- `sr.<v>.sha1` for every track of both discs, and `make check`, which
+  unpacks Redump's zips from the top directory.
+- A disc-free CI job (`.github/workflows/ci.yml`): the tools install, the
+  sector framing's C and Python agree, the Python parses.
+
+## Phase 1 — stage 1: the disc as named pieces, matching (done)
+
+`make extract && make` builds each disc from its pieces, every track
+sha1-checked (docs/LAYOUT.md, "The disc"):
+
+- every file of the data track as a file (`assets/disc/files/`), the
+  movies and XA audio as raw Mode 2 sectors, everything else (system area,
+  descriptors, directories) as raw sectors, with `layout.yaml`;
+- sync, headers, EDC and ECC recomputed for all 137,116 (us) and 137,233
+  (eu) sectors; the one sector each disc's mastering got wrong (its last)
+  kept as it is;
+- `build/<v>/sr.<v>.cue`: a playable image.
+
+**Not yet:** files can't move or grow past their sectors.  The directories
+and path tables are kept as bytes; generating them from `layout.yaml`
+(with the original's dates and order, byte for byte) comes with phase 5.
+
+## Phase 2 — stage 2: the executable split and reassembled (mostly done)
+
+`make extract && make` disassembles the executable and builds it, and the
+disc, back from the asm, sha1-checked, for us and eu (docs/LAYOUT.md,
+"Stage 2"):
+
+- `sr.<v>.yaml` is generated from the PS-X EXE (`tools/layout.py`):
+  `.rdata`, `.text`, `.data`, `.sdata`, `.sbss`/`.bss`, from crt0 and the
+  header; the two 8-byte data pieces in the libraries' code found and kept
+  as data.
+- `tools/postsplit.py` leaves no address in the image absolute;
+  `tools/find_abs.py` reports 0 for both.
+- `make SHIFT=1` links everything moved by `SHIFT_PAD`.
+
+**Left:**
+
+- [ ] **The shift check.**  A headless emulator run of both builds, the
+      original's and the shifted one's, with scripted input, comparing the
+      game's state, the way Fuse64's `make shift-check` does it with
+      mupen64plus.  The candidates: a libretro core (Beetle PSX or
+      PCSX-ReARMed) behind a small C frontend of ours (no video, scripted
+      pad, RAM dumps at set frames), or PCSX-Redux's Lua.  The game's
+      random seed, if it comes from a timer, is pinned in both runs.
+- [ ] **Object boundaries.**  One `asm` subsegment holds all of `.text`
+      today.  Split it into the original's objects: the libraries' by
+      matching (phase 3), the game's by the gaps between functions, the
+      `.rdata` jump-table alignments splat reports, and where each
+      object's `.rdata`/`.data`/`.sdata` starts.  A generated
+      `text_objects.txt`, as in Fuse64.
+
+## Phase 3 — the compiler and the libraries
+
+- [ ] **The compiler.**  Psy-Q's `ccpsx` is GCC (`cc1psx`) with Psy-Q's
+      assembler, ASPSX, whose expansion of macros (`li`, `la`, loads and
+      stores of globals, `div` checks) maspsx reproduces.  Find the GCC
+      version and flags that match: compile candidate functions with each
+      of `tools/gcc/*`, `-O2` (and `-O1`/`-O3`), `-G` 0/4/8 (`$gp` is used,
+      so probably `-G8`, Psy-Q's default), and compare.  The libraries
+      date from late 1996, so 2.7.2 is the first guess.
+- [ ] **The libraries.**  Identify every Psy-Q library function by
+      matching the objects of the right Psy-Q release's `.LIB` files
+      (libapi, libc, libetc, libgpu, libgs, libgte, libcd, libspu, libsnd,
+      libpress, libpad/libmcrd, ...) against the executable: name them,
+      split them into their objects, and record the version
+      (docs/LIBRARIES.md).  `symbol_addrs.<v>.txt` gets the names, with
+      the evidence for each, generated by a `tools/gen_symbols.py` below
+      a marker line, as in Fuse64.
+- [ ] **The libraries as source.**  For the matching build, the libraries
+      can stay assembled from the objects (they aren't the game's code);
+      where a decompiled source is available under a usable licence, or
+      once we write one, it becomes C.  The port replaces them anyway
+      (phase 6).
+- [ ] eu's names from us's: `vermap.eu.txt` (`tools/vermap.py`), so eu's
+      asm carries us's names and the C uses one set of names everywhere.
+
+## Phase 4 — decompilation
+
+Matching C for all of Chantemar's code, leaves first, one object at a
+time, in `src/` (DozerEncore's and Fuse64's docs/DECOMPILING.md are the
+model):
+
+- [ ] `INCLUDE_ASM` (splat's) for what isn't C yet; `tools/progress.py`
+      counts C against asm, per version.
+- [ ] `tools/m2c.sh`, `tools/fdiff.py` (one function, the original against
+      the build), the permuter, with maspsx in the loop.
+- [ ] **The data as C.**  Each object's `.data`, `.rodata` and `.sdata`
+      defined by its C, typed; the bss too.  Sizes from the compiler, cut
+      from the asm at those (Fuse64's `data_split.txt`).
+- [ ] **eu** from the same C, its differences `#if VERSION_EU`.
+- [ ] **NON_MATCHING drafts**: near misses kept, as in Fuse64.
+
+Rules for the C, from the start, so it ports cleanly (CLAUDE.md, "Rules"):
+
+- No hardcoded addresses, not even in casts; `extern`s and linker
+  symbols.  The hardware's registers (`0x1F80xxxx`) and the scratchpad
+  (`0x1F800000`) go through named macros the port defines differently.
+- **Everything typed, every field a field.**  No `M2C_FIELD`, no
+  `*(s32 *)(p + 0x1C)`, no `u8 *` or `void *` standing in for an object,
+  no sizes or offsets written out where they aren't the point.  Each
+  struct defined once (`tools/structs.py --check`).  m2c's output is
+  typed before it goes in `src/`.
+- Names from evidence only: strings, Psy-Q's documented APIs, the call
+  graph.  Everything else keeps `func_`/`D_` address names (us's
+  addresses in every version).
+- Port-only changes are `#ifdef TARGET_PC`.
+
+## Phase 5 — assets
+
+docs/ASSETS.md will have the inventory and the formats.
+
+- [ ] **The disc's directories generated**, so files can grow and move;
+      `SHIFT=1` then moves the files on the disc too, and the shift check
+      proves the game finds them by name (`CdSearchFile`) and not by LBA.
+- [ ] **TIM** images as PNGs (the 146 full screens: maps, tank skins,
+      titles), rebuilding to the same bytes.
+- [ ] **LVL** (levels and vehicles), **AI**, **TUN**, **MNU**: their
+      formats, from the code that reads them, as typed records (YAML or
+      similar) with a byte-exact rebuild; what isn't understood yet stays
+      hex.  The models and their textures in a viewable form.
+- [ ] **Sound**: the VAB (`BATT.VH`/`.VB`) as its programs and ADPCM
+      samples (WAV), rebuilt exactly; the XA tracks; the CD audio tracks
+      as they are.
+- [ ] **Movies**: `.STR` (MDEC video and XA audio) decoded for checking,
+      kept as they are on the disc.
+- [ ] Data referenced from the executable (tables in `.data`) typed in C
+      (phase 4) and, where it is content (text, menus), extractable.
+
+## Phase 6 — the PC port, FutureTankSR
+
+`port/` is a second build over the same `src/`, selected with
+`TARGET_PC`, while the PlayStation build stays matching.  The same
+architecture as DozerEncore's and Fuse64's (their docs/PORT.md), and their
+`port/host` (SDL, input, audio out, pacing, files, the test harness) is
+the starting point: whatever is game-agnostic is copied with attribution
+in NOTICES.md.
+
+- [ ] **One CMake build**: the game's C compiled by the host's compiler,
+      in host byte order and pointer size (64-bit, LP64), an ordinary C
+      program under ASan and UBSan.  No dependency on the PlayStation's
+      memory layout: no 2 MB RAM array, every fixed buffer an object of
+      its own (Fuse64's "default layout").
+- [ ] **Psy-Q's libraries replaced** by a platform layer with their APIs:
+      - libgpu/libgs: ordering tables and primitives drawn by a renderer
+        of ours (a software one that follows the GPU's rules exactly, as
+        the reference, and an accelerated one); VRAM as an image the
+        renderer owns; TIM uploads, CLUTs, texture pages, semi-transparency
+        and dithering as the GPU does them.
+      - libgte: the GTE's operations in C, bit-exact in the default mode
+        (the game's simulation may depend on them), with a precise path for
+        rendering (below).
+      - libspu/libsnd: an SPU (ADPCM voices, envelopes, reverb) for the
+        VAB and sequences; XA-ADPCM and CD-DA for the music.
+      - libpress: an MDEC decoder for the movies.
+      - libcd: files read from the player's disc image (bin/cue, and the
+        browser's upload), by name.
+      - libpad and memory cards: SDL input (keyboard, gamepads, mouse
+        where the game can use it) and card files.
+      - libapi/libetc: threads, events, VSync and the root counters on the
+        host clock.
+- [ ] **Every version** runs: us and eu (50 Hz).
+- [ ] **Deterministic from the start**: headless runs against committed
+      references, the gameplay state's digest equal to an emulator's
+      (the shift check's harness, phase 2), sanitizers, a big-endian and
+      a 32-bit host, as in DozerEncore.
+- [ ] **Enhancements**, each on by default in a window, each with a
+      `--no-` option, none of them changing the simulation:
+      - **higher frame rates**: the simulation at its own rate, rendering
+        interpolated between its frames (cameras, objects, the GTE's
+        inputs), up to the display's refresh;
+      - **widescreen**: a wider projection (the GTE's `H` and screen
+        offsets), with the 2D overlay (HUD, menus) kept in 4:3 or anchored
+        to the edges, and culling widened to match;
+      - **higher resolution**: the renderer at the window's resolution;
+      - **the PlayStation's artefacts optional**: sub-pixel vertices (no
+        wobble, from the precise GTE path), perspective-correct texturing,
+        no affine seams, optional dithering, texture filtering;
+      - higher-resolution text and the 2D art scaled cleanly.
+- [ ] **Resource packs** (replacement textures, as DozerEncore's) and
+      later mod support.
+
+## Phase 7 — WebAssembly and packages
+
+- [ ] The port in the browser (Emscripten, GitHub Pages): the page asks for
+      the player's disc image once and keeps it in the browser's storage,
+      as DozerEncore's and Fuse64's pages do.
+- [ ] Packages built by CI on every push and attached to `v*` releases:
+      an AppImage for Linux (x86-64, arm64), an `.exe` for Windows, an app
+      for macOS, and a zip of the page.  None of them carries any of the
+      disc's data: the port reads everything from the player's disc.
+
+## Out of scope, for now
+
+- Online play.  Fuse64 has it because Bomberman is a party game; whether
+  it is worth it for Steel Reign (and what multiplayer the game itself
+  has) is a question for after the port plays.
+- Other releases (a Japanese one, demos, prototypes): none in this
+  directory.

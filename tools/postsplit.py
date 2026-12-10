@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Fix up splat's output so nothing in the image is an absolute address.
+
+    postsplit.py <v>
+
+Run by `make extract` after splat.  splat writes undefined_syms_auto.<v>.txt
+with an absolute value for every symbol it saw referenced, including the
+many it then defined as labels in asm/: a linker-script assignment wins over
+the label, so those would never move.  This:
+
+- drops from undefined_syms_auto.<v>.txt every symbol asm/ defines;
+- makes the bss end (crt0 clears the bss up to it) the linker's
+  `main_BSS_END`;
+- writes the constants spimdisasm took for addresses (a lui/addiu pair
+  making a mask such as 0x7FFFFF) as numbers;
+- rewrites a data word holding an address in the image that spimdisasm
+  left as a number (it only symbolizes words that point at a label it
+  made: libcd's table of command names points into the middle of
+  `.rdata`'s strings) as `.word <nearest label below> + off`;
+- leaves what is fixed by the hardware: the kernel's RAM below the
+  executable (0x80000000-0x8000FFFF).
+
+`tools/find_abs.py <v>` then checks the link for anything left.
+"""
+
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import layout  # noqa: E402
+
+ROOT = layout.ROOT
+LABEL = re.compile(r"^\s*(?:glabel|dlabel|alabel|jlabel)\s+(\S+)", re.M)
+ADDR = re.compile(r"/\* (?:[0-9A-F]+ )?([0-9A-F]{8})(?: [0-9A-F]{8})? \*/")
+WORD = re.compile(r"^(\s*/\* [0-9A-F]+ [0-9A-F]{8} [0-9A-F]{8} \*/ \.word )0x([0-9A-F]{8})$")
+SHORT = re.compile(r"^(\s*)/\* ([0-9A-F]+) ([0-9A-F]{8}) \*/ \.short 0x([0-9A-F]{4})$")
+
+
+def label_addresses():
+    """Sorted [(vram, name)] of the global labels in asm/, each placed by the
+    address comment of the line after it."""
+    out = []
+    for p in asm_files():
+        with open(p) as f:
+            lines = f.read().split("\n")
+        for i, line in enumerate(lines):
+            m = LABEL.match(line)
+            if not m or m.group(1).startswith("."):
+                continue
+            for nxt in lines[i + 1:i + 4]:
+                a = ADDR.search(nxt)
+                if a:
+                    out.append((int(a.group(1), 16), m.group(1)))
+                    break
+    out.sort()
+    return out
+
+
+def fix_words(lo, hi):
+    import bisect
+    labels = label_addresses()
+    addrs = [a for a, _ in labels]
+    n = 0
+    for p in asm_files():
+        if "/data/" not in p:
+            continue
+        with open(p) as f:
+            lines = f.read().split("\n")
+        changed = False
+
+        def sym(val, where):
+            k = bisect.bisect_right(addrs, val) - 1
+            assert k >= 0, f"{where}: no label below 0x{val:08X}"
+            base, name = labels[k]
+            off = val - base
+            return f"{name} + 0x{off:X}" if off else name
+
+        for i, line in enumerate(lines):
+            m = WORD.match(line)
+            if m:
+                val = int(m.group(2), 16)
+                if lo <= val <= hi:
+                    lines[i] = m.group(1) + sym(val, f"{p}:{i + 1}")
+                    changed = True
+                    n += 1
+                continue
+            # an address split into two halfwords, where spimdisasm took a
+            # table of pointers for part of an array of shorts
+            m = SHORT.match(line)
+            if not m or int(m.group(3), 16) % 4 or i + 1 >= len(lines):
+                continue
+            m2 = SHORT.match(lines[i + 1])
+            if not m2 or int(m2.group(3), 16) != int(m.group(3), 16) + 2:
+                continue
+            val = int(m2.group(4) + m.group(4), 16)
+            if lo <= val <= hi:
+                rom, addr = m.group(2), m.group(3)
+                word = int(m.group(4), 16) | int(m2.group(4), 16) << 16
+                le = word.to_bytes(4, "little").hex().upper()
+                lines[i] = f"{m.group(1)}/* {rom} {addr} {le} */ .word {sym(val, f'{p}:{i + 1}')}"
+                lines[i + 1] = ""
+                changed = True
+                n += 1
+        if changed:
+            with open(p, "w") as f:
+                f.write("\n".join(lines))
+    return n
+
+
+def asm_files():
+    for d, _, fs in os.walk(os.path.join(ROOT, "asm")):
+        for f in fs:
+            if f.endswith(".s"):
+                yield os.path.join(d, f)
+
+
+def main():
+    v = sys.argv[1]
+    a = layout.analyse(v)
+    lo, hi = a["t_addr"], a["bss_end"]
+    defined = set()
+    for p in asm_files():
+        with open(p) as f:
+            defined.update(LABEL.findall(f.read()))
+
+    path = os.path.join(ROOT, f"undefined_syms_auto.{v}.txt")
+    keep, rename = [], {}
+    with open(path) as f:
+        for line in f:
+            m = re.match(r"(\S+) = (0x[0-9A-Fa-f]+);", line)
+            if not m:
+                keep.append(line)
+                continue
+            name, val = m.group(1), int(m.group(2), 16)
+            if name in defined:
+                continue
+            if val == a["bss_end"]:
+                rename[name] = "main_BSS_END"
+            elif val < 0x80000000:
+                rename[name] = f"0x{val:X}"
+            elif lo <= val <= hi:
+                sys.exit(f"{name} = 0x{val:08X} is in the image but no label: give it a rule here")
+            else:
+                keep.append(line)
+    with open(path, "w") as f:
+        f.writelines(keep)
+
+    if rename:
+        pat = re.compile(r"\b(" + "|".join(map(re.escape, rename)) + r")\b")
+        for p in asm_files():
+            with open(p) as f:
+                s = f.read()
+            t = pat.sub(lambda m: rename[m.group(1)], s)
+            if t != s:
+                with open(p, "w") as f:
+                    f.write(t)
+    words = fix_words(lo, hi)
+    print(f"postsplit {v}: {len(keep)} absolute symbols left (the kernel's), "
+          f"{len(rename)} references and {words} data words rewritten")
+
+
+if __name__ == "__main__":
+    main()

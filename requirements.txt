@@ -1,0 +1,13 @@
+# Python deps for the build and the decomp tools (make setup puts them in .env/).
+splat64[mips]==0.50.1
+spimdisasm==1.43.0
+rabbitizer==1.16.2
+PyYAML
+pypng
+colorama
+cxxfilt
+python-Levenshtein
+watchdog
+# m2c (tools/m2c.sh) and the permuter
+pycparser<4
+toml
