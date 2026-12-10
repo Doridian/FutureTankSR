@@ -236,9 +236,10 @@ INCLUDE_ASM("asm/nonmatchings/2E710", func_8003ED90);
 #endif
 
 #ifdef NON_MATCHING
-/* 38 differing words (us 38): the loops aren't rotated in the original (the exit test stays at the top) */
+/* 24 differing words (us 24): registers; the loops are gotos, as the original's aren't rotated and keep nothing out of the inner loop */
 void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
     UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_800D8DE8_5F8 *row;
     UnkStruct_800D8DE8_5F8 *c;
     s32 cx;
     s32 cz;
@@ -251,16 +252,19 @@ void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
         cx = pos->vx >> 8;
         cz = pos->vz >> 8;
         cell = &map->unk5F8[cx][cz];
-        next = D_801F85D4[cell->unk4].unkA2;
+        next = (D_801F85D4 + cell->unk4)->unkA2;
         if (next >= 0) {
             cell->unk4 = next;
         }
         i = 0;
-        while (i < 2) {
+    next_i:
+        if (i < 2) {
             j = 0;
-            while (j < 2) {
+            row = map->unk5F8[cx + i];
+        next_j:
+            if (j < 2) {
                 bits = cell->unk2;
-                c = &map->unk5F8[cx + i][cz + j];
+                c = &row[cz + j];
                 if (i != 0) {
                     bits >>= 8;
                 }
@@ -271,8 +275,10 @@ void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
                     c->unkA -= 0x10;
                 }
                 j++;
+                goto next_j;
             }
             i++;
+            goto next_i;
         }
     }
 }
