@@ -110,8 +110,10 @@ PS-X EXE alone; `--info` prints what it found.  The memory map:
 - The image runs on past the bss start with zeros to its sector-rounded
   end (`exe: tail:` in the yaml); `tools/psxexe.py` writes them.
 - Two 8-byte pieces in the libraries' code are data, not code (they
-  decode as jumps out of RAM; one is copied elsewhere at run time).
-  `tools/layout.py` finds them and makes them `textbin` subsegments.
+  decode as jumps out of RAM): the stamps at the start of libgte's and
+  libc's objects that carry one (docs/LIBRARIES.md, "The stamps").
+  `tools/layout.py` finds them and makes them `textbin` subsegments.  A
+  third, libapi's, decodes as a branch and stays disassembled as code.
 
 ### Stage 2: the disassembly
 
@@ -220,7 +222,7 @@ Psy-Q's, linked statically; the version strings in us:
     $Id: sys.c,v 1.126 1996/09/13 06:29:54 noda Exp $
     $Id: bios.c,v 1.80 1996/09/11 07:02:15 ayako Exp $
 
-so the libraries are from the second half of 1996 (Psy-Q 3.6 or 4.0).
-GTE setup in the style of libgte's `InitGeom` is at 0x8007F8EC (us).
-Identifying every library function by matching Psy-Q's `.LIB` objects is
-phase 3 (docs/ROADMAP.md).
+and matching shows they are Psy-Q 3.6's, with a later libapi and libcard:
+docs/LIBRARIES.md, with what is named and where each object is
+(`lib_objects.<v>.txt`).  They are the end of `.text`, from 0x80071CC8
+(us) and 0x800721D4 (eu).

@@ -18,6 +18,7 @@ nonmatchings/
 .env
 .version
 tools/gcc/
+tools/psyq_sigs/
 .vscode/
 .claude/worktrees/
 
