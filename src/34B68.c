@@ -57,7 +57,107 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_8004EAAC);
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8004F540);
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_8004FB54);
+void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam) {
+    UnkStruct_800BCA4C *n;
+    POLY_FT4 *p;
+    UnkStruct_801F85A4 *img;
+    u32 *ot;
+    s32 i;
+    s16 a;
+    s16 c;
+    s16 sn;
+
+    n = D_800C3D54;
+    i = 0;
+    while (1) {
+        if (n == NULL) {
+            return;
+        }
+        i++;
+        w->unk4 = n->unk50;
+        w->unkC = n->unkA0 >> 13;
+        w->unkE = n->unkD8 >> 13;
+        gte_ldv0(&w->unk4);
+        gte_rtps();
+        gte_stsxy(&w->unk10);
+        gte_stsz(&w->unk14);
+        w->unk0 = w->unk14 >> 2;
+        if (w->unk0 > 0x14 && w->unk0 < 0x800) {
+            w->unkC = w->unkC * cam->unk3C / w->unk14;
+            w->unkE = w->unkE * cam->unk40 / w->unk14;
+            if ((w->unkC < 0x65 && w->unkE < 0x65) || (i & 1)) {
+                a = n->unk1BC >> 12;
+                c = cos_8008EED0(a);
+                sn = sin_8008EED0(a);
+                w->unk18.m[0][0] = c;
+                w->unk18.m[0][1] = sn;
+                w->unk18.m[0][2] = 0;
+                w->unk18.m[1][0] = -sn;
+                w->unk18.m[1][1] = c;
+                w->unk18.m[1][2] = 0;
+                w->unk18.m[2][0] = 0;
+                w->unk18.m[2][1] = 0;
+                w->unk18.m[2][2] = 0;
+                gte_SetLightMatrix(&w->unk18);
+                w->unk38.vz = 0;
+                w->unk38.vx = -w->unkC;
+                w->unk38.vy = -w->unkE;
+                gte_ldv0(&w->unk38);
+                gte_llv0();
+                p = D_8008E5C0.unkB0;
+                if (p >= D_8008E5C0.unkD4) {
+                    return;
+                }
+                gte_stlvl(&w->unk40);
+                w->unk38.vz = 0;
+                w->unk38.vx = w->unkC;
+                w->unk38.vy = -w->unkE;
+                gte_ldv0(&w->unk38);
+                gte_llv0();
+                p->x0 = w->unk10.vx + w->unk40.vx;
+                p->y0 = w->unk10.vy + w->unk40.vy;
+                gte_stlvl(&w->unk40);
+                w->unk38.vz = 0;
+                w->unk38.vx = -w->unkC;
+                w->unk38.vy = w->unkE;
+                gte_ldv0(&w->unk38);
+                gte_llv0();
+                p->x1 = w->unk10.vx + w->unk40.vx;
+                p->y1 = w->unk10.vy + w->unk40.vy;
+                gte_stlvl(&w->unk40);
+                w->unk38.vz = 0;
+                w->unk38.vx = w->unkC;
+                w->unk38.vy = w->unkE;
+                gte_ldv0(&w->unk38);
+                gte_llv0();
+                p->x2 = w->unk10.vx + w->unk40.vx;
+                p->y2 = w->unk10.vy + w->unk40.vy;
+                gte_stlvl(&w->unk40);
+                p->x3 = w->unk10.vx + w->unk40.vx;
+                p->y3 = w->unk10.vy + w->unk40.vy;
+                SetSemiTrans(p, 1);
+                img = &D_801F85A4[n->unk68->unkC[n->unk6C]];
+                p->clut = img->unk0;
+                p->tpage = img->unk20;
+                p->u0 = img->unk24[0];
+                p->u1 = img->unk24[2];
+                p->u2 = img->unk24[4];
+                p->u3 = img->unk24[6];
+                p->v0 = img->unk24[1];
+                p->v1 = img->unk24[3];
+                p->v2 = img->unk24[5];
+                p->v3 = img->unk24[7];
+                p->r0 = n->unk110 >> 12;
+                p->g0 = n->unk148 >> 12;
+                p->b0 = n->unk180 >> 12;
+                ot = D_8008E5C0.unk0 + w->unk0;
+                addPrim(ot, p);
+                D_8008E5C0.unkB0++;
+            }
+        }
+        n = n->unk0;
+    }
+}
 
 void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80037164 *cam) {
     UnkStruct_800BCA4C *n;

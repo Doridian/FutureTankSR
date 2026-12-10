@@ -68,7 +68,7 @@ typedef struct UnkStruct_80050B00 {
     /* 0x0E */ s16 unkE;         /* half the height, then on the screen */
     /* 0x10 */ DVECTOR unk10;    /* unk4 on the screen */
     /* 0x14 */ s32 unk14;        /* unk4's depth */
-    /* 0x18 */ u8 unk18[0x20];
+    /* 0x18 */ MATRIX unk18;
     /* 0x38 */ SVECTOR unk38;
     /* 0x40 */ VECTOR unk40;
     /* 0x50 */ s16 unk50;
@@ -103,13 +103,20 @@ typedef struct UnkStruct_800BCA4C {
     /* 0xA4 */ u8 unkA4[0x34];
     /* 0xD8 */ s32 unkD8;        /* height, 8192 = 1 */
     /* 0xDC */ u8 unkDC[0x34];
-    /* 0x110 */ s32 unk110;      /* brightness, 4096 = 1 */
+    /* 0x110 */ s32 unk110;      /* brightness or red, 4096 = 1 */
+    /* 0x114 */ u8 unk114[0x34];
+    /* 0x148 */ s32 unk148;      /* green, 4096 = 1 */
+    /* 0x14C */ u8 unk14C[0x34];
+    /* 0x180 */ s32 unk180;      /* blue, 4096 = 1 */
+    /* 0x184 */ u8 unk184[0x38];
+    /* 0x1BC */ s32 unk1BC;      /* the turn on the screen, 4096 * 4096 = a full turn */
 } UnkStruct_800BCA4C;
-SIZE_CHECK(UnkStruct_800BCA4C, 0x114); /* as far as known */
+SIZE_CHECK(UnkStruct_800BCA4C, 0x1C0); /* as far as known */
 
 /* func_800500D4's list and func_80050424's (the same layout) */
 extern UnkStruct_800BCA4C *D_800BCA4C;
 extern UnkStruct_800BCA4C *D_800D0B64;
+extern UnkStruct_800BCA4C *D_800C3D54; /* func_8004FB54's */
 
 /* func_800507AC's list: a sprite on one of UnkStruct_80101484's */
 typedef struct UnkStruct_800D106C {

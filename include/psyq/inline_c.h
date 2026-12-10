@@ -8,6 +8,15 @@
 #ifndef PSYQ_INLINE_C_H
 #define PSYQ_INLINE_C_H
 
+/* set the light matrix from a MATRIX's m */
+#define gte_SetLightMatrix(r0) \
+    __asm__ volatile("lw $12, 0(%0); lw $13, 4(%0); ctc2 $12, $8; ctc2 $13, $9; " \
+                     "lw $12, 8(%0); lw $13, 12(%0); lw $14, 16(%0); " \
+                     "ctc2 $12, $10; ctc2 $13, $11; ctc2 $14, $12" \
+                     : \
+                     : "r"(r0) \
+                     : "$12", "$13", "$14")
+
 /* load one vector (SVECTOR) into V0 */
 #define gte_ldv0(r0) \
     __asm__ volatile("lwc2 $0, 0(%0); lwc2 $1, 4(%0)" : : "r"(r0))
@@ -22,6 +31,9 @@
 /* the perspective transformation of V0, and of V0..V2 */
 #define gte_rtps() __asm__ volatile("nop; nop; rtps")
 #define gte_rtpt() __asm__ volatile("nop; nop; rtpt")
+
+/* V0 times the light matrix, into IR1..IR3 */
+#define gte_llv0() __asm__ volatile("nop; nop; mvmva 1, 1, 0, 3, 0")
 
 /* the normal clipping of the three screen points */
 #define gte_nclip() __asm__ volatile("nop; nop; nclip")
@@ -44,6 +56,10 @@
 
 /* store MAC0 (the normal clipping's result) */
 #define gte_stopz(r0) __asm__ volatile("swc2 $24, 0(%0)" : : "r"(r0) : "memory")
+
+/* store IR1..IR3 as a VECTOR's three words */
+#define gte_stlvl(r0) \
+    __asm__ volatile("swc2 $9, 0(%0); swc2 $10, 4(%0); swc2 $11, 8(%0)" : : "r"(r0) : "memory")
 
 /* store OTZ */
 #define gte_stotz(r0) __asm__ volatile("swc2 $7, 0(%0)" : : "r"(r0) : "memory")
