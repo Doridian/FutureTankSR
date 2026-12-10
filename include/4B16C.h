@@ -95,6 +95,15 @@ s32 func_8005B9FC(UnkStruct_801014A4 *save);
 u16 func_8005BA4C(UnkStruct_801014A4 *save);
 u16 func_8005BA6C(UnkStruct_801014A4 *save);
 void func_8005C6CC(s32 n, char *dst);
+void func_8005CB98(void);
+void func_8005CBA0(void);
+void func_8005CBA8(void);
+void func_8005CBB0(void);
+void func_8006031C(void);
+void func_80060324(void);
 void func_800609B8(UnkStruct_800609B8 *menu, s32 arg1);
+void func_800621D4(void);
+void func_800624C4(void);
+void func_80062658(void);
 
 #endif /* OBJ_4B16C_H */
