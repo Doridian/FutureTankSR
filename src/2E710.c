@@ -246,7 +246,7 @@ INCLUDE_ASM("asm/nonmatchings/2E710", func_8003ED90);
 #endif
 
 #ifdef NON_MATCHING
-/* 24 differing words (us 24, eu 24): registers; the loops are gotos, as the original's aren't rotated and keep nothing out of the inner loop */
+/* 4 differing words (us 4, eu 4): two operand orders; the loops are gotos, as the original's aren't rotated */
 void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
     UnkStruct_800D8DE8_5F8 *cell;
     UnkStruct_800D8DE8_5F8 *row;
@@ -262,7 +262,7 @@ void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
         cx = pos->vx >> 8;
         cz = pos->vz >> 8;
         cell = &map->unk5F8[cx][cz];
-        next = (D_801F85D4 + cell->unk4)->unkA2;
+        next = D_801F85D4[cell->unk4].unkA2;
         if (next >= 0) {
             cell->unk4 = next;
         }
@@ -270,24 +270,26 @@ void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
     next_i:
         if (i < 2) {
             j = 0;
-            row = map->unk5F8[cx + i];
-        next_j:
-            if (j < 2) {
-                bits = cell->unk2;
-                c = &row[cz + j];
-                if (i != 0) {
-                    bits >>= 8;
+            do {
+                row = map->unk5F8[cx + i];
+            next_j:
+                if (j < 2) {
+                    bits = cell->unk2;
+                    c = &row[cz + j];
+                    if (i != 0) {
+                        bits >>= 8;
+                    }
+                    if (j != 0) {
+                        bits >>= 4;
+                    }
+                    if (c->unkA > 0x30 && (u32) ((bits & 0xF) - 3) >= 2) {
+                        c->unkA -= 0x10;
+                    }
+                    j++;
+                    goto next_j;
                 }
-                if (j != 0) {
-                    bits >>= 4;
-                }
-                if (c->unkA > 0x30 && (u32) ((bits & 0xF) - 3) >= 2) {
-                    c->unkA -= 0x10;
-                }
-                j++;
-                goto next_j;
-            }
-            i++;
+                i++;
+            } while (0);
             goto next_i;
         }
     }
