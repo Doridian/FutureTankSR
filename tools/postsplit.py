@@ -18,6 +18,10 @@ the label, so those would never move.  This:
   left as a number (it only symbolizes words that point at a label it
   made: libcd's table of command names points into the middle of
   `.rdata`'s strings) as `.word <nearest label below> + off`;
+- replaces a label spimdisasm made only because the code addresses a
+  table from below its start (ALIASES: `-tbl[a - 0x800]` is a load from
+  tbl - 0x1000) by that expression, and drops the label from the data, so
+  the object it fell inside is one piece again;
 - leaves what is fixed by the hardware: the kernel's RAM below the
   executable (0x80000000-0x8000FFFF).
 
@@ -109,6 +113,38 @@ def fix_words(lo, hi):
     return n
 
 
+# label -> (the label it is relative to, offset): see the docstring
+ALIASES = {
+    # game/trig.h: the sine table's second half is read as
+    # -D_8008EED0[a - 0x800]; the label falls inside game/display.h's
+    # D_80085CE8
+    "D_8008DED0": ("D_8008EED0", -0x1000),
+}
+
+
+def fix_aliases():
+    for p in asm_files():
+        with open(p) as f:
+            s = f.read()
+        t = s
+        for name, (base, off) in ALIASES.items():
+            if name not in t:
+                continue
+            expr = f"{base} - 0x{-off:X}" if off < 0 else f"{base} + 0x{off:X}"
+            t = re.sub(r"%(hi|lo)\(" + re.escape(name) + r"\)", lambda m: f"%{m.group(1)}({expr})", t)
+            # the label's own piece of data joins the one before it
+            m = re.search(r"enddlabel (\S+)\n\nnonmatching " + re.escape(name) + r"\n\ndlabel " + re.escape(name) + r"\n", t)
+            if m:
+                prev = m.group(1)
+                t = t[:m.start()] + t[m.end():]
+                t = t.replace(f"enddlabel {name}\n", f"enddlabel {prev}\n")
+            if re.search(r"\b" + re.escape(name) + r"\b", t):
+                sys.exit(f"{p}: {name} is referenced in a way postsplit.py's ALIASES can't rewrite")
+        if t != s:
+            with open(p, "w") as f:
+                f.write(t)
+
+
 def asm_files():
     for d, _, fs in os.walk(os.path.join(ROOT, "asm")):
         for f in fs:
@@ -120,6 +156,7 @@ def main():
     v = sys.argv[1]
     a = layout.analyse(v)
     lo, hi = a["t_addr"], a["bss_end"]
+    fix_aliases()
     defined = set()
     for p in asm_files():
         with open(p) as f:
@@ -142,7 +179,7 @@ def main():
                 keep.append(line)
                 continue
             name, val = m.group(1), int(m.group(2), 16)
-            if name in defined:
+            if name in defined or name in ALIASES:
                 continue
             if any(b <= val < e for b, e in c_data):
                 keep.append(line)
