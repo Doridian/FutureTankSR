@@ -337,4 +337,19 @@ TIM_IMAGE *ReadTIM(TIM_IMAGE *timimg);
 #define setRGB2(p, r, g, b) ((p)->r2 = (r), (p)->g2 = (g), (p)->b2 = (b))
 #define setRGB3(p, r, g, b) ((p)->r3 = (r), (p)->g3 = (g), (p)->b3 = (b))
 
+/* A rectangle filled with one colour, ignoring the drawing area (GPU
+   command 0x02). */
+typedef struct BLK_FILL {
+    u32 tag;
+    u8 r0, g0, b0, code;
+    s16 x0, y0;
+    s16 w, h;
+} BLK_FILL;
+
+void SetDrawEnv(DR_ENV *dr_env, DRAWENV *env);
+
+#define setlen(p, _len) (((P_TAG *) (p))->len = (u8) (_len))
+#define setcode(p, _code) ((p)->code = (_code))
+#define setBlockFill(p) setlen(p, 3), setcode(p, 0x02)
+
 #endif /* PSYQ_LIBGPU_H */
