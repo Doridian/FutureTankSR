@@ -167,7 +167,7 @@ INCLUDE_ASM("asm/nonmatchings/2E710", func_8003E9EC);
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8003EC44);
 
 #ifdef NON_MATCHING
-/* 125 differing words (us 125): the loops aren't rotated in the original (the exit test stays at the top), and the registers differ */
+/* 73 differing words (us 73): the loops are while (1)s, as the original's aren't rotated; the effect pool's counter is loaded late and registers differ */
 s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
     UnkStruct_800D8DE8_5F8 *cell;
     UnkStruct_80090E78 *e;
@@ -181,8 +181,16 @@ s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
 
     n = 0;
     cell = &map->unk5F8[pos->vx >> 8][pos->vz >> 8];
-    for (i = 0; i < 2; i++) {
-        for (j = 0; j < 2; j++) {
+    i = 0;
+    while (1) {
+        if (i >= 2) {
+            break;
+        }
+        j = 0;
+        while (1) {
+            if (j >= 2) {
+                break;
+            }
             bits = cell->unk2;
             if (i != 0) {
                 bits >>= 8;
@@ -192,8 +200,8 @@ s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
             }
             if ((bits & 0xF) == 5 || all != 0) {
                 p = *pos;
-                p.vx = p.vx - 0x40 + (i << 7);
-                p.vz = p.vz - 0x40 + (j << 7);
+                p.vx += i * 0x80 - 0x40;
+                p.vz += j * 0x80 - 0x40;
                 n++;
                 if (D_800910B8 < 16) {
                     e = &D_80090E78[D_800910B8++];
@@ -224,7 +232,9 @@ s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
                     cell->unk8 += 0x20;
                 }
             }
+            j++;
         }
+        i++;
     }
     if (n != 0) {
         func_8003EF94(map, pos);
