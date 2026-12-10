@@ -11,9 +11,9 @@
    takes the POLY_GT4 pools from it when D_801F8580 is set).  In .data (the
    3370 piece), just before game/heap.h's D_8010304C; not C yet. */
 typedef struct UnkStruct_80103040 {
-    /* 0x0 */ s32 unk0; /* size in words (0x4000) */
-    /* 0x4 */ s32 unk4; /* index into unk8 of the first word not handed out */
-    /* 0x8 */ u32 *unk8; /* the words: D_801E7D08 */
+    /* 0x0 */ s32 unk0;  /* its size in words (0x4000) */
+    /* 0x4 */ s32 unk4;  /* index into unk8 of the first word not handed out */
+    /* 0x8 */ u32 *unk8; /* its words: D_801E7D08 */
 } UnkStruct_80103040;
 SIZE_CHECK(UnkStruct_80103040, 0xC);
 
@@ -25,9 +25,9 @@ extern u32 D_801E7D08[];
 extern u32 D_801DE734;
 /* .sdata (3370's): selects func_8001C3DC's pool sizes */
 extern s32 D_801F8580;
-/* .sdata (3370's): set with the drawing environment, 0x200/0xFC and
-   0xF0/0x78/0x76: the drawn part's width and height, it seems (34B68 reads
-   them) */
+/* .sdata (3370's): set with the drawing environment (D_801F85D8 0xF0,
+   0x76 or 0x78, D_801F85DC 0x200 or 0xFC: as high and as wide as the part
+   drawn into, give or take); 34B68 reads them */
 extern s32 D_801F85D8;
 extern s32 D_801F85DC;
 
@@ -51,8 +51,8 @@ void func_8001B888(UnkStruct_80085CE8 *s);
 void func_8001B930(UnkStruct_80085CE8 *s);
 void func_8001BA78(UnkStruct_80085CE8 *s);
 void func_8001BE0C(void);
-void func_8001BEC4(UnkStruct_8001B248 *db, u8 r, u8 g, u8 b);
-void func_8001BEEC(UnkStruct_8001B248 *db, u8 r, u8 g, u8 b);
+void func_8001BEC4(UnkStruct_8001B248 *db, s32 r, s32 g, s32 b);
+void func_8001BEEC(UnkStruct_8001B248 *db, s32 r, s32 g, s32 b);
 s32 func_8001BF88(UnkStruct_80085CE8 *s);
 void func_8001C088(UnkStruct_80085CE8 *s);
 s32 func_8001C3DC(UnkStruct_80085CE8 *s);
