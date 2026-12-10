@@ -6,6 +6,7 @@
 #include "game/display.h"
 #include "game/globals.h"
 #include "game/pad.h"
+#include "1C4B8.h"
 #include "3370.h"
 #include "49BA0.h"
 #include "4B16C.h"
@@ -199,7 +200,76 @@ void func_800190FC(void) {
 INCLUDE_ASM("asm/nonmatchings/8E34", func_800190FC);
 #endif
 
+#ifdef NON_MATCHING
+/* 0 differing words (us 0): its jump table is 8E34's .rdata, still asm */
+s32 func_80019228(s32 *seq, s32 *level) {
+    s32 state;
+    s32 code;
+    s32 i;
+
+    if (!func_8002BCFC(&D_800D62E0)) {
+        return 0;
+    }
+    state = D_801F8544;
+    code = func_800181CC(&D_8008E6AC, seq);
+    if (code != -1) {
+        func_8005A1CC(&D_8008EBD0, 0x1F, 0xFF, 0xFF);
+        switch (code) {
+        case 1:
+            if (++D_801F863C >= 3) {
+                D_801F863C = 0;
+            }
+            break;
+        case 2:
+            D_801F8568 = !D_801F8568;
+            func_8005A1CC(&D_8008EBD0, 0x13, 0xFF, 0xFF);
+            break;
+        case 3:
+            D_801F8550 = !D_801F8550;
+            break;
+        case 4:
+            D_801F8554 = !D_801F8554;
+            break;
+        case 5:
+            D_801F8570 = 1;
+            D_801F8544 = 4;
+            break;
+        case 10:
+        case 11:
+        case 12:
+        case 13:
+        case 14:
+        case 15:
+        case 16:
+        case 17:
+        case 18:
+        case 19:
+            D_801F8544 = 8;
+            *level = code - 9;
+            break;
+        case 20:
+            D_801F8544 = 5;
+            break;
+        case 30:
+            for (i = 0; i < 16; i++) {
+                if (D_801014A4.unk278[i] == 0) {
+                    D_801014A4.unk278[i] = 1;
+                    break;
+                }
+            }
+            break;
+        case 31:
+            for (i = 0; i < 16; i++) {
+                D_801014A4.unk278[i] = 1;
+            }
+            break;
+        }
+    }
+    return state != D_801F8544;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/8E34", func_80019228);
+#endif
 
 /* The cheat codes (D_80090A68's sequences) */
 s32 func_8001944C(s32 *level) {
@@ -407,7 +477,7 @@ s32 func_8001A68C(UnkStruct_8001AED4 *menu, s32 i) {
 /* Draws a menu: its title at y (unless y has bit 15), then its items, the
    one at the cursor in red. */
 #ifdef NON_MATCHING
-/* 111 differing words (us 111): the original keeps the colours 0xFF, 0x40 and 0x80 in registers through the loop, and recomputes the text's address */
+/* 120 differing words (us 120): the original keeps the colours 0xFF, 0x40 and 0x80 in registers through the loop, and recomputes the text's address */
 void func_8001AED4(UnkStruct_8001AED4 *menu, s16 y) {
     char buf[16];
     s32 i;
