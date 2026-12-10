@@ -45,4 +45,9 @@ u32 SpuSetTransferStartAddr(u32 addr);
 s32 SpuSetTransferMode(s32 mode);
 s32 SpuIsTransferCompleted(s32 flag);
 
+/* the voice functions: vab_pro is (VAB id << 8) | program, pitch is
+   (note << 8) | fine; SsVoKeyOn returns the voices it keyed on, a bit each */
+s32 SsVoKeyOn(s32 vab_pro, s32 pitch, u16 voll, u16 volr);
+s32 SsVoKeyOff(s32 vab_pro, s32 pitch);
+
 #endif /* PSYQ_LIBSND_H */
