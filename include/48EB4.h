@@ -60,7 +60,7 @@ typedef struct UnkStruct_80058BC0 {
 } UnkStruct_80058BC0;
 SIZE_CHECK(UnkStruct_80058BC0, 0x14);
 
-/* The screen's two buffers (.data, the 3370 piece; used by other objects
+/* The screen's two buffers (48EB4's .data; used by other objects
    too, probably the game's own drawing): what to draw with, what to show,
    and an ordering table. */
 typedef struct UnkStruct_80102EE4 {
@@ -73,11 +73,11 @@ SIZE_CHECK(UnkStruct_80102EE4, 0x90);
 
 extern UnkStruct_80102EE4 D_80102EE4[2];
 
-/* the seven movies' file names and frame counts (.data, the 3370 piece) */
+/* the seven movies' file names and frame counts (48EB4's .data) */
 extern char *D_80102EAC[7];
 extern s32 D_80102EC8[7];
-/* the file name being played (.data, the 3370 piece) */
-extern char D_80103004[];
+/* the file name being played (48EB4's .data) */
+extern char D_80103004[0x3C];
 
 /* a sound (.data), played by func_8005A1CC when the movie is skipped */
 extern struct UnkStruct_8008EBD0 D_8008EBD0;

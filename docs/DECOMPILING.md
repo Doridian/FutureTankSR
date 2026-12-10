@@ -157,6 +157,17 @@ its comment records for the version.
 - **Unused locals take frame space.**  `func_80058284`'s frame has room
   for an 8-byte array it never uses (`u8 result[8]`); the frame size
   tells.
+- **An initializer's literals come out backwards.**  Our GCC 2.7.2
+  (decompals' `gcc-2.7.2-psx`) emits the strings of a table's
+  initializer (`char *t[] = { "a", "b" }`) last to first (it defers them,
+  on a stack); the game's tables have them first to last, in `.rodata`
+  and `.sdata` alike (48EB4's movies, 49BA0's messages, 8E34's debug
+  menu, 4B16C's), while Sony's libraries' (libcd's command names) are
+  backwards.  g++ 2.7.2 emits them in order, but the game's code is C
+  (`&&` as a value compiles otherwise in C++: 48A24, 4B16C).  So the C
+  names each string (`static const char D_8001151C[] = "...";`, in
+  order) and the table points at the names.  (`gcc-2.7.2-cdk`, Sony's
+  build, may be the original's: not tried yet.)
 - **`--use-comm-section` and `.comm`**: an uninitialised global is a
   common, not the object's data (above, "Data").
 - **The assembler's dependencies**: `as --MD` names the `.include`d

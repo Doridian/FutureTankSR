@@ -11,16 +11,34 @@
 #include "game/heap.h"
 #include "48EB4.h"
 
-/* .sdata of the 3370 piece reached through $gp: declared here as the
-   original's file did (tentative definitions, docs/DECOMPILING.md,
-   "Globals and $gp"), defined by the asm. */
-s32 D_801F88F4;  /* the screen buffer being drawn: 0 or 1 */
-s16 D_801F88F8;  /* set once the movie's file is open */
-s16 D_801F88FA;  /* set to stop the movie */
-s16 D_801F88FC;
-s32 D_801F8900;  /* the largest run-level buffer seen, in bytes */
-u32 *D_801F8904; /* the player's buffers, off the heap's top */
-s32 D_801F8908;  /* the movie's frames */
+/* .sdata, reached through $gp */
+s32 D_801F88F4 = 0;     /* the screen buffer being drawn: 0 or 1 */
+s16 D_801F88F8 = 0;     /* set once the movie's file is open */
+s16 D_801F88FA = 0;     /* set to stop the movie */
+s16 D_801F88FC = 0;
+s32 D_801F8900 = 0;     /* the largest run-level buffer seen, in bytes */
+u32 *D_801F8904 = NULL; /* the player's buffers, off the heap's top */
+s32 D_801F8908 = 0;     /* the movie's frames */
+
+/* .rodata: the movies' file names.  Named, not literals in D_80102EAC's
+   initializer: our GCC 2.7.2 emits an initializer's literals last to
+   first, the original's first to last (docs/DECOMPILING.md, "Pitfalls"). */
+static const char D_8001151C[] = "\\STEEL\\MOVIES\\STEEL.STR;1";
+static const char D_80011538[] = "\\STEEL\\MOVIES\\VICTORY.STR;1";
+static const char D_80011554[] = "\\STEEL\\MOVIES\\CREDITS.STR;1";
+static const char D_80011570[] = "\\STEEL\\MOVIES\\STORY1.STR;1";
+static const char D_8001158C[] = "\\STEEL\\MOVIES\\STORY2.STR;1";
+static const char D_800115A8[] = "\\STEEL\\MOVIES\\STORY3.STR;1";
+static const char D_800115C4[] = "\\STEEL\\MOVIES\\STORY4.STR;1";
+
+/* .data: the movies (func_80058ECC's argument), their frames */
+char *D_80102EAC[7] = {
+    (char *) D_8001151C, (char *) D_80011538, (char *) D_80011554, (char *) D_80011570,
+    (char *) D_8001158C, (char *) D_800115A8, (char *) D_800115C4,
+};
+s32 D_80102EC8[7] = { 2529, 3482, 2537, 380, 520, 515, 532 };
+UnkStruct_80102EE4 D_80102EE4[2] = { 0 };
+char D_80103004[0x3C] = { 0 };
 
 static UnkStruct_801F8C28 D_801F8C28;
 
