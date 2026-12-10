@@ -1,72 +1,431 @@
+/* 46130: a doubly-linked list and a tree on it (include/46130.h), CD
+   streaming, ... */
 #include "common.h"
+#include "46130.h"
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055930);
+void func_80055930(UnkStruct_80055930 *l) {
+    l->unk0 = NULL;
+    l->unk4 = NULL;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005593C);
+void func_8005593C(UnkStruct_80055930 *l) {
+    func_80055AF8(l);
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005595C);
+/* Links b in after the last of a's list. */
+void func_8005595C(UnkStruct_80055930 *a, UnkStruct_80055930 *b) {
+    func_80055990(func_80055BB0(a), b);
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055990);
+/* Links b in after a. */
+void func_80055990(UnkStruct_80055930 *a, UnkStruct_80055930 *b) {
+    if (a != NULL && b != NULL) {
+        b->unk4 = a;
+        b->unk0 = a->unk0;
+        if (a->unk0 != NULL) {
+            a->unk0->unk4 = b;
+        }
+        a->unk0 = b;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800559D0);
+/* Links b in before a. */
+void func_800559D0(UnkStruct_80055930 *a, UnkStruct_80055930 *b) {
+    if (a != NULL && b != NULL) {
+        b->unk4 = a->unk4;
+        b->unk0 = a;
+        if (a->unk4 != NULL) {
+            a->unk4->unk0 = b;
+        }
+        a->unk4 = b;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055A0C);
+/* Swaps a and b in their lists. */
+void func_80055A0C(UnkStruct_80055930 *a, UnkStruct_80055930 *b) {
+    UnkStruct_80055930 *t;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055AF8);
+    if (a->unk0 != NULL && a->unk0 != b) {
+        a->unk0->unk4 = b;
+    }
+    if (a->unk4 != NULL && a->unk4 != b) {
+        a->unk4->unk0 = b;
+    }
+    if (b->unk0 != NULL && b->unk0 != a) {
+        b->unk0->unk4 = a;
+    }
+    if (b->unk4 != NULL && b->unk4 != a) {
+        b->unk4->unk0 = a;
+    }
+    if (a->unk0 == b) {
+        a->unk0 = b->unk0;
+        b->unk4 = a->unk4;
+        a->unk4 = b;
+        b->unk0 = a;
+    } else if (a->unk4 == b) {
+        b->unk0 = a->unk0;
+        a->unk4 = b->unk4;
+        b->unk4 = a;
+        a->unk0 = b;
+    } else {
+        t = a->unk4;
+        a->unk4 = b->unk4;
+        b->unk4 = t;
+        t = b->unk0;
+        b->unk0 = a->unk0;
+        a->unk0 = t;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055B48);
+/* Unlinks l. */
+void func_80055AF8(UnkStruct_80055930 *l) {
+    if (l != NULL) {
+        if (l->unk0 != NULL) {
+            l->unk0->unk4 = l->unk4;
+        }
+        if (l->unk4 != NULL) {
+            l->unk4->unk0 = l->unk0;
+        }
+        l->unk0 = NULL;
+        l->unk4 = NULL;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055B64);
+/* Whether l is its list's first. */
+s32 func_80055B48(UnkStruct_80055930 *l) {
+    s32 first = 0;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055B80);
+    if (l != NULL) {
+        first = l->unk4 == NULL;
+    }
+    return first;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055BB0);
+/* Whether l is its list's last. */
+s32 func_80055B64(UnkStruct_80055930 *l) {
+    s32 last = 0;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055BF4);
+    if (l != NULL) {
+        last = l->unk0 == NULL;
+    }
+    return last;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055C34);
+/* l's list's first. */
+UnkStruct_80055930 *func_80055B80(UnkStruct_80055930 *l) {
+    while (l->unk4 != NULL) {
+        l = l->unk4;
+    }
+    return l;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055C70);
+/* l's list's last. */
+UnkStruct_80055930 *func_80055BB0(UnkStruct_80055930 *l) {
+    UnkStruct_80055930 *last;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055C9C);
+    if (l == NULL) {
+        return NULL;
+    }
+    for (last = l; last->unk0 != NULL; last = last->unk0) {
+    }
+    return last;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055CF8);
+/* l's index in its list (-1 for none). */
+s16 func_80055BF4(UnkStruct_80055930 *l) {
+    s16 index = -1;
+    s16 i;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055D18);
+    if (l != NULL) {
+        i = 0;
+        while (l->unk4 != NULL) {
+            l = l->unk4;
+            i++;
+        }
+        index = i;
+    }
+    return index;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055D44);
+/* The length of l's list. */
+s16 func_80055C34(UnkStruct_80055930 *l) {
+    s16 n;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055D90);
+    l = func_80055B80(l);
+    n = 0;
+    while (l != NULL) {
+        l = l->unk0;
+        n++;
+    }
+    return n;
+}
 
+void func_80055C70(UnkStruct_80055C70 *t) {
+    func_80055930(&t->unk0);
+    t->unk8 = NULL;
+}
+
+/* Takes t and everything below it apart. */
+void func_80055C9C(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *child;
+    UnkStruct_80055C70 *c;
+
+    child = t->unk8;
+    for (;;) {
+        if (child == NULL) {
+            goto done;
+        }
+        c = child;
+        child = (UnkStruct_80055C70 *) child->unk0.unk0;
+        func_80055C9C(c);
+    }
+done:
+    t->unk8 = NULL;
+    func_8005593C(&t->unk0);
+}
+
+void func_80055CF8(UnkStruct_80055C70 *a, UnkStruct_80055C70 *b) {
+    func_8005595C(&a->unk0, &b->unk0);
+}
+
+void func_80055D18(UnkStruct_80055C70 *t) {
+    func_80055C70(t);
+    t->unkC = NULL;
+}
+
+/* Takes t out of its parent, and apart. */
+void func_80055D44(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *parent = t->unkC;
+
+    if (parent != NULL && parent->unk8 == t) {
+        parent->unk8 = (UnkStruct_80055C70 *) t->unk0.unk0;
+    }
+    t->unkC = NULL;
+    func_80055C9C(t);
+}
+
+/* The next leaf after t, in depth-first order. */
+UnkStruct_80055C70 *func_80055D90(UnkStruct_80055C70 *t) {
+    for (t = func_80055E58(t); t != NULL; t = func_80055E58(t)) {
+        if (t->unk8 == NULL) {
+            return t;
+        }
+    }
+    return NULL;
+}
+
+/* n steps on from t in depth-first order; past the end, the last if
+   clamp, else NULL. */
+#ifdef NON_MATCHING
+/* 6 differing words (us 6, eu 6): the prologue saves clamp, n and t in the other order */
+UnkStruct_80055C70 *func_80055DD0(UnkStruct_80055C70 *t, s16 n, s32 clamp) {
+    UnkStruct_80055C70 *next;
+
+    for (;;) {
+        if (--n == -1) {
+            return t;
+        }
+        next = func_80055E58(t);
+        if (next == NULL) {
+            break;
+        }
+        t = next;
+    }
+    if (clamp == 0) {
+        t = NULL;
+    }
+    return t;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/46130", func_80055DD0);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055E58);
+/* The next node after t, in depth-first order. */
+UnkStruct_80055C70 *func_80055E58(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *p;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055EBC);
+    if (t->unk8 != NULL) {
+        return t->unk8;
+    }
+    if (t->unk0.unk0 != NULL) {
+        return (UnkStruct_80055C70 *) t->unk0.unk0;
+    }
+    p = t->unkC;
+    while (p != NULL) {
+        if (p->unk0.unk0 != NULL) {
+            return (UnkStruct_80055C70 *) p->unk0.unk0;
+        }
+        if (p == p->unkC) {
+            p = NULL;
+        } else {
+            p = p->unkC;
+        }
+    }
+    return NULL;
+}
 
+/* The node before t, in depth-first order. */
+UnkStruct_80055C70 *func_80055EBC(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *p;
+
+    if (t != NULL) {
+        if (t->unk8 != NULL) {
+            return (UnkStruct_80055C70 *) func_80055BB0(&t->unk8->unk0);
+        }
+        if (t->unk0.unk4 != NULL) {
+            return (UnkStruct_80055C70 *) t->unk0.unk4;
+        }
+        p = t->unkC;
+        while (p != NULL) {
+            if (p->unk0.unk4 != NULL) {
+                return (UnkStruct_80055C70 *) p->unk0.unk4;
+            }
+            if (p == p->unkC) {
+                p = NULL;
+            } else {
+                p = p->unkC;
+            }
+        }
+    }
+    return NULL;
+}
+
+/* t's index in its tree, in depth-first order (-1 for none). */
+#ifdef NON_MATCHING
+/* 1 differing word (us 1, eu 1): the first call's delay slot reloads a0 from s1 */
+s16 func_80055F48(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *p;
+    s16 index;
+    s16 i;
+
+    if (t == NULL || func_8005604C(t) == NULL) {
+        index = -1;
+    } else {
+        p = func_8005604C(t);
+        i = 0;
+        while (p != t) {
+            p = func_80055E58(p);
+            if (p == NULL) {
+                return -1;
+            }
+            i++;
+        }
+        index = i;
+    }
+    return index;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/46130", func_80055F48);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055FCC);
+/* t's depth. */
+s16 func_80055FCC(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *p;
+    s16 n = 0;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005600C);
+    while (t->unkC != NULL) {
+        p = t->unkC;
+        if (p == t) {
+            break;
+        }
+        t = p;
+        n++;
+    }
+    return n;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005604C);
+s16 func_8005600C(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *p;
+    s16 n = 0;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005607C);
+    while (t->unk8 != NULL) {
+        p = t->unk8;
+        if (p == t) {
+            break;
+        }
+        t = p;
+        n++;
+    }
+    return n;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_8005609C);
+/* t's tree's root. */
+UnkStruct_80055C70 *func_8005604C(UnkStruct_80055C70 *t) {
+    while (t->unkC != NULL) {
+        t = t->unkC;
+    }
+    return t;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800560BC);
+/* Whether t is its tree's first, in depth-first order. */
+s32 func_8005607C(UnkStruct_80055C70 *t) {
+    return func_80055EBC(t) == NULL;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80056124);
+/* Whether t is its tree's last, in depth-first order. */
+s32 func_8005609C(UnkStruct_80055C70 *t) {
+    return func_80055E58(t) == NULL;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80056180);
+/* Puts b before a, under a's parent. */
+void func_800560BC(UnkStruct_80055C70 *a, UnkStruct_80055C70 *b) {
+    UnkStruct_80055C70 *parent = a->unkC;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_800561D4);
+    if (parent != NULL && parent->unk8 == a) {
+        parent->unk8 = b;
+    }
+    func_800559D0(&a->unk0, &b->unk0);
+    b->unkC = a->unkC;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80056214);
+/* Takes t out of its parent. */
+void func_80056124(UnkStruct_80055C70 *t) {
+    UnkStruct_80055C70 *parent = t->unkC;
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80056238);
+    if (parent != NULL && parent->unk8 == t) {
+        parent->unk8 = (UnkStruct_80055C70 *) t->unk0.unk0;
+    }
+    func_80055AF8(&t->unk0);
+    t->unkC = NULL;
+}
+
+/* Swaps a and b. */
+void func_80056180(UnkStruct_80055C70 *a, UnkStruct_80055C70 *b) {
+    UnkStruct_80055C70 *parent = a->unkC;
+
+    if (parent != NULL) {
+        if (parent->unk8 == a) {
+            parent->unk8 = b;
+        } else if (parent->unk8 == b) {
+            parent->unk8 = a;
+        }
+    }
+    func_80055A0C(&a->unk0, &b->unk0);
+}
+
+/* Puts b after a, under a's parent. */
+void func_800561D4(UnkStruct_80055C70 *a, UnkStruct_80055C70 *b) {
+    func_80055990(&a->unk0, &b->unk0);
+    b->unkC = a->unkC;
+}
+
+/* Gives t the children list starting at child. */
+void func_80056214(UnkStruct_80055C70 *t, UnkStruct_80055C70 *child) {
+    t->unk8 = child;
+    for (;;) {
+        if (child == NULL) {
+            return;
+        }
+        child->unkC = t;
+        child = (UnkStruct_80055C70 *) child->unk0.unk0;
+    }
+}
+
+/* Puts b after the last of a's siblings, under a's parent. */
+void func_80056238(UnkStruct_80055C70 *a, UnkStruct_80055C70 *b) {
+    func_80055CF8(a, b);
+    b->unkC = a->unkC;
+}
 
 INCLUDE_ASM("asm/nonmatchings/46130", func_80056278);
 
