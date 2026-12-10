@@ -24,6 +24,13 @@ s32 D_801F8908;  /* the movie's frames */
 
 static UnkStruct_801F8C28 D_801F8C28;
 
+/* the movie's height: NTSC's 240 lines, PAL's 248 */
+#if VERSION_EU
+#define SCREEN_H 248
+#else
+#define SCREEN_H 240
+#endif
+
 /* Opens a movie: 0 if its file isn't there. */
 s32 func_800586B4(char *name, s32 frames, s16 arg2, s16 arg3) {
     D_801F8C28.unk0 = frames;
@@ -39,7 +46,11 @@ s32 func_800586B4(char *name, s32 frames, s16 arg2, s16 arg3) {
     D_801F8C28.unk6C = D_801F8904 + 0x4000;
     D_801F8C28.unk70 = D_801F8904 + 0x8000;
     D_801F8C28.unk74 = D_801F8904 + 0x8800;
+#if VERSION_EU
+    func_800588EC(0, 0, 0, 256);
+#else
     func_800588EC(0, 0, 320, 0);
+#endif
     func_80058DA4();
     func_80058E04();
     return 1;
@@ -79,15 +90,24 @@ void func_80058800(void) {
 
 void func_800588EC(s16 x0, s16 y0, s16 x1, s16 y1) {
     D_801F8C28.unk34.unk20.x = D_801F8C28.unk34.unk10[0].x = x0;
+#if VERSION_EU
+    /* PAL: 248 lines, 8 down */
+    D_801F8C28.unk34.unk20.y = D_801F8C28.unk34.unk10[0].y = y0 + 8;
+    D_801F8C28.unk34.unk10[1].x = x1;
+#else
     D_801F8C28.unk34.unk20.y = D_801F8C28.unk34.unk10[0].y = y0;
     D_801F8C28.unk34.unk10[1].x = x1;
     D_801F8C28.unk34.unk10[1].y = y1;
+#endif
     D_801F8C28.unk34.unk10[1].w = D_801F8C28.unk34.unk10[0].w = 640;
+#if VERSION_EU
+    D_801F8C28.unk34.unk10[1].y = y1 + 8;
+#endif
     D_801F8C28.unk34.unk28 = 0;
     D_801F8C28.unk34.unk2A = 0;
-    D_801F8C28.unk34.unk10[1].h = D_801F8C28.unk34.unk10[0].h = 240;
+    D_801F8C28.unk34.unk10[1].h = D_801F8C28.unk34.unk10[0].h = SCREEN_H;
     D_801F8C28.unk34.unk20.w = 16;
-    D_801F8C28.unk34.unk20.h = 240;
+    D_801F8C28.unk34.unk20.h = SCREEN_H;
     D_801F8C28.unk34.unk0[0] = D_801F8C28.unk68;
     D_801F8C28.unk34.unk0[1] = D_801F8C28.unk6C;
     D_801F8C28.unk34.unk8 = D_801F88F4;
@@ -313,6 +333,25 @@ void func_800591E0(void) {
     black.y0 = black.y1 = 0;
     black.y2 = black.y3 = 240;
     black.r0 = black.g0 = black.b0 = 0;
+#if VERSION_EU
+    SetDefDrawEnv(&D_80102EE4[0].unk0, 0, 8, 320, 248);
+    SetDefDrawEnv(&D_80102EE4[1].unk0, 0, 264, 320, 248);
+    SetDefDispEnv(&D_80102EE4[0].unk5C, 0, 264, 320, 248);
+    SetDefDispEnv(&D_80102EE4[1].unk5C, 0, 8, 320, 248);
+    D_80102EE4[0].unk0.dfe = 0;
+    D_80102EE4[1].unk0.dfe = 0;
+    D_80102EE4[0].unk5C.isrgb24 = 0;
+    D_80102EE4[1].unk5C.isrgb24 = 0;
+    /* PAL: the picture 17 lines down, 256 high */
+    D_80102EE4[0].unk5C.screen.x = 0;
+    D_80102EE4[0].unk5C.screen.y = 17;
+    D_80102EE4[0].unk5C.screen.w = 0;
+    D_80102EE4[0].unk5C.screen.h = 256;
+    D_80102EE4[1].unk5C.screen.x = 0;
+    D_80102EE4[1].unk5C.screen.y = 17;
+    D_80102EE4[1].unk5C.screen.w = 0;
+    D_80102EE4[1].unk5C.screen.h = 256;
+#else
     SetDefDrawEnv(&D_80102EE4[0].unk0, 0, 0, 320, 240);
     SetDefDrawEnv(&D_80102EE4[1].unk0, 320, 0, 320, 240);
     SetDefDispEnv(&D_80102EE4[0].unk5C, 320, 0, 320, 240);
@@ -329,6 +368,7 @@ void func_800591E0(void) {
     PutDrawEnv(&D_80102EE4[0].unk0);
     DrawPrim(&black);
     DrawSync(0);
+#endif
     ClearOTagR(D_80102EE4[0].unk80, 4);
     ClearOTagR(D_80102EE4[1].unk80, 4);
 }

@@ -94,7 +94,7 @@ s32 func_8002BE10(UnkStruct_800D62E0 *slots) {
 }
 
 #ifdef NON_MATCHING
-/* 63 differing words (us 63): the second loop's allocation has its words in
+/* 63 differing words (us 63, eu 63): the second loop's allocation has its words in
    another register and one move fewer */
 /* Reads the level's .TUN file into its tables; 0 if it isn't there or
    isn't version 0x1012. */

@@ -30,6 +30,7 @@ two sets never collide.  Generated and committed; `make layout-check` runs
 --check.
 """
 
+import bisect
 import os
 import re
 import sys
@@ -103,6 +104,23 @@ def build(v, us=None, other=None):
         if other.sect(oa) != s:
             continue
         add(ua, oa, s)
+    # Data only changed functions refer to (their instructions don't line
+    # up): where the nearest data mapped on either side moved by the same
+    # amount, so did everything between them.
+    mapped = sorted((ua, oa) for ua, oa in amap.items()
+                    if us.sect(ua) not in (None, "text") and other.sect(oa) == us.sect(ua))
+    keys = [ua for ua, _ in mapped]
+    for i in range(len(us.funcs)):
+        for _, ua, _ in us.refs(i):
+            s = us.sect(ua)
+            if ua in amap or s is None or s == "text":
+                continue
+            k = bisect.bisect_left(keys, ua)
+            if k == 0 or k == len(keys):
+                continue
+            (la, lo), (ha, ho) = mapped[k - 1], mapped[k]
+            if us.sect(la) == us.sect(ha) == s and lo - la == ho - ha and other.sect(ua + lo - la) == s:
+                add(ua, ua + lo - la, f"{s}, between")
     return sorted(((n, oa, ua, why) for n, (oa, ua, why) in out.items()), key=lambda x: x[1])
 
 
