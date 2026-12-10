@@ -1,27 +1,231 @@
+/* 1C4B8: a level's .TUN file and the file names' patterns (include/1C4B8.h). */
 #include "common.h"
+#include "game/heap.h"
+#include "48A24.h"
+#include "1C4B8.h"
 
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002BCB8);
+/* .sdata of the 3370 piece reached through $gp: declared here as the
+   original's file did (tentative definitions, docs/DECOMPILING.md,
+   "Globals and $gp"), defined by the asm. */
+s32 D_801F8864;  /* func_8002BDC8's counter, 0-10 */
+s32 D_801F8868;  /* func_8002BE10's slot, 1-15 */
+s32 D_801F886C;  /* words in D_801F8870 */
+s32 *D_801F8870; /* read from the .TUN file, off the heap's bottom */
+s32 D_801F8874;  /* tables in D_801F887C */
+s32 D_801F8878;  /* entries in each of D_800D2180's and D_801F887C's tables */
+s16 **D_801F887C; /* D_801F8874 tables of D_801F8878 halfwords, off the heap's bottom */
 
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002BCFC);
+s32 func_8002BCB8(UnkStruct_800D62E0 *slots) {
+    s32 ret = 0;
 
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002BD2C);
+    if ((slots->unk40 != 0 && D_801F8568 != 0) || D_801014CE == 0xE3) {
+        ret = 1;
+    }
+    return ret;
+}
 
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002BD74);
+s32 func_8002BCFC(UnkStruct_800D62E0 *slots) {
+    s32 ret = 0;
 
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002BDC8);
+    if (slots->unk41 != 0 || D_801014CE == 0xE3) {
+        ret = 1;
+    }
+    return ret;
+}
 
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002BE10);
+/* The first slot in use (1-15), 0 if none. */
+s32 func_8002BD2C(UnkStruct_800D62E0 *slots) {
+    s32 i;
 
+    if (D_801F856C != 0) {
+        return 1;
+    }
+    for (i = 1; i < 16; i++) {
+        if (slots->unk0[i] != 0) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+/* The next slot in use after `slot`, 0 if none. */
+s32 func_8002BD74(UnkStruct_800D62E0 *slots, s32 slot) {
+    s32 i;
+
+    if (D_801F856C != 0) {
+        return 1;
+    }
+    for (i = slot + 1; i < 16; i++) {
+        if (slots->unk0[i] != 0) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+s32 func_8002BDC8(void) {
+    if (D_801F856C != 0) {
+        return 2;
+    }
+    if (D_801F8864 >= 11 || ++D_801F8864 >= 11) {
+        D_801F8864 = 0;
+    }
+    return D_801F8864;
+}
+
+s32 func_8002BE10(UnkStruct_800D62E0 *slots) {
+    s32 i;
+
+    if (D_801F856C != 0) {
+        return 1;
+    }
+    for (i = 0; i < 17; i++) {
+        if (++D_801F8868 >= 16) {
+            D_801F8868 = 1;
+        }
+        if (D_801F8868 <= 0) {
+            D_801F8868 = 1;
+        }
+        if (slots->unk10[D_801F8868] != 0) {
+            return D_801F8868;
+        }
+    }
+    return 0;
+}
+
+#ifdef NON_MATCHING
+/* 63 differing words (us 63): the second loop's allocation has its words in
+   another register and one move fewer */
+/* Reads the level's .TUN file into its tables; 0 if it isn't there or
+   isn't version 0x1012. */
+s32 func_8002BEA0(s32 at, s32 percent) {
+    char name[40];
+    UnkStruct_800584B8 file;
+    u8 unused[8]; /* not used: the frame has room for it */
+    s32 version;
+    s32 i;
+
+    func_8002C43C("\\STEEL\\L#\\L-_%.TUN;1", name, at, D_801F8584, percent);
+    if (func_800584B8(&file, name) != 0) {
+        func_800585B4(&file, &version, 4);
+        if (version == 0x1012) {
+            func_800585B4(&file, &D_800D62E0, 0x42);
+            func_800585B4(&file, &D_800D6324, 0x42);
+            func_800585B4(&file, &D_800D20E8, 0x98);
+            func_800585B4(&file, &D_800D48DC, 0x80);
+            func_800585B4(&file, &D_800D45DC, 0x180);
+            func_800585B4(&file, &D_800D475C, 0x180);
+            func_800585B4(&file, &D_800D495C, 0x156);
+            func_800585B4(&file, &D_800D4AB4, 0x120);
+            func_800585B4(&file, &D_800D38B0, 0x9D8);
+            func_800585B4(&file, &D_800D2F60, 0x48);
+            func_800585B4(&file, &D_800D2FA8, 0x908);
+            func_800585B4(&file, &D_800D2190, 0xB88);
+            func_800585B4(&file, &D_800D2D18, 0x248);
+            func_800585B4(&file, &D_800D4BD4, 0x50C);
+            func_800585B4(&file, &D_800D4288, 0x340);
+            func_800585B4(&file, &D_800D50E0, 0x1200);
+            func_800585B4(&file, &D_800D45C8, 0x14);
+            func_800585B4(&file, &D_801F886C, 4);
+            D_801F8870 = heap_alloc_bottom(&D_8010304C, D_801F886C * 4);
+            func_800585B4(&file, D_801F8870, D_801F886C * 4);
+            func_800585B4(&file, &D_801F8878, 4);
+            i = 0;
+            while (1) {
+                if (i >= 4) {
+                    break;
+                }
+                D_800D2180[i] = heap_alloc_bottom(&D_8010304C, D_801F8878 * 4);
+                func_800585B4(&file, D_800D2180[i], D_801F8878 * 4);
+                i++;
+            }
+            func_800585B4(&file, &D_801F8874, 4);
+            D_801F887C = heap_alloc_bottom(&D_8010304C, D_801F8874 * 4);
+            i = 0;
+            while (1) {
+                if (i >= D_801F8874) {
+                    break;
+                }
+                D_801F887C[i] = heap_alloc_bottom(&D_8010304C, D_801F8878 * 2);
+                func_800585B4(&file, D_801F887C[i], D_801F8878 * 2);
+                i++;
+            }
+            func_800585B4(&file, &D_800D1F5C, 0x18C);
+            func_800585B4(&file, &D_8008EE4C, 0x84);
+            func_80058618(&file);
+            return 1;
+        }
+    }
+    return 0;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002BEA0);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002C31C);
+void func_8002C31C(void) {
+    D_801F8544 = 7;
+}
 
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002C330);
+void func_8002C330(void) {
+}
 
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002C338);
+void func_8002C338(void) {
+}
 
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002C340);
+void func_8002C340(void) {
+}
 
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002C348);
+/* Copies a file name's pattern, its characters #^{@$% replaced by the
+   fields they stand for. */
+void func_8002C348(char *pattern, char *dst) {
+    char c;
 
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002C43C);
+    while ((c = *pattern) != 0) {
+        if (c == '#') {
+            *dst = D_801F8588 != 0 ? D_801F8588 + '@' : '0';
+        } else if (c == '^') {
+            *dst = D_801F858C + 'A';
+        } else if (c == '{') {
+            *dst = D_801F8560 + '@';
+        } else if (c == '@') {
+            *dst = D_801F8580 != 0 ? D_801F8580 + '@' : '0';
+        } else if (c == '$') {
+            *dst = D_801F8584 + 'A';
+        } else if (c == '%') {
+            *dst = D_801F8578 + '0';
+        } else {
+            *dst = c;
+        }
+        pattern++;
+        dst++;
+    }
+    *dst = 0;
+}
+
+/* The same, with #@ (the same field), $ and % given; - is # when
+   percent is 1, _ otherwise. */
+void func_8002C43C(char *pattern, char *dst, s32 at, s32 dollar, s32 percent) {
+    char c;
+    char a = at != 0 ? at + '@' : '0';
+
+    while ((c = *pattern) != 0) {
+        if (c == '#') {
+            *dst = a;
+        } else if (c == '$') {
+            *dst = dollar + 'A';
+        } else if (c == '-') {
+            if (percent == 1) {
+                *dst = a;
+            } else {
+                *dst = '_';
+            }
+        } else if (c == '%') {
+            *dst = percent + '0';
+        } else {
+            *dst = c;
+        }
+        pattern++;
+        dst++;
+    }
+    *dst = 0;
+}

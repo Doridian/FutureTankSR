@@ -88,28 +88,6 @@ s32 func_800583C4(s32 *pos, char *name, u32 *buf) {
     return 0;
 }
 
-/* The bytes left between the heap's bottom and top. */
-static inline s32 func_800584B8_free(UnkStruct_8010304C *heap) {
-    return (heap->unk0 - heap->unk4) * 4;
-}
-
-/* The heap's top: where it goes back to. */
-static inline s32 func_800584B8_mark(UnkStruct_8010304C *heap) {
-    return heap->unk0;
-}
-
-/* Takes size bytes, in words, off the heap's top. */
-static inline void *func_800584B8_alloc(UnkStruct_8010304C *heap, s32 size) {
-    u32 words = (u32) (size + 3) >> 2;
-
-    if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
-        return NULL;
-    }
-    heap->unk0 -= words;
-    return &heap->unk8[heap->unk0];
-}
-
 /* Loads a file whole into words taken off the heap's top. */
 s32 func_800584B8(UnkStruct_800584B8 *file, char *name) {
     s32 size;
@@ -117,9 +95,9 @@ s32 func_800584B8(UnkStruct_800584B8 *file, char *name) {
 
     file->unk0 = 0;
     size = func_80058244(&D_801F88F0, name);
-    if (func_800584B8_free(&D_8010304C) >= size) {
-        file->unk4 = func_800584B8_mark(&D_8010304C);
-        data = func_800584B8_alloc(&D_8010304C, size);
+    if (heap_free(&D_8010304C) >= size) {
+        file->unk4 = heap_mark(&D_8010304C);
+        data = heap_alloc_top(&D_8010304C, size);
         file->unk8 = file->unkC = data;
         if (func_800583C4(&D_801F88F0, name, data) == 0) {
             D_8010304C.unk0 = file->unk4;
