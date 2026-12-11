@@ -871,13 +871,11 @@ void func_80051A10(s32 right, UnkStruct_8001D124 *arg1) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): the second gauge's width and height load in the other order */
 void func_80051CD8(s32 right, UnkStruct_8001D124 *arg1) {
     POLY_F4 *p;
     UnkStruct_801F85A4 *img;
     s16 w;
-    s32 h;
+    s16 h;
 
     if (D_800D8DE8.unkDA[0][0] >= 0) {
         if (D_8008E5C0.unkA4.unk1C + 1 < D_8008E5C0.unkC8.unk1C) {
@@ -886,7 +884,7 @@ void func_80051CD8(s32 right, UnkStruct_8001D124 *arg1) {
             img = &D_801F85A4[D_800D8DE8.unkDA[0][0]];
             w = (img->unk2C * arg1->unk2) >> 12;
             h = D_801F8A88;
-        if (right) {
+            if (right) {
                 setXY4(p, D_801F8A70 - w, D_801F8A74 - h, D_801F8A70, D_801F8A74 - h,
                        D_801F8A70 - w, D_801F8A74, D_801F8A70, D_801F8A74);
             } else {
@@ -924,9 +922,6 @@ void func_80051CD8(s32 right, UnkStruct_8001D124 *arg1) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80051CD8);
-#endif
 
 void func_80052024(s32 right, s16 image, s32 arg2) {
     POLY_FT4 *p;
@@ -997,8 +992,8 @@ void func_800522A8(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 117 differing words (us 117, eu 117): the arrow's clamping to the radar allocates registers differently */
+/* An arrow on the radar towards pos (seen from arg0), one of eight
+   images by its direction: kept on the radar's box. */
 void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
@@ -1006,22 +1001,16 @@ void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
     s16 dz;
     s16 angle;
     s16 dist;
-    s32 sn;
-    s32 a;
     s16 x;
     s16 y;
     s32 h;
     u16 w;
     s16 image;
-    s32 left;
-    s32 right;
-    s32 top;
-    s32 bottom;
     s16 adx;
     s16 ady;
     s16 dir;
 
-    (void) &dir;
+    (void) &dir; /* dir lives on the stack: its address was taken */
     p = D_8008E5C0.unkA4.unkC;
     if (p < D_8008E5C0.unkC8.unkC) {
         dz = pos.vz - arg0->unk6C.unkBC.vz;
@@ -1030,7 +1019,7 @@ void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
         angle = ratan2(-dx, dz) - arg0->unk6C.unkB4.vy;
         x = D_801F8A80 - ((dist * trig_sin(angle)) >> 11);
         y = D_801F8A84 - ((dist * trig_cos(angle)) >> 12);
-        dir = ((u16) angle + 0x100 & 0xFFF) >> 9;
+        dir = ((u16) (angle + 0x100) & 0xFFF) >> 9;
         if (D_800D8DE8.unk146[0] >= 0) {
             img = &D_801F85A4[D_800D8DE8.unk146[0]];
             h = img->unk32 >> 1;
@@ -1042,50 +1031,44 @@ void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
                 p->tpage = img->unk20;
                 SetSemiTrans(p, 1);
                 setRGB0(p, color.r, color.g, color.b);
-                left = D_801F8A80 - D_801F8A78;
-                right = D_801F8A80 + D_801F8A78;
-                if (left < x && x < right) {
-                    top = D_801F8A84 - (D_801F8A78 >> 1);
-                    bottom = D_801F8A84 + (D_801F8A78 >> 1);
-                    if (top < y && y < bottom) {
-                        ady = D_801F8A84 - y;
-                        if (ady < 0) {
-                            ady = -ady;
-                        }
-                        adx = D_801F8A80 - x;
-                        if (adx < 0) {
-                            adx = -adx;
-                        }
-                        if ((u16) adx < (u16) ady) {
-                            if (D_801F8A84 < y) {
-                                y = bottom;
-                            } else {
-                                y = top;
-                            }
+                /* inside the radar's box: onto its nearest side */
+                if (x > D_801F8A80 - D_801F8A78 && x < D_801F8A80 + D_801F8A78 &&
+                    y > D_801F8A84 - (D_801F8A78 >> 1) && y < D_801F8A84 + (D_801F8A78 >> 1)) {
+                    ady = D_801F8A84 - y;
+                    ady = ady < 0 ? -ady : ady;
+                    adx = D_801F8A80 - x;
+                    adx = adx < 0 ? -adx : adx;
+                    if ((u16) ady > (u16) adx) {
+                        if (y <= D_801F8A84) {
+                            y = D_801F8A84 - (D_801F8A78 >> 1);
                         } else {
-                            if (x < D_801F8A80) {
-                                x = left;
-                            } else {
-                                x = right;
-                            }
+                            y = D_801F8A84 + (D_801F8A78 >> 1);
                         }
-                        goto draw;
+                    } else {
+                        if (x < D_801F8A80) {
+                            x = D_801F8A80 - D_801F8A78;
+                        } else {
+                            x = D_801F8A80 + D_801F8A78;
+                        }
+                    }
+                } else {
+                    if (x < D_801F8A80 - D_801F8A78) {
+                        x = D_801F8A80 - D_801F8A78;
+                    }
+                    if (x > D_801F8A80 + D_801F8A78) {
+                        x = D_801F8A80 + D_801F8A78;
+                    }
+                    if (y < D_801F8A84 - (D_801F8A78 >> 1)) {
+                        y = D_801F8A84 - (D_801F8A78 >> 1);
+                    }
+                    if (y > D_801F8A84 + (D_801F8A78 >> 1)) {
+                        y = D_801F8A84 + (D_801F8A78 >> 1);
                     }
                 }
-                if (x < D_801F8A80 - D_801F8A78) {
-                    x = D_801F8A80 - D_801F8A78;
-                }
-                if (D_801F8A80 + D_801F8A78 < x) {
-                    x = D_801F8A80 + D_801F8A78;
-                }
-                if (y < D_801F8A84 - (D_801F8A78 >> 1)) {
-                    y = D_801F8A84 - (D_801F8A78 >> 1);
-                }
-                if (D_801F8A84 + (D_801F8A78 >> 1) < y) {
-                    y = D_801F8A84 + (D_801F8A78 >> 1);
-                }
-            draw:
-                setXY4(p, x - w, y - h, x + w, y - h, x - w, y + h, x + w, y + h);
+                p->x0 = p->x2 = x - w;
+                p->y0 = p->y1 = y - h;
+                p->x1 = p->x3 = x + w;
+                p->y2 = p->y3 = y + h;
                 p->u0 = img->unk24[0];
                 p->u1 = img->unk24[2];
                 p->u2 = img->unk24[4];
@@ -1103,9 +1086,6 @@ void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/34B68", func_800524CC);
-#endif
 
 #if VERSION_EU
 /* A grid over the screen, lines from black to white every 0x20 pixels. */
