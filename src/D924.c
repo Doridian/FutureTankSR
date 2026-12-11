@@ -372,7 +372,7 @@ static inline void func_8001ECC4_axis(UnkStruct_80057C00 *a, s32 v, s32 rate) {
 }
 
 #ifdef NON_MATCHING
-/* 2 differing words (us 2): the time's store is scheduled before the call's first argument */
+/* 2 differing words (us 2, eu 2): the time's store is scheduled before the call's first argument */
 void func_8001ECC4(UnkStruct_8001EC14 *p, SVECTOR *pos, UnkStruct_800D6368 *def) {
     UnkStruct_80102C9C *anim = &D_80102C9C[def->unk0];
     u32 when;
@@ -1007,7 +1007,7 @@ static inline void func_80025A70_move(UnkStruct_80058058 *p) {
 }
 
 #ifdef NON_MATCHING
-/* 111 differing words (us 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
+/* 111 differing words (us 111, eu 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
 void func_80025A70(UnkStruct_800219C4 *unit) {
     if (unit->unk6C.unk8.unk24 > 0) {
         unit->unk6C.unk8.unk24 = -unit->unk6C.unk8.unk24;
@@ -1044,7 +1044,7 @@ void func_80025DEC(UnkStruct_800219C4 *unit) {
 }
 
 #ifdef NON_MATCHING
-/* 111 differing words (us 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
+/* 111 differing words (us 111, eu 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
 void func_80025E94(UnkStruct_800219C4 *unit) {
     if (unit->unk6C.unk8.unk24 < 0) {
         unit->unk6C.unk8.unk24 = -unit->unk6C.unk8.unk24;
@@ -1081,7 +1081,7 @@ void func_80026210(UnkStruct_800219C4 *unit) {
 }
 
 #ifdef NON_MATCHING
-/* 111 differing words (us 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
+/* 111 differing words (us 111, eu 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
 void func_800262B8(UnkStruct_800219C4 *unit) {
     if (unit->unk6C.unk34.unk24 > 0) {
         unit->unk6C.unk34.unk24 = unit->unk6C.unk34.unk24 * 2;
@@ -1118,7 +1118,7 @@ void func_80026634(UnkStruct_800219C4 *unit) {
 }
 
 #ifdef NON_MATCHING
-/* 111 differing words (us 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
+/* 111 differing words (us 111, eu 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
 void func_800266DC(UnkStruct_800219C4 *unit) {
     if (unit->unk6C.unk34.unk24 < 0) {
         unit->unk6C.unk34.unk24 = unit->unk6C.unk34.unk24 * 2;
@@ -1274,7 +1274,7 @@ void func_80028D28(UnkStruct_800219C4 *unit, s32 dy) {
 }
 
 #ifdef NON_MATCHING
-/* 11 differing words (us 11): register allocation (rx and rz swapped) and the order of the 0x400 branch's first loads */
+/* 11 differing words (us 11, eu 11): register allocation (rx and rz swapped) and the order of the 0x400 branch's first loads */
 void func_80028E4C(UnkStruct_800219C4 *unit) {
     UnkStruct_80057E58 *e;
     u16 yaw;
@@ -1374,7 +1374,7 @@ static inline s32 func_800292A8_rand(s16 range) {
 }
 
 #ifdef NON_MATCHING
-/* 25 differing words (us 25): the hundred for rand() is in a saved register before the call in the original; the last call's argument order */
+/* 25 differing words (us 25, eu 25): the hundred for rand() is in a saved register before the call in the original; the last call's argument order */
 void func_800292A8(UnkStruct_800219C4 *unit, s32 how, s16 angle) {
     UnkStruct_8001F84C *q;
     s32 r;
@@ -1545,7 +1545,7 @@ void func_80029CC0(UnkStruct_80043310 *views) {
 }
 
 #ifdef NON_MATCHING
-/* 28 differing words (us 28): the two-player tail; the original loads D_80101484.unk0[0] and [1] before storing through them, as if they were scalars (and doesn't share their address) */
+/* 28 differing words (us 28, eu 28): the two-player tail; the original loads D_80101484.unk0[0] and [1] before storing through them, as if they were scalars (and doesn't share their address) */
 void func_80029E2C(s16 range) {
     UnkStruct_800219C4 *unit;
     s32 i;
