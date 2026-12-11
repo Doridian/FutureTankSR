@@ -852,7 +852,114 @@ void func_800415E4(UnkStruct_800219C4 *unit, s32 lo, s32 target, s32 hi) {
     unit->unk6C.unkBC = a;
 }
 
+#ifdef NON_MATCHING
+/* 137 differing words (us 137, eu 137): the x and z distances in each other's registers; its jump table follows func_8003FCDC's, still asm */
+/* Whether the unit, moving from unkC4 to unkBC, ran into the side of what
+   stands on the cell (cx, cz) (func_8003EC44's sides); if so, it is put
+   back where it met it (func_800415E4). */
+s32 func_8004173C(UnkStruct_800219C4 *unit, s32 cx, s32 cz) {
+    UnkStruct_800D8DE8_5F8 *cell;
+    s16 idx;
+    s16 side;
+    s32 fl;
+    u8 k;
+    s32 z0;
+    s32 x0;
+    s32 z1;
+    s32 x1;
+
+    cell = &D_800D8DE8.unk5F8[cx][cz];
+    idx = -1;
+    if ((cell->unk0 & 0x7000) == 0x1000 && cell->unk10.unk1000->unk0 >= unit->unk6C.unkBC.vy) {
+        if (cell->unk10.unk1000->unk4 < 0) {
+            return 0;
+        }
+        idx = cell->unk10.unk1000->unk4;
+        side = cell->unk10.unk1000->unk8;
+        fl = 0;
+    } else if ((cell->unk0 & 0x7000) == 0x3000) {
+        side = cell->unk10.unk3000->unk2;
+        idx = cell->unk10.unk3000->unk0;
+        fl = cell->unk10.unk3000->unk3;
+    }
+    if (idx < 0) {
+        return 0;
+    }
+    k = (fl & 2) ? 6 : 1;
+    if (k == 6) {
+        return 0;
+    }
+    x0 = unit->unk6C.unkBC.vx - (cx << 8);
+    z0 = unit->unk6C.unkBC.vz - (cz << 8);
+    z1 = unit->unk6C.unkC4.vz - (cz << 8);
+    x1 = unit->unk6C.unkC4.vx - (cx << 8);
+    switch (side) {
+    case 0:
+        if (z0 > 0xD0 && z1 < 0xD0) {
+            func_800415E4(unit, z1, 0xBE, z0);
+            return 1;
+        }
+        if (z0 < 0x100 && z1 > 0xD0) {
+            func_800415E4(unit, z1, 0x112, z0);
+            return 1;
+        }
+        break;
+    case 1:
+        if (z0 < 0x30 && z1 > 0x30) {
+            func_800415E4(unit, z1, 0x42, z0);
+            return 1;
+        }
+        if (z0 > 0 && z1 < 0) {
+            func_800415E4(unit, z1, -0x12, z0);
+            return 1;
+        }
+        break;
+    case 2:
+        if (x0 > 0xD0 && x1 < 0xD0) {
+            func_800415E4(unit, x1, 0xBE, x0);
+            return 1;
+        }
+        if (x0 < 0x100 && x1 > 0xD0) {
+            func_800415E4(unit, x1, 0x112, x0);
+            return 1;
+        }
+        break;
+    case 3:
+        if (x0 < 0x30 && x1 > 0x30) {
+            func_800415E4(unit, x1, 0x42, x0);
+            return 1;
+        }
+        if (x0 > 0 && x1 < 0) {
+            func_800415E4(unit, x1, -0x12, x0);
+            return 1;
+        }
+        break;
+    case 4:
+        if (z1 < x1 - 0x30 && x0 - 0x30 < z0) {
+            func_800415E4(unit, 0, x1 - (z1 + 0x30), (x1 - (z1 + 0x30)) + (z0 - x0 + 0x30));
+            return 1;
+        }
+        if (x1 + 0x30 < z1 && z0 < x0 + 0x30) {
+            func_800415E4(unit, 0, z1 - x1 - 0x30, (z1 - x1 - 0x30) + (x0 - (z0 - 0x30)));
+            return 1;
+        }
+        break;
+    case 5:
+        if (0xD0 - x0 < z0 && z1 < 0xD0 - x1) {
+            func_800415E4(unit, 0, 0xD0 - z1 - x1, (0xD0 - z1 - x1) + (z0 - 0xD0 + x0));
+            return 1;
+        }
+        if (0x130 - x1 < z1 && z0 < 0x130 - x0) {
+            func_800415E4(unit, 0, z1 - 0x130 + x1, (z1 - 0x130 + x1) + (0x130 - z0 - x0));
+            return 1;
+        }
+        break;
+    }
+    return 0;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8004173C);
+#endif
 
 void func_80041A74(UnkStruct_800219C4 *unit) {
     func_8004173C(unit, unit->unk6C.unkBC.vx >> 8, unit->unk6C.unkBC.vz >> 8);
@@ -867,7 +974,7 @@ void func_80041A74(UnkStruct_800219C4 *unit) {
    can goes (1C4B8's tables), the wheels within it climb it or bounce off,
    and the unit takes the thing's damage (D924's func_80023348). */
 #ifdef NON_MATCHING
-/* 565 differing words (us 565, eu 565): scheduled and allocated otherwise throughout (D_80091304 kept in a register, the wheels' tests' operands) */
+/* 566 differing words (us 566, eu 566): scheduled and allocated otherwise throughout (D_80091304 kept in a register, the wheels' tests' operands) */
 void func_80041AA8(UnkStruct_800D8DE8 *map) {
     UnkStruct_800219C4 *unit;
     UnkStruct_800219C4 *next;
