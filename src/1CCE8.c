@@ -29,6 +29,49 @@ void func_8002C4E8(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     D_801F8638 = camera->unk38;
 }
 
+/* A command (-0x1000..0x1000) to the rate of one of a unit's controlled
+   quantities, unless it is held. */
+static inline void drive(UnkStruct_80057B58 *q, s32 v) {
+    if (q->unk2A == 0) {
+        if (v == 0) {
+            q->unk24 = 0;
+            q->unk20 = 0;
+        } else {
+            q->unk20 = (v >= 0 ? q->unkC * v : q->unk10 * -v) >> 12;
+        }
+    }
+}
+
+static inline void stop(UnkStruct_80057B58 *q) {
+    if (q->unk2A == 0) {
+        q->unk24 = 0;
+        q->unk20 = 0;
+    }
+}
+
+static inline s32 held(UnkStruct_8008E6AC *pads, s32 i, s32 button) {
+    s32 down = pads->unk0;
+
+    return down & (button << (i * 16));
+}
+
+/* a button pressed since the last frame (pads->unk4: the buttons seen down) */
+static inline s32 pressed(UnkStruct_8008E6AC *pads, s32 i, s32 button) {
+    s32 down = pads->unk0;
+    s32 mask = button << (i * 16);
+
+    if (down & mask) {
+        pads->unk64 = pads->unk4;
+        pads->unk4 |= mask;
+        if (!(pads->unk64 & mask)) {
+            return 1;
+        }
+    } else {
+        pads->unk4 &= ~mask;
+    }
+    return 0;
+}
+
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002C59C);
 
 void func_8002CF00(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
@@ -101,25 +144,58 @@ void func_8002D48C(UnkStruct_8002D324 *ctl) {
     func_80057C70(&unit->unk20C, (s16)(ctl->unk4A - (unit->unk6C.unk60.unk0.unk2C >> 12)) << 12);
 }
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002D4C8);
+/* Driving what the unit is in (its unk580): the sticks or the buttons; two buttons leave it. */
+void func_8002D4C8(UnkStruct_8002D324 *ctl) {
+    UnkStruct_80057B58 *q;
+    UnkStruct_8008E6AC *pads = &D_8008E6AC;
 
-/* A command (-0x1000..0x1000) to the rate of one of a unit's controlled
-   quantities, unless it is held. */
-static inline void drive(UnkStruct_80057B58 *q, s32 v) {
-    if (q->unk2A == 0) {
-        if (v == 0) {
-            q->unk24 = 0;
-            q->unk20 = 0;
-        } else {
-            q->unk20 = (v >= 0 ? q->unkC * v : q->unk10 * -v) >> 12;
+    func_800232E0(ctl->unk18);
+    if (func_80017D0C(pads, ctl->unk0) == 1) {
+        switch (ctl->unk14) {
+        case 1:
+            drive(&ctl->unk18->unk580->unk68, -func_800182AC(pads, ctl->unk0, 6));
+            break;
+        case 2:
+            drive(&ctl->unk18->unk580->unk68, -func_800182AC(pads, ctl->unk0, 4));
+            break;
+        case 0:
+            drive(&ctl->unk18->unk580->unk68, (func_800182AC(pads, ctl->unk0, 7) - func_800182AC(pads, ctl->unk0, 5)) >> 1);
+            break;
         }
+    } else if (func_80017D0C(pads, ctl->unk0) == 2) {
+        switch (ctl->unk14) {
+        case 1:
+        case 2:
+            drive(&ctl->unk18->unk580->unk68, -func_800182AC(pads, ctl->unk0, 6));
+            break;
+        case 0:
+            drive(&ctl->unk18->unk580->unk68, (func_800182AC(pads, ctl->unk0, 7) - func_800182AC(pads, ctl->unk0, 5)) >> 1);
+            break;
+        }
+    } else if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk10)) {
+        q = &ctl->unk18->unk580->unk68;
+        if (q->unk2A == 0) {
+            q->unk20 = q->unkC;
+        }
+        if (q->unk24 < 0) {
+            q->unk24 = 0;
+        }
+    } else if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk14)) {
+        q = &ctl->unk18->unk580->unk68;
+        if (q->unk2A == 0) {
+            q->unk20 = q->unk10;
+        }
+        if (q->unk24 > 0) {
+            q->unk24 = 0;
+        }
+    } else {
+        stop(&ctl->unk18->unk580->unk68);
     }
-}
-
-static inline void stop(UnkStruct_80057B58 *q) {
-    if (q->unk2A == 0) {
-        q->unk24 = 0;
-        q->unk20 = 0;
+    if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk3C)) {
+        ctl->unk18->unk580 = NULL;
+    }
+    if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk34)) {
+        ctl->unk18->unk580 = NULL;
     }
 }
 

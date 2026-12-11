@@ -16,12 +16,20 @@
 typedef struct UnkStruct_8002D324_4 {
     /* 0x00 */ u32 unk0;  /* pause */
     /* 0x04 */ u32 unk4;  /* the camera; with unk40, something else (one player) */
-    /* 0x08 */ u8 unk8[0x18];
+    /* 0x08 */ u32 unk8;
+    /* 0x0C */ u32 unkC;
+    /* 0x10 */ u32 unk10; /* forwards (when the unit is in unk580) */
+    /* 0x14 */ u32 unk14; /* backwards (when the unit is in unk580) */
+    /* 0x18 */ u32 unk18;
+    /* 0x1C */ u32 unk1C;
     /* 0x20 */ u32 unk20; /* the turret up */
     /* 0x24 */ u32 unk24; /* the turret down */
     /* 0x28 */ u32 unk28; /* the turret right */
     /* 0x2C */ u32 unk2C; /* the turret left */
-    /* 0x30 */ u8 unk30[0x10];
+    /* 0x30 */ u32 unk30;
+    /* 0x34 */ u32 unk34; /* out of unk580 */
+    /* 0x38 */ u32 unk38;
+    /* 0x3C */ u32 unk3C; /* out of unk580 */
     /* 0x40 */ u32 unk40;
 } UnkStruct_8002D324_4;
 SIZE_CHECK(UnkStruct_8002D324_4, 0x44);
