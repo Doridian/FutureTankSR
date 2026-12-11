@@ -468,14 +468,14 @@ void func_80064558(UnkStruct_800D8DE8 *map, UnkStruct_80036344 *rows) {
    in cells, y): the sides of a cell's layers it sees and each layer's
    detail by its distance (kind 0x2000), the patches to make (0x8000) */
 #ifdef NON_MATCHING
-/* 164 differing words (us 164, eu 164): registers (the constant 0x1000 kept in one, $s0-$s5 for the original's $s0-$s4 and its 8 bytes of frame) */
+/* 161 differing words (us 161, eu 161): the inner loop keeps the constant 0x1000 of its three type tests in a register (loop.c combines the three loads and moves them out; the original loads it at each test), so $s0-$s5 for the original's $s0-$s4; the original also has 8 bytes of locals in its frame */
 void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
     s32 i;
     s32 zz;
     s32 row;
     UnkStruct_800D8DE8_5F8 *cell;
     u16 kind;
-    s32 f;
+    u16 f;
     UnkStruct_80064E7C *layers;
     s32 h;
     s32 n;
@@ -924,8 +924,6 @@ UnkStruct_80063938 *func_80065328(UnkStruct_80063C64 *pools) {
     return p;
 }
 
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): $s0 saved before the first constant */
 UnkStruct_80063938 **func_800653D4(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds, UnkStruct_80063938 **link) {
     UnkStruct_80063938 *p;
     UnkStruct_80063938 *q;
@@ -941,8 +939,8 @@ UnkStruct_80063938 **func_800653D4(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *
     s32 made;
     s32 quarter;
 
+    p = *link;
     while (1) {
-        p = *link;
     again:
         if (p == NULL || cmds->unk2 != 0) {
             break;
@@ -1016,12 +1014,10 @@ UnkStruct_80063938 **func_800653D4(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *
         link = &p->unk0;
         p->unk6 = made;
         cell->unkC &= ~quarter;
+        p = *link;
     }
     return link;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_800653D4);
-#endif
 
 void func_800656BC(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds) {
     UnkStruct_80064D30_4 *c = cmds->unk4;
@@ -1070,7 +1066,7 @@ void func_800657E4(UnkStruct_80063C64 *pools, UnkStruct_80063880 *p) {
 }
 
 #ifdef NON_MATCHING
-/* 54 differing words (us 54, eu 54): the loops aren't laid out the original's way (its inner loop compares the pointers signed, an index GCC turned into a pointer) */
+/* 12 differing words (us 12, eu 12): the original keeps &p->unk21C[i] less 0x21C in a register (p + 20i, the row and its end 0x21C and 0x230 from it) where this keeps 0x21C + 20i, and compares the pointers signed (an index GCC turned into a pointer); the pools in $s2, not $s1 */
 void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p) {
     UnkStruct_80065804 **q;
     s32 i;
@@ -1081,7 +1077,11 @@ void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p) {
             if (i >= 2) {
                 break;
             }
-            for (q = p->unk21C[i]; q < &p->unk21C[i][5]; q++) {
+            q = p->unk21C[i];
+            while (1) {
+                if (q >= &p->unk21C[i][5]) {
+                    break;
+                }
                 if (*q != NULL) {
                     if ((*q)->unk4 == 1) {
                         func_800657E4(pools, (UnkStruct_80063880 *) *q);
@@ -1091,6 +1091,7 @@ void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p) {
                         *q = NULL;
                     }
                 }
+                q++;
             }
             i++;
         }
@@ -1142,8 +1143,6 @@ void func_800659A0(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 11 differing words (us 11, eu 11): the map and the image pointer in each other's registers */
 void func_80065A10(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
     UnkStruct_80063880 *p;
     POLY_GT4 *q;
@@ -1184,23 +1183,20 @@ void func_80065A10(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
             if (i >= 16) {
                 break;
             }
+            im = &D_801F85A4[*src++];
             i++;
-            im = &D_801F85A4[*src];
             t = UV(im->unk24[0]);
             UV(q->u0) = t;
             UV(r->u0) = t;
             t = im->unk20;
             q->tpage = t;
             r->tpage = t;
-            do {
-                t = UV(im->unk24[2]);
-                UV(q->u1) = t;
-                UV(r->u1) = t;
-                t = UV(im->unk24[4]);
-                src++;
-                UV(q->u2) = t;
-                UV(r->u2) = t;
-            } while (0);
+            t = UV(im->unk24[2]);
+            UV(q->u1) = t;
+            UV(r->u1) = t;
+            t = UV(im->unk24[4]);
+            UV(q->u2) = t;
+            UV(r->u2) = t;
             t = UV(im->unk24[6]);
             UV(q->u3) = t;
             UV(r->u3) = t;
@@ -1218,9 +1214,6 @@ void func_80065A10(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
         *c->unk8.unk1 = (UnkStruct_80065804 *) p;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80065A10);
-#endif
 
 UnkStruct_80063880 *func_80065C38(UnkStruct_80063C64 *pools) {
     UnkStruct_80063880 *p;
@@ -1329,13 +1322,10 @@ UnkStruct_800638DC *func_80065EF4(UnkStruct_80063C64 *pools) {
     return p;
 }
 
-#ifdef NON_MATCHING
-/* 35 differing words (us 35, eu 35): registers; the second loop doesn't keep the pools' offset in a register */
 void func_80065FA0(UnkStruct_800D8DE8 *map, s16 y) {
     UnkStruct_80063D24 **link;
     UnkStruct_80063D24 *p;
     UnkStruct_80063D24 *q;
-    UnkStruct_800D8DE8_5F8 *cell;
     s32 f;
 
     link = &map->unk2863C[D_801F857C];
@@ -1344,17 +1334,20 @@ void func_80065FA0(UnkStruct_800D8DE8 *map, s16 y) {
         if (p == NULL) {
             break;
         }
-        cell = p->unk30;
-        if (!((f = cell->unkC) & 0x810)) {
-            q = p;
-            p = p->unk0;
-            *link = p;
-            func_800640D8(&map->unk285F8, q);
-        } else {
-            link = &p->unk0;
-            p->unk6 = (f & 0x800) != 0;
-            cell->unkC = f &= ~0x810;
-            p = p->unk0;
+        {
+            UnkStruct_800D8DE8_5F8 *cell = p->unk30;
+
+            if (!((f = cell->unkC) & 0x810)) {
+                q = p;
+                p = p->unk0;
+                *link = p;
+                func_800640D8(&map->unk285F8, q);
+            } else {
+                p->unk6 = (f & 0x800) != 0;
+                cell->unkC = f &= ~0x810;
+                link = &p->unk0;
+                p = p->unk0;
+            }
         }
     }
     link = &map->unk28654[D_801F857C];
@@ -1363,30 +1356,32 @@ void func_80065FA0(UnkStruct_800D8DE8 *map, s16 y) {
         if (p == NULL) {
             break;
         }
-        cell = p->unk30;
-        if (!(cell->unkC & 0x80) || sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
-            q = p;
-            p = p->unk0;
-            *link = p;
-            func_800640D8(&map->unk285F8, q);
-        } else {
-            link = &p->unk0;
-            cell->unkC &= ~0x80;
-            p = p->unk0;
+        {
+            UnkStruct_800D8DE8_5F8 *cell = p->unk30;
+
+            if (!(cell->unkC & 0x80)) {
+                q = p;
+                p = p->unk0;
+                *link = p;
+                func_800640D8(&map->unk285F8, q);
+            } else if (sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
+                q = p;
+                p = p->unk0;
+                *link = p;
+                func_800640D8(&map->unk285F8, q);
+            } else {
+                link = &p->unk0;
+                cell->unkC &= ~0x80;
+                p = p->unk0;
+            }
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80065FA0);
-#endif
 
-#ifdef NON_MATCHING
-/* 44 differing words (us 44, eu 44): registers; the sides' comparison is a branch, the original's a value */
 void func_80066134(UnkStruct_800D8DE8 *map, s16 y) {
     UnkStruct_80063E60 **link;
     UnkStruct_80063E60 *p;
     UnkStruct_80063E60 *q;
-    UnkStruct_800D8DE8_5F8 *cell;
     s32 f;
 
     link = &map->unk28644[D_801F857C];
@@ -1395,16 +1390,19 @@ void func_80066134(UnkStruct_800D8DE8 *map, s16 y) {
         if (p == NULL) {
             break;
         }
-        cell = p->unkD0;
-        if (!((f = (u16) cell->unkC) & 0x20)) {
-            q = p;
-            p = p->unk0;
-            *link = p;
-            func_80064160(&map->unk285F8, q);
-        } else {
-            link = &p->unk0;
-            cell->unkC = f & ~0x20;
-            p = p->unk0;
+        {
+            UnkStruct_800D8DE8_5F8 *cell = p->unkD0;
+
+            if (!((f = (u16) cell->unkC) & 0x20)) {
+                q = p;
+                p = p->unk0;
+                *link = p;
+                func_80064160(&map->unk285F8, q);
+            } else {
+                link = &p->unk0;
+                cell->unkC = f & ~0x20;
+                p = p->unk0;
+            }
         }
     }
     link = &map->unk2865C[D_801F857C];
@@ -1413,37 +1411,32 @@ void func_80066134(UnkStruct_800D8DE8 *map, s16 y) {
         if (p == NULL) {
             break;
         }
-        cell = p->unkD0;
-        if (cell->unkC & 0x100) {
-            if (!sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
-                link = &p->unk0;
-                cell->unkC &= ~0x100;
-                p = p->unk0;
-            } else {
+        {
+            UnkStruct_800D8DE8_5F8 *cell = p->unkD0;
+
+            if (!(cell->unkC & 0x100)) {
                 q = p;
                 p = p->unk0;
                 *link = p;
                 func_80064160(&map->unk285F8, q);
+            } else if (sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
+                q = p;
+                p = p->unk0;
+                *link = p;
+                func_80064160(&map->unk285F8, q);
+            } else {
+                link = &p->unk0;
+                cell->unkC &= ~0x100;
+                p = p->unk0;
             }
-        } else {
-            q = p;
-            p = p->unk0;
-            *link = p;
-            func_80064160(&map->unk285F8, q);
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80066134);
-#endif
 
-#ifdef NON_MATCHING
-/* 33 differing words (us 33, eu 33): registers; the second loop doesn't keep the pools' offset in a register */
 void func_800662BC(UnkStruct_800D8DE8 *map, s16 y) {
     UnkStruct_80063F9C **link;
     UnkStruct_80063F9C *p;
     UnkStruct_80063F9C *q;
-    UnkStruct_800D8DE8_5F8 *cell;
     s32 f;
 
     link = &map->unk2864C[D_801F857C];
@@ -1452,16 +1445,19 @@ void func_800662BC(UnkStruct_800D8DE8 *map, s16 y) {
         if (p == NULL) {
             break;
         }
-        cell = p->unk290;
-        if (!((f = (u16) cell->unkC) & 0x40)) {
-            q = p;
-            p = p->unk0;
-            *link = p;
-            func_800641E8(&map->unk285F8, q);
-        } else {
-            link = &p->unk0;
-            cell->unkC = f & ~0x40;
-            p = p->unk0;
+        {
+            UnkStruct_800D8DE8_5F8 *cell = p->unk290;
+
+            if (!((f = (u16) cell->unkC) & 0x40)) {
+                q = p;
+                p = p->unk0;
+                *link = p;
+                func_800641E8(&map->unk285F8, q);
+            } else {
+                link = &p->unk0;
+                cell->unkC = f & ~0x40;
+                p = p->unk0;
+            }
         }
     }
     link = &map->unk28664[D_801F857C];
@@ -1470,22 +1466,27 @@ void func_800662BC(UnkStruct_800D8DE8 *map, s16 y) {
         if (p == NULL) {
             break;
         }
-        cell = p->unk290;
-        if (!(cell->unkC & 0x200) || sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
-            q = p;
-            p = p->unk0;
-            *link = p;
-            func_800641E8(&map->unk285F8, q);
-        } else {
-            link = &p->unk0;
-            cell->unkC &= ~0x200;
-            p = p->unk0;
+        {
+            UnkStruct_800D8DE8_5F8 *cell = p->unk290;
+
+            if (!(cell->unkC & 0x200)) {
+                q = p;
+                p = p->unk0;
+                *link = p;
+                func_800641E8(&map->unk285F8, q);
+            } else if (sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
+                q = p;
+                p = p->unk0;
+                *link = p;
+                func_800641E8(&map->unk285F8, q);
+            } else {
+                link = &p->unk0;
+                cell->unkC &= ~0x200;
+                p = p->unk0;
+            }
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_800662BC);
-#endif
 
 void func_80066444(UnkStruct_800D8DE8 *map, s16 y) {
     s32 i;
@@ -2654,8 +2655,6 @@ void func_80069ECC(UnkStruct_800D8DE8 *map, UnkStruct_800638DC *g, UnkStruct_800
 
 /* makes a cell's 2 by 2 patch (when it has one, 0x8000) and puts it on the
    first list: its corners and centre, its triangles' images, both sets */
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): z's offset in $a3 for the original's $a1 */
 void func_8006A128(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s32 high) {
     UnkStruct_80063D24 *p;
     UnkStruct_80063D24_8 *v;
@@ -2671,9 +2670,14 @@ void func_8006A128(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
             p->unk6 = high;
             p->unk30 = cell;
             v = p->unk8;
-            for (i = 0; i < 5; i++) {
-                v[i].unk0.vx = D_80101A80[i].vx + (x << 8);
-                v[i].unk0.vz = D_80101A80[i].vz + (z << 8);
+            {
+                s16 ox = x << 8;
+                s16 oz = z << 8;
+
+                for (i = 0; i < 5; i++) {
+                    v[i].unk0.vx = D_80101A80[i].vx + ox;
+                    v[i].unk0.vz = D_80101A80[i].vz + oz;
+                }
             }
             v[0].unk0.vy = map->unk5F8[x][z].unk6;
             v[1].unk0.vy = map->unk5F8[x + 1][z].unk6;
@@ -2732,12 +2736,7 @@ void func_8006A128(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006A128);
-#endif
 
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): z's offset in $a3 for the original's $a1 */
 void func_8006A688(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z) {
     s32 top;
     UnkStruct_80063E60_8 *grid;
@@ -2757,9 +2756,14 @@ void func_8006A688(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         p = func_80063E60(&map->unk285F8);
         if (p != NULL) {
             p->unkD0 = cell;
-            for (i = 0; i < 25; i++) {
-                grid->unk0[i].vx = D_801019B8[i].vx + (x << 8);
-                grid->unk0[i].vz = D_801019B8[i].vz + (z << 8);
+            {
+                s16 ox = x << 8;
+                s16 oz = z << 8;
+
+                for (i = 0; i < 25; i++) {
+                    grid->unk0[i].vx = D_801019B8[i].vx + ox;
+                    grid->unk0[i].vz = D_801019B8[i].vz + oz;
+                }
             }
             grid->unk0[0].vy = map->unk5F8[x][z].unk6;
             grid->unk0[4].vy = map->unk5F8[x + 1][z].unk6;
@@ -2872,15 +2876,10 @@ void func_8006A688(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
     }
     D_8008EBC8.unk0 = top;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006A688);
-#endif
 
 /* makes a cell's 8 by 8 patch (when it has one, 0x8000) and puts it on the
    third list: its heights from the cell's corners and centre, halved
    between them; the images are the cell's record's unk0 */
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): z's offset in $a3 for the original's $a1 */
 void func_8006B0C0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z) {
     s32 top;
     UnkStruct_80063F9C_8 *grid;
@@ -2900,9 +2899,14 @@ void func_8006B0C0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         p = func_80063F9C(&map->unk285F8);
         if (p != NULL) {
             p->unk290 = cell;
-            for (i = 0; i < 81; i++) {
-                grid->unk0[i].vx = D_80101730[i].vx + (x << 8);
-                grid->unk0[i].vz = D_80101730[i].vz + (z << 8);
+            {
+                s16 ox = x << 8;
+                s16 oz = z << 8;
+
+                for (i = 0; i < 81; i++) {
+                    grid->unk0[i].vx = D_80101730[i].vx + ox;
+                    grid->unk0[i].vz = D_80101730[i].vz + oz;
+                }
             }
             grid->unk0[0].vy = map->unk5F8[x][z].unk6;
             grid->unk0[8].vy = map->unk5F8[x + 1][z].unk6;
@@ -3070,12 +3074,7 @@ void func_8006B0C0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
     }
     D_8008EBC8.unk0 = top;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006B0C0);
-#endif
 
-#ifdef NON_MATCHING
-/* 14 differing words (us 14, eu 14): z's offset in $a3 for the original's $a1, and the stack's top, map and y in $s6, $s5, $s4 for $s4, $s6, $s5 */
 void func_8006BF58(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s16 y) {
     s32 top;
     UnkStruct_80063F9C_8 *grid;
@@ -3096,9 +3095,14 @@ void func_8006BF58(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
             p = func_80063F9C(&map->unk285F8);
             if (p != NULL) {
                 p->unk290 = cell;
-                for (i = 0; i < 81; i++) {
-                    grid->unk0[i].vx = D_80101730[i].vx + (x << 8);
-                    grid->unk0[i].vz = D_80101730[i].vz + (z << 8);
+                {
+                    s16 ox = x << 8;
+                    s16 oz = z << 8;
+
+                    for (i = 0; i < 81; i++) {
+                        grid->unk0[i].vx = D_80101730[i].vx + ox;
+                        grid->unk0[i].vz = D_80101730[i].vz + oz;
+                    }
                 }
                 for (i = 0; i < 81; i++) {
                     grid->unk0[i].vy = cell->unk10.unk1000->unk0;
@@ -3188,21 +3192,18 @@ void func_8006BF58(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
                 p->unk4 = y;
                 p->unk0 = map->unk28664[D_801F857C];
                 map->unk28664[D_801F857C] = p;
+                D_8008EBC8.unk0 = top;
+                return;
             }
         }
         D_8008EBC8.unk0 = top;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006BF58);
-#endif
 
 /* makes a cell's 4 by 4 patch of water (when it has one, 0x8000) at its
    water's height and puts it on the water's list: the images are those of
    the water's record below or above y, the triangles' texture coordinates
    the image's corner plus its edges scaled by D_80102118's (0 or 0xFF) */
-#ifdef NON_MATCHING
-/* 15 differing words (us 15, eu 15): z's offset in $a3 for the original's $a1, and the stack's top, map and y in $s6, $s5, $s4 for $s4, $s6, $s5 */
 void func_8006C7B0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s16 y) {
     s32 top;
     UnkStruct_80063E60_8 *grid;
@@ -3222,9 +3223,14 @@ void func_8006C7B0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         p = func_80063E60(&map->unk285F8);
         if (p != NULL) {
             p->unkD0 = cell;
-            for (i = 0; i < 25; i++) {
-                grid->unk0[i].vx = D_801019B8[i].vx + (x << 8);
-                grid->unk0[i].vz = D_801019B8[i].vz + (z << 8);
+            {
+                s16 ox = x << 8;
+                s16 oz = z << 8;
+
+                for (i = 0; i < 25; i++) {
+                    grid->unk0[i].vx = D_801019B8[i].vx + ox;
+                    grid->unk0[i].vz = D_801019B8[i].vz + oz;
+                }
             }
             for (i = 0; i < 25; i++) {
                 grid->unk0[i].vy = cell->unk10.unk1000->unk0;
@@ -3315,22 +3321,18 @@ void func_8006C7B0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
             p->unk4 = y;
             p->unk0 = map->unk2865C[D_801F857C];
             map->unk2865C[D_801F857C] = p;
+            D_8008EBC8.unk0 = top;
+            return;
         }
     }
     D_8008EBC8.unk0 = top;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006C7B0);
-#endif
 
 /* makes a cell's 2 by 2 patch of water (when it has one, 0x8000) at its
    water's height and puts it on the water's list: the images are those of
    the water's record below or above y */
-#ifdef NON_MATCHING
-/* 5 differing words (us 5, eu 5): the vertices' pointer and z's offset swap registers */
 void func_8006CFF8(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s16 y) {
     UnkStruct_80063D24 *p;
-    UnkStruct_80063D24_8 *v;
     s32 i;
     UnkStruct_801F85A4 *im;
     UnkStruct_801F85D4 *r;
@@ -3342,13 +3344,18 @@ void func_8006CFF8(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         p = func_80063D24(&map->unk285F8);
         if (p != NULL) {
             p->unk30 = cell;
-            v = p->unk8;
-            for (i = 0; i < 5; i++) {
-                v[i].unk0.vx = D_80101A80[i].vx + (x << 8);
-                v[i].unk0.vz = D_80101A80[i].vz + (z << 8);
-            }
-            for (i = 0; i < 5; i++) {
-                v[i].unk0.vy = cell->unk10.unk1000->unk0;
+            {
+                s16 ox = x << 8;
+                s16 oz = z << 8;
+                UnkStruct_80063D24_8 *v = p->unk8;
+
+                for (i = 0; i < 5; i++) {
+                    v[i].unk0.vx = D_80101A80[i].vx + ox;
+                    v[i].unk0.vz = D_80101A80[i].vz + oz;
+                }
+                for (i = 0; i < 5; i++) {
+                    v[i].unk0.vy = cell->unk10.unk1000->unk0;
+                }
             }
             on = cell->unk10.unk1000;
             if (y < on->unk0) {
@@ -3408,6 +3415,3 @@ void func_8006CFF8(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006CFF8);
-#endif
