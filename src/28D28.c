@@ -915,16 +915,16 @@ s32 func_8003C5EC(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
                     break;
                 case 2:
                     mark = heap_bottom(&D_8010304C);
-                    cell->unk10.unkC5EC_2 = heap_alloc_bottom_words(&D_8010304C, sizeof(UnkStruct_8003C5EC_2) / 4);
-                    if (cell->unk10.unkC5EC_2 == NULL) {
+                    cell->unk10.unk1000 = heap_alloc_bottom_words(&D_8010304C, sizeof(UnkStruct_8003E0FC) / 4);
+                    if (cell->unk10.unk1000 == NULL) {
                         return 0;
                     }
-                    cell->unk10.unkC5EC_2->unk0 = chunk_u16(chunk);
-                    cell->unk10.unkC5EC_2->unk2 = chunk_u16(chunk);
-                    cell->unk10.unkC5EC_2->unk4 = chunk_u16(chunk);
-                    cell->unk10.unkC5EC_2->unk6 = chunk_u16(chunk);
-                    cell->unk10.unkC5EC_2->unk8 = chunk_u16(chunk);
-                    cell->unk10.unkC5EC_2->unkA = chunk_u16(chunk);
+                    cell->unk10.unk1000->unk0 = chunk_u16(chunk);
+                    cell->unk10.unk1000->unk2 = chunk_u16(chunk);
+                    cell->unk10.unk1000->unk4 = chunk_u16(chunk);
+                    cell->unk10.unk1000->unk6 = chunk_u16(chunk);
+                    cell->unk10.unk1000->unk8 = chunk_u16(chunk);
+                    cell->unk10.unk1000->unkA = chunk_u16(chunk);
                     D_801F85F4 += heap_bottom(&D_8010304C) - mark;
                     break;
                 case 3:
@@ -941,29 +941,29 @@ s32 func_8003C5EC(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
                     break;
                 case 4:
                     mark = heap_bottom(&D_8010304C);
-                    cell->unk10.unkC5EC_4 = heap_alloc_bottom_words(&D_8010304C, sizeof(UnkStruct_8003C5EC_4) / 4);
-                    if (cell->unk10.unkC5EC_4 == NULL) {
+                    cell->unk10.unk4000 = heap_alloc_bottom_words(&D_8010304C, sizeof(UnkStruct_8003F498) / 4);
+                    if (cell->unk10.unk4000 == NULL) {
                         return 0;
                     }
-                    cell->unk10.unkC5EC_4->unk8 = chunk_s16(chunk);
-                    cell->unk10.unkC5EC_4->unk0 = chunk_s16(chunk) + (x << 8);
-                    cell->unk10.unkC5EC_4->unk2 = chunk_u16(chunk);
-                    cell->unk10.unkC5EC_4->unk4 = chunk_s16(chunk) + (z << 8);
+                    cell->unk10.unk4000->unk8 = chunk_s16(chunk);
+                    cell->unk10.unk4000->unk0.vx = chunk_s16(chunk) + (x << 8);
+                    cell->unk10.unk4000->unk0.vy = chunk_u16(chunk);
+                    cell->unk10.unk4000->unk0.vz = chunk_s16(chunk) + (z << 8);
                     D_801F85FC += heap_bottom(&D_8010304C) - mark;
                     break;
                 case 5:
                     mark = heap_bottom(&D_8010304C);
-                    cell->unk10.unkC5EC_5 = heap_alloc_bottom_words(&D_8010304C, sizeof(UnkStruct_8003C5EC_5) / 4);
-                    if (cell->unk10.unkC5EC_5 == NULL) {
+                    cell->unk10.unk5000 = heap_alloc_bottom_words(&D_8010304C, sizeof(UnkStruct_80030C94) / 4);
+                    if (cell->unk10.unk5000 == NULL) {
                         return 0;
                     }
-                    cell->unk10.unkC5EC_5->unk10 = chunk_s32(chunk);
-                    cell->unk10.unkC5EC_5->unk0 = chunk_s16(chunk) + (x << 8);
-                    cell->unk10.unkC5EC_5->unk2 = chunk_u16(chunk);
-                    cell->unk10.unkC5EC_5->unk4 = chunk_s16(chunk) + (z << 8);
-                    cell->unk10.unkC5EC_5->unk8 = chunk_u16(chunk);
-                    cell->unk10.unkC5EC_5->unkA = chunk_u16(chunk);
-                    cell->unk10.unkC5EC_5->unkC = chunk_u16(chunk);
+                    cell->unk10.unk5000->unk10 = chunk_s32(chunk);
+                    cell->unk10.unk5000->unk0.pos.vx = chunk_s16(chunk) + (x << 8);
+                    cell->unk10.unk5000->unk0.pos.vy = chunk_u16(chunk);
+                    cell->unk10.unk5000->unk0.pos.vz = chunk_s16(chunk) + (z << 8);
+                    cell->unk10.unk5000->unk8.vx = chunk_u16(chunk);
+                    cell->unk10.unk5000->unk8.vy = chunk_u16(chunk);
+                    cell->unk10.unk5000->unk8.vz = chunk_u16(chunk);
                     D_801F85F8 += heap_bottom(&D_8010304C) - mark;
                     break;
             }
@@ -995,7 +995,7 @@ s32 func_8003C5EC(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
             }
             cell = &level->unk5F8[x][z];
             if ((cell->unk0 & 0x7000) == 0x4000 || (cell->unk0 & 0x7000) == 0x5000) {
-                cell->unk10.unkC5EC_4->unk2 += func_8003DF10(level, cell->unk10.unkC5EC_4->unk0, cell->unk10.unkC5EC_4->unk4);
+                cell->unk10.unk4000->unk0.vy += func_8003DF10(level, cell->unk10.unk4000->unk0.vx, cell->unk10.unk4000->unk0.vz);
             }
             z++;
         }
@@ -1053,18 +1053,18 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
             } else {
                 D_80091304[kind].unk4 = D_801F85A8[D_801F857C];
             }
-            D_80091304[kind].unk24 = chunk_u16(chunk);
-            D_80091304[kind].unk26 = chunk_u16(chunk);
-            D_80091304[kind].unk28 = chunk_u16(chunk);
-            D_80091304[kind].unk1C = chunk_u16(chunk);
-            D_80091304[kind].unk1E = chunk_u16(chunk);
-            D_80091304[kind].unk20 = chunk_u16(chunk);
-            D_80091304[kind].unk14 = chunk_u16(chunk);
-            D_80091304[kind].unk16 = chunk_u16(chunk);
-            D_80091304[kind].unk18 = chunk_u16(chunk);
-            D_80091304[kind].unkC = chunk_u16(chunk);
-            D_80091304[kind].unkE = chunk_u16(chunk);
-            D_80091304[kind].unk10 = chunk_u16(chunk);
+            D_80091304[kind].unk24.vx = chunk_u16(chunk);
+            D_80091304[kind].unk24.vy = chunk_u16(chunk);
+            D_80091304[kind].unk24.vz = chunk_u16(chunk);
+            D_80091304[kind].unk1C.vx = chunk_u16(chunk);
+            D_80091304[kind].unk1C.vy = chunk_u16(chunk);
+            D_80091304[kind].unk1C.vz = chunk_u16(chunk);
+            D_80091304[kind].unk14.vx = chunk_u16(chunk);
+            D_80091304[kind].unk14.vy = chunk_u16(chunk);
+            D_80091304[kind].unk14.vz = chunk_u16(chunk);
+            D_80091304[kind].unkC.vx = chunk_u16(chunk);
+            D_80091304[kind].unkC.vy = chunk_u16(chunk);
+            D_80091304[kind].unkC.vz = chunk_u16(chunk);
             for (depth = 31; depth >= 0; depth--) {
                 parents[depth] = NULL;
             }

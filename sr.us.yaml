@@ -57,7 +57,8 @@ segments:
       - [0x1BD0, rodata, 28D28]
       - [0x1C30, .rodata, 28D28]
       - [0x1C48, rodata, 28D28_80011448]
-      - [0x1C5C, rodata, 2E710]
+      - [0x1C5C, .rodata, 2E710]
+      - [0x1C74, rodata, 2E710_80011474]
       - [0x1CCC, .rodata, 33060]
       - [0x1CF0, .rodata, 34B68]
       - [0x1D1C, .rodata, 48EB4]
@@ -321,7 +322,7 @@ segments:
       - { type: sbss, vram: 0x801F8AD0, name: libcard/patch }
       - { type: sbss, vram: 0x801F8AE0, name: 75884 }
       - { type: bss, vram: 0x801F8AF8, name: 8E34 }
-      - { type: bss, vram: 0x801F8B68, name: 46130 }
+      - { type: .bss, vram: 0x801F8B68, name: 46130 }
       - { type: .bss, vram: 0x801F8C28, name: 48EB4 }
       - { type: bss, vram: 0x801F8CA8, name: 624C8 }
   - [0x1E9248]

@@ -10,19 +10,66 @@
 #include "common.h"
 #include "game/globals.h"
 #include "game/pad.h"
+#include "game/stack.h"
+
+/* the words of game/stack.h's second stack (D_80085C50; main sets it up) */
+extern s32 D_80085448[0x200];
 
 /* indexed by D_801F8580 (34B68's func_80053FF4: non-zero, with two
    players, shows only the first message) */
 extern s32 D_80085CA0[];
 
 void func_80012B70(void);
+/* reads \STEEL\L0\CF_DVLC.BIN into D_801E7D08 (48A24): non-zero when it did */
+s32 func_80012BE8(void);
+void func_80012C20(void);
+void func_80012C48(s32 movie);
+void func_80012D48(void);
+void func_800141C8(void);
 void func_800141DC(void);
+void func_8001420C(void);
+void func_80014254(void);
+/* sets up the pads, the memory card's files, the heap, the word stack and
+   the VSync callback */
+void func_8001428C(void);
+void func_80014360(void);
+/* shows the CD-wait squares */
+void func_80014398(void);
 /* polled while a CD read is waiting (48A24): non-zero gives up on it */
 s32 func_800144E8(void);
+void func_800145CC(void);
+/* loads a TIM file into both display buffers: 1 when it did */
+s32 func_80014688(char *name);
+void func_8001482C(s32 level);
+void func_80014A0C(void);
+s32 func_80014C30(s32 player);
+s32 func_80014E70(s32 player);
+s32 func_800150BC(s32 player);
+s32 func_8001524C(s32 level, s32 show);
+s32 func_80016ED0(void);
+s32 func_800170CC(void);
+void func_80017204(void);
+s32 func_800172F4(void);
+s32 func_80017300(void);
+s32 func_80017500(void);
+s32 func_800176E4(void);
+s32 func_80017720(void);
+s32 func_800177A0(void);
+void func_80017850(void);
+s32 func_800178A8(void);
+void func_8001791C(void);
+void func_80017964(void);
+/* an ASCII character's Shift-JIS code, or 0 */
+s32 func_80017A8C(u8 c);
+/* a Shift-JIS code's ASCII character, or ' ' */
+u8 func_80017B98(u32 code);
+s32 main(void);
 void func_80017C34(UnkStruct_80018284 *pad);
 void func_80017C84(UnkStruct_8008E6AC *pads);
 /* the pad's kind: 0 digital, 1 and 2 analog, 3 none */
 s32 func_80017D0C(UnkStruct_8008E6AC *pads, s32 i);
+/* pad i has something new: a button pressed, or a stick pushed */
+s32 func_80017D6C(UnkStruct_8008E6AC *pads, s32 i);
 void func_800181AC(UnkStruct_8008E6AC *pads);
 /* Looks the last buttons pressed up in a list of sequences (each its
    buttons, 0 and what it gives; a 0 ends the list): what it gives, or -1. */

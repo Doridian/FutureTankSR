@@ -14,7 +14,8 @@
 typedef struct UnkStruct_800D62E0 {
     /* 0x00 */ u8 unk0[0x10];  /* slots 1-15: non-zero when in use (func_8002BD2C) */
     /* 0x10 */ u8 unk10[0x10]; /* slots 1-15: func_8002BE10 cycles through those non-zero */
-    /* 0x20 */ u8 unk20[0x20];
+    /* 0x20 */ u8 unk20[0x10];
+    /* 0x30 */ u8 unk30[0x10]; /* by D_801F8580: a CD track (3370's func_8001482C plays it) */
     /* 0x40 */ u8 unk40;
     /* 0x41 */ u8 unk41;
 } UnkStruct_800D62E0;
@@ -38,16 +39,51 @@ typedef struct UnkStruct_800D1F5C {
     /* 0x000 */ UnkStruct_800D1F5C_0 unk0[18];
 } UnkStruct_800D1F5C;
 SIZE_CHECK(UnkStruct_800D1F5C, 0x18C);
+/* one of UnkStruct_800D20E8's: 2E710's func_8003F7B0 takes its unk6 off a
+   count of the level's (D_800D8DE8.unk5C8) */
+typedef struct UnkStruct_800D20E8_0 {
+    /* 0x0 */ u8 unk0[6];
+    /* 0x6 */ s16 unk6;
+} UnkStruct_800D20E8_0;
+SIZE_CHECK(UnkStruct_800D20E8_0, 0x8);
 typedef struct UnkStruct_800D20E8 {
-    /* 0x000 */ u8 unk0[0x98];
+    /* 0x000 */ UnkStruct_800D20E8_0 unk0[19];
 } UnkStruct_800D20E8;
 SIZE_CHECK(UnkStruct_800D20E8, 0x98);
+/* one of UnkStruct_800D2190's, a kind of thing on a cell of kind 0x5000
+   (game/level.h's UnkStruct_80030C94.unk10); also indexed by a unit's kind
+   (its unk8, as D_80091304; 5DD08's func_8006D938) */
+typedef struct UnkStruct_800D2190_0 {
+    /* 0x00 */ s32 unk0;
+    /* 0x04 */ s32 unk4; /* the kind it becomes when it goes (2E710's func_8003F64C;
+                            itself when it can't, func_8003F61C) */
+    /* 0x08 */ u8 unk8[6];
+    /* 0x0E */ u8 unkE;  /* non-zero: a unit running into it makes it go (2E710's func_80041AA8) */
+    /* 0x0F */ u8 unkF;
+    /* 0x10 */ u8 unk10; /* non-zero: the wheels bounce off it */
+    /* 0x11 */ u8 unk11;
+    /* 0x12 */ u8 unk12; /* non-zero: what it runs into gets func_80029944's kind 0x10 (5DD08) */
+    /* 0x13 */ u8 unk13; /* which of two units' boxes are tested against the other's wheels (5DD08) */
+    /* 0x14 */ u8 unk14[2];
+    /* 0x16 */ s16 unk16; /* the damage a unit running into it takes (D924's func_80023348) */
+} UnkStruct_800D2190_0;
+SIZE_CHECK(UnkStruct_800D2190_0, 0x18);
 typedef struct UnkStruct_800D2190 {
-    /* 0x000 */ u8 unk0[0xB88];
+    /* 0x000 */ UnkStruct_800D2190_0 unk0[0x7B];
 } UnkStruct_800D2190;
 SIZE_CHECK(UnkStruct_800D2190, 0xB88);
+/* one of UnkStruct_800D2D18's, a kind of thing on a cell of kind 0x4000
+   (game/level.h's UnkStruct_8003F498.unk8) */
+typedef struct UnkStruct_800D2D18_0 {
+    /* 0x0 */ s32 unk0; /* the kind it becomes when it goes (2E710's func_8003F4C0;
+                           itself when it can't, func_8003F498) */
+    /* 0x4 */ u8 unk4;  /* non-zero: a unit running into it makes it go (2E710's func_80041AA8) */
+    /* 0x5 */ u8 unk5;  /* non-zero: the wheels climb it */
+    /* 0x6 */ s16 unk6; /* the damage a unit running into it takes (D924's func_80023348) */
+} UnkStruct_800D2D18_0;
+SIZE_CHECK(UnkStruct_800D2D18_0, 0x8);
 typedef struct UnkStruct_800D2D18 {
-    /* 0x000 */ u8 unk0[0x248];
+    /* 0x000 */ UnkStruct_800D2D18_0 unk0[73];
 } UnkStruct_800D2D18;
 SIZE_CHECK(UnkStruct_800D2D18, 0x248);
 typedef struct UnkStruct_800D2FA8 {
