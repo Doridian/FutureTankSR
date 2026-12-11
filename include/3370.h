@@ -63,6 +63,8 @@ void func_80017C34(UnkStruct_80018284 *pad);
 void func_80017C84(UnkStruct_8008E6AC *pads);
 /* the pad's kind: 0 digital, 1 and 2 analog, 3 none */
 s32 func_80017D0C(UnkStruct_8008E6AC *pads, s32 i);
+/* pad i has something new: a button pressed, or a stick pushed */
+s32 func_80017D6C(UnkStruct_8008E6AC *pads, s32 i);
 void func_800181AC(UnkStruct_8008E6AC *pads);
 /* Looks the last buttons pressed up in a list of sequences (each its
    buttons, 0 and what it gives; a 0 ends the list): what it gives, or -1. */

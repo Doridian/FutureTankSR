@@ -98,6 +98,9 @@ extern char D_80010030[];
 extern s32 D_801F8558;
 extern s32 D_801F855C;
 extern s32 D_801F8564;
+/* 3370's .sdata: when the attract mode's demo ends, in D_801F853C's
+   frames (func_80017EEC) */
+extern u32 D_801F8574;
 
 /* "\STEEL\TIM\BG.TIM;1" and "\STEEL\TIM\CHANT.TIM;1" */
 extern char D_8001004C[];
@@ -1007,9 +1010,111 @@ s32 func_80017D0C(UnkStruct_8008E6AC *pads, s32 i) {
     return type == 0 ? 3 : 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_80017D6C);
+/* 1 when pad i has something new: a button pressed since the last read,
+   or (analog) a stick pushed more than half way. */
+s32 func_80017D6C(UnkStruct_8008E6AC *pads, s32 i) {
+    if (pads->unk68[i].unk0[0] == 0) {
+        s32 mask = 0xFFFF << (i * 16);
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_80017EEC);
+        if ((pads->unk0 & mask) && !(pads->unk8 & mask)) {
+            return 1;
+        }
+        if (func_80017D0C(pads, i) != 0) {
+            s32 pushed = 0;
+
+            if (func_800182AC(pads, i, 5) > 0x800 || func_800182AC(pads, i, 5) < -0x800 ||
+                func_800182AC(pads, i, 4) > 0x800 || func_800182AC(pads, i, 4) < -0x800 ||
+                func_800182AC(pads, i, 7) > 0x800 || func_800182AC(pads, i, 7) < -0x800 ||
+                func_800182AC(pads, i, 6) > 0x800 || func_800182AC(pads, i, 6) < -0x800) {
+                pushed = 1;
+            }
+            return pushed;
+        }
+    }
+    return 0;
+}
+
+/* 1 when pad 1's buttons down are exactly these. */
+static inline s32 func_80017EEC_only(UnkStruct_8008E6AC *pads, s32 buttons) {
+    return (pads->unk0 & 0xFFFF) == buttons;
+}
+
+/* Reads the pads (each frame): the buttons down (InitPAD's buffers hold
+   them inverted, high byte first), the sequence of buttons pressed
+   (func_800181CC), and in a demo or the attract mode what ends it. */
+void func_80017EEC(UnkStruct_8008E6AC *pads) {
+    u8 *down = (u8 *) &pads->unk0; /* the word's bytes, low first */
+    s32 any;
+
+    pads->unk8 = pads->unk0;
+    down[0] = pads->unk68[0].unk0[3];
+    down[1] = pads->unk68[0].unk0[2];
+    down[2] = pads->unk68[1].unk0[3];
+    down[3] = pads->unk68[1].unk0[2];
+    pads->unk0 = ~pads->unk0;
+    if (func_80017EEC_only(pads, 0xF)) {
+        if (pads->unk60 != 0) {
+            func_8005A1CC(&D_8008EBD0, 0x1F, 0xFF, 0xFF);
+        }
+        func_800181AC(pads);
+    }
+    if (!func_80017EEC_only(pads, 0x900)) {
+        pads->unkC = D_801F853C;
+    }
+    func_80059A14(&D_8008EBD0);
+    if (func_80017D6C(pads, 0) != 0 && pads->unk60 < 16) {
+        pads->unk20[pads->unk60++] = pads->unk0 & 0xFFFF;
+    }
+    if (D_801F856C != 0) {
+        pads->unk18 = 0;
+        if (D_801F8570 != 0) {
+            if (D_801F853C > D_801F8574) {
+                pads->unk14 = 1;
+            } else {
+                any = 0;
+                if (func_80017D6C(pads, 0) != 0 || func_80017D6C(pads, 1) != 0) {
+                    any = 1;
+                }
+                if (any) {
+                    pads->unk14 = 1;
+                }
+            }
+        } else {
+            if (func_80017D6C(pads, 0) != 0) {
+                pads->unk10 = D_801F853C;
+            } else if (pads->unk10 + D_801F8574 < D_801F853C) {
+                pads->unk14 = 1;
+            }
+            if (pads->unk0 & 0x100) {
+                pads->unk14 = 1;
+            }
+        }
+    } else {
+        if (func_80017D6C(pads, 0) != 0) {
+            pads->unk10 = D_801F853C;
+        }
+        if (D_801F8570 != 0) {
+            if (func_80017D6C(pads, 0) != 0) {
+                pads->unk18 = 1;
+                pads->unk1C = 0;
+            } else if (D_801F853C > D_801F8574) {
+                pads->unk1C = 1;
+            }
+        } else {
+            pads->unk18 = 0;
+        }
+    }
+    if (pads->unk14 != 0) {
+        D_801F8544 = 0x15;
+    }
+    if (pads->unk18 != 0) {
+        D_801F8570 = 0;
+        D_801F8544 = 7;
+    }
+    if (pads->unk1C != 0) {
+        D_801F8544 = 4;
+    }
+}
 
 void func_800181AC(UnkStruct_8008E6AC *pads) {
     s32 i;
