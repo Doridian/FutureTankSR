@@ -1388,8 +1388,6 @@ void func_80028D28(UnkStruct_800219C4 *unit, s32 dy) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 11 differing words (us 11, eu 11): register allocation (rx and rz swapped) and the order of the 0x400 branch's first loads */
 void func_80028E4C(UnkStruct_800219C4 *unit) {
     UnkStruct_80057E58 *e;
     u16 yaw;
@@ -1406,9 +1404,9 @@ void func_80028E4C(UnkStruct_800219C4 *unit) {
     if (D_801F88E0 != &unit->unk2B8.unk0 && !list_linked(&unit->unk2B8.unk0)) {
         if (unit->unk540 & 0x400) {
             if (unit->unk56C != NULL) {
-                pitch = 0x200;
                 yaw = unit->unk56C->unk6C.unkB4.vy;
                 speed = 12;
+                pitch = 0x200;
             } else {
                 speed = 0;
                 yaw = unit->unk6C.unkB4.vy;
@@ -1458,18 +1456,9 @@ void func_80028E4C(UnkStruct_800219C4 *unit) {
             }
         }
         e = &unit->unk2B8;
-        unit->unk310[0].unk0.unk2C = (rx << 16) >> 4;
-        unit->unk310[0].unk0.unk0.unk18 = unit->unk310[0].unk0.unk0.unk24 = (sx << 16) >> 4;
-        unit->unk310[1].unk0.unk2C = (ry << 16) >> 4;
-        unit->unk310[1].unk0.unk0.unk18 = unit->unk310[1].unk0.unk0.unk24 = (sy << 16) >> 4;
-        unit->unk310[2].unk0.unk2C = (rz << 16) >> 4;
-        unit->unk310[0].unk0.unk34 = 0;
-        unit->unk310[0].unk0.unk30 = 0;
-        unit->unk310[1].unk0.unk34 = 0;
-        unit->unk310[1].unk0.unk30 = 0;
-        unit->unk310[2].unk0.unk34 = 0;
-        unit->unk310[2].unk0.unk30 = 0;
-        unit->unk310[2].unk0.unk0.unk18 = unit->unk310[2].unk0.unk0.unk24 = (sz << 16) >> 4;
+        func_8001ECC4_axis(&unit->unk310[0].unk0, (rx << 16) >> 4, (sx << 16) >> 4);
+        func_8001ECC4_axis(&unit->unk310[1].unk0, (ry << 16) >> 4, (sy << 16) >> 4);
+        func_8001ECC4_axis(&unit->unk310[2].unk0, (rz << 16) >> 4, (sz << 16) >> 4);
         func_80057EE4(e, &unit->unk6C.unkBC, speed, pitch, yaw);
         e->unk8.unk0.unk20 = drop;
         func_80057E58(e);
@@ -1478,9 +1467,6 @@ void func_80028E4C(UnkStruct_800219C4 *unit) {
         func_80057DE8(&unit->unk310[2]);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_80028E4C);
-#endif
 
 void func_8002911C(UnkStruct_800219C4 *unit, s32 how, UnkStruct_800219C4 *by, s16 heading) {
     switch (how) {
