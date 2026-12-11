@@ -247,12 +247,6 @@ UnkStruct_801DEC44 D_801DEC44[76] = {
     { 4, 0xC }, { 4, 0xD }, { 4, 0xE }, { 0, 0 },
 };
 
-#ifndef NON_MATCHING
-/* func_800596F4's literals (it is still asm) */
-char D_801F8950[] = ".VH;1";
-char D_801F8958[] = ".VB;1";
-#endif
-
 
 /* Copies the next block of a stream (a word with its size, up to 80 bytes,
    then the bytes) into words taken off the heap's bottom. */
@@ -335,9 +329,14 @@ void func_80059588(UnkStruct_8008EBD0 *snd) {
     SsStart();
 }
 
+/* Takes size bytes, in words, off the heap's bottom: game/heap.h's
+   heap_alloc_bottom through heap_alloc_bottom_words (the words' count is
+   the inner inline's parameter, a copy of its own). */
+static inline void *heap_alloc_bottom_bytes(UnkStruct_8010304C *heap, s32 size) {
+    return heap_alloc_bottom_words(heap, (u32) (size + 3) >> 2);
+}
+
 /* Loads and opens the VAB name.VH;1 and name.VB;1. */
-#ifdef NON_MATCHING
-/* 89 differing words (us 89, eu 89): one copy short (the words' count), so the rest is shifted; the words' shift is scheduled after the heap's loads, with no copy for the inline's parameter */
 void func_800596F4(UnkStruct_8008EBD0 *snd, char *name) {
     char vh[40];
     char vb[40];
@@ -363,7 +362,7 @@ void func_800596F4(UnkStruct_8008EBD0 *snd, char *name) {
         vb[i++] = vbx[j];
     }
     vb[i] = 0;
-    snd->unk8 = heap_alloc_bottom(&D_8010304C, (func_80058244(&D_801F88F0, vh) + 0x7FF) & 0xFF80);
+    snd->unk8 = heap_alloc_bottom_bytes(&D_8010304C, (func_80058244(&D_801F88F0, vh) + 0x7FF) & 0xFF80);
     top = heap_mark(&D_8010304C);
     body = heap_alloc_top(&D_8010304C, 0x80000);
     if (func_800583C4(&D_801F88F0, vh, snd->unk8) && func_800583C4(&D_801F88F0, vb, body)) {
@@ -377,9 +376,6 @@ void func_800596F4(UnkStruct_8008EBD0 *snd, char *name) {
     }
     D_8010304C.unk0 = top;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/49BA0", func_800596F4);
-#endif
 
 void func_80059970(UnkStruct_8008EBD0 *snd) {
     func_800596F4(snd, D_801F890C);
@@ -401,8 +397,6 @@ void func_800599F0(UnkStruct_8008EBD0 *snd) {
 
 /* Each frame: eases the looping sounds' volumes, and restarts the CD
    track when the drive has stopped playing it. */
-#ifdef NON_MATCHING
-/* 23 differing words (us 23, eu 23): snd and the pointer to the volumes swap $s2 and $s3 */
 void func_80059A14(UnkStruct_8008EBD0 *snd) {
     u8 result[8];
     s32 i;
@@ -456,18 +450,19 @@ void func_80059A14(UnkStruct_8008EBD0 *snd) {
             i++;
         }
     }
-    if (snd->unk254 == 0 && snd->unkBE >= 0 && snd->unk10 < 5 && snd->unk258 < D_801F853C) {
+    if (snd->unk254 == 0 && snd->unkBE >= 0 && snd->unk10 < 5 && D_801F853C > snd->unk258) {
         snd->unk258 = D_801F853C + 60;
         CdControl(CdlNop, NULL, result);
         if (!(result[0] & (CdlStatPlay | CdlStatSeek | CdlStatShellOpen)) || CdReady(1, result) == CdlDiskError) {
             func_80059D40(snd, snd->unkBE, 0, 0);
-            snd->unk10++;
+            /* a do-while (a macro's, perhaps): its loop notes count snd's
+               uses twice, which gives snd $s2 before the loop's pointer */
+            do {
+                snd->unk10++;
+            } while (0);
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/49BA0", func_80059A14);
-#endif
 
 void func_80059C6C(UnkStruct_8008EBD0 *snd, s32 slot) {
     s16 seq;

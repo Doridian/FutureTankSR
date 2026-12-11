@@ -153,6 +153,7 @@ void func_8002F8C4(UnkStruct_8002F184 *ctx, s32 arg1);
 void func_8002F8D0(UnkStruct_8002F184 *ctx);
 void func_8002F918(UnkStruct_8002F184 *ctx, s32 speed);
 void func_8002F978(UnkStruct_8002F184 *ctx, s32 delay, s32 kind, s32 unused, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
+void func_800309F0(UnkStruct_8002F184 *ctx);
 void func_80030AE4(UnkStruct_8002F184 *ctx, u32 cx, u32 cz);
 void func_80030C30(UnkStruct_8002F184 *ctx);
 void func_80030C94(UnkStruct_8002F184 *ctx, s32 arg1, s32 x, s32 y, s32 z, s32 arg5, s32 arg6);
