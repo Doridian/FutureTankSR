@@ -5,6 +5,7 @@
 #include "33060.h"
 #include "1C4B8.h"
 #include "D924.h"
+#include "1F950.h"
 #include "game/globals.h"
 #include "2E710.h"
 
@@ -552,7 +553,86 @@ void func_80041A74(UnkStruct_800219C4 *unit) {
 
 INCLUDE_ASM("asm/nonmatchings/2E710", func_80041AA8);
 
-INCLUDE_ASM("asm/nonmatchings/2E710", func_800423D8);
+/* The units (flag 0x10): those with wheels against something (unk2E 1)
+   bounce off it by which (D924's func_80025470 and the rest); the others
+   meet what stands on the cells under their corners (func_8003F17C). */
+void func_800423D8(UnkStruct_800D8DE8 *map) {
+    UnkStruct_800219C4 *unit;
+    s32 hit;
+
+    unit = D_800B77AC;
+    while (1) {
+        if (unit == NULL) {
+            break;
+        }
+        if (unit->unk540 & 0x10) {
+            hit = 0;
+            if (unit->unk5C0[0].unk2E == 1 && unit->unk5C0[1].unk2E == 1) {
+                if (unit->unk5C0[2].unk2E == 1 && unit->unk5C0[3].unk2E == 1) {
+                    func_80025470(unit);
+                } else {
+                    func_800259C8(unit);
+                    if (unit->unk5C0[3].unk2E == 1) {
+                        func_80026210(unit);
+                    }
+                    if (unit->unk5C0[2].unk2E == 1) {
+                        func_80026634(unit);
+                    }
+                }
+                hit = 1;
+            } else if (unit->unk5C0[1].unk2E == 1 && unit->unk5C0[3].unk2E == 1) {
+                func_80026210(unit);
+                if (unit->unk5C0[0].unk2E == 1) {
+                    func_800259C8(unit);
+                } else if (unit->unk5C0[2].unk2E == 1) {
+                    func_80025DEC(unit);
+                }
+                hit = 1;
+            } else if (unit->unk5C0[2].unk2E == 1 && unit->unk5C0[3].unk2E == 1) {
+                func_80025DEC(unit);
+                if (unit->unk5C0[1].unk2E == 1) {
+                    func_80026210(unit);
+                } else if (unit->unk5C0[0].unk2E == 1) {
+                    func_80026634(unit);
+                }
+                hit = 1;
+            } else if (unit->unk5C0[2].unk2E == 1 && unit->unk5C0[0].unk2E == 1) {
+                func_80026634(unit);
+                if (unit->unk5C0[1].unk2E == 1) {
+                    func_800259C8(unit);
+                } else if (unit->unk5C0[3].unk2E == 1) {
+                    func_80025DEC(unit);
+                }
+                hit = 1;
+            } else if (unit->unk5C0[0].unk2E == 1) {
+                func_80026A58(unit);
+                hit = 1;
+            } else if (unit->unk5C0[1].unk2E == 1) {
+                func_800272DC(unit);
+                hit = 1;
+            } else if (unit->unk5C0[2].unk2E == 1) {
+                func_8002837C(unit);
+                hit = 1;
+            } else if (unit->unk5C0[3].unk2E == 1) {
+                func_80027B24(unit);
+                hit = 1;
+            }
+            if (hit) {
+                if (unit->unk568 > 0 && (unit->unk6C.unk8.unk24 != 0 || unit->unk6C.unk34.unk24 != 0)) {
+                    func_8005A14C(&D_8008EBD0, 0xF, 0xF);
+                }
+            } else {
+                func_8003F17C(map, unit);
+                if (unit->unk6C.unk60.unk0.unk0.unk2A != 0) {
+                    unit->unk6C.unk8.unk2A = 0;
+                    unit->unk6C.unk34.unk2A = 0;
+                    unit->unk6C.unk60.unk0.unk0.unk2A = 0;
+                }
+            }
+        }
+        unit = unit->next;
+    }
+}
 
 /* D_800B803C's objects in use: each that hits a unit or the ground goes
    (unkC 0x12), in unkAC's time; one a unit is in, at once. */

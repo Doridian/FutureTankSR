@@ -48,6 +48,7 @@ void func_800415E4(UnkStruct_800219C4 *unit, s32 lo, s32 target, s32 hi);
 void func_8004173C(UnkStruct_800219C4 *unit, s16 cx, s16 cz);
 void func_80041AA8(UnkStruct_800D8DE8 *map);
 void func_80041A74(UnkStruct_800219C4 *unit);
+void func_800423D8(UnkStruct_800D8DE8 *map);
 void func_800426F0(UnkStruct_800D8DE8 *map);
 
 #endif /* OBJ_2E710_H */

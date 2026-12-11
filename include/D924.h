@@ -370,6 +370,7 @@ void func_80025344(UnkStruct_800219C4 *unit);
 void func_80025370(UnkStruct_800219C4 *unit, s16 angle);
 void func_80025410(UnkStruct_800219C4 *unit);
 void func_80025424(UnkStruct_800219C4 *unit);
+void func_80025470(UnkStruct_800219C4 *unit);
 void func_800259C8(UnkStruct_800219C4 *unit);
 void func_80025A70(UnkStruct_800219C4 *unit);
 void func_80025DEC(UnkStruct_800219C4 *unit);
