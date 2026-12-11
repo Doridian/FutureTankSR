@@ -5,6 +5,14 @@
 #include "4B16C.h"
 #include "game/display.h"
 #include "game/text.h"
+#include "game/heap.h"
+#include "game/list.h"
+#include "B9E8.h"
+#include "1C4B8.h"
+#include "46130.h"
+#include "48A24.h"
+#include "49BA0.h"
+#include "D924.h"
 
 /* .sdata and .sbss the C reaches through $gp: tentative definitions until
    the object's data is C (D_801F8960 "BASCUS-94902", D_801F8964 "STEEL
@@ -16,8 +24,20 @@ char *D_801F8964;
 char *D_801F8E7C_eu;
 #endif
 UnkStruct_800609B8 *D_801F8AA8;
+char *D_801F89F8;
+char *D_801F89FC;
+char *D_801F8A00;
 s32 D_801F8A28;
 s32 D_801F8A2C;
+
+/* The next word of a stream. */
+static inline s32 stream_word(UnkStruct_800593A0 *stream) {
+    u8 *p;
+
+    p = stream->unk4;
+    stream->unk4 = p + 4;
+    return *(s32 *) p;
+}
 
 void func_8005A96C(UnkStruct_801DED1C *card) {
     s32 i;
@@ -331,15 +351,98 @@ void func_8005C6CC(s32 n, char *dst) {
     dst[i] = 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C79C);
+void func_8005C79C(UnkStruct_8005C79C *item) {
+    func_80055930(&item->unk0);
+    item->unk8 = 16;
+    item->unkB = 0;
+    item->unkA = 35;
+    item->unk9 = 1;
+    item->unk18 = 1;
+    item->unk1C = -1;
+    item->unk1A = 1;
+    item->unk20_0 = 0;
+    item->unk28[0].r = item->unk28[0].g = item->unk28[0].b = 127;
+    item->unk28[1].r = item->unk28[1].g = item->unk28[1].b = 127;
+    item->unk28[2].r = item->unk28[2].g = item->unk28[2].b = 127;
+    item->unk28[3].r = item->unk28[3].g = item->unk28[3].b = 127;
+    item->unkC = item->unkE = item->unk10 = item->unk12 = 0;
+    item->unk14 = NULL;
+    item->unk38.unk38 = NULL;
+    item->unk44 = 0;
+    item->unk3C = item->unk3E = item->unk40 = item->unk42 = 0;
+    item->unk20_8 = 0;
+    item->unk20_9 = 0;
+    item->unk20_10 = 0;
+    item->unk20_11 = 0;
+    item->unk20_12 = 0;
+    item->unk45 = 0;
+    item->unk46 = 0;
+    item->unk47 = 0;
+    item->unk1E = -1;
+    item->unk24 = NULL;
+    item->unk48 = NULL;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C8A0);
+void func_8005C8A0(UnkStruct_8005C79C *item) {
+    func_80055930(&item->unk0);
+    item->unk14 = NULL;
+    item->unk38.unk38 = NULL;
+    item->unk24 = NULL;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C8D4);
+void func_8005C8D4(UnkStruct_8005C8D4 *pic, UnkStruct_800593A0 *stream) {
+    memcpy(pic, stream->unk4, sizeof(UnkStruct_8005C8D4));
+    stream->unk4 += sizeof(UnkStruct_8005C8D4);
+    func_80055930(&pic->unk0);
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C924);
+void func_8005C924(UnkStruct_8005C924 *text, UnkStruct_800593A0 *stream) {
+    s32 offset;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C9B0);
+    memcpy(text, stream->unk4, sizeof(UnkStruct_8005C924));
+    stream->unk4 += sizeof(UnkStruct_8005C924);
+    func_80055930(&text->unk0);
+    offset = stream_word(stream);
+    if (offset >= 0) {
+        text->unkC = D_801DF20C.unkAC + offset;
+    } else {
+        text->unkC = NULL;
+    }
+}
+
+void func_8005C9B0(UnkStruct_8005C79C *item, UnkStruct_800593A0 *stream) {
+    s32 offset;
+    s32 n;
+    s32 i;
+
+    memcpy(item, stream->unk4, sizeof(UnkStruct_8005C79C));
+    stream->unk4 += sizeof(UnkStruct_8005C79C);
+    func_8005C8A0(item);
+    offset = stream_word(stream);
+    if (offset >= 0) {
+        item->unk14 = D_801DF20C.unkAC + offset;
+    } else {
+        item->unk14 = NULL;
+    }
+    n = stream_word(stream);
+    if (n != 0) {
+        item->unk38.unk38 = heap_alloc_bottom(&D_8010304C, n * sizeof(char *));
+        i = 0;
+        while (1) {
+            if (i >= n) {
+                break;
+            }
+            offset = stream_word(stream);
+            item->unk38.unk38[i] = (offset >= 0) ? D_801DF20C.unkAC + offset : NULL;
+            i++;
+        }
+    }
+    if (item->unk48 != NULL) {
+        item->unk48 = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_8005C9B0));
+        memcpy(item->unk48, stream->unk4, sizeof(UnkStruct_8005C9B0));
+        stream->unk4 += sizeof(UnkStruct_8005C9B0);
+    }
+}
 
 void func_8005CB98(void) {
 }
@@ -405,9 +508,65 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060040);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006004C);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006006C);
+void func_8006006C(UnkStruct_800600A8 *form) {
+    func_80055930(&form->unk0);
+    form->unkC = NULL;
+    form->unk10 = NULL;
+    form->unk14 = NULL;
+    form->unk18 = NULL;
+    form->unk1C = NULL;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800600A8);
+void func_800600A8(UnkStruct_800600A8 *form, UnkStruct_800593A0 *stream) {
+    UnkStruct_8005C79C *item;
+    UnkStruct_8005C924 *text;
+    UnkStruct_8005C8D4 *pic;
+    s32 n;
+
+    func_8006006C(form);
+    form->unk8 = stream_word(stream);
+    func_800593A0(stream, (void **) &form->unk18);
+    func_800593A0(stream, (void **) &form->unk1C);
+    n = stream_word(stream);
+    while (1) {
+        if (--n == -1) {
+            break;
+        }
+        item = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_8005C79C));
+        func_8005C9B0(item, stream);
+        if (form->unkC != NULL) {
+            func_8005595C(&form->unkC->unk0, &item->unk0);
+        } else {
+            form->unkC = item;
+        }
+    }
+    n = stream_word(stream);
+    while (1) {
+        if (--n == -1) {
+            break;
+        }
+        text = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_8005C924));
+        func_8005C924(text, stream);
+        if (form->unk10 != NULL) {
+            func_8005595C(&form->unk10->unk0, &text->unk0);
+        } else {
+            form->unk10 = text;
+        }
+    }
+    n = stream_word(stream);
+    while (1) {
+        if (--n == -1) {
+            break;
+        }
+        pic = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_8005C8D4));
+        func_8005C8D4(pic, stream);
+        if (form->unk14 != NULL) {
+            func_8005595C(&form->unk14->unk0, &pic->unk0);
+        } else {
+            form->unk14 = pic;
+        }
+    }
+}
 
 void func_8006031C(void) {
 }
@@ -467,25 +626,151 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061E3C);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061E70);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006213C);
+/* Shows form `n` of the file's. */
+UnkStruct_800609B8 *func_8006213C(UnkStruct_801DF20C *forms, s32 n) {
+    UnkStruct_800600A8 *form;
+
+    func_800624C4(forms);
+    for (form = forms->unk0; form != NULL; form = (UnkStruct_800600A8 *) form->unk0.unk0) {
+        if (form->unk8 == n) {
+            DrawSync(0);
+            VSync(0);
+            func_8006032C(&forms->unk4, form);
+            D_801F8AA8 = &forms->unk4;
+            return &forms->unk4;
+        }
+    }
+    return NULL;
+}
 
 void func_800621D4(void) {
 }
 
+#ifdef NON_MATCHING
+/* 144 differing words (us 144): ok and the file's buffer in other registers */
+/* Reads the forms of file `name`; 0 when it can't. */
+s32 func_800621DC(UnkStruct_801DF20C *forms, char *name) {
+    UnkStruct_800593A0 stream;
+    s32 mark;
+    UnkStruct_800600A8 *form;
+    s32 size;
+    u32 *buf;
+    s32 ok;
+    s32 len;
+    s32 n;
+
+    ok = 1;
+    forms->unk0 = NULL;
+    mark = heap_mark(&D_8010304C);
+    size = func_80058244(&D_801F88F0, name);
+    if (size != 0) {
+        buf = heap_alloc_top(&D_8010304C, size);
+        if (buf != NULL && func_800583C4(&D_801F88F0, name, buf) != 0) {
+            stream.unk0 = stream.unk4 = (u8 *) buf;
+            if (stream_word(&stream) == 0x1005) {
+                len = stream_word(&stream);
+                forms->unkAC = heap_alloc_bottom(&D_8010304C, len);
+                if (forms->unkAC != NULL) {
+                    memcpy(forms->unkAC, stream.unk4, len);
+                    stream.unk4 += len;
+                    n = stream_word(&stream);
+                    while (1) {
+                        ok = 1;
+                        if (--n == -1) {
+                            break;
+                        }
+                        form = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_800600A8));
+                        func_800600A8(form, &stream);
+                        if (forms->unk0 != NULL) {
+                            func_8005595C(&forms->unk0->unk0, &form->unk0);
+                        } else {
+                            forms->unk0 = form;
+                        }
+                        func_800624C4(forms);
+                    }
+                } else {
+                    ok = 0;
+                }
+            } else {
+                ok = 0;
+            }
+        } else {
+            ok = 0;
+        }
+    } else {
+        ok = 0;
+    }
+    D_8010304C.unk0 = mark;
+    func_800624C4(forms);
+    return ok;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_800621DC);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006241C);
+void func_8006241C(UnkStruct_801DF20C *forms) {
+    forms->unk4.unk68 = NULL;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062424);
+/* Reads the forms' file (`which` 0: the game's, its name a pattern when
+   D_801F8558; 1: the other); 0 when it can't. */
+s32 func_80062424(UnkStruct_801DF20C *forms, s32 which) {
+    char name[40];
+    char *file;
+    s32 ok;
+
+    forms->unk0 = NULL;
+    if (which == 0) {
+        if (D_801F8558 != 0) {
+            func_8002C348(D_801F89FC, name);
+            file = name;
+        } else {
+            file = D_801F89F8;
+        }
+    } else {
+        file = D_801F8A00;
+    }
+    ok = func_800621DC(forms, file);
+    if (forms->unk4.unk68 != NULL) {
+        D_8010304C.unk0 = forms->unk4.unk64;
+    }
+    forms->unk4.unk3C[0] = 0;
+    forms->unk4.unk68 = NULL;
+    forms->unk4.unk64 = D_8010304C.unk0;
+    return ok;
+}
 
 #if VERSION_EU
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062920_eu);
 #endif
 
-void func_800624C4(void) {
+void func_800624C4(UnkStruct_801DF20C *forms) {
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800624CC);
+/* Shows `s` alone, in the middle of the screen, at once. */
+void func_800624CC(char *s) {
+    UnkStruct_80062DA0 text;
+
+    func_8001B2A8(&D_80085CE8);
+    func_8001CABC(&D_80085CE8);
+    func_80062DA0(&text, 0);
+    text.unk28 = &D_80085CC4;
+    text.unk4 = 2;
+    text.unk6 = 1;
+    text.unk8 = 0;
+    text.unk10 = 200;
+    text.unk12 = 200;
+    text.unk14 = 200;
+    func_80062794(&text, s);
+    VSync(0);
+    DrawSync(0);
+    func_8001B248(&D_80085CE8);
+    DrawOTag(D_80085CE8.unk88D8.unk4);
+    VSync(0);
+    DrawSync(0);
+    func_8001B248(&D_80085CE8);
+    VSync(0);
+}
 
 /* Sets a font up from its file and its image. */
 void func_800625A0(UnkStruct_80085CC4 *font, UnkStruct_800625A0 *file, s16 image) {

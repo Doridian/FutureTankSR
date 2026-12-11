@@ -84,7 +84,7 @@ SIZE_CHECK(UnkStruct_801DEC44, 0x2);
 
 /* a stream of words read by func_800593A0 */
 typedef struct UnkStruct_800593A0 {
-    /* 0x0 */ s32 unk0;
+    /* 0x0 */ u8 *unk0; /* its start */
     /* 0x4 */ u8 *unk4; /* the next word */
 } UnkStruct_800593A0;
 SIZE_CHECK(UnkStruct_800593A0, 0x8);
