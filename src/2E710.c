@@ -307,7 +307,56 @@ s32 func_8003E920(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *a, UnkStruct_8002
     return func_8003E9EC(map, &pa, &pb);
 }
 
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003E9EC);
+/* Whether the ground or what stands on it is between a and b (1), or not
+   (0): the line halved, depth first, four times over; a line that goes
+   from on something to under it is blocked too. */
+s32 func_8003E9EC(UnkStruct_800D8DE8 *map, SVECTOR *pa, SVECTOR *pb) {
+    SVECTOR a[5];
+    SVECTOR m[5];
+    SVECTOR b[5];
+    s32 second[5];
+    s32 on;
+    s32 i;
+    s32 side;
+
+    i = 0;
+    a[0] = *pa;
+    b[0] = *pb;
+    side = 0;
+    second[0] = 0;
+    while (1) {
+        m[i].vx = (a[i].vx + b[i].vx) >> 1;
+        m[i].vy = (a[i].vy + b[i].vy) >> 1;
+        m[i].vz = (a[i].vz + b[i].vz) >> 1;
+        if (func_8003E4F8(map, m[i].vx, m[i].vz, m[i].vy, &on) < m[i].vy) {
+            return 1;
+        }
+        if (on != 0) {
+            if (side == 0) {
+                side = on;
+            } else if (side != on) {
+                return 1;
+            }
+        }
+        if (i >= 4) {
+            while (second[i - 1] == 1) {
+                if (i == 1) {
+                    return 0;
+                }
+                i--;
+            }
+            second[i - 1] = 1;
+            a[i] = m[i - 1];
+            b[i] = b[i - 1];
+            second[i] = 0;
+        } else {
+            i++;
+            a[i] = a[i - 1];
+            b[i] = m[i - 1];
+            second[i] = 0;
+        }
+    }
+}
 
 /* Whether (x, z), in a cell, is within w of the side `side` of what stands
    on it (0-3 an edge, 4 and 5 a diagonal); if so, out (if any) gets the
