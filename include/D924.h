@@ -95,7 +95,7 @@ typedef struct UnkStruct_8001E154 {
     /* 0x04 */ struct UnkStruct_8001E154 *prev;
     /* 0x08 */ UnkStruct_80057E58 unk8;
     /* 0x60 */ UnkStruct_80057E58 unk60;
-    /* 0xB8 */ s32 unkB8;
+    /* 0xB8 */ struct UnkStruct_800219C4 *unkB8; /* whose it is (2E710's func_8003FCDC) */
     /* 0xBC */ s32 unkBC; /* 7 and 15 have unkCC */
     /* 0xC0 */ u8 unkC0[0x8];
     /* 0xC8 */ u32 unkC8; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
@@ -109,11 +109,11 @@ typedef struct UnkStruct_8001E62C {
     /* 0x04 */ struct UnkStruct_8001E62C *prev;
     /* 0x08 */ UnkStruct_80057E58 unk8;
     /* 0x60 */ UnkStruct_8005779C unk60;
-    /* 0x74 */ u8 unk74[0x4];
+    /* 0x74 */ s32 unk74; /* what it is: 2E710's func_8003FCDC's kind */
     /* 0x78 */ s16 unk78;
     /* 0x7A */ s16 unk7A;
     /* 0x7C */ u8 unk7C[0x4];
-    /* 0x80 */ s32 unk80;
+    /* 0x80 */ struct UnkStruct_800219C4 *unk80; /* whose it is (2E710's func_8003FCDC) */
     /* 0x84 */ u32 unk84; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
 } UnkStruct_8001E62C;
 SIZE_CHECK(UnkStruct_8001E62C, 0x88);

@@ -7,6 +7,7 @@
 #include "D924.h"
 #include "1F950.h"
 #include "2E710.h"
+#include "33060.h"
 #include "5DD08.h"
 
 static s32 D_801F8AAC; /* func_8006D75C's D_8008EBC8.unk4 while its lists stand */
@@ -149,7 +150,56 @@ INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D814);
 
 INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D938);
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006E590);
+void func_8006E590(UnkStruct_8006D75C *lists) {
+    s32 n;
+    s32 i;
+    s32 j;
+    s32 k;
+    s32 d;
+    UnkStruct_8006D534_Entry *u;
+    UnkStruct_8006D534_Entry *o;
+    UnkStruct_8006D534_Entry *e;
+
+    n = lists->unk14;
+    if (n == 0) {
+        return;
+    }
+    i = 0;
+    k = 0;
+    o = lists->unk10;
+    u = lists->unkC;
+    while (1) {
+        if (k >= n) {
+            break;
+        }
+        for (; i < lists->unk8; i++, u++) {
+            if (o->unk4 - u->unk4 < 0x100) {
+                break;
+            }
+        }
+        e = u;
+        j = i;
+        while (1) {
+            if (j >= lists->unk8) {
+                break;
+            }
+            if (e->unk4 - o->unk4 >= 0x100) {
+                break;
+            }
+            d = e->unk6 - o->unk6;
+            if (d < 0) {
+                d = -d;
+            }
+            if (d < 0x100) {
+                func_8006E708(&D_800D8DE8, e->unk0.unit, o->unk0.obj);
+            }
+            e++;
+            j++;
+        }
+        o++;
+        k++;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006E708);
 
@@ -178,9 +228,72 @@ INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006FE2C);
 
 INCLUDE_ASM("asm/nonmatchings/5DD08", func_800700F0);
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_800705E4);
+void func_800705E4(UnkStruct_800D8DE8 *map) {
+    UnkStruct_8001E62C *obj;
+    UnkStruct_8001E62C *next;
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_800706B0);
+    obj = D_800BA84C.unk2200;
+    while (1) {
+        if (obj == NULL) {
+            break;
+        }
+        next = obj->next;
+        if (func_8003FCDC(map, obj->unk74, &obj->unk8, obj->unk80)) {
+            if (obj->unk80 != NULL && obj->unk80->unk568 == 1) {
+                D_801F864C = obj->unk8.unk48;
+            }
+            func_8002AF48(&D_800BA84C, obj);
+        }
+        obj = next;
+    }
+}
+
+void func_800706B0(UnkStruct_800D8DE8 *map) {
+    s32 saved;
+    s32 state;
+    SVECTOR *pos;
+    UnkStruct_8001EFC4 *obj;
+    UnkStruct_8002BB90 *e;
+
+    saved = D_8008EBC8.unk4;
+    obj = D_800C3D5C.unk3E00;
+    D_8008EBC8.unk4 = saved + 2;
+    pos = (SVECTOR *) &D_8008EBC4[D_8008EBC8.unk4] - 1;
+    while (1) {
+        if (obj == NULL) {
+            break;
+        }
+        state = obj->unkE8;
+        if (state >= 0) {
+            *pos = obj->unk8.unk48;
+            if (pos->vx < 0 || map->unk1C < pos->vx || pos->vz < 0 || map->unk1E < pos->vz) {
+                obj->unk6C = 0;
+            } else if (pos->vy > func_8003DF10(map, pos->vx, pos->vz) && state == 1) {
+                obj->unk8.unk8.unk0.unk20 = 0;
+                obj->unk8.unk42 = 0;
+                obj->unk8.unk8.unk2C = 0;
+                obj->unk70.unk0.unk0.unk24 = 0;
+                obj->unk70.unk0.unk0.unk20 = 0;
+                obj->unkAC.unk0.unk0.unk24 = 0;
+                obj->unkAC.unk0.unk0.unk20 = 0;
+                obj->unk6C = D_801F8538;
+                e = func_8002BB90_new();
+                if (e != NULL) {
+                    e->unk4 = 5;
+                    e->unk1C.vx = obj->unk70.unk0.unk2C >> 12;
+                    e->unk1C.vy = obj->unkAC.unk0.unk2C >> 12;
+                    e->unk14 = obj->unk8.unk48;
+                    e->unk6 = obj->unk60->unk0;
+                    e->unk5 = obj->unk68;
+                    e->unk8 = 0;
+                    e->unkC = 0;
+                }
+            }
+        }
+        obj = obj->next;
+    }
+    D_8008EBC8.unk4 = saved;
+}
 
 void func_800708BC(UnkStruct_801DFA34 *line) {
 }

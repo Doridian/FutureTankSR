@@ -79,6 +79,10 @@ typedef struct UnkStruct_8006D75C {
 } UnkStruct_8006D75C;
 SIZE_CHECK(UnkStruct_8006D75C, 0x18);
 
+/* 3370's .sdata (its owner isn't C yet): where the last of D_800BA84C's
+   objects whose owner's unk568 is 1 hit (func_800705E4; 34B68 reads it) */
+extern SVECTOR D_801F864C;
+
 /* 53BF0's (handwritten): sorts start..end by unk4 */
 void func_80063670(UnkStruct_8006D534_Entry *start, UnkStruct_8006D534_Entry *end);
 
@@ -91,6 +95,7 @@ void func_8006D75C(void);
 void func_8006D814(UnkStruct_8006D75C *lists);
 void func_8006D938(struct UnkStruct_800D8DE8 *map, struct UnkStruct_800219C4 *a, struct UnkStruct_800219C4 *b);
 void func_8006E590(UnkStruct_8006D75C *lists);
+void func_8006E708(struct UnkStruct_800D8DE8 *map, struct UnkStruct_800219C4 *unit, struct UnkStruct_8002A88C *obj);
 void func_8006EAD8(UnkStruct_8006D75C *lists);
 void func_8006FDB4(struct UnkStruct_800D8DE8 *map);
 void func_8006FE2C(UnkStruct_8006D75C *lists);
