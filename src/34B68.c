@@ -3,6 +3,8 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "psyq/gte.h"
+#include "game/text.h"
+#include "3370.h"
 #include "34B68.h"
 
 /* The HUD's pen: where the next gauge is drawn, and its sizes. */
@@ -15,7 +17,63 @@ static s32 D_801F8A84;
 static s32 D_801F8A88; /* the gauge's height */
 static u32 D_801F8A8C; /* blinks: bit 4 of D_801F8538 */
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80044368);
+void func_80044368(UnkStruct_800D8DE8 *map, s32 y) {
+    SVECTOR v[4];
+    s32 opz;
+    s32 otz;
+    UnkStruct_800D8DE8_5F8 *cell;
+    POLY_G4 *p;
+    u32 *ot;
+    s32 i;
+    s32 x;
+    s32 z;
+    s32 j;
+    s16 h;
+    u8 depth;
+
+    for (i = 0; i < map->unk28698->unk0; i++) {
+        for (z = map->unk28698->unk4[i][0]; z <= map->unk28698->unk4[i][1]; z++) {
+            x = map->unk28698->unk1 + i;
+            cell = &map->unk5F8[x][z];
+            if ((cell->unk0 & 0x7000) == 0x2000) {
+                if (D_8008E5C0.unkA4.unk14 >= D_8008E5C0.unkC8.unk14) {
+                    return;
+                }
+                depth = cell->unk10.unk2000->unk0;
+                if (y < cell->unk6 - (depth << 8)) {
+                    h = cell->unk8 - (depth << 8) + 1;
+                    for (j = 0; j < 4; j++) {
+                        v[j].vx = D_801029F0[j].vx + (x << 8);
+                        v[j].vy = h;
+                        v[j].vz = D_801029F0[j].vz + (z << 8);
+                    }
+                    gte_ldv3(&v[0], &v[1], &v[2]);
+                    gte_rtpt();
+                    gte_nclip();
+                    gte_stopz(&opz);
+                    if (opz > 0) {
+                        gte_avsz3();
+                        gte_stotz(&otz);
+                        if (otz > 0 && otz < 0x800) {
+                            p = D_8008E5C0.unkA4.unk14;
+                            gte_stsxy3_g4(p);
+                            gte_ldv0(&v[3]);
+                            gte_rtps();
+                            gte_stsxy(&p->x3);
+                            setRGB0(p, 0, 0, 0);
+                            setRGB1(p, 0, 0, 0);
+                            setRGB2(p, 0x20, 0x20, 0x20);
+                            setRGB3(p, 0x20, 0x20, 0x20);
+                            ot = D_8008E5C0.unk0 + otz;
+                            addPrim(ot, p);
+                            D_8008E5C0.unkA4.unk14++;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80044630);
 
@@ -698,7 +756,54 @@ void func_80053DE0(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80053FF4);
+/* a message at the top of the screen, on the left or on the right */
+static inline void func_80053FF4_draw(UnkStruct_80062DA0 *t, char *s, s32 right) {
+    s16 x;
+    s16 y;
+
+    t->unk28 = &D_80085CC4;
+    t->unk4 = 1;
+    t->unk6 = 1;
+    t->unk8 = 0;
+    t->unk10 = 0xC0;
+    t->unk12 = 0xC0;
+    t->unk14 = 0xC0;
+    if (right) {
+        x = D_801F85DC - func_80062660(t, s) - 0x20;
+    } else {
+        x = 0x20;
+    }
+    y = func_800625D0(t) * 2;
+    if (x >= 0) {
+        t->unk0 = x;
+        t->unkC = x;
+    }
+    if (y >= 0) {
+        t->unk2 = y;
+        t->unkE = y;
+    }
+    func_800628CC(t, s, -1, -1);
+}
+
+void func_80053FF4(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
+    UnkStruct_80062DA0 t1;
+    UnkStruct_80062DA0 t2;
+    char *s;
+
+    s = func_8005A8AC(&D_8008EBD0, 2);
+    if (s != NULL) {
+        func_80062DA0(&t1, 1);
+        func_80053FF4_draw(&t1, s, 0);
+        if (D_801F8578 == 2 && D_80085CA0[D_801F8580] != 0) {
+            return;
+        }
+    }
+    s = func_8005A8AC(&D_8008EBD0, 1);
+    if (s != NULL) {
+        func_80062DA0(&t2, 1);
+        func_80053FF4_draw(&t2, s, 1);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_800541AC);
 
