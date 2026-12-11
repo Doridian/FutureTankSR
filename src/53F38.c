@@ -2646,8 +2646,6 @@ void func_80069ECC(UnkStruct_800D8DE8 *map, UnkStruct_800638DC *g, UnkStruct_800
 
 /* makes a cell's 2 by 2 patch (when it has one, 0x8000) and puts it on the
    first list: its corners and centre, its triangles' images, both sets */
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): z's offset in $a3 for the original's $a1 */
 void func_8006A128(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s32 high) {
     UnkStruct_80063D24 *p;
     UnkStruct_80063D24_8 *v;
@@ -2663,9 +2661,14 @@ void func_8006A128(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
             p->unk6 = high;
             p->unk30 = cell;
             v = p->unk8;
-            for (i = 0; i < 5; i++) {
-                v[i].unk0.vx = D_80101A80[i].vx + (x << 8);
-                v[i].unk0.vz = D_80101A80[i].vz + (z << 8);
+            {
+                s16 ox = x << 8;
+                s16 oz = z << 8;
+
+                for (i = 0; i < 5; i++) {
+                    v[i].unk0.vx = D_80101A80[i].vx + ox;
+                    v[i].unk0.vz = D_80101A80[i].vz + oz;
+                }
             }
             v[0].unk0.vy = map->unk5F8[x][z].unk6;
             v[1].unk0.vy = map->unk5F8[x + 1][z].unk6;
@@ -2724,12 +2727,7 @@ void func_8006A128(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006A128);
-#endif
 
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): z's offset in $a3 for the original's $a1 */
 void func_8006A688(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z) {
     s32 top;
     UnkStruct_80063E60_8 *grid;
@@ -2749,9 +2747,14 @@ void func_8006A688(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         p = func_80063E60(&map->unk285F8);
         if (p != NULL) {
             p->unkD0 = cell;
-            for (i = 0; i < 25; i++) {
-                grid->unk0[i].vx = D_801019B8[i].vx + (x << 8);
-                grid->unk0[i].vz = D_801019B8[i].vz + (z << 8);
+            {
+                s16 ox = x << 8;
+                s16 oz = z << 8;
+
+                for (i = 0; i < 25; i++) {
+                    grid->unk0[i].vx = D_801019B8[i].vx + ox;
+                    grid->unk0[i].vz = D_801019B8[i].vz + oz;
+                }
             }
             grid->unk0[0].vy = map->unk5F8[x][z].unk6;
             grid->unk0[4].vy = map->unk5F8[x + 1][z].unk6;
@@ -2864,15 +2867,10 @@ void func_8006A688(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
     }
     D_8008EBC8.unk0 = top;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006A688);
-#endif
 
 /* makes a cell's 8 by 8 patch (when it has one, 0x8000) and puts it on the
    third list: its heights from the cell's corners and centre, halved
    between them; the images are the cell's record's unk0 */
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): z's offset in $a3 for the original's $a1 */
 void func_8006B0C0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z) {
     s32 top;
     UnkStruct_80063F9C_8 *grid;
@@ -2892,9 +2890,14 @@ void func_8006B0C0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         p = func_80063F9C(&map->unk285F8);
         if (p != NULL) {
             p->unk290 = cell;
-            for (i = 0; i < 81; i++) {
-                grid->unk0[i].vx = D_80101730[i].vx + (x << 8);
-                grid->unk0[i].vz = D_80101730[i].vz + (z << 8);
+            {
+                s16 ox = x << 8;
+                s16 oz = z << 8;
+
+                for (i = 0; i < 81; i++) {
+                    grid->unk0[i].vx = D_80101730[i].vx + ox;
+                    grid->unk0[i].vz = D_80101730[i].vz + oz;
+                }
             }
             grid->unk0[0].vy = map->unk5F8[x][z].unk6;
             grid->unk0[8].vy = map->unk5F8[x + 1][z].unk6;
@@ -3062,9 +3065,6 @@ void func_8006B0C0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
     }
     D_8008EBC8.unk0 = top;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006B0C0);
-#endif
 
 #ifdef NON_MATCHING
 /* 14 differing words (us 14, eu 14): z's offset in $a3 for the original's $a1, and the stack's top, map and y in $s6, $s5, $s4 for $s4, $s6, $s5 */
@@ -3088,9 +3088,14 @@ void func_8006BF58(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
             p = func_80063F9C(&map->unk285F8);
             if (p != NULL) {
                 p->unk290 = cell;
-                for (i = 0; i < 81; i++) {
-                    grid->unk0[i].vx = D_80101730[i].vx + (x << 8);
-                    grid->unk0[i].vz = D_80101730[i].vz + (z << 8);
+                {
+                    s16 ox = x << 8;
+                    s16 oz = z << 8;
+
+                    for (i = 0; i < 81; i++) {
+                        grid->unk0[i].vx = D_80101730[i].vx + ox;
+                        grid->unk0[i].vz = D_80101730[i].vz + oz;
+                    }
                 }
                 for (i = 0; i < 81; i++) {
                     grid->unk0[i].vy = cell->unk10.unk1000->unk0;
@@ -3214,9 +3219,14 @@ void func_8006C7B0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         p = func_80063E60(&map->unk285F8);
         if (p != NULL) {
             p->unkD0 = cell;
-            for (i = 0; i < 25; i++) {
-                grid->unk0[i].vx = D_801019B8[i].vx + (x << 8);
-                grid->unk0[i].vz = D_801019B8[i].vz + (z << 8);
+            {
+                s16 ox = x << 8;
+                s16 oz = z << 8;
+
+                for (i = 0; i < 25; i++) {
+                    grid->unk0[i].vx = D_801019B8[i].vx + ox;
+                    grid->unk0[i].vz = D_801019B8[i].vz + oz;
+                }
             }
             for (i = 0; i < 25; i++) {
                 grid->unk0[i].vy = cell->unk10.unk1000->unk0;
@@ -3335,9 +3345,14 @@ void func_8006CFF8(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         if (p != NULL) {
             p->unk30 = cell;
             v = p->unk8;
-            for (i = 0; i < 5; i++) {
-                v[i].unk0.vx = D_80101A80[i].vx + (x << 8);
-                v[i].unk0.vz = D_80101A80[i].vz + (z << 8);
+            {
+                s16 ox = x << 8;
+                s16 oz = z << 8;
+
+                for (i = 0; i < 5; i++) {
+                    v[i].unk0.vx = D_80101A80[i].vx + ox;
+                    v[i].unk0.vz = D_80101A80[i].vz + oz;
+                }
             }
             for (i = 0; i < 5; i++) {
                 v[i].unk0.vy = cell->unk10.unk1000->unk0;
