@@ -10,10 +10,14 @@
 #include "1F950.h"
 #include "53F38.h"
 #include "34B68.h"
+#include "46130.h"
+#include "53738.h"
 #include "game/trig.h"
 #include "game/message.h"
 #include "game/globals.h"
 #include "259C4.h"
+
+s32 D_801F8880 = 0;
 
 /* Called (8E34) and its result tested, but empty. */
 s32 func_800351C4(s32 a, s32 b, s32 c) {
@@ -27,7 +31,7 @@ void func_800351CC(UnkStruct_800D8DE8 *map, DRAWENV *env) {
 }
 
 /* dist from near (both 0) to far (15 and 127). */
-void func_800351E4(s32 unused, s16 dist, UnkStruct_800351E4 *e, s16 near, s16 far) {
+void func_800351E4(s32 unused, s16 dist, UnkStruct_800D8DE8_5F8 *e, s16 near, s16 far) {
     s16 a;
     s16 b;
     s32 d;
@@ -50,7 +54,111 @@ void func_800351E4(s32 unused, s16 dist, UnkStruct_800351E4 *e, s16 near, s16 fa
     e->unkF = b;
 }
 
+/* cell (x, z)'s fog from its distance to the camera; z is taken as zi,
+   which may move it on */
+#define FOG(x, z, zi)                                                                       \
+    {                                                                                       \
+        s16 dx = cam->unk8.vx - ((x) << 8) - 0x80;                                          \
+        s16 dz = cam->unk8.vz - ((z) << 8) - 0x80;                                          \
+        cell = &map->unk5F8[(x) & map->unk5F2][(zi) & map->unk5F6];                         \
+        func_80063420(SquareRoot0(dx * dx + dz * dz), cell, near, scale);                  \
+    }
+
+#ifdef NON_MATCHING
+/* 490 differing words (us 490, eu 490): registers (the cell and the rows' index swap s0 and s1) and where the cell's x part is worked out */
+/* The fog of the cells in view (the level's unk28698) and of two cells
+   around them, from their distance to cam: none nearer than the level's
+   unk44 percent of far, all of it at far. */
+void func_800352C0(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 far) {
+    s16 near;
+    s32 scale;
+    s32 i;
+    s32 x;
+    s32 z;
+    s16 dx;
+    s16 dz;
+    s16 d;
+    UnkStruct_800D8DE8_5F8 *cell;
+
+    near = map->unk44 * far / 100;
+    scale = 0x10000 / (far - near);
+    i = 0;
+    while (1) {
+        if (i >= map->unk28698->unk0) {
+            break;
+        }
+        x = map->unk28698->unk1 + i;
+        if (x == map->unk28698->unk1) {
+            x -= 2;
+            z = map->unk28698->unk4[i][0] - 2;
+            while (1) {
+                if (map->unk28698->unk4[i][1] + 2 < z) {
+                    break;
+                }
+                FOG(x, z, z++);
+            }
+            x = map->unk28698->unk1 - 1;
+            z = map->unk28698->unk4[i][0] - 2;
+            while (1) {
+                if (map->unk28698->unk4[i][1] + 2 < z) {
+                    break;
+                }
+                FOG(x, z, z++);
+            }
+        } else if (map->unk28698->unk1 + i == map->unk28698->unk2) {
+            x = map->unk28698->unk1 + i + 1;
+            z = map->unk28698->unk4[i][0] - 2;
+            while (1) {
+                if (map->unk28698->unk4[i][1] + 2 < z) {
+                    break;
+                }
+                FOG(x, z, z++);
+            }
+            x = map->unk28698->unk2 + 2;
+            z = map->unk28698->unk4[i][0] - 2;
+            while (1) {
+                if (map->unk28698->unk4[i][1] + 2 < z) {
+                    break;
+                }
+                FOG(x, z, z++);
+            }
+        }
+        x = map->unk28698->unk1 + i;
+        z = map->unk28698->unk4[i][0] - 2;
+        FOG(x, z, z);
+        z = map->unk28698->unk4[i][0] - 1;
+        FOG(x, z, z);
+        z = map->unk28698->unk4[i][1] + 1;
+        FOG(x, z, z);
+        z = map->unk28698->unk4[i][1] + 2;
+        FOG(x, z, z);
+        i++;
+    }
+    i = 0;
+    while (1) {
+        if (i >= map->unk28698->unk0) {
+            break;
+        }
+        z = map->unk28698->unk4[i][0];
+        while (1) {
+            if (map->unk28698->unk4[i][1] < z) {
+                break;
+            }
+            x = map->unk28698->unk1 + i;
+            dx = cam->unk8.vx - (x << 8) - 0x80;
+            dz = cam->unk8.vz - (z << 8) - 0x80;
+            cell = &map->unk5F8[x & map->unk5F2][z & map->unk5F6];
+            d = SquareRoot0(dx * dx + dz * dz);
+            cell->unkB = (u16) d >> 6;
+            func_80063420(d, cell, near, scale);
+            z++;
+        }
+        i++;
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/259C4", func_800352C0);
+#endif
 
 /* the point d away from (x, z) at angle a, on the ground */
 static inline void func_80035BA8_at(DVECTOR *p, s16 x, s16 z, s16 a, s16 d) {
@@ -524,7 +632,165 @@ s32 func_800370A4(void) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/259C4", func_80037164);
+/* the images queued to load, loaded if the GPU is idle */
+#define func_80037164_load()                                                    \
+    if (DrawSync(1) == 0 && D_80102C94 != D_80102C98) {                        \
+        func_8005751C(&D_80102C30);                                             \
+    }
+
+#if VERSION_EU
+#define SCREEN_H 0x100
+#else
+#define SCREEN_H 0xF0
+#endif
+
+/* A frame of player's view, from cam: the view's matrix, the cells in view
+   and their fog, the ground, the units, the things, the sky (its horizon
+   from how far the camera looks up or down), each of 53738's spans timed;
+   then the ordering table, cleared if its walk fails (D_801F8880). */
+void func_80037164(UnkStruct_800D8DE8 *map, s32 player, UnkStruct_80043310 *cam) {
+    MATRIX m;
+    SVECTOR t;
+    SVECTOR a;
+    UnkStruct_800219C4 *me;
+    UnkStruct_800219C4 *unit;
+    UnkStruct_800B8C3C *p;
+    s32 x;
+    s32 z;
+    s16 r;
+    s16 h;
+
+    func_800632F8(4);
+    D_801F857C = player;
+    me = map->unk2869C.unk0[player];
+    RotMatrix(&cam->unk0, &m);
+    t.vx = -cam->unk8.vx;
+    t.vy = -cam->unk8.vy;
+    t.vz = -cam->unk8.vz;
+    gte_SetRotMatrix(&D_8008EE2C);
+    gte_ldclmv(&m.m[0][0]);
+    gte_rtir();
+    gte_stclmv(&cam->unk18.m[0][0]);
+    gte_ldclmv(&m.m[0][1]);
+    gte_rtir();
+    gte_stclmv(&cam->unk18.m[0][1]);
+    gte_ldclmv(&m.m[0][2]);
+    gte_rtir();
+    gte_stclmv(&cam->unk18.m[0][2]);
+    gte_SetRotMatrix(&cam->unk18);
+    gte_ldv0(&t);
+    gte_rtv0();
+    gte_stlvnl(cam->unk18.t);
+    gte_SetTransMatrix(&cam->unk18);
+
+    r = 0xC00;
+    x = cam->unk8.vx >> 8;
+    z = cam->unk8.vz >> 8;
+    if (D_801F8578 >= 2) {
+        r = 0x733;
+    }
+    func_80036720(map, cam, r);
+    func_800352C0(map, cam, r);
+    func_80037164_load();
+    func_80063344(4);
+
+    func_800632F8(3);
+    func_800645F0(map, x, z, cam->unk8.vy);
+    func_80037164_load();
+    func_80066134(map, cam->unk8.vy);
+    func_800662BC(map, cam->unk8.vy);
+    func_80065FA0(map, cam->unk8.vy);
+    func_80037164_load();
+    func_80066444(map, cam->unk8.vy);
+    func_800665E8(map, cam->unk8.vy);
+    func_8006678C(map, cam->unk8.vy);
+    func_80037164_load();
+    func_80064D30(map);
+    func_80037164_load();
+    func_80064924(map);
+    func_80037164_load();
+    func_800649EC(map);
+    func_80037164_load();
+    func_8006691C(map);
+    func_80037164_load();
+    func_80066D30(map, cam->unk8.vy);
+    func_80037164_load();
+    func_80067708(map, cam->unk8.vy);
+    func_80037164_load();
+    func_80067C84(map, cam->unk8.vy);
+    func_80037164_load();
+    func_80067F48(map);
+    func_80037164_load();
+    func_800688C8(map);
+    func_80037164_load();
+    func_80069248(map);
+    func_80037164_load();
+    func_80064BF4(map);
+    func_80037164_load();
+    func_80069730(map);
+    func_80037164_load();
+    func_80064558(map, map->unk28698);
+    func_80037164_load();
+    for (unit = D_800B77AC; unit != NULL; unit = unit->next) {
+        if (me == unit && unit->unkC == 0) {
+            func_80047FA0(map, unit, &cam->unk18);
+            func_8004B3CC(map, unit, &cam->unk18);
+        } else {
+            func_80049128(map, unit, cam, &cam->unk18);
+        }
+    }
+    func_80037164_load();
+    func_800470DC(map, &cam->unk18, cam);
+    func_80037164_load();
+    /* 34B68's prototype has two arguments; it is called with three */
+    ((void (*)(UnkStruct_800D8DE8 *, UnkStruct_80043310 *, MATRIX *)) func_8004F540)(map, cam, &cam->unk18);
+    func_80037164_load();
+    func_8004EAAC(map, cam, &cam->unk18);
+    func_80037164_load();
+    for (p = D_800B8C3C; p != NULL; p = p->unk0) {
+        func_8004CD4C(map, p, cam, &cam->unk18);
+    }
+    func_80071150(map, cam);
+    func_8004D5AC(map, cam, &cam->unk18);
+    func_80044F7C(map, x, z, cam->unk8.vy);
+    func_80037164_load();
+    func_80063344(3);
+
+    func_800632F8(2);
+    func_80050B00(map, cam);
+    func_80037164_load();
+    func_80063344(2);
+
+    func_800632F8(1);
+    func_8005120C(map, cam, &cam->unk18);
+    func_8004E47C(map);
+    func_80037164_load();
+    h = SCREEN_H;
+    if ((u16) cam->unk0.vx > 0x200 && (u16) cam->unk0.vx < 0xE00) {
+    } else {
+        a.vx = cam->unk0.vx & 0xFFF;
+        if (a.vx > 0x800) {
+            a.vx -= 0x1000;
+        }
+        a.vx += 0x155;
+        h = SCREEN_H - a.vx * SCREEN_H / 682;
+    }
+    if (h < 0) {
+        h = 0;
+    }
+    if (h > SCREEN_H) {
+        h = SCREEN_H;
+    }
+    func_80037164_load();
+    func_800467B8(map, h, cam);
+    func_80037164_load();
+    func_80045D74(map, h, cam);
+    func_80037164_load();
+    func_80063344(1);
+    if (D_801F8880 != 0 && func_800370A4() != 0) {
+        ClearOTagR(D_8008E5C0.unk0, 0x800);
+    }
+}
 
 /* gives the blocks of the level's list field[i] back to its pools, one by
    one (the original's loops here aren't rotated: while (1)s) */

@@ -8,14 +8,35 @@
 #include "2E710.h"
 #include "game/camera.h"
 
-/* What func_800352C0 hands 53BF0's func_80063420, a handwritten twin of func_800351E4 (which nothing calls): two levels from a distance */
-typedef struct UnkStruct_800351E4 {
-    /* 0x00 */ u8 unk0[0xE];
-    /* 0x0E */ u8 unkE; /* 0-15, from the distance */
-    /* 0x0F */ u8 unkF; /* 0-127, from the distance */
-    /* 0x10 */ s32 unk10;
-} UnkStruct_800351E4;
-SIZE_CHECK(UnkStruct_800351E4, 0x14);
+/* Others' (not C yet), declared here until their owners are. */
+/* 53BF0's (handwritten): func_800351E4's work with the division done
+   beforehand, scale = 0x10000 / (far - near) */
+void func_80063420(s16 dist, UnkStruct_800D8DE8_5F8 *cell, s32 near, s32 scale);
+/* 53F38's, what func_80037164 calls them with */
+void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y);
+void func_8006691C(UnkStruct_800D8DE8 *map);
+void func_80066D30(UnkStruct_800D8DE8 *map, s16 y);
+void func_80067708(UnkStruct_800D8DE8 *map, s16 y);
+void func_80067C84(UnkStruct_800D8DE8 *map, s16 y);
+void func_80067F48(UnkStruct_800D8DE8 *map);
+void func_800688C8(UnkStruct_800D8DE8 *map);
+void func_80069248(UnkStruct_800D8DE8 *map);
+void func_80069730(UnkStruct_800D8DE8 *map);
+/* 5DD08's */
+void func_80071150(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam);
+
+/* What D_800B8C3C lists (34B68's func_8004CD4C draws each), as far as
+   259C4 knows */
+typedef struct UnkStruct_800B8C3C {
+    /* 0x0 */ struct UnkStruct_800B8C3C *unk0; /* the next */
+} UnkStruct_800B8C3C;
+SIZE_CHECK(UnkStruct_800B8C3C, 0x4); /* as far as known */
+
+/* .data (3370's piece) */
+extern UnkStruct_800B8C3C *D_800B8C3C;
+/* 46130's D_80102C30's unk64 and unk68, reached through labels of their own */
+extern s32 D_80102C94;
+extern s32 D_80102C98;
 
 /* A run of rows, each with the lowest and highest value seen in it
    (func_800363B4 starts it, func_800362AC widens a row). */
@@ -64,10 +85,15 @@ typedef struct UnkStruct_80036720 {
 } UnkStruct_80036720;
 SIZE_CHECK(UnkStruct_80036720, 0xE4);
 
+/* .sdata */
+extern s32 D_801F8880; /* non-zero: each frame's ordering table is walked (func_800370A4) and
+                          cleared if that fails (func_80037164) */
+
 /* in address order */
 s32 func_800351C4(s32 a, s32 b, s32 c);
 void func_800351CC(UnkStruct_800D8DE8 *map, DRAWENV *env);
-void func_800351E4(s32 unused, s16 dist, UnkStruct_800351E4 *e, s16 near, s16 far);
+void func_800351E4(s32 unused, s16 dist, UnkStruct_800D8DE8_5F8 *cell, s16 near, s16 far);
+void func_800352C0(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 far);
 void func_80035BA8(UnkStruct_80036720 *f);
 void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b);
 void func_800362AC(UnkStruct_800363B4 *rows, DVECTOR *p);
@@ -78,6 +104,7 @@ void func_80036720(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 r);
 void func_800367C0(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_80043310 *cam);
 void func_80036E20(UnkStruct_800D8DE8 *map);
 s32 func_800370A4(void);
+void func_80037164(UnkStruct_800D8DE8 *map, s32 player, UnkStruct_80043310 *cam);
 void func_80037D5C(UnkStruct_800D8DE8 *map);
 void func_80037F38(UnkStruct_800D8DE8 *map);
 void func_80038014(UnkStruct_80036720 *f);

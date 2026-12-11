@@ -88,7 +88,7 @@ typedef struct UnkStruct_800D8DE8_5F8 {
     /* 0x06 */ s16 unk6; /* the height at its corner (the lowest x and z) */
     /* 0x08 */ s16 unk8; /* the height at its centre */
     /* 0x0A */ u8 unkA;
-    /* 0x0B */ u8 unkB;
+    /* 0x0B */ u8 unkB;  /* its distance from the camera, in 64ths (259C4's func_800352C0) */
     /* 0x0C */ s16 unkC; /* flags (53F38): 0xF the quarters with layers to draw, 0x1000 a
                             flat patch to make, 0x20/0x100/0x810/0x80 a patch kept */
     /* 0x0E */ u8 unkE;  /* the CLUT of D_801F85A4's images the things on it are drawn with (34B68) */
@@ -143,7 +143,8 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00020 */ u8 unk20[0x1C];
     /* 0x0003C */ CVECTOR unk3C;   /* the sky's colour above its images (34B68) */
     /* 0x00040 */ s32 unk40;       /* non-zero: the things' brightness goes toward 0, else 0x80 (34B68) */
-    /* 0x00044 */ u8 unk44[0xC];
+    /* 0x00044 */ s32 unk44;       /* where the cells' fog starts, in percent of how far is seen (259C4) */
+    /* 0x00048 */ u8 unk48[8];
     /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
     /* 0x00054 */ u8 unk54[4];
     /* 0x00058 */ s16 unk58[4];   /* a brightness per layer of a cell (53F38) */
