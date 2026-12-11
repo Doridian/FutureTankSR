@@ -969,7 +969,11 @@ static inline void func_800541AC_debug(UnkStruct_80062DA0 *t, UnkStruct_800219C4
     t->unk12 = 0x80;
     t->unk14 = 0x80;
     x = 0x18;
+#if VERSION_EU
+    y = 0x14;
+#else
     y = 0x10;
+#endif
     if (x >= 0) {
         t->unk0 = x;
         t->unkC = x;
