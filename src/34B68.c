@@ -114,7 +114,7 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_80044630);
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80044F7C);
 
 #ifdef NON_MATCHING
-/* 12 differing words (us 12, eu ?): the triangles' primitive pointer loaded after their face, not before */
+/* 12 differing words (us 12, eu 12): the triangles' primitive pointer loaded after their face, not before */
 /* The sky's dome (the level's unk2868C..unk28694), around the camera: its
    faces textured with the level's image (unk24, loaded into VRAM first)
    or, without one, Gouraud-shaded. */
