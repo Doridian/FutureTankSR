@@ -150,9 +150,10 @@ typedef struct UnkStruct_800219C4 {
     /* 0x48C */ s32 unk48C;       /* which of unk490 there are, a bit each */
     /* 0x490 */ SVECTOR unk490[16];
     /* 0x510 */ s16 unk510[16];
-    /* 0x530 */ u8 unk530[0x2];
+    /* 0x530 */ s16 unk530;       /* x, from its position, of where it is aimed at (5DD08) */
     /* 0x532 */ s16 unk532;       /* the height it is aimed at */
-    /* 0x534 */ u8 unk534[0x4];
+    /* 0x534 */ s16 unk534;       /* z (5DD08) */
+    /* 0x536 */ u8 unk536[0x2];
     /* 0x538 */ s16 unk538;       /* on the screen: x (34B68) */
     /* 0x53A */ s16 unk53A;       /* on the screen: y */
     /* 0x53C */ u8 unk53C[0x2];
@@ -173,7 +174,10 @@ typedef struct UnkStruct_800219C4 {
     /* 0x57C */ s32 unk57C;            /* the scripts read the first player's (1F950) */
     /* 0x580 */ UnkStruct_800219C4_580 *unk580;
     /* 0x584 */ s32 unk584;
-    /* 0x588 */ u8 unk588[0x1C];
+    /* 0x588 */ struct UnkStruct_801DFA34 *unk588; /* 5DD08's jagged lines it carries: to unk558 */
+    /* 0x58C */ struct UnkStruct_801DFA34 *unk58C; /* another to unk558 */
+    /* 0x590 */ struct UnkStruct_801DFA34 *unk590[4]; /* about its kind's first box, corner to corner */
+    /* 0x5A0 */ u8 unk5A0[0x4];
     /* 0x5A4 */ s16 unk5A4;
     /* 0x5A6 */ s16 unk5A6;
     /* 0x5A8 */ s16 unk5A8;
