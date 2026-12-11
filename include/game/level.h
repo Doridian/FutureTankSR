@@ -60,7 +60,11 @@ typedef struct UnkStruct_800D8DE8_5F8 {
     /* 0x0B */ u8 unkB;
     /* 0x0C */ s16 unkC; /* flags (53F38): 0xF the quarters with layers to draw, 0x1000 a
                             flat patch to make, 0x20/0x100/0x810/0x80 a patch kept */
-    /* 0x0E */ s16 unkE;
+    /* 0x0E */ u8 unkE; /* 0-15, from its distance: the CLUT (D_801F85A4's unk0) its
+                           layers are drawn with (53F38; 259C4's func_800351E4 sets
+                           an UnkStruct_800351E4's) */
+    /* 0x0F */ u8 unkF; /* 0-127, from its distance: how far its layers' brightness
+                           goes to 0 or 128 (53F38) */
     /* 0x10 */ union {
         UnkStruct_8003E0FC *unk1000;
         UnkStruct_8003E0FC_2000 *unk2000;
@@ -80,7 +84,10 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00019 */ u8 unk19[3];
     /* 0x0001C */ u16 unk1C;      /* the largest x (33060) */
     /* 0x0001E */ u16 unk1E;      /* the largest z */
-    /* 0x00020 */ u8 unk20[0x30];
+    /* 0x00020 */ u8 unk20[0x20];
+    /* 0x00040 */ s32 unk40;      /* non-zero: the cells' layers darken with distance, else
+                                     they brighten (53F38) */
+    /* 0x00044 */ u8 unk44[0xC];
     /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
     /* 0x00054 */ u8 unk54[4];
     /* 0x00058 */ s16 unk58[4];   /* a brightness per layer of a cell (53F38) */

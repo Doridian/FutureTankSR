@@ -127,7 +127,7 @@ void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
                 p->y3 = w->unk10.vy + w->unk40.vy;
                 SetSemiTrans(p, 1);
                 img = &D_801F85A4[n->unk68->unkC[n->unk6C]];
-                p->clut = img->unk0;
+                p->clut = img->unk0[0];
                 p->tpage = img->unk20;
                 p->u0 = img->unk24[0];
                 p->u1 = img->unk24[2];
@@ -177,7 +177,7 @@ void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
             p->y2 = p->y3 = w->unk10.vy + w->unkE;
             SetSemiTrans(p, 1);
             img = &D_801F85A4[n->unk68->unkC[n->unk6C]];
-            p->clut = img->unk0;
+            p->clut = img->unk0[0];
             p->tpage = img->unk20;
             p->u0 = img->unk24[0];
             p->u1 = img->unk24[2];
@@ -234,7 +234,7 @@ void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
             p->y2 = p->y3 = w->unk10.vy + w->unkE;
             SetSemiTrans(p, 1);
             img = &D_801F85A4[n->unk68->unkC[n->unk6C]];
-            p->clut = img->unk0;
+            p->clut = img->unk0[0];
             p->tpage = img->unk20;
             p->u0 = img->unk24[0];
             p->u1 = img->unk24[2];
@@ -282,7 +282,7 @@ void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
             p->y2 = p->y3 = w->unk10.vy + w->unkE;
             SetSemiTrans(p, 1);
             img = &D_801F85A4[n->unk14->unkC[n->unk18]];
-            p->clut = img->unk0;
+            p->clut = img->unk0[0];
             p->tpage = img->unk20;
             p->u0 = img->unk24[0];
             p->u1 = img->unk24[2];
@@ -448,7 +448,7 @@ void func_80052024(s32 right, s16 image, s32 arg2) {
             p = D_8008E5C0.unkA4.unkC;
             SetSemiTrans(p, 1);
             img = &D_801F85A4[image];
-            p->clut = img->unk0;
+            p->clut = img->unk0[0];
             p->tpage = img->unk20;
             if (right) {
                 setXY4(p, D_801F8A70, D_801F8A74 - img->unk32, D_801F8A70 - img->unk2C, D_801F8A74 - img->unk32,
@@ -548,7 +548,7 @@ void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
             w = img->unk2C;
             if (image >= 0) {
                 img = &D_801F85A4[image];
-                p->clut = img->unk0;
+                p->clut = img->unk0[0];
                 p->tpage = img->unk20;
                 SetSemiTrans(p, 1);
                 setRGB0(p, color.r, color.g, color.b);
@@ -634,7 +634,7 @@ void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
         if (p < D_8008E5C0.unkC8.unkC) {
             SetSemiTrans(p, 1);
             img = &D_801F85A4[arg0->unkC8];
-            p->clut = img->unk0;
+            p->clut = img->unk0[0];
             p->tpage = img->unk20;
             x = arg1->unk558->unk538 - (img->unk2C >> 1);
             y = arg1->unk558->unk53A - (img->unk32 >> 1);
@@ -675,7 +675,7 @@ void func_80053DE0(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
         if (p < D_8008E5C0.unkC8.unkC) {
             SetSemiTrans(p, 1);
             img = &D_801F85A4[arg0->unkC6];
-            p->clut = img->unk0;
+            p->clut = img->unk0[0];
             p->tpage = img->unk20;
             x = (D_801F85DC - img->unk2C) >> 1;
             y = (D_801F85D8 - img->unk32) >> 1;
