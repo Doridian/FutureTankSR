@@ -32,6 +32,9 @@ static u32 D_801F8A9C;                 /* its channel's length (from the header)
 static u32 D_801F8AA0;                 /* how far it played */
 static s32 D_801F8AA4;                 /* its channel */
 
+static UnkStruct_80056360 D_801F8B68[16]; /* the queue of ADPCM files */
+static s16 D_801F8BE8[0x20];              /* the first sector's header (CdGetSector) */
+
 void func_80055930(UnkStruct_80055930 *l) {
     l->unk0 = NULL;
     l->unk4 = NULL;

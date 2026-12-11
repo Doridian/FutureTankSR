@@ -63,11 +63,6 @@ extern UnkStruct_80055930 *D_801F88E4;
 extern s32 D_801F88E8;  /* func_800567E4's output's size */
 extern u32 *D_801F88EC; /* a buffer func_800567E4 fills for LoadImage */
 
-/* .bss: still asm while func_80056360 is (its asm refers to
-   D_801F8BE0, &D_801F8B68[15]) */
-extern UnkStruct_80056360 D_801F8B68[16]; /* the queue of ADPCM files */
-extern s16 D_801F8BE8[0x20];              /* the first sector's header (CdGetSector) */
-
 void func_8005593C(UnkStruct_80055930 *l);
 void func_8005595C(UnkStruct_80055930 *a, UnkStruct_80055930 *b);
 void func_80055990(UnkStruct_80055930 *a, UnkStruct_80055930 *b);
