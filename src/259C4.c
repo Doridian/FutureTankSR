@@ -59,13 +59,12 @@ void func_800351E4(s32 unused, s16 dist, UnkStruct_800D8DE8_5F8 *e, s16 near, s1
 #define FOG(x, z, zi)                                                                       \
     {                                                                                       \
         s16 dx = cam->unk8.vx - ((x) << 8) - 0x80;                                          \
+        UnkStruct_800D8DE8_5F8 *row = map->unk5F8[(x) & map->unk5F2];                       \
         s16 dz = cam->unk8.vz - ((z) << 8) - 0x80;                                          \
-        cell = &map->unk5F8[(x) & map->unk5F2][(zi) & map->unk5F6];                         \
+        cell = &row[(zi) & map->unk5F6];                                                    \
         func_80063420(SquareRoot0(dx * dx + dz * dz), cell, near, scale);                  \
     }
 
-#ifdef NON_MATCHING
-/* 490 differing words (us 490, eu 490): registers (the cell and the rows' index swap s0 and s1) and where the cell's x part is worked out */
 /* The fog of the cells in view (the level's unk28698) and of two cells
    around them, from their distance to cam: none nearer than the level's
    unk44 percent of far, all of it at far. */
@@ -78,6 +77,7 @@ void func_800352C0(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 far) {
     s16 dx;
     s16 dz;
     s16 d;
+    UnkStruct_800D8DE8_5F8 *row;
     UnkStruct_800D8DE8_5F8 *cell;
 
     near = map->unk44 * far / 100;
@@ -146,19 +146,17 @@ void func_800352C0(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 far) {
             }
             x = map->unk28698->unk1 + i;
             dx = cam->unk8.vx - (x << 8) - 0x80;
+            row = map->unk5F8[x & map->unk5F2];
             dz = cam->unk8.vz - (z << 8) - 0x80;
-            cell = &map->unk5F8[x & map->unk5F2][z & map->unk5F6];
+            cell = &row[z & map->unk5F6];
             d = SquareRoot0(dx * dx + dz * dz);
-            cell->unkB = (u16) d >> 6;
+            cell->unkB = (d >> 6) & 0x3FF;
             func_80063420(d, cell, near, scale);
             z++;
         }
         i++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/259C4", func_800352C0);
-#endif
 
 /* the point d away from (x, z) at angle a, on the ground */
 static inline void func_80035BA8_at(DVECTOR *p, s16 x, s16 z, s16 a, s16 d) {
