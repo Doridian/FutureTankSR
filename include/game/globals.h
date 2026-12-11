@@ -14,9 +14,10 @@ typedef struct UnkStruct_801F85A4 {
     /* 0x20 */ u16 unk20;       /* a texture page */
     /* 0x22 */ u8 unk22[2];
     /* 0x24 */ u8 unk24[8];     /* the corners' u, v */
-    /* 0x2C */ s16 unk2C;       /* width */
-    /* 0x2E */ u8 unk2E[4];
-    /* 0x32 */ s16 unk32;       /* height */
+    /* 0x2C */ s16 unk2C;       /* width (u along its first edge) */
+    /* 0x2E */ s16 unk2E;       /* v along its first edge (53F38) */
+    /* 0x30 */ s16 unk30;       /* u along its second edge (53F38) */
+    /* 0x32 */ s16 unk32;       /* height (v along its second edge) */
 } UnkStruct_801F85A4;
 SIZE_CHECK(UnkStruct_801F85A4, 0x34);
 

@@ -204,20 +204,6 @@ typedef struct UnkStruct_80069730 {
 } UnkStruct_80069730;
 SIZE_CHECK(UnkStruct_80069730, 0x70);
 
-/* a corner of a patch's triangle */
-typedef struct UnkStruct_80101AA8_4 {
-    /* 0x0 */ s16 unk0[2];
-    /* 0x4 */ s32 unk4; /* which: 0-3 the cell's corners, 4 its centre */
-} UnkStruct_80101AA8_4;
-SIZE_CHECK(UnkStruct_80101AA8_4, 0x8);
-
-/* one of a 2 by 2 patch's four triangles (D_80101AA8) */
-typedef struct UnkStruct_80101AA8 {
-    /* 0x00 */ u16 unk0; /* its image, from the cell's record's unkA0 on (0: unkA0) */
-    /* 0x02 */ u16 unk2;
-    /* 0x04 */ UnkStruct_80101AA8_4 unk4[3];
-} UnkStruct_80101AA8;
-SIZE_CHECK(UnkStruct_80101AA8, 0x1C);
 
 /* 53F38's .data, not C yet: a cell's quarters (unk0 & 0xF) with the bits of
    the sides the camera may see them from (func_800645F0) */
@@ -232,7 +218,7 @@ typedef struct UnkStruct_80069248 {
 SIZE_CHECK(UnkStruct_80069248, 0x20);
 
 /* .data, in 3370's piece (not C yet) */
-extern UnkStruct_80101AA8 D_80101AA8[5]; /* the last a copy of the fourth: the drawing reads one ahead */
+extern SVECTOR D_80101A80[5]; /* a 2 by 2 patch's corners and centre, x and z in a cell */
 
 /* .sdata, defined elsewhere (3370's piece) */
 extern s32 D_801F8654;
@@ -297,6 +283,7 @@ void func_80066444(struct UnkStruct_800D8DE8 *map, s16 y);
 void func_800665E8(struct UnkStruct_800D8DE8 *map, s16 y);
 void func_8006678C(struct UnkStruct_800D8DE8 *map, s16 y);
 void func_8006691C(struct UnkStruct_800D8DE8 *map);
+void func_80067708(struct UnkStruct_800D8DE8 *map, s16 y);
 void func_80067C84(struct UnkStruct_800D8DE8 *map, s16 y);
 void func_80069248(struct UnkStruct_800D8DE8 *map);
 void func_80069730(struct UnkStruct_800D8DE8 *map);
