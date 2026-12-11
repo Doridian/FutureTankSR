@@ -62,7 +62,9 @@ extern s32 D_8010148C;
 typedef struct UnkStruct_8002A88C {
     /* 0x00 */ struct UnkStruct_8002A88C *next;
     /* 0x04 */ struct UnkStruct_8002A88C *prev;
-    /* 0x08 */ u8 unk8[0x3C];
+    /* 0x08 */ u8 unk8[0x20];
+    /* 0x28 */ SVECTOR unk28; /* where it is (5DD08's func_8006D6AC) */
+    /* 0x30 */ u8 unk30[0x14];
 } UnkStruct_8002A88C;
 SIZE_CHECK(UnkStruct_8002A88C, 0x44);
 
