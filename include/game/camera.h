@@ -12,10 +12,8 @@
 typedef struct UnkStruct_80043310 {
     /* 0x00 */ SVECTOR unk0;  /* rotation */
     /* 0x08 */ VECTOR unk8;   /* position */
-    /* 0x18 */ u8 unk18[0x14];
-    /* 0x2C */ s32 unk2C;     /* 0, 0, 0x200 (1CCE8's func_8002C4E8) */
-    /* 0x30 */ s32 unk30;
-    /* 0x34 */ s32 unk34;
+    /* 0x18 */ MATRIX unk18;  /* the view: the world turned and moved by unk0 and unk8 (259C4's
+                                 func_80037164); t 0, 0, 0x200 to start (1CCE8's func_8002C4E8) */
     /* 0x38 */ s32 unk38;     /* the screen's distance (SetGeomScreen) */
     /* 0x3C */ s32 unk3C;     /* the projection's scale across (34B68) */
     /* 0x40 */ s32 unk40;     /* the projection's scale down */

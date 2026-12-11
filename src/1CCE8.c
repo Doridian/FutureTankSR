@@ -37,9 +37,9 @@ void func_8002C4E8(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     camera->unk40 = camera->unk38 * 3;
     SetGeomOffset(0x100, SCREEN_CY);
     SetGeomScreen(camera->unk38);
-    camera->unk2C = 0;
-    camera->unk30 = 0;
-    camera->unk34 = 0x200;
+    camera->unk18.t[0] = 0;
+    camera->unk18.t[1] = 0;
+    camera->unk18.t[2] = 0x200;
     D_801F8638 = camera->unk38;
 }
 
@@ -241,9 +241,9 @@ void func_8002CF00(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     camera->unk40 = camera->unk38 * 3;
     SetGeomOffset(0x100, SCREEN_CY);
     SetGeomScreen(camera->unk38);
-    camera->unk2C = 0;
-    camera->unk30 = 0;
-    camera->unk34 = 0x200;
+    camera->unk18.t[0] = 0;
+    camera->unk18.t[1] = 0;
+    camera->unk18.t[2] = 0x200;
     D_801F8638 = camera->unk38;
 }
 

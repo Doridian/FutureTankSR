@@ -13,10 +13,11 @@ typedef struct RECT {
 } RECT;
 
 /* every primitive's first word: the next primitive's address and the
-   primitive's length in words */
+   primitive's length in words; then its first colour and its GPU code */
 typedef struct P_TAG {
     u32 addr : 24;
     u32 len : 8;
+    u8 r0, g0, b0, code;
 } P_TAG;
 
 typedef struct DR_ENV {
@@ -331,6 +332,10 @@ TIM_IMAGE *ReadTIM(TIM_IMAGE *timimg);
    ordering table entry ot (the library's AddPrim() as a macro). */
 #define setaddr(p, _addr) (((P_TAG *) (p))->addr = (u32) (_addr))
 #define getaddr(p) (u32) (((P_TAG *) (p))->addr)
+#define getlen(p) (u8) (((P_TAG *) (p))->len)
+#define getcode(p) (u8) (((P_TAG *) (p))->code)
+#define nextPrim(p) (void *) ((*(u32 *) (p) & 0x00FFFFFF) | 0x80000000)
+#define isendprim(p) ((*(u32 *) (p) & 0x00FFFFFF) == 0x00FFFFFF)
 #define addPrim(ot, p) setaddr(p, getaddr(ot)), setaddr(ot, p)
 #define setRGB0(p, r, g, b) ((p)->r0 = (r), (p)->g0 = (g), (p)->b0 = (b))
 #define setRGB1(p, r, g, b) ((p)->r1 = (r), (p)->g1 = (g), (p)->b1 = (b))

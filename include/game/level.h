@@ -21,8 +21,10 @@ typedef struct UnkStruct_8003E0FC {
     /* 0x4 */ s16 unk4;
     /* 0x6 */ s16 unk6;
     /* 0x8 */ s16 unk8; /* passed to func_8003EC44 */
-} UnkStruct_8003E0FC;
-SIZE_CHECK(UnkStruct_8003E0FC, 0xA);
+    /* 0xA */ s16 unkA; /* an id (259C4's func_80038300 sends the things with the level's unk5E0 a message) */
+    /* 0xC */ u8 unkC[8];
+} UnkStruct_8003E0FC; /* off the same free list as 1F950's UnkStruct_80030C94 */
+SIZE_CHECK(UnkStruct_8003E0FC, 0x14);
 
 /* What stands on a cell of kind 0x2000 */
 typedef struct UnkStruct_8003E0FC_2000 {
@@ -105,7 +107,7 @@ typedef struct UnkStruct_800D8DE8_5F8 {
     /* 0x06 */ s16 unk6; /* the height at its corner (the lowest x and z) */
     /* 0x08 */ s16 unk8; /* the height at its centre */
     /* 0x0A */ u8 unkA;
-    /* 0x0B */ u8 unkB;
+    /* 0x0B */ u8 unkB;  /* its distance from the camera, in 64ths (259C4's func_800352C0) */
     /* 0x0C */ s16 unkC; /* flags (53F38): 0xF the quarters with layers to draw, 0x1000 a
                             flat patch to make, 0x20/0x100/0x810/0x80 a patch kept */
     /* 0x0E */ u8 unkE;  /* the CLUT of D_801F85A4's images the things on it (34B68)
@@ -169,7 +171,7 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00004 */ s16 unk4[2];    /* a player's texture page, an index into 28D28's tables (func_8003AF58) */
     /* 0x00008 */ s16 unk8[2];    /* non-zero: ... (func_8003AF58) */
     /* 0x0000C */ s32 unkC;       /* the heap's bottom when the level started loading (28D28) */
-    /* 0x00010 */ u8 unk10[4];
+    /* 0x00010 */ s32 unk10;      /* the heap's bottom (D_80103050) while the level is played (259C4) */
     /* 0x00014 */ char unk14[4];  /* the last chunk's tag (28D28's func_80038CA8) */
     /* 0x00018 */ char unk18;     /* its terminator */
     /* 0x00019 */ u8 unk19[3];
@@ -188,7 +190,8 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00040 */ s32 unk40;       /* non-zero: the things' brightness goes toward 0, else 0x80
                                       (34B68), as the cells' layers' (53F38); unk3C is black, the
                                       CLUTs don't fade (28D28) */
-    /* 0x00044 */ u8 unk44[0xC];
+    /* 0x00044 */ s32 unk44;       /* where the cells' fog starts, in percent of how far is seen (259C4) */
+    /* 0x00048 */ u8 unk48[8];
     /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
     /* 0x00054 */ u8 unk54[4];
     /* 0x00058 */ s16 unk58[4];   /* a brightness per layer of a cell (53F38) */
@@ -212,8 +215,14 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x005A8 */ s16 unk5A8[2];  /* a place in VRAM (x, y), when unk90[0] isn't negative */
     /* 0x005AC */ s16 unk5AC[3][2]; /* where unk90's images are in VRAM (x, y) */
     /* 0x005B8 */ u8 unk5B8[0x5CC - 0x5B8];
-    /* 0x005CC */ s32 unk5CC;
-    /* 0x005D0 */ u8 unk5D0[0x5EC - 0x5D0];
+    /* a wave spreading out from unk5E4, every unk5D4 frames (259C4's func_80038300) */
+    /* 0x005CC */ s32 unk5CC;     /* non-zero while it spreads */
+    /* 0x005D0 */ s32 unk5D0;     /* how far it has reached */
+    /* 0x005D4 */ s32 unk5D4;     /* frames between steps */
+    /* 0x005D8 */ s32 unk5D8;     /* the next step's frame (D_801F8538's) */
+    /* 0x005DC */ s32 unk5DC;     /* how much further each step */
+    /* 0x005E0 */ s32 unk5E0;     /* the id of the things it reaches */
+    /* 0x005E4 */ SVECTOR unk5E4; /* where it starts */
     /* 0x005EC */ struct UnkStruct_80030C94 *unk5EC; /* the free list of what stands on cells, 32
                                                        of them, linked (28D28's func_8003C5EC; 1F950) */
     /* 0x005F0 */ u16 unk5F0;     /* cells along x (2E710) */
