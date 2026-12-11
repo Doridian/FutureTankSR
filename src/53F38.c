@@ -1321,13 +1321,10 @@ UnkStruct_800638DC *func_80065EF4(UnkStruct_80063C64 *pools) {
     return p;
 }
 
-#ifdef NON_MATCHING
-/* 35 differing words (us 35, eu 35): registers; the second loop doesn't keep the pools' offset in a register */
 void func_80065FA0(UnkStruct_800D8DE8 *map, s16 y) {
     UnkStruct_80063D24 **link;
     UnkStruct_80063D24 *p;
     UnkStruct_80063D24 *q;
-    UnkStruct_800D8DE8_5F8 *cell;
     s32 f;
 
     link = &map->unk2863C[D_801F857C];
@@ -1336,17 +1333,20 @@ void func_80065FA0(UnkStruct_800D8DE8 *map, s16 y) {
         if (p == NULL) {
             break;
         }
-        cell = p->unk30;
-        if (!((f = cell->unkC) & 0x810)) {
-            q = p;
-            p = p->unk0;
-            *link = p;
-            func_800640D8(&map->unk285F8, q);
-        } else {
-            link = &p->unk0;
-            p->unk6 = (f & 0x800) != 0;
-            cell->unkC = f &= ~0x810;
-            p = p->unk0;
+        {
+            UnkStruct_800D8DE8_5F8 *cell = p->unk30;
+
+            if (!((f = cell->unkC) & 0x810)) {
+                q = p;
+                p = p->unk0;
+                *link = p;
+                func_800640D8(&map->unk285F8, q);
+            } else {
+                p->unk6 = (f & 0x800) != 0;
+                cell->unkC = f &= ~0x810;
+                link = &p->unk0;
+                p = p->unk0;
+            }
         }
     }
     link = &map->unk28654[D_801F857C];
@@ -1355,22 +1355,27 @@ void func_80065FA0(UnkStruct_800D8DE8 *map, s16 y) {
         if (p == NULL) {
             break;
         }
-        cell = p->unk30;
-        if (!(cell->unkC & 0x80) || sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
-            q = p;
-            p = p->unk0;
-            *link = p;
-            func_800640D8(&map->unk285F8, q);
-        } else {
-            link = &p->unk0;
-            cell->unkC &= ~0x80;
-            p = p->unk0;
+        {
+            UnkStruct_800D8DE8_5F8 *cell = p->unk30;
+
+            if (!(cell->unkC & 0x80)) {
+                q = p;
+                p = p->unk0;
+                *link = p;
+                func_800640D8(&map->unk285F8, q);
+            } else if (sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
+                q = p;
+                p = p->unk0;
+                *link = p;
+                func_800640D8(&map->unk285F8, q);
+            } else {
+                link = &p->unk0;
+                cell->unkC &= ~0x80;
+                p = p->unk0;
+            }
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80065FA0);
-#endif
 
 #ifdef NON_MATCHING
 /* 44 differing words (us 44, eu 44): registers; the sides' comparison is a branch, the original's a value */
