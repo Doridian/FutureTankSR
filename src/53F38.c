@@ -3328,11 +3328,8 @@ INCLUDE_ASM("asm/nonmatchings/53F38", func_8006C7B0);
 /* makes a cell's 2 by 2 patch of water (when it has one, 0x8000) at its
    water's height and puts it on the water's list: the images are those of
    the water's record below or above y */
-#ifdef NON_MATCHING
-/* 5 differing words (us 5, eu 5): the vertices' pointer and z's offset swap registers */
 void func_8006CFF8(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s16 y) {
     UnkStruct_80063D24 *p;
-    UnkStruct_80063D24_8 *v;
     s32 i;
     UnkStruct_801F85A4 *im;
     UnkStruct_801F85D4 *r;
@@ -3344,18 +3341,18 @@ void func_8006CFF8(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         p = func_80063D24(&map->unk285F8);
         if (p != NULL) {
             p->unk30 = cell;
-            v = p->unk8;
             {
                 s16 ox = x << 8;
                 s16 oz = z << 8;
+                UnkStruct_80063D24_8 *v = p->unk8;
 
                 for (i = 0; i < 5; i++) {
                     v[i].unk0.vx = D_80101A80[i].vx + ox;
                     v[i].unk0.vz = D_80101A80[i].vz + oz;
                 }
-            }
-            for (i = 0; i < 5; i++) {
-                v[i].unk0.vy = cell->unk10.unk1000->unk0;
+                for (i = 0; i < 5; i++) {
+                    v[i].unk0.vy = cell->unk10.unk1000->unk0;
+                }
             }
             on = cell->unk10.unk1000;
             if (y < on->unk0) {
@@ -3415,6 +3412,3 @@ void func_8006CFF8(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006CFF8);
-#endif
