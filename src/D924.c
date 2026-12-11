@@ -114,7 +114,7 @@ s32 func_8001D388(SVECTOR pos) {
         return func_8003F498(cell->unk10.unk4000) == 0;
     }
     if ((cell->unk0 & 0x7000) == 0x5000) {
-        return func_8003F61C(cell->unk10.unk4000) == 0;
+        return func_8003F61C(cell->unk10.unk5000) == 0;
     }
     return 0;
 }
@@ -957,7 +957,7 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_80025470);
 
 void func_800259C8(UnkStruct_800219C4 *unit) {
     if (unit->unk5C0[0].unk24 != 0) {
-        if (unit->unk5C0[1].unk24 == 0 || unit->unk5C0[0].unk22 > unit->unk5C0[1].unk22) {
+        if (unit->unk5C0[1].unk24 == 0 || unit->unk5C0[0].unk18.unkA > unit->unk5C0[1].unk18.unkA) {
             func_80026A58(unit);
         } else {
             func_800272DC(unit);
@@ -1030,7 +1030,7 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_80025A70);
 
 void func_80025DEC(UnkStruct_800219C4 *unit) {
     if (unit->unk5C0[2].unk24 != 0) {
-        if (unit->unk5C0[3].unk24 == 0 || unit->unk5C0[2].unk22 > unit->unk5C0[1].unk22) {
+        if (unit->unk5C0[3].unk24 == 0 || unit->unk5C0[2].unk18.unkA > unit->unk5C0[1].unk18.unkA) {
             func_8002837C(unit);
         } else {
             func_80027B24(unit);
@@ -1067,7 +1067,7 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_80025E94);
 
 void func_80026210(UnkStruct_800219C4 *unit) {
     if (unit->unk5C0[1].unk24 != 0) {
-        if (unit->unk5C0[3].unk24 == 0 || unit->unk5C0[3].unk22 <= unit->unk5C0[1].unk22) {
+        if (unit->unk5C0[3].unk24 == 0 || unit->unk5C0[3].unk18.unkA <= unit->unk5C0[1].unk18.unkA) {
             func_800272DC(unit);
         } else {
             func_80027B24(unit);
@@ -1104,7 +1104,7 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_800262B8);
 
 void func_80026634(UnkStruct_800219C4 *unit) {
     if (unit->unk5C0[0].unk24 != 0) {
-        if (unit->unk5C0[2].unk24 == 0 || unit->unk5C0[2].unk22 <= unit->unk5C0[0].unk22) {
+        if (unit->unk5C0[2].unk24 == 0 || unit->unk5C0[2].unk18.unkA <= unit->unk5C0[0].unk18.unkA) {
             func_80026A58(unit);
         } else {
             func_8002837C(unit);
