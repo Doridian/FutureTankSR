@@ -1,5 +1,7 @@
-/* 46130: a doubly-linked list and a tree on it (include/46130.h), CD
-   streaming, ... */
+/* 46130: a doubly-linked list and a tree on it (include/46130.h), ADPCM
+   streaming from the CD, run-length packed images and the animations
+   made of them, and the lists of things stepped every frame (speeds,
+   values, positions, springs, animations: func_80056914, func_80057180). */
 #include "common.h"
 #include "psyq/libcd.h"
 #include "psyq/libetc.h"
