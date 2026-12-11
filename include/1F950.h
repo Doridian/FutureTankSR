@@ -71,15 +71,20 @@ typedef struct UnkStruct_800D82D8 {
     /* 0x000 */ s32 unk0;            /* 0xA12C, or the file is no good */
     /* 0x004 */ s32 unk4[7];         /* [0] at the start, [unkAF8] next, [6] for each event */
     /* 0x020 */ s32 unk20[0x21][18]; /* [0][0] every frame, [ctx unk14][0] and [unk14][unk18] */
-    /* 0x968 */ u8 unk968[0xA68 - 0x968];
-    /* 0xA68 */ u8 unkA68[0xAEC - 0xA68];
+    /* 0x968 */ s32 unk968[0x40];    /* the scripts' variables */
+    /* 0xA68 */ s32 unkA68[0x20];    /* the stack, a ring */
+    /* 0xAE8 */ s32 unkAE8;          /* the stack's top (unkA68's next word) */
     /* 0xAEC */ s32 unkAEC;          /* the heap's bottom before the code */
     /* 0xAF0 */ s32 unkAF0;          /* the code's size in words */
     /* 0xAF4 */ s32 *unkAF4;         /* the code; NULL: no scripts */
     /* 0xAF8 */ s32 unkAF8;
     /* 0xAFC */ UnkStruct_8002F184 *unkAFC; /* the context being run */
+    /* 0xB00 */ s32 unkB00;          /* func_80033388's pc */
+    /* 0xB04 */ s32 unkB04;
+    /* 0xB08 */ s32 unkB08;          /* how deep in loops (0x10, 0x11) */
+    /* 0xB0C */ s32 unkB0C;          /* the loop's count, 0 first */
 } UnkStruct_800D82D8;
-SIZE_CHECK(UnkStruct_800D82D8, 0xB00);
+SIZE_CHECK(UnkStruct_800D82D8, 0xB10);
 
 /* What a message of kind 2 points at with its unk8 (an s32 in
    game/message.h): func_800313F8 turns by unk10's unk8 and unkA,
@@ -117,6 +122,11 @@ SIZE_CHECK(UnkStruct_80030C94, 0x14);
 
 /* D924's D_800B77B4.unk880 (its objects in use), the same way */
 extern UnkStruct_8002A88C *D_800B8034;
+
+/* 3370's .sdata: func_80033388's 0xD 0x28-0x2A set them (D_801F8544 to 14),
+   its 0x3 6 reads D_801F854C */
+extern s32 D_801F8548;
+extern s32 D_801F854C;
 
 extern UnkStruct_800D6368 D_800D6368;
 extern UnkStruct_800D63D0 D_800D63D0;
@@ -173,7 +183,7 @@ void func_8002F7F0(UnkStruct_8002F184 *ctx);
 void func_8002F818(UnkStruct_8002F184 *ctx, s32 angle);
 void func_8002F844(UnkStruct_8002F184 *ctx);
 void func_8002F884(UnkStruct_8002F184 *ctx);
-void func_8002F8C4(UnkStruct_8002F184 *ctx, s16 arg1);
+void func_8002F8C4(UnkStruct_8002F184 *ctx, s32 arg1);
 void func_8002F8D0(UnkStruct_8002F184 *ctx);
 void func_8002F918(UnkStruct_8002F184 *ctx, s32 speed);
 void func_8002F978(UnkStruct_8002F184 *ctx, s32 delay, s32 kind, s32 unused, s32 arg4, s32 arg5, s32 arg6, s32 arg7);
@@ -202,11 +212,11 @@ void func_8003127C(UnkStruct_8002F184 *ctx, s32 arg1, s32 arg2);
 void func_80031294(UnkStruct_8002F184 *ctx, s32 arg1, s32 arg2);
 void func_800312AC(UnkStruct_8002F184 *ctx, s32 arg1, s32 arg2);
 void func_800312C4(UnkStruct_8002F184 *ctx, s32 arg1, s32 arg2);
-void func_800312DC(UnkStruct_8002F184 *ctx, s16 arg1);
-void func_800312EC(UnkStruct_8002F184 *ctx, s16 arg1, s16 arg2, s16 arg3);
-void func_8003130C(UnkStruct_8002F184 *ctx, s16 arg1);
-void func_8003131C(UnkStruct_8002F184 *ctx, s16 arg1);
-void func_8003132C(UnkStruct_8002F184 *ctx, s16 arg1);
+void func_800312DC(UnkStruct_8002F184 *ctx, s32 arg1);
+void func_800312EC(UnkStruct_8002F184 *ctx, s32 arg1, s32 arg2, s32 arg3);
+void func_8003130C(UnkStruct_8002F184 *ctx, s32 arg1);
+void func_8003131C(UnkStruct_8002F184 *ctx, s32 arg1);
+void func_8003132C(UnkStruct_8002F184 *ctx, s32 arg1);
 void func_8003133C(UnkStruct_8002F184 *ctx, s32 arg1);
 void func_8003134C(UnkStruct_8002F184 *ctx, s32 arg1);
 void func_8003135C(UnkStruct_8002F184 *ctx, s32 arg1);
@@ -214,19 +224,19 @@ void func_8003136C(UnkStruct_8002F184 *ctx, s32 arg1);
 void func_8003137C(UnkStruct_8002F184 *ctx, s32 arg1);
 void func_8003138C(UnkStruct_8002F184 *ctx, s32 bit, s32 set);
 void func_80031C18(UnkStruct_8002F184 *ctx, s32 arg1);
-void func_80031C28(void);
+void func_80031C28(UnkStruct_8002F184 *ctx);
 void func_80031C30(UnkStruct_8002F184 *ctx, s32 on);
-void func_80031C5C(UnkStruct_8002F184 *ctx, SVECTOR *from, SVECTOR *to);
+void func_80031C5C(UnkStruct_8002F184 *ctx);
 void func_80031D00(UnkStruct_8002F184 *ctx, s32 point);
-void func_80031D80(void);
+void func_80031D80(UnkStruct_8002F184 *ctx);
 s32 func_80031D94(UnkStruct_8002F184 *ctx);
 void func_80031DDC(UnkStruct_8002F184 *ctx, s32 angle, s32 speed);
 void func_80031E80(UnkStruct_8002F184 *ctx);
-void func_80031EC8(UnkStruct_8002F184 *ctx, s32 angle);
+void func_80031EC8(UnkStruct_8002F184 *ctx, s32 angle, s32 unused);
 s32 func_80031F30(UnkStruct_8002F184 *ctx);
 void func_80031FAC(UnkStruct_8002F184 *ctx, s32 i);
 void func_80032018(UnkStruct_8002F184 *ctx);
-void func_800320E0(UnkStruct_8002F184 *ctx, s16 arg1);
+void func_800320E0(UnkStruct_8002F184 *ctx, s32 arg1);
 s32 func_800320EC(UnkStruct_8002F184 *ctx, s32 id);
 s32 func_800321AC(UnkStruct_8002F184 *ctx, s32 x, s32 z);
 s32 func_80032214(UnkStruct_8002F184 *ctx, s32 point);
