@@ -50,6 +50,9 @@ extern s32 D_801F8624;
 extern s32 D_801F862C;
 extern s32 D_801F8630;
 extern s32 D_801F8634;
+extern s32 D_801F85B0; /* how many images D_801F85A4 has (.sdata, the 3370 piece) */
+extern s32 D_801F85D0; /* how many records D_801F85D4 has (.sdata, the 3370 piece) */
+extern UnkStruct_801F85A4 *D_801F85A8[2]; /* each player's images (.sdata, the 3370 piece) */
 extern struct UnkStruct_801DF20C D_801DF20C; /* (.data) given to func_80062424 */
 s32 func_80062424(struct UnkStruct_801DF20C *arg0);                /* 4B16C */
 

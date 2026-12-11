@@ -10,7 +10,7 @@
    D_800D8EA6's, D924 says); the HUD (34B68) and D924 index it. */
 typedef struct UnkStruct_801F85A4 {
     /* 0x00 */ u16 unk0;        /* a CLUT */
-    /* 0x02 */ u8 unk2[0x1E];
+    /* 0x02 */ u16 unk2[15];    /* the CLUT faded towards the level's colour, a step each (28D28) */
     /* 0x20 */ u16 unk20;       /* a texture page */
     /* 0x22 */ u8 unk22[2];
     /* 0x24 */ u8 unk24[8];     /* the corners' u, v */

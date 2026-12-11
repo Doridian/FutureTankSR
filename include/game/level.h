@@ -11,6 +11,7 @@
 #define GAME_LEVEL_H
 
 #include "common.h"
+#include "psyq/libgpu.h"
 #include "53F38.h" /* the ground's patches and their pools, which the level holds */
 
 /* What stands on a cell of kind 0x1000 (2E710) */
@@ -71,8 +72,20 @@ typedef struct UnkStruct_800D8DE8_5F8 {
 } UnkStruct_800D8DE8_5F8;
 SIZE_CHECK(UnkStruct_800D8DE8_5F8, 0x14);
 
+/* A CLUT kept in RAM: its colours and where it is in VRAM (28D28's
+   func_8003BB30 reads them back with StoreImage) */
+typedef struct UnkStruct_800D8DE8_158 {
+    /* 0x000 */ u16 unk0[256];
+    /* 0x200 */ u16 unk200; /* x */
+    /* 0x202 */ u16 unk202; /* y */
+    /* 0x204 */ s32 unk204; /* how many colours */
+} UnkStruct_800D8DE8_158;
+SIZE_CHECK(UnkStruct_800D8DE8_158, 0x208);
+
 typedef struct UnkStruct_800D8DE8 {
-    /* 0x00000 */ u8 unk0[0xC];
+    /* 0x00000 */ u8 unk0[4];
+    /* 0x00004 */ s16 unk4[2];    /* a player's texture page, an index into 28D28's tables (func_8003AF58) */
+    /* 0x00008 */ s16 unk8[2];    /* non-zero: ... (func_8003AF58) */
     /* 0x0000C */ s32 unkC;       /* the heap's bottom when the level started loading (28D28) */
     /* 0x00010 */ u8 unk10[4];
     /* 0x00014 */ char unk14[4];  /* the last chunk's tag (28D28's func_80038CA8) */
@@ -80,11 +93,25 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00019 */ u8 unk19[3];
     /* 0x0001C */ u16 unk1C;      /* the largest x (33060) */
     /* 0x0001E */ u16 unk1E;      /* the largest z */
-    /* 0x00020 */ u8 unk20[0x30];
+    /* 0x00020 */ u8 unk20[4];
+    /* 0x00024 */ s16 unk24;      /* an image (D_801F85A4), or negative: unk26 and unk2C say where it is in VRAM */
+    /* 0x00026 */ s16 unk26;      /* its CLUT's x and y */
+    /* 0x00028 */ s16 unk28;
+    /* 0x0002A */ u8 unk2A[2];
+    /* 0x0002C */ RECT unk2C;     /* its pixels (28D28's func_8003BB30) */
+    /* 0x00034 */ u8 unk34[8];
+    /* 0x0003C */ u8 unk3C[3];    /* a colour (r, g, b) the CLUTs fade to (28D28's func_8003B38C) */
+    /* 0x0003F */ u8 unk3F;
+    /* 0x00040 */ s32 unk40;      /* non-zero: unk3C is black, the CLUTs don't fade */
+    /* 0x00044 */ u8 unk44[0xC];
     /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
     /* 0x00054 */ u8 unk54[4];
     /* 0x00058 */ s16 unk58[4];   /* a brightness per layer of a cell (53F38) */
-    /* 0x00060 */ u8 unk60[0xC0 - 0x60];
+    /* 0x00060 */ u8 unk60[0x90 - 0x60];
+    /* 0x00090 */ s16 unk90[3];   /* images (D_801F85A4), or negative; unk5AC says where they are in VRAM */
+    /* 0x00096 */ u8 unk96[0xBA - 0x96];
+    /* 0x000BA */ s16 unkBA;      /* an image (D_801F85A4), or negative; unk5A4 says where it is in VRAM */
+    /* 0x000BC */ u8 unkBC[4];
     /* 0x000C0 */ s16 unkC0;
     /* 0x000C2 */ u8 unkC2[4];
     /* 0x000C6 */ s16 unkC6;       /* an image of D_801F85A4, centred on the screen (34B68) */
@@ -93,7 +120,13 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x000DA */ s16 unkDA[2][3]; /* an image of D_801F85A4 per side, first (34B68) */
     /* 0x000E6 */ u8 unkE6[0x60];
     /* 0x00146 */ s16 unk146[8];   /* the radar's arrow, an image per eighth of a turn (34B68) */
-    /* 0x00156 */ u8 unk156[0x5F0 - 0x156];
+    /* 0x00156 */ u8 unk156[2];
+    /* 0x00158 */ UnkStruct_800D8DE8_158 unk158[2]; /* two CLUTs, kept (28D28's func_8003BB30) */
+    /* 0x00568 */ s16 unk568[15][2]; /* places in VRAM (x, y), when unkBA isn't negative */
+    /* 0x005A4 */ s16 unk5A4[2];  /* where unkBA's image is in VRAM (x, y) */
+    /* 0x005A8 */ s16 unk5A8[2];  /* a place in VRAM (x, y), when unk90[0] isn't negative */
+    /* 0x005AC */ s16 unk5AC[3][2]; /* where unk90's images are in VRAM (x, y) */
+    /* 0x005B8 */ u8 unk5B8[0x5F0 - 0x5B8];
     /* 0x005F0 */ u16 unk5F0;     /* cells along x (2E710) */
     /* 0x005F2 */ u16 unk5F2;
     /* 0x005F4 */ u16 unk5F4;     /* cells along z */

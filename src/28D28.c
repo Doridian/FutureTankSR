@@ -1,10 +1,13 @@
 /* 28D28: the level loader (include/28D28.h). */
 #include "common.h"
 #include "psyq/libc.h"
+#include "psyq/libgpu.h"
 #include "game/heap.h"
 #include "48A24.h"
 #include "1C4B8.h"
 #include "28D28.h"
+#include "2E710.h"
+#include "game/list.h"
 
 /* .sdata of the 3370 piece reached through $gp: declared here as the
    original's file did (tentative definitions, docs/DECOMPILING.md,
@@ -13,8 +16,76 @@ char *D_801F8890; /* the tag every .LVL chunk starts with */
 
 /* 28D28's .sbss, still defined by the asm (its users aren't all C yet):
    tentative definitions, for $gp. */
+u16 *D_801F8A50; /* (func_8003B074) */
+u16 *D_801F8A54; /* (func_8003B074) */
+u16 *D_801F8A58; /* (func_8003B074) */
+u16 *D_801F8A5C; /* (func_8003B074) */
 s32 D_801F8A60; /* the kind of .LVL file: 2 and 0 parse differently */
+s32 D_801F8A64; /* (func_8003B38C) */
+s32 D_801F8A68; /* (func_8003B38C) */
 s32 D_801F8A6C; /* the vehicle being loaded */
+
+/* The next halfword of a chunk. */
+static inline u16 chunk_u16(UnkStruct_80038878 *chunk) {
+    return *((u16 *) chunk->unk4)++;
+}
+
+/* The next signed halfword of a chunk. */
+static inline s16 chunk_s16(UnkStruct_80038878 *chunk) {
+    return *((s16 *) chunk->unk4)++;
+}
+
+/* The next word of a chunk. */
+static inline s32 chunk_s32(UnkStruct_80038878 *chunk) {
+    return *((s32 *) chunk->unk4)++;
+}
+
+/* Takes n halfwords, in words, off the heap's bottom, NULL (and
+   D_801DE738 set) when there isn't room. */
+static inline void *heap_alloc_bottom_halves(UnkStruct_8010304C *heap, u16 n) {
+    u32 words = (u32) (n + 1) >> 1;
+    u32 *p;
+
+    if ((u32) (heap->unk0 - heap->unk4) < words) {
+        D_801DE738 = 1;
+        p = NULL;
+    } else {
+        heap->unk4 += words;
+        p = &heap->unk8[heap->unk4] - words;
+    }
+    return p;
+}
+
+/* Takes n halfwords, in words, off the heap's top, NULL (and D_801DE738
+   set) when there isn't room. */
+static inline void *heap_alloc_top_halves(UnkStruct_8010304C *heap, u32 n) {
+    u32 words = (u32) (n + 1) >> 1;
+    u32 *p;
+
+    if ((u32) (heap->unk0 - heap->unk4) < words) {
+        D_801DE738 = 1;
+        p = NULL;
+    } else {
+        heap->unk0 -= words;
+        p = &heap->unk8[heap->unk0];
+    }
+    return p;
+}
+
+/* Takes words off the heap's top, NULL (and D_801DE738 set) when there
+   isn't room: heap_alloc_top counted in words, with one return. */
+static inline void *heap_alloc_top_words(UnkStruct_8010304C *heap, u32 words) {
+    u32 *p;
+
+    if ((u32) (heap->unk0 - heap->unk4) < words) {
+        D_801DE738 = 1;
+        p = NULL;
+    } else {
+        heap->unk0 -= words;
+        p = &heap->unk8[heap->unk0];
+    }
+    return p;
+}
 
 /* Copies a file name's pattern, its first ~ replaced by n's tens and the
    others by its units. */
@@ -231,13 +302,433 @@ s32 func_80038CA8(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
 
 INCLUDE_ASM("asm/nonmatchings/28D28", func_80038D54);
 
+#ifdef NON_MATCHING
+/* 70 differing words (us 70, eu 70): the chunk pointer and the size go in other registers, the early return is a branch over a jump, and the halfwords aren't zero-extended where they are used */
+s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
+    RECT rect;
+    u16 bits;
+    u16 y;
+    s16 page;
+
+    chunk_u16(chunk);
+    if (chunk_u16(chunk) != 0xDEAD) {
+        return 0;
+    }
+    chunk_u16(chunk);
+    chunk_u16(chunk);
+    bits = chunk_u16(chunk);
+    chunk_u16(chunk);
+    page = D_800D8DE8.unk4[D_801F857C];
+    rect.x = D_801F8A54[page];
+    y = D_801F8A58[page];
+    if (D_800D8DE8.unk8[D_801F857C] == 0) {
+        y += 0x80;
+    }
+    rect.y = y;
+    rect.w = 0x100 >> (2 - (bits >> 3));
+    rect.h = 0x80;
+    LoadImage(&rect, (u32 *) chunk->unk4);
+    chunk->unk4 += (bits >> 2) << 15;
+    *size = chunk_s32(chunk);
+    return 1;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/28D28", func_8003AF58);
+#endif
 
+#ifdef NON_MATCHING
+/* 8 differing words (us 8, eu 8): the y read from the chunk goes in a0 rather than a1, which moves LoadTPage's loads */
+s32 func_8003B074(UnkStruct_80038878 *chunk, s32 *size) {
+    u16 n;
+    s32 i;
+    u16 x;
+    u16 y;
+    u16 bits;
+    s32 abr;
+
+    n = chunk_u16(chunk);
+    if (chunk_u16(chunk) != 0xDEAD) {
+        return 0;
+    }
+    D_801F8A50 = heap_alloc_bottom_halves(&D_8010304C, n);
+    D_801F8A54 = heap_alloc_bottom_halves(&D_8010304C, n);
+    D_801F8A58 = heap_alloc_bottom_halves(&D_8010304C, n);
+    D_801F8A5C = heap_alloc_bottom_halves(&D_8010304C, n);
+    if (D_801F8A50 == NULL || D_801F8A54 == NULL || D_801F8A58 == NULL || D_801F8A5C == NULL) {
+        return 0;
+    }
+    i = 0;
+loop:
+    if (i < n) {
+        x = chunk_u16(chunk);
+        y = chunk_u16(chunk);
+        bits = chunk_u16(chunk);
+        abr = chunk_s16(chunk);
+        D_801F8A54[i] = x;
+        D_801F8A58[i] = y;
+        D_801F8A5C[i] = bits;
+        D_801F8A50[i] = LoadTPage((u32 *) chunk->unk4, bits >> 3, abr, x, y, 0x100, 0x100);
+        i++;
+        chunk->unk4 += (bits >> 2) << 15;
+        goto loop;
+    }
+    *size = chunk_s32(chunk);
+    return 1;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/28D28", func_8003B074);
+#endif
 
+#ifdef NON_MATCHING
+/* 464 differing words (us 464, eu 464): register allocation from the first loop on (the original spills more, other registers) */
+s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
+    RECT rect;
+    u16 x0;
+    u16 y0;
+    u16 n;
+    u16 *cluts;
+    u16 *buf;
+    s32 count;
+    s32 r;
+    s32 g;
+    s32 b;
+    u16 *clut;
+    s32 i;
+    s32 j;
+    s32 k;
+    s32 row;
+    s32 x;
+    s32 w;
+    u16 *data;
+    u16 *src;
+    u16 *dst;
+    u16 c;
+    s32 cr;
+    s32 cg;
+    s32 cb;
+    u16 *hdr;
+    UnkStruct_801F85A4 *img;
+    u16 m;
+    s32 at;
+    u16 rx;
+    u16 ry;
+    s32 t;
+    s32 u;
+
+    hdr = (u16 *) chunk->unk4;
+    n = chunk_u16(chunk);
+    chunk->unk4 += 2;
+    cluts = heap_alloc_top_words(&D_8010304C, n * 8);
+    if (cluts == NULL) {
+        return 0;
+    }
+    row = hdr[1];
+    chunk->unk4 += 4;
+    y0 = D_801F8A68;
+    x = 0;
+    D_801F8A68 += row;
+    x0 = D_801F8A64;
+    buf = heap_alloc_top_words(&D_8010304C, 0x80);
+    count = n;
+    clut = cluts;
+    i = 0;
+    while (1) {
+        if (i >= count) {
+            break;
+        }
+        rx = chunk_u16(chunk);
+        ry = chunk_u16(chunk);
+        w = chunk_u16(chunk);
+        chunk->unk4 += 2;
+        data = (u16 *) chunk->unk4;
+        rect.x = x0 + rx;
+        rect.y = y0 + ry;
+        rect.w = w;
+        r = D_800D8DE8.unk3C[0];
+        g = D_800D8DE8.unk3C[1];
+        rect.h = 1;
+        b = D_800D8DE8.unk3C[2];
+        LoadImage(&rect, (u32 *) data);
+        *clut = GetClut(rect.x, rect.y);
+        j = 1;
+        if (D_800D8DE8.unk40 == 0) {
+            do {
+                k = 0;
+                dst = buf;
+                src = data;
+                do {
+                    c = *src;
+                    cr = (c & 0x1F) << 3;
+                    cr += (r - cr) * j / 15;
+                    cg = (c >> 2) & 0xF8;
+                    cg += (g - cg) * j / 15;
+                    cb = (c >> 7) & 0xF8;
+                    cb += (b - cb) * j / 15;
+                    src++;
+                    k++;
+                    *dst = (c & 0x8000) | ((cb >> 3) << 10) | ((cg >> 3) << 5) | (cr >> 3);
+                    dst++;
+                } while (k < 0x100);
+                if (0x100 - x < w) {
+                    x = 0;
+                    row++;
+                }
+                at = count + i * 15 + j - 1;
+                rect.w = w;
+                rect.x = x0 + x;
+                rect.y = y0 + row;
+                rect.h = 1;
+                LoadImage(&rect, (u32 *) buf);
+                x += w;
+                cluts[at] = GetClut(rect.x, rect.y);
+                if (rect.y >= D_801F8A68) {
+                    D_801F8A68 = rect.y + 1;
+                }
+                j++;
+            } while (j < 16);
+        }
+        clut++;
+        chunk->unk4 += 0x200;
+        i++;
+    }
+    k = 0;
+    while (1) {
+        if (k >= 6) {
+            break;
+        }
+        k++;
+        chunk->unk4 += 2;
+    }
+    D_801F8610 = heap_bottom(&D_8010304C);
+    m = chunk_u16(chunk);
+    chunk->unk4 += 2;
+    if (m > 0x800) {
+        return 0;
+    }
+    D_801F85A8[D_801F857C] = heap_alloc_bottom_words(&D_8010304C, m * 13);
+    if (D_801F85A8[D_801F857C] == NULL) {
+        return 0;
+    }
+    memcpy(D_801F85A8[D_801F857C], chunk->unk4, m * sizeof(UnkStruct_801F85A4));
+    chunk->unk4 += m * sizeof(UnkStruct_801F85A4);
+    for (t = 0; t < m; t++) {
+        D_801F85A8[D_801F857C][t].unk20 = D_801F8A50[D_800D8DE8.unk4[D_801F857C]];
+        if (D_800D8DE8.unk8[D_801F857C] == 0) {
+            D_801F85A8[D_801F857C][t].unk24[1] += 0x80;
+            D_801F85A8[D_801F857C][t].unk24[3] += 0x80;
+            D_801F85A8[D_801F857C][t].unk24[5] += 0x80;
+            D_801F85A8[D_801F857C][t].unk24[7] += 0x80;
+        }
+        if (D_800D8DE8.unk40 != 0) {
+            for (u = 1; u < 16; u++) {
+                D_801F85A8[D_801F857C][t].unk2[u - 1] = D_801F85A8[D_801F857C][t].unk0;
+            }
+        } else {
+            for (u = 1; u < 16; u++) {
+                D_801F85A8[D_801F857C][t].unk2[u - 1] = n + D_801F85A8[D_801F857C][t].unk0 * 15 + u - 1;
+            }
+        }
+        for (u = 0; u < 16; u++) {
+            (&D_801F85A8[D_801F857C][t].unk0)[u] = cluts[(&D_801F85A8[D_801F857C][t].unk0)[u]];
+        }
+    }
+    D_801F8610 = heap_bottom(&D_8010304C) - D_801F8610;
+    *size = chunk_s32(chunk);
+    return 1;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/28D28", func_8003B38C);
+#endif
 
+#ifdef NON_MATCHING
+/* 483 differing words (us 483, eu 483): the loops' registers and strength reduction (the places' loop steps a pointer) */
+s32 func_8003BB30(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *size) {
+    RECT rect;
+    u16 n;
+    u16 *cluts;
+    u16 *clut;
+    s32 i;
+    s32 j;
+    u16 x0;
+    u16 y0;
+    u16 rx;
+    u16 ry;
+    u16 w;
+    u16 m;
+    s32 shift;
+    UnkStruct_80102C9C *anim;
+    UnkStruct_801F85A4 *img;
+    UnkStruct_801F85D4 *rec;
+
+    n = chunk_u16(chunk);
+    D_801F8A68 = chunk_u16(chunk);
+    cluts = heap_alloc_top_halves(&D_8010304C, n);
+    i = 0;
+    if (cluts == NULL) {
+        return 0;
+    }
+    clut = cluts;
+    x0 = chunk_u16(chunk);
+    y0 = chunk_u16(chunk);
+    D_801F8A64 = x0;
+    D_801F8A68 += y0;
+    while (1) {
+        if (i >= n) {
+            break;
+        }
+        rx = chunk_u16(chunk);
+        ry = chunk_u16(chunk);
+        w = chunk_u16(chunk);
+        chunk->unk4 += 2;
+        rect.h = 1;
+        rect.x = x0 + rx;
+        rect.y = y0 + ry;
+        rect.w = w;
+        LoadImage(&rect, (u32 *) chunk->unk4);
+        chunk->unk4 += 0x200;
+        i++;
+        *clut++ = GetClut(rect.x, rect.y);
+    }
+    level->unk158[0].unk200 = chunk_u16(chunk);
+    level->unk158[0].unk202 = chunk_u16(chunk);
+    level->unk158[0].unk204 = chunk_s16(chunk);
+    level->unk158[1].unk200 = chunk_u16(chunk);
+    level->unk158[1].unk202 = chunk_u16(chunk);
+    level->unk158[1].unk204 = chunk_s16(chunk);
+    rect.x = x0 + level->unk158[0].unk200;
+    rect.y = y0 + level->unk158[0].unk202;
+    rect.w = level->unk158[0].unk204;
+    rect.h = 1;
+    level->unk158[0].unk200 = rect.x;
+    level->unk158[0].unk202 = rect.y;
+    StoreImage(&rect, (u32 *) level->unk158[0].unk0);
+    rect.x = x0 + level->unk158[1].unk200;
+    rect.y = y0 + level->unk158[1].unk202;
+    rect.w = level->unk158[1].unk204;
+    rect.h = 1;
+    level->unk158[1].unk200 = rect.x;
+    level->unk158[1].unk202 = rect.y;
+    StoreImage(&rect, (u32 *) level->unk158[1].unk0);
+    i = 0;
+    if (level->unkBA >= 0) {
+        for (i = 0; i < 15; i++) {
+            level->unk568[i][0] = x0 + chunk_s16(chunk);
+            level->unk568[i][1] = y0 + chunk_s16(chunk);
+        }
+    }
+    if (level->unk90[0] >= 0) {
+        level->unk5A8[0] = x0 + chunk_s16(chunk);
+        level->unk5A8[1] = y0 + chunk_s16(chunk);
+    }
+    D_801F8610 = heap_bottom(&D_8010304C);
+    m = chunk_u16(chunk);
+    chunk->unk4 += 2;
+    if (m > 0x800) {
+        return 0;
+    }
+    D_801F85B0 = m;
+    D_801F85A4 = heap_alloc_bottom_words(&D_8010304C, m * 13);
+    if (D_801F85A4 == NULL) {
+        return 0;
+    }
+    memcpy(D_801F85A4, chunk->unk4, D_801F85B0 * sizeof(UnkStruct_801F85A4));
+    chunk->unk4 += D_801F85B0 * sizeof(UnkStruct_801F85A4);
+    i = 0;
+    if (level->unk24 >= 0) {
+        level->unk26 = x0;
+        level->unk28 = y0 + D_801F85A4[level->unk24].unk0;
+        level->unk2C.x = D_801F8A54[D_801F85A4[level->unk24].unk20] + D_801F85A4[level->unk24].unk24[0];
+        level->unk2C.y = D_801F8A58[D_801F85A4[level->unk24].unk20] + D_801F85A4[level->unk24].unk24[1];
+        level->unk2C.w = D_801F85A4[level->unk24].unk2C + 1;
+        level->unk2C.h = D_801F85A4[level->unk24].unk32 + 1;
+    }
+    while (1) {
+        if (i >= 0x16) {
+            break;
+        }
+        anim = &D_80102C9C[i];
+        if (anim->unk0 != 0 && anim->unk4 != 0 && anim->unk10 != NULL) {
+            for (j = 0; j < anim->unk0; j++) {
+                img = &D_801F85A4[anim->unkC[j]];
+                shift = 2 - (D_801F8A5C[img->unk20] >> 3);
+                anim->unk10[j].unk0.x = D_801F8A54[img->unk20] + (img->unk24[0] >> shift);
+                anim->unk10[j].unk0.y = D_801F8A58[img->unk20] + img->unk24[1];
+                anim->unk10[j].unk0.w = (img->unk2C + 1) >> shift;
+                anim->unk10[j].unk0.h = img->unk32 + 1;
+            }
+        }
+        i++;
+    }
+    if (level->unkBA >= 0) {
+        img = &D_801F85A4[level->unkBA];
+        shift = 2 - (D_801F8A5C[img->unk20] >> 3);
+        level->unk5A4[0] = D_801F8A54[img->unk20] + (img->unk24[0] >> shift);
+        level->unk5A4[1] = D_801F8A58[img->unk20] + img->unk24[1];
+    }
+    for (i = 0; i < 3; i++) {
+        if (level->unk90[i] >= 0) {
+            img = &D_801F85A4[level->unk90[i]];
+            shift = 2 - (D_801F8A5C[img->unk20] >> 3);
+            level->unk5AC[i][0] = D_801F8A54[img->unk20] + (img->unk24[0] >> shift);
+            level->unk5AC[i][1] = D_801F8A58[img->unk20] + img->unk24[1];
+        }
+    }
+    i = 0;
+    img = D_801F85A4;
+    while (1) {
+        j = 0;
+        if (i >= D_801F85B0) {
+            break;
+        }
+        img->unk20 = D_801F8A50[img->unk20];
+        for (j = 0; j < 16; j++) {
+            (&img->unk0)[j] = cluts[(&img->unk0)[j]];
+        }
+        img++;
+        i++;
+    }
+    D_801F8610 = heap_bottom(&D_8010304C) - D_801F8610;
+    D_801F8614 = heap_bottom(&D_8010304C);
+    D_801F85D0 = chunk_u16(chunk);
+    chunk->unk4 += 2;
+    D_801F85D4 = heap_alloc_bottom_words(&D_8010304C, D_801F85D0 * 41);
+    i = 0;
+    if (D_801F85D4 == NULL) {
+        return 0;
+    }
+    rec = D_801F85D4;
+    while (1) {
+        if (i >= D_801F85D0) {
+            break;
+        }
+        j = 0;
+        while (1) {
+            if (j >= 0x40) {
+                break;
+            }
+            j++;
+            rec->unk0[j - 1] = chunk_u16(chunk);
+        }
+        j = 0;
+        while (1) {
+            if (j >= 0x10) {
+                break;
+            }
+            j++;
+            rec->unk80[j - 1] = chunk_u16(chunk);
+        }
+        rec->unkA0 = chunk_u16(chunk);
+        rec->unkA2 = chunk_u16(chunk);
+        i++;
+        rec++;
+    }
+    D_801F8614 = heap_bottom(&D_8010304C) - D_801F8614;
+    *size = chunk_s32(chunk);
+    return 1;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/28D28", func_8003BB30);
+#endif
 
 s32 func_8003C588(s32 arg0) {
     switch (arg0) {
