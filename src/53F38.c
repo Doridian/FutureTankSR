@@ -1650,7 +1650,170 @@ void func_8006691C(UnkStruct_800D8DE8 *map) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80066D30);
+/* lights the 8 by 8 patches (both lists): a 9 by 9 grid of light from the
+   four cells' unkC around it, halved between them, then each triangle's
+   and quad's corners from it, their images and CLUT */
+void func_80066D30(UnkStruct_800D8DE8 *map, s16 y) {
+    s32 top;
+    s16 *light;
+    s32 k;
+    UnkStruct_80063F9C *p;
+    s32 clut;
+    u16 *cl;
+    s16 c;
+    UnkStruct_80063808 *set;
+    POLY_GT3 *tri;
+    POLY_GT4 *quad;
+    UnkStruct_801F85D4 *r;
+    UnkStruct_801F85A4 *im;
+    UnkStruct_8003E0FC *on;
+    s32 i;
+
+    k = 0;
+    top = D_8008EBC8.unk0;
+    light = (s16 *) &D_8008EBC4[D_8008EBC8.unk0 = top - 41];
+    while (1) {
+        if (k >= 2) {
+            break;
+        }
+        if (k == 0) {
+            p = map->unk2864C[D_801F857C];
+        } else {
+            p = map->unk28664[D_801F857C];
+        }
+        while (1) {
+            if (p == NULL) {
+                break;
+            }
+            clut = p->unk290->unkE;
+            light[0] = p->unk290[0].unkC;
+            light[8] = p->unk290[128].unkC;
+            light[72] = p->unk290[1].unkC;
+            c = p->unk290[129].unkC;
+            light[4] = (light[0] + light[8]) >> 1;
+            light[40] = (light[0] + light[8] + light[72] + c) >> 2;
+            light[80] = c;
+            light[36] = (light[0] + light[72]) >> 1;
+            light[20] = (light[0] + light[40]) >> 1;
+            light[24] = (light[40] + light[8]) >> 1;
+            light[44] = (light[8] + light[80]) >> 1;
+            light[56] = (light[72] + light[40]) >> 1;
+            light[60] = (light[40] + light[80]) >> 1;
+            light[76] = (light[72] + light[80]) >> 1;
+            light[2] = (light[0] + light[4]) >> 1;
+            light[6] = (light[4] + light[8]) >> 1;
+            light[10] = (light[0] + light[20]) >> 1;
+            light[12] = (light[20] + light[4]) >> 1;
+            light[14] = (light[4] + light[24]) >> 1;
+            light[16] = (light[24] + light[8]) >> 1;
+            light[18] = (light[0] + light[36]) >> 1;
+            light[22] = (light[20] + light[24]) >> 1;
+            light[26] = (light[8] + light[44]) >> 1;
+            light[28] = (light[36] + light[20]) >> 1;
+            light[30] = (light[20] + light[40]) >> 1;
+            light[32] = (light[40] + light[24]) >> 1;
+            light[34] = (light[24] + light[44]) >> 1;
+            light[38] = (light[36] + light[40]) >> 1;
+            light[42] = (light[40] + light[44]) >> 1;
+            light[46] = (light[36] + light[56]) >> 1;
+            light[48] = (light[56] + light[40]) >> 1;
+            light[50] = (light[40] + light[60]) >> 1;
+            light[52] = (light[60] + light[44]) >> 1;
+            light[54] = (light[36] + light[72]) >> 1;
+            light[58] = (light[56] + light[60]) >> 1;
+            light[62] = (light[44] + light[80]) >> 1;
+            light[64] = (light[72] + light[56]) >> 1;
+            light[66] = (light[56] + light[76]) >> 1;
+            light[68] = (light[76] + light[60]) >> 1;
+            light[70] = (light[60] + light[80]) >> 1;
+            light[74] = (light[72] + light[76]) >> 1;
+            light[78] = (light[76] + light[80]) >> 1;
+            light[1] = (light[0] + light[2]) >> 1;
+            light[3] = (light[2] + light[4]) >> 1;
+            light[5] = (light[4] + light[6]) >> 1;
+            light[7] = (light[6] + light[8]) >> 1;
+            light[9] = (light[0] + light[18]) >> 1;
+            light[11] = (light[10] + light[12]) >> 1;
+            light[13] = (light[12] + light[14]) >> 1;
+            light[15] = (light[14] + light[16]) >> 1;
+            light[17] = (light[8] + light[26]) >> 1;
+            light[19] = (light[18] + light[20]) >> 1;
+            light[21] = (light[20] + light[22]) >> 1;
+            light[23] = (light[22] + light[24]) >> 1;
+            light[25] = (light[24] + light[26]) >> 1;
+            light[27] = (light[18] + light[36]) >> 1;
+            light[29] = (light[28] + light[30]) >> 1;
+            light[31] = (light[30] + light[32]) >> 1;
+            light[33] = (light[32] + light[34]) >> 1;
+            light[35] = (light[26] + light[44]) >> 1;
+            light[37] = (light[36] + light[38]) >> 1;
+            light[39] = (light[38] + light[40]) >> 1;
+            light[41] = (light[40] + light[42]) >> 1;
+            light[43] = (light[42] + light[44]) >> 1;
+            light[45] = (light[36] + light[54]) >> 1;
+            light[47] = (light[46] + light[48]) >> 1;
+            light[49] = (light[48] + light[50]) >> 1;
+            light[51] = (light[50] + light[52]) >> 1;
+            light[53] = (light[44] + light[62]) >> 1;
+            light[55] = (light[54] + light[56]) >> 1;
+            light[57] = (light[56] + light[58]) >> 1;
+            light[59] = (light[58] + light[60]) >> 1;
+            light[61] = (light[60] + light[62]) >> 1;
+            light[63] = (light[54] + light[72]) >> 1;
+            light[65] = (light[64] + light[66]) >> 1;
+            light[67] = (light[66] + light[68]) >> 1;
+            light[69] = (light[68] + light[70]) >> 1;
+            light[71] = (light[62] + light[80]) >> 1;
+            light[73] = (light[72] + light[74]) >> 1;
+            light[75] = (light[74] + light[76]) >> 1;
+            light[77] = (light[76] + light[78]) >> 1;
+            light[79] = (light[78] + light[80]) >> 1;
+            set = p->unk294[D_801F8654];
+            tri = set->unk4;
+            if (k == 0) {
+                r = &D_801F85D4[p->unk290->unk4];
+            } else {
+                on = p->unk290->unk10.unk1000;
+                if (y < on->unk0) {
+                    r = &D_801F85D4[on->unk2];
+                } else {
+                    r = &D_801F85D4[on->unk6];
+                }
+            }
+            i = 0;
+            while (1) {
+                if (i >= 32) {
+                    break;
+                }
+                cl = D_801F85A4[r->unk0[D_80101D20[i].unk0]].unk0; /* the image's CLUTs */
+                tri->clut = cl[clut];
+                tri->r0 = tri->g0 = tri->b0 = light[D_80101D20[i].unk4[0].unk4];
+                tri->r1 = tri->g1 = tri->b1 = light[D_80101D20[i].unk4[1].unk4];
+                tri->r2 = tri->g2 = tri->b2 = light[D_80101D20[i].unk4[2].unk4];
+                tri++;
+                i++;
+            }
+            i = 0;
+            quad = set->unk504;
+            while (1) {
+                if (i >= 48) {
+                    break;
+                }
+                im = &D_801F85A4[r->unk0[D_80101B34[i].unk0]];
+                quad->clut = im->unk0[clut];
+                quad->r0 = quad->g0 = quad->b0 = light[D_80101B34[i].unk2];
+                quad->r1 = quad->g1 = quad->b1 = light[D_80101B34[i].unk4];
+                quad->r2 = quad->g2 = quad->b2 = light[D_80101B34[i].unk8];
+                quad->r3 = quad->g3 = quad->b3 = light[D_80101B34[i].unk6];
+                quad++;
+                i++;
+            }
+            p = p->unk0;
+        }
+        k++;
+    }
+    D_8008EBC8.unk0 = top;
+}
 
 /* lights the 4 by 4 patches (both lists): a 5 by 5 grid of light from the
    four cells' unkC around it, halved between them, then each triangle's
