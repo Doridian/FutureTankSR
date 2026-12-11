@@ -4,6 +4,10 @@
 #include "psyq/libc.h"
 #include "D924.h"
 #include "1F950.h"
+#include "28D28.h"
+#include "33060.h"
+#include "4B16C.h"
+#include "49BA0.h"
 
 s32 D_801F885C = 0;
 UnkStruct_8001F670 *D_801F8860 = NULL;
@@ -360,7 +364,50 @@ void func_8001EC14(UnkStruct_8001EC14 *p) {
     func_8001E154_initC(&p->unk74[4]);
 }
 
+static inline void func_8001ECC4_axis(UnkStruct_80057C00 *a, s32 v, s32 rate) {
+    a->unk34 = 0;
+    a->unk30 = 0;
+    a->unk2C = v;
+    a->unk0.unk18 = a->unk0.unk24 = rate;
+}
+
+#ifdef NON_MATCHING
+/* 2 differing words (us 2): the time's store is scheduled before the call's first argument */
+void func_8001ECC4(UnkStruct_8001EC14 *p, SVECTOR *pos, UnkStruct_800D6368 *def) {
+    UnkStruct_80102C9C *anim = &D_80102C9C[def->unk0];
+    u32 when;
+
+    func_8005779C(&p->unk60);
+    p->unk60.unk8 = anim;
+    p->unk60.unk10 = D_801F8538;
+    if (def->unk4 <= 0) {
+        if (p->unk60.unk8 != NULL) {
+            when = p->unk60.unk8->unk0 << p->unk60.unk8->unk2;
+        } else {
+            when = 0;
+        }
+        p->unk18C = D_801F8538 + when;
+    } else {
+        p->unk18C = def->unk4 + D_801F8538;
+    }
+    func_80057EE4(&p->unk8, pos, def->unkC, def->unk10, def->unk14);
+    p->unk8.unk8.unk0.unk20 = def->unk8;
+    func_8001ECC4_axis(&p->unk74[0], (def->unk18 << 16) >> 4, ((def->unk1C - def->unk18) << 12) / def->unk4);
+    func_8001ECC4_axis(&p->unk74[1], (def->unk20 << 16) >> 4, ((def->unk24 - def->unk20) << 12) / def->unk4);
+    func_8001ECC4_axis(&p->unk74[2], (def->unk28 << 16) >> 4, ((def->unk34 - def->unk28) << 12) / def->unk4);
+    p->unk74[2].unk30 = 0;
+    p->unk74[2].unk34 = 0xFF000;
+    func_8001ECC4_axis(&p->unk74[3], (def->unk2C << 16) >> 4, ((def->unk38 - def->unk2C) << 12) / def->unk4);
+    p->unk74[3].unk30 = 0;
+    p->unk74[3].unk34 = 0xFF000;
+    func_8001ECC4_axis(&p->unk74[4], (def->unk30 << 16) >> 4, ((def->unk3C - def->unk30) << 12) / def->unk4);
+    p->unk74[4].unk30 = 0;
+    p->unk74[4].unk34 = 0xFF000;
+    func_8001ECC4_axis(&p->unk190.unk0, ((u16) def->unk40 << 16) >> 4, ((u16) def->unk42 << 16) >> 4);
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001ECC4);
+#endif
 
 void func_8001EFC4(UnkStruct_8001EFC4 *p) {
     func_80055930((UnkStruct_80055930 *) p);
@@ -375,7 +422,33 @@ void func_8001EFC4(UnkStruct_8001EFC4 *p) {
     p->unkF0 = 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001F04C);
+static inline void func_8001F04C_axis(UnkStruct_80057C00 *a, s16 v, s16 lim) {
+    a->unk34 = 0;
+    a->unk30 = 0;
+    a->unk2C = (v << 16) >> 4;
+    a->unk0.unk18 = a->unk0.unk24 = (lim << 16) >> 4;
+}
+
+void func_8001F04C(UnkStruct_8001EFC4 *p, SVECTOR *pos, UnkStruct_800D6368 *def) {
+    if ((u32) def->unk48 < 0x7A && D_8009130C[def->unk48].unk0 != 0) {
+        p->unk6C = D_801F8538 + def->unk4;
+        func_80057EE4(&p->unk8, pos, def->unkC, def->unk10, def->unk14);
+        p->unk8.unk8.unk0.unk20 = def->unk8;
+        func_8001F04C_axis(&p->unkAC.unk0, def->unk40, def->unk42);
+        func_8001F04C_axis(&p->unk70.unk0, def->unk44, def->unk46);
+        p->unkE8 = def->unk58;
+        p->unk68 = def->unk4C;
+        p->unk60 = &D_80091304[def->unk48];
+        p->unk64 = def->unk48;
+        if (def->unk50 != -1) {
+            p->unkEC = &D_80091304[def->unk50];
+        } else {
+            p->unkEC = NULL;
+        }
+        p->unkF0 = def->unk54;
+        p->unkF4 = def->unk5C;
+    }
+}
 
 void func_8001F1DC(UnkStruct_8001EFC4 *p) {
     UnkStruct_8001F240 *q;
@@ -1200,11 +1273,220 @@ void func_80028D28(UnkStruct_800219C4 *unit, s32 dy) {
     }
 }
 
+#ifdef NON_MATCHING
+/* 11 differing words (us 11): register allocation (rx and rz swapped) and the order of the 0x400 branch's first loads */
+void func_80028E4C(UnkStruct_800219C4 *unit) {
+    UnkStruct_80057E58 *e;
+    u16 yaw;
+    s32 drop;
+    u16 pitch;
+    s32 speed;
+    u16 rx;
+    u16 ry;
+    u16 rz;
+    u16 sx;
+    u16 sy;
+    u16 sz;
+
+    if (D_801F88E0 != &unit->unk2B8.unk0 && !list_linked(&unit->unk2B8.unk0)) {
+        if (unit->unk540 & 0x400) {
+            if (unit->unk56C != NULL) {
+                pitch = 0x200;
+                yaw = unit->unk56C->unk6C.unkB4.vy;
+                speed = 12;
+            } else {
+                speed = 0;
+                yaw = unit->unk6C.unkB4.vy;
+                pitch = unit->unk6C.unkB4.vx;
+            }
+            sx = 0;
+            sy = 0;
+            drop = 0x800;
+            rx = unit->unk6C.unkB4.vx;
+            ry = unit->unk6C.unkB4.vy;
+            rz = unit->unk6C.unkB4.vz;
+            sz = 0;
+        } else if (unit->unk540 & 1) {
+            yaw = unit->unk6C.unkB4.vy;
+            pitch = func_8001F2C8_rand(0x155) + 0x400;
+            speed = func_8001F2C8_rand(12) + 12;
+            drop = 0x800;
+            rx = unit->unk6C.unkB4.vx;
+            sx = rand() >> 10;
+            ry = unit->unk6C.unkB4.vy;
+            sy = func_8001F2C8_rand(32) + 0x80;
+            rz = unit->unk6C.unkB4.vz;
+            sz = rand() >> 10;
+        } else {
+            speed = 0;
+            if (unit->unk540 & 0x10) {
+                yaw = unit->unk6C.unkB4.vy;
+                pitch = func_8001F2C8_rand(0x155);
+                speed = func_8001F2C8_rand(12) + 6;
+                sy = 0;
+                drop = 0x800;
+                rx = unit->unk6C.unkB4.vx;
+                sx = rand() >> 10;
+                ry = unit->unk6C.unkB4.vy;
+                rz = unit->unk6C.unkB4.vz;
+                sz = rand() >> 10;
+            } else {
+                sx = 0;
+                sy = 0;
+                drop = 0x800;
+                yaw = unit->unk6C.unkB4.vy;
+                sz = 0;
+                pitch = unit->unk6C.unkB4.vx;
+                rz = unit->unk6C.unkB4.vz;
+                ry = yaw;
+                rx = pitch;
+            }
+        }
+        e = &unit->unk2B8;
+        unit->unk310[0].unk0.unk2C = (rx << 16) >> 4;
+        unit->unk310[0].unk0.unk0.unk18 = unit->unk310[0].unk0.unk0.unk24 = (sx << 16) >> 4;
+        unit->unk310[1].unk0.unk2C = (ry << 16) >> 4;
+        unit->unk310[1].unk0.unk0.unk18 = unit->unk310[1].unk0.unk0.unk24 = (sy << 16) >> 4;
+        unit->unk310[2].unk0.unk2C = (rz << 16) >> 4;
+        unit->unk310[0].unk0.unk34 = 0;
+        unit->unk310[0].unk0.unk30 = 0;
+        unit->unk310[1].unk0.unk34 = 0;
+        unit->unk310[1].unk0.unk30 = 0;
+        unit->unk310[2].unk0.unk34 = 0;
+        unit->unk310[2].unk0.unk30 = 0;
+        unit->unk310[2].unk0.unk0.unk18 = unit->unk310[2].unk0.unk0.unk24 = (sz << 16) >> 4;
+        func_80057EE4(e, &unit->unk6C.unkBC, speed, pitch, yaw);
+        e->unk8.unk0.unk20 = drop;
+        func_80057E58(e);
+        func_80057DE8(&unit->unk310[0]);
+        func_80057DE8(&unit->unk310[1]);
+        func_80057DE8(&unit->unk310[2]);
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_80028E4C);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002911C);
 
+static inline s32 func_800292A8_rand(s16 range) {
+    return (rand() * range) >> 15;
+}
+
+#ifdef NON_MATCHING
+/* 25 differing words (us 25): the hundred for rand() is in a saved register before the call in the original; the last call's argument order */
+void func_800292A8(UnkStruct_800219C4 *unit, s32 how, s16 angle) {
+    UnkStruct_8001F84C *q;
+    s32 r;
+
+    if (unit->unk2B6 == 0 && unit->unk564 != NULL && unit->unk564->unk58 != 0) {
+        func_8001D70C(unit->unk564);
+        if ((u32) (unit->unk564->unk0.unk0 - 500) < 6) {
+            func_8005B750(&D_801014A4, unit->unk564->unk0.unk0);
+        } else if (!(unit->unk540 & 0x40) && (unit->unk540 & 0x28)) {
+            func_8005B98C(&D_801014A4, unit->unk564->unk0.unk0);
+        }
+    }
+    unit->unk2B6 = 1;
+    unit->unk584 &= ~0x20;
+    if (unit->unk568 != 0 && unit->unkC != 3) {
+        if (D_801F8578 == 1) {
+            D_801F85B4[0] = unit->unkC;
+        } else {
+            D_801F85B4[unit->unk568] = unit->unkC;
+        }
+    }
+    unit->unkC = 3;
+    if (unit->unk540 & 0x400) {
+        r = func_800292A8_rand(100);
+        if (r <= 32) {
+            func_8005A1CC(&D_8008EBD0, 11, 0xFF, 0xFF);
+        } else if (r <= 65) {
+            func_8005A1CC(&D_8008EBD0, 12, 0xFF, 0xFF);
+        } else {
+            func_8005A1CC(&D_8008EBD0, 13, 0xFF, 0xFF);
+        }
+    } else if (how == 12) {
+        func_8005A1CC(&D_8008EBD0, 24, 0xFF, 0xFF);
+    } else {
+        func_8005A1CC(&D_8008EBD0, 9, 0xFF, 0xFF);
+    }
+    switch (how) {
+        case 2:
+            if (!(unit->unk540 & 0x400)) {
+                how = 0;
+                while (1) {
+                    if (how >= 5) {
+                        break;
+                    }
+                    q = D_800D1EF8;
+                    if (q != NULL) {
+                        func_8001F978(q, &unit->unk574, &D_80102CFC[0], &D_80102CFC[1]);
+                        func_8002B568(&D_800D1074, q);
+                    }
+                    how++;
+                }
+            }
+            func_80025370(unit, angle + 0x800);
+            break;
+        case 3:
+            if (!(unit->unk540 & 0x400)) {
+                how = 0;
+                while (1) {
+                    if (how >= 5) {
+                        break;
+                    }
+                    q = D_800D1EF8;
+                    if (q != NULL) {
+                        func_8001F978(q, &unit->unk574, &D_80102CFC[0], &D_80102CFC[1]);
+                        func_8002B568(&D_800D1074, q);
+                    }
+                    how++;
+                }
+            }
+            func_80025370(unit, angle + 0x800);
+            break;
+        case 4:
+            func_80028C44(unit);
+            func_80025370(unit, angle + 0x800);
+            break;
+        case 10:
+            func_80028C44(unit);
+            func_8003F9C0(&D_800D8DE8, &unit->unk6C.unkBC, unit->unk56C);
+            break;
+        case 12:
+            if (!(unit->unk540 & 0x400)) {
+                func_80028C44(unit);
+            }
+            break;
+        case 0:
+        case 1:
+        case 5:
+        case 6:
+        case 7:
+        case 9:
+        case 17:
+            func_80028C44(unit);
+            break;
+    }
+    if (unit->unk540 & 0x400) {
+        func_800579E0(&unit->unk48.unk0);
+        func_8005789C(&unit->unk48, &D_80102C9C[20]);
+        func_80057990(&unit->unk48);
+    }
+    if (unit->unk64 != NULL) {
+        if (unit->unk568 != 0) {
+            r = 20;
+        } else {
+            r = 19;
+        }
+        func_8002F218(unit->unk64, NULL, r);
+    }
+    func_80028E4C(unit);
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_800292A8);
+#endif
 
 void func_80029660(UnkStruct_800219C4 *unit) {
     func_8001F818(&unit->unk8EC);
