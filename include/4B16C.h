@@ -10,6 +10,8 @@
 #include "psyq/libgte.h"
 #include "game/camera.h"
 #include "game/list.h"
+#include "game/text.h"
+#include "49BA0.h"
 
 /* the memory card's files (D_801DED1C, in .data of the 3370 piece) */
 typedef struct UnkStruct_801DED1C {
@@ -196,6 +198,7 @@ extern UnkStruct_801DED1C D_801DED1C;
 extern char *D_801DECDC[];  /* the files' titles' words: " ALPHA", " BRAVO", ... */
 extern s32 D_801F8AF0;      /* a common, after the libraries' .sbss */
 extern UnkStruct_801DF20C D_801DF20C;
+extern u8 D_8010171C[];     /* by a vehicle's number: it may be chosen (func_8005FD88) */
 extern s32 D_801DF188[14];  /* by an item's id (func_800609B8: kind 10 can be selected when >= 0) */
 
 /* What 3370 defines that 4B16C calls (not C yet). */
@@ -210,13 +213,13 @@ void func_8005A9D0(UnkStruct_801DED1C *card);
 void func_8005AA24(UnkStruct_801DED1C *card);
 void func_8005AA44(UnkStruct_801DED1C *card, s32 file);
 s32 func_8005AA74(UnkStruct_801DED1C *card, s32 file, char *prefix);
-#if VERSION_EU
-s32 func_8005ADA4_eu(UnkStruct_801DED1C *card, s32 file, char *prefix);
-#endif
 void func_8005AADC(UnkStruct_801DED1C *card, char *dst, s32 as_word);
 char *func_8005AC20(UnkStruct_801DED1C *card);
 char *func_8005AC80(UnkStruct_801DED1C *card);
 void func_8005ACD0(UnkStruct_801DED1C *card);
+#if VERSION_EU
+s32 func_8005ADA4_eu(UnkStruct_801DED1C *card, s32 file, char *prefix);
+#endif
 s8 func_8005B090(UnkStruct_801DED1C *card, s32 file, void *buf, s32 size);
 s32 func_8005B0CC(UnkStruct_801DED1C *card, char *name, void *buf, s32 size);
 s32 func_8005B37C(UnkStruct_801014A4 *save);
@@ -230,14 +233,44 @@ s32 func_8005B9FC(UnkStruct_801014A4 *save);
 u16 func_8005BA4C(UnkStruct_801014A4 *save);
 u16 func_8005BA6C(UnkStruct_801014A4 *save);
 void func_8005C6CC(s32 n, char *dst);
+void func_8005C79C(UnkStruct_8005C79C *item);
+void func_8005C8A0(UnkStruct_8005C79C *item);
+void func_8005C8D4(UnkStruct_8005C8D4 *pic, UnkStruct_800593A0 *stream);
+void func_8005C924(UnkStruct_8005C924 *text, UnkStruct_800593A0 *stream);
+void func_8005C9B0(UnkStruct_8005C79C *item, UnkStruct_800593A0 *stream);
 void func_8005CB98(void);
 void func_8005CBA0(void);
 void func_8005CBA8(void);
 void func_8005CBB0(void);
+void func_8005FC30(UnkStruct_8005C79C *item);
+s32 func_8005FCC0(UnkStruct_8005C79C *item);
+s32 func_8005FD88(UnkStruct_8005C79C *item);
+s32 func_8005FE8C(UnkStruct_8005C79C *item);
+s32 func_8005FF90(UnkStruct_8005C79C *item);
+s32 func_8005FFE8(UnkStruct_8005C79C *item);
+s32 func_80060040(UnkStruct_8005C79C *item);
+void func_8006004C(UnkStruct_8005C79C *item, s32 value);
+void func_8006006C(UnkStruct_800600A8 *form);
+void func_800600A8(UnkStruct_800600A8 *form, UnkStruct_800593A0 *stream);
 void func_8006031C(void);
 void func_80060324(void);
+UnkStruct_8005C79C *func_800606B8(UnkStruct_800609B8 *form, s32 id);
+s32 func_800606E0(UnkStruct_800609B8 *form, s32 id);
+void func_80060720(UnkStruct_800609B8 *form, s32 id, s32 value);
 void func_800609B8(UnkStruct_800609B8 *menu, s32 arg1);
+void func_80060BD8(UnkStruct_800609B8 *form);
+s32 func_80061D68(UnkStruct_800609B8 *form, s32 player);
+void func_80061DA0(UnkStruct_800609B8 *form, s32 player, s32 id);
+s32 func_80061DEC(UnkStruct_800609B8 *form);
+s32 func_80061E1C(UnkStruct_800609B8 *form, s32 player);
+s32 func_80061E3C(UnkStruct_800609B8 *form);
+UnkStruct_800609B8 *func_8006213C(UnkStruct_801DF20C *forms, s32 n);
 void func_800621D4(void);
+s32 func_800621DC(UnkStruct_801DF20C *forms, char *name);
+void func_8006241C(UnkStruct_801DF20C *forms);
+s32 func_80062424(UnkStruct_801DF20C *forms, s32 which);
+void func_800624C4(UnkStruct_801DF20C *forms);
+void func_800624CC(char *s);
 void func_80062658(void);
 
 #endif /* OBJ_4B16C_H */

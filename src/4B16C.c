@@ -13,6 +13,7 @@
 #include "48A24.h"
 #include "49BA0.h"
 #include "D924.h"
+#include "28D28.h"
 
 /* .sdata and .sbss the C reaches through $gp: tentative definitions until
    the object's data is C (D_801F8960 "BASCUS-94902", D_801F8964 "STEEL
@@ -492,21 +493,102 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005F810);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005F8D0);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005FC30);
+/* Kind 8: shows the vehicle its paired item's value names, if it is loaded. */
+void func_8005FC30(UnkStruct_8005C79C *item) {
+    s16 kind;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005FCC0);
+    if (item->unk8 == 8) {
+        kind = item->unk24->unk3C;
+        if (D_8009130C[kind].unk0 != 0 && item->unk48->unk10 != NULL) {
+            func_80021D9C(item->unk48->unk10, 0, kind, 0, 0, NULL);
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005FD88);
+/* Keeps the value within its least and most (kind 6 wraps around); 0 when
+   it had to be clamped. */
+s32 func_8005FCC0(UnkStruct_8005C79C *item) {
+    if (item->unk8 == 6) {
+        if (item->unk3C > item->unk40) {
+            item->unk3C = item->unk3E;
+        }
+        if (item->unk3C < item->unk3E) {
+            item->unk3C = item->unk40;
+        }
+    } else if (item->unk3C > item->unk40) {
+        item->unk3C = item->unk40;
+        return 0;
+    } else if (item->unk3C < item->unk3E) {
+        item->unk3C = item->unk3E;
+        return 0;
+    }
+    if (item->unk24 != NULL) {
+        func_8005FC30(item->unk24);
+    }
+    return 1;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005FE8C);
+/* Steps the value up: a vehicle's choice (the form's unk24 and unk28) to
+   the next one D_8010171C allows. */
+s32 func_8005FD88(UnkStruct_8005C79C *item) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005FF90);
+    if (item->unk1C == D_801F8AA8->unk24 || item->unk1C == D_801F8AA8->unk28) {
+        for (i = item->unk3E; i <= item->unk40; i++) {
+            item->unk3C++;
+            func_8005FCC0(item);
+            if (D_8010171C[item->unk3C] != 0 || (D_801F8578 == 2 && item->unk3C != 11)) {
+                break;
+            }
+        }
+    } else {
+        item->unk3C += item->unk42;
+    }
+    return func_8005FCC0(item);
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005FFE8);
+/* Steps the value down (func_8005FD88's other way). */
+s32 func_8005FE8C(UnkStruct_8005C79C *item) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060040);
+    if (item->unk1C == D_801F8AA8->unk24 || item->unk1C == D_801F8AA8->unk28) {
+        for (i = item->unk3E; i <= item->unk40; i++) {
+            item->unk3C--;
+            func_8005FCC0(item);
+            if (D_8010171C[item->unk3C] != 0 || (D_801F8578 == 2 && item->unk3C != 11)) {
+                break;
+            }
+        }
+    } else {
+        item->unk3C -= item->unk42;
+    }
+    return func_8005FCC0(item);
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006004C);
+/* Steps the value of the item, or of the next one, up. */
+s32 func_8005FF90(UnkStruct_8005C79C *item) {
+    if (item->unk20_9 || ((item = (UnkStruct_8005C79C *) item->unk0.unk0) != NULL && item->unk20_9)) {
+        return func_8005FD88(item);
+    }
+    return 0;
+}
+
+/* Steps the value of the item, or of the next one, down. */
+s32 func_8005FFE8(UnkStruct_8005C79C *item) {
+    if (item->unk20_9 || ((item = (UnkStruct_8005C79C *) item->unk0.unk0) != NULL && item->unk20_9)) {
+        return func_8005FE8C(item);
+    }
+    return 0;
+}
+
+s32 func_80060040(UnkStruct_8005C79C *item) {
+    return item->unk3C;
+}
+
+void func_8006004C(UnkStruct_8005C79C *item, s32 value) {
+    item->unk3C = value;
+    func_8005FCC0(item);
+}
 
 void func_8006006C(UnkStruct_800600A8 *form) {
     func_80055930(&form->unk0);
@@ -578,11 +660,40 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006032C);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060624);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800606B8);
+/* The item `id`. */
+UnkStruct_8005C79C *func_800606B8(UnkStruct_800609B8 *form, s32 id) {
+    UnkStruct_8005C79C *item;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800606E0);
+    for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+        if (item->unk1C == id) {
+            return item;
+        }
+    }
+    return NULL;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060720);
+/* The value of item `id`; -1 when there is none. */
+s32 func_800606E0(UnkStruct_800609B8 *form, s32 id) {
+    UnkStruct_8005C79C *item;
+
+    for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+        if (item->unk1C == id) {
+            return func_80060040(item);
+        }
+    }
+    return -1;
+}
+
+/* Sets the value of the items `id`. */
+void func_80060720(UnkStruct_800609B8 *form, s32 id, s32 value) {
+    UnkStruct_8005C79C *item;
+
+    for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+        if (item->unk1C == id) {
+            func_8006004C(item, value);
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006078C);
 
@@ -592,7 +703,14 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_800609B8);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060A90);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060BD8);
+void func_80060BD8(UnkStruct_800609B8 *form) {
+    s32 i;
+
+    for (i = 0; i < 2; i++) {
+        form->unk18[i] = 0;
+        form->unk2C[i] = 5;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060C00);
 
@@ -614,15 +732,61 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061A38);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061AF8);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061D68);
+/* The id of the item player `player` (0 or 1: the first) has selected; -1 for none. */
+s32 func_80061D68(UnkStruct_800609B8 *form, s32 player) {
+    UnkStruct_8005C79C *item;
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061DA0);
+    i = 0;
+    if (player != 0) {
+        i = player - 1;
+    }
+    item = form->unkC[i];
+    if (item != NULL) {
+        return item->unk1C;
+    }
+    return -1;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061DEC);
+/* Selects item `id` for player `player` (1 or 2). */
+void func_80061DA0(UnkStruct_800609B8 *form, s32 player, s32 id) {
+    UnkStruct_8005C79C *item;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061E1C);
+    item = func_800606B8(form, id);
+    if (item != NULL) {
+        form->unkC[player - 1] = item;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061E3C);
+s32 func_80061DEC(UnkStruct_800609B8 *form) {
+    if (form->unk2C[0] == form->unk2C[1]) {
+        return form->unk2C[1];
+    }
+    if (form->unk2C[0] == 2 || form->unk2C[1] == 2) {
+        return 2;
+    }
+    return 5;
+}
+
+s32 func_80061E1C(UnkStruct_800609B8 *form, s32 player) {
+    s32 i;
+
+    i = 0;
+    if (player != 0) {
+        i = player - 1;
+    }
+    return form->unk2C[i];
+}
+
+s32 func_80061E3C(UnkStruct_800609B8 *form) {
+    if (form->unk18[1] == 0) {
+        return 0;
+    }
+    if (form->unk18[0] == 0) {
+        return 1;
+    }
+    return (u32) form->unk18[1] < (u32) form->unk18[0];
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061E70);
 
