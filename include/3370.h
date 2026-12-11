@@ -16,9 +16,41 @@
 extern s32 D_80085CA0[];
 
 void func_80012B70(void);
+/* reads \STEEL\L0\CF_DVLC.BIN into D_801E7D08 (48A24): non-zero when it did */
+s32 func_80012BE8(void);
+void func_80012C20(void);
+void func_80012C48(s32 movie);
+void func_80012D48(void);
+void func_800141C8(void);
 void func_800141DC(void);
+void func_8001420C(void);
+void func_80014254(void);
+/* sets up the pads, the memory card's files, the heap, the word stack and
+   the VSync callback */
+void func_8001428C(void);
+void func_80014360(void);
+/* shows the CD-wait squares */
+void func_80014398(void);
 /* polled while a CD read is waiting (48A24): non-zero gives up on it */
 s32 func_800144E8(void);
+void func_800145CC(void);
+/* loads a TIM file into both display buffers: 1 when it did */
+s32 func_80014688(char *name);
+void func_80017204(void);
+s32 func_800172F4(void);
+s32 func_80017300(void);
+s32 func_80017500(void);
+s32 func_800176E4(void);
+s32 func_80017720(void);
+s32 func_800177A0(void);
+void func_80017850(void);
+s32 func_800178A8(void);
+void func_8001791C(void);
+void func_80017964(void);
+/* an ASCII character's Shift-JIS code, or 0 */
+s32 func_80017A8C(u8 c);
+/* a Shift-JIS code's ASCII character, or ' ' */
+u8 func_80017B98(u32 code);
 void func_80017C34(UnkStruct_80018284 *pad);
 void func_80017C84(UnkStruct_8008E6AC *pads);
 /* the pad's kind: 0 digital, 1 and 2 analog, 3 none */
