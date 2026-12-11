@@ -1436,7 +1436,177 @@ draw:
     }
 }
 #else
-INCLUDE_ASM("asm/nonmatchings/34B68", func_800541AC);
+/* a message in the middle of the screen */
+static inline void func_800541AC_centre(UnkStruct_80062DA0 *t, char *s) {
+    s16 x;
+    s16 y;
+
+    t->unk28 = &D_80085CC4;
+    t->unk4 = 1;
+    t->unk6 = 1;
+    t->unk8 = 0;
+    t->unk10 = 0xC0;
+    t->unk12 = 0xC0;
+    t->unk14 = 0xC0;
+    x = (D_801F85DC - (s16) func_80062660(t, s)) >> 1;
+    y = (D_801F85D8 - (s16) func_800625D0(t)) >> 1;
+    if (x >= 0) {
+        t->unk0 = x;
+        t->unkC = x;
+    }
+    if (y >= 0) {
+        t->unk2 = y;
+        t->unkE = y;
+    }
+    func_800628CC(t, s, -1, -1);
+}
+
+/* a message at the top of the screen, in the middle */
+static inline void func_800541AC_top(UnkStruct_80062DA0 *t, char *s) {
+    s16 x;
+
+    t->unk28 = &D_80085CC4;
+    t->unk4 = 1;
+    t->unk6 = 1;
+    t->unk8 = 0;
+    t->unk10 = 0xC0;
+    t->unk12 = 0xC0;
+    t->unk14 = 0xC0;
+    x = (D_801F85DC - (s16) func_80062660(t, s)) >> 1;
+    if (x >= 0) {
+        t->unk0 = x;
+        t->unkC = x;
+    }
+    t->unk2 = 0x20;
+    t->unkE = 0x20;
+    func_80062DDC(t);
+    func_800628CC(t, s, -1, -1);
+    func_80062DFC(t);
+}
+
+/* The messages in the middle of the screen, and the debug line of numbers
+   (D_801F863C 2). */
+void func_800541AC(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
+    UnkStruct_80062DA0 t1;
+    UnkStruct_80062DA0 t2;
+    UnkStruct_80062DA0 t3;
+    char *s;
+
+    s = NULL;
+    if (D_801F8544 == 14) {
+        switch (D_801F8548) {
+        case 5:
+        case 6:
+            func_8005A644(&D_8008EBD0, 0x22, arg1->unk568, 0);
+            s = func_8005A8AC(&D_8008EBD0, 0);
+            goto draw;
+        case 4:
+            func_8005A644(&D_8008EBD0, 0x1E, arg1->unk568, 0);
+            s = func_8005A8AC(&D_8008EBD0, 0);
+            goto draw;
+        case 2:
+            func_8005A644(&D_8008EBD0, 0x1F, arg1->unk568, 0);
+            s = func_8005A8AC(&D_8008EBD0, 0);
+            goto draw;
+        case 3:
+            func_8005A644(&D_8008EBD0, 8, arg1->unk568, 0);
+            s = func_8005A8AC(&D_8008EBD0, 0);
+            goto draw;
+        case 0:
+            if (arg1->unk568 == 1) {
+                func_8005A644(&D_8008EBD0, 0x1D, 1, 0);
+            } else {
+                func_8005A644(&D_8008EBD0, 0x21, arg1->unk568, 0);
+            }
+            s = func_8005A740(&D_8008EBD0, 0, D_801F8598[arg1->unk568]);
+            goto draw;
+        case 1:
+            if (arg1->unk568 == 2) {
+                func_8005A644(&D_8008EBD0, 0x1D, 2, 0);
+            } else {
+                func_8005A644(&D_8008EBD0, 0x21, arg1->unk568, 0);
+            }
+            s = func_8005A740(&D_8008EBD0, 0, D_801F8598[arg1->unk568]);
+            goto draw;
+        default:
+            goto draw;
+        }
+    }
+    s = func_8005A8AC(&D_8008EBD0, 0);
+draw:
+    if (s != NULL) {
+        func_80062DA0(&t1, 2);
+        func_800541AC_centre(&t1, s);
+    }
+    if (D_801F8570 != 0) {
+        func_8005A644(&D_8008EBD0, 0x2B, arg1->unk568, 3);
+    }
+    s = func_8005A8AC(&D_8008EBD0, 3);
+    if (s != NULL) {
+        func_80062DA0(&t2, 2);
+        func_800541AC_top(&t2, s);
+    }
+    if (D_801F863C == 2) {
+        func_80062DA0(&t3, 0);
+        /* the debug line: positions, the frame's primitives and times, the heap */
+        {
+            s16 x;
+            s16 y;
+            s32 n;
+
+            t3.unk28 = &D_80085CD0;
+            t3.unk4 = 1;
+            t3.unk6 = 1;
+            t3.unk8 = 0;
+            t3.unk10 = 0x80;
+            t3.unk12 = 0x80;
+            t3.unk14 = 0x80;
+            x = 0x18;
+#if VERSION_EU
+            y = 0x14;
+#else
+            y = 0x10;
+#endif
+            if (x >= 0) {
+                t3.unk0 = x;
+                t3.unkC = x;
+            }
+            if (y >= 0) {
+                t3.unk2 = y;
+                t3.unkE = y;
+            }
+            func_80062DDC(&t3);
+            func_80062868(&t3, D_801F864C.vx >> 8, -1, -1);
+            func_800628CC(&t3, " ", -1, -1);
+            func_80062868(&t3, D_801F864C.vz >> 8, -1, -1);
+            func_800628CC(&t3, "  ", -1, -1);
+            func_80062868(&t3, arg1->unk6C.unkBC.vx >> 8, -1, -1);
+            func_800628CC(&t3, " ", -1, -1);
+            func_80062868(&t3, arg1->unk6C.unkBC.vz >> 8, -1, -1);
+            func_800625FC(&t3);
+            func_80062868(&t3, D_801F8542, -1, -1);
+            func_800628CC(&t3, ", ", -1, -1);
+            func_8001CE44(&D_80085CE8);
+            func_80062868(&t3,
+                          D_8008E5C0.unk80.unk0 + D_8008E5C0.unk80.unk4 + D_8008E5C0.unk80.unk8 + D_8008E5C0.unk80.unkC +
+                              D_8008E5C0.unk80.unk10 + D_8008E5C0.unk80.unk14 + D_8008E5C0.unk80.unk18 +
+                              D_8008E5C0.unk80.unk1C,
+                          -1, -1);
+            func_800628CC(&t3, "  ", -1, -1);
+            func_80062868(&t3, D_801F8638, -1, -1);
+            func_800625FC(&t3);
+            func_80062868(&t3, func_80062F38(2), -1, -1);
+            func_800628CC(&t3, "  ", -1, -1);
+            n = heap_free(&D_8010304C);
+            if (n > 0) {
+                func_80062868(&t3, n, -1, -1);
+            } else {
+                func_800628CC(&t3, "MEMORY OVERFLOW", -1, -1);
+            }
+            func_80062DFC(&t3);
+        }
+    }
+}
 #endif
 
 void func_800547B8(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
