@@ -62,6 +62,8 @@ typedef struct UnkStruct_8006D534_Entry {
     /* 0x0 */ union {
         struct UnkStruct_800219C4 *unit;
         struct UnkStruct_8002A88C *obj;
+        struct UnkStruct_8001E154 *obj1E154; /* D_800B8C44's (func_8006EAD8) */
+        struct UnkStruct_8001E62C *obj1E62C; /* D_800BA84C's (func_8006FE2C) */
     } unk0;
     /* 0x4 */ s16 unk4; /* z */
     /* 0x6 */ s16 unk6; /* x */
@@ -97,8 +99,10 @@ void func_8006D938(struct UnkStruct_800D8DE8 *map, struct UnkStruct_800219C4 *a,
 void func_8006E590(UnkStruct_8006D75C *lists);
 void func_8006E708(struct UnkStruct_800D8DE8 *map, struct UnkStruct_800219C4 *unit, struct UnkStruct_8002A88C *obj);
 void func_8006EAD8(UnkStruct_8006D75C *lists);
+s32 func_8006EE34(struct UnkStruct_8001E154 *obj, struct UnkStruct_800219C4 *unit);
 void func_8006FDB4(struct UnkStruct_800D8DE8 *map);
 void func_8006FE2C(UnkStruct_8006D75C *lists);
+s32 func_800700F0(struct UnkStruct_8001E62C *obj, struct UnkStruct_800219C4 *unit);
 void func_800705E4(struct UnkStruct_800D8DE8 *map);
 void func_800706B0(struct UnkStruct_800D8DE8 *map);
 void func_800708BC(UnkStruct_801DFA34 *line);
