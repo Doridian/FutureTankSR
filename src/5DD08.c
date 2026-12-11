@@ -4,6 +4,7 @@
 #include "psyq/libgte.h"
 #include "psyq/gte.h"
 #include "game/unit.h"
+#include "game/message.h"
 #include "D924.h"
 #include "1F950.h"
 #include "2E710.h"
@@ -443,7 +444,63 @@ void func_8006FE2C(UnkStruct_8006D75C *lists) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_800700F0);
+/* Whether p is inside the box of half sizes *half about c moved by *off. */
+static inline s32 func_800700F0_inside(SVECTOR *half, SVECTOR c, SVECTOR *off, SVECTOR *p) {
+    c.vx += off->vx;
+    c.vy += off->vy;
+    c.vz += off->vz;
+    return p->vx > c.vx - half->vx && p->vx < c.vx + half->vx
+        && p->vz > c.vz - half->vz && p->vz < c.vz + half->vz
+        && p->vy > c.vy - half->vy && p->vy < c.vy + half->vy;
+}
+
+s32 func_800700F0(UnkStruct_8001E62C *obj, UnkStruct_800219C4 *unit) {
+    SVECTOR mid;
+    UnkStruct_80091304 *kind;
+    s32 hit;
+    UnkStruct_8002BB90 *e;
+
+    if (unit != obj->unk80 && obj->unk80 != NULL) {
+        hit = 0;
+        mid.vx = (obj->unk8.unk48.vx + obj->unk8.unk50.vx) >> 1;
+        mid.vy = (obj->unk8.unk48.vy + obj->unk8.unk50.vy) >> 1;
+        mid.vz = (obj->unk8.unk48.vz + obj->unk8.unk50.vz) >> 1;
+        kind = &D_80091304[unit->unk8];
+        if (func_800700F0_inside(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &obj->unk8.unk48)) {
+            hit = 1;
+        } else {
+            if (func_800700F0_inside(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &obj->unk8.unk48)) {
+                hit = 1;
+            } else {
+                if (func_800700F0_inside(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &mid)) {
+                    hit = 1;
+                } else {
+                    if (func_800700F0_inside(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &mid)) {
+                        hit = 1;
+                    }
+                }
+            }
+        }
+        if (hit) {
+            unit->unk574 = obj->unk8.unk48;
+            func_80029944(unit, obj->unk80, obj->unk74, obj->unk8.unk44);
+            func_8002AF48(&D_800BA84C, obj);
+            e = func_8002BB90_new();
+            if (e != NULL) {
+                e->unk4 = 1;
+                e->unk14 = obj->unk8.unk48;
+                e->unk1C.vx = 0;
+                e->unk1C.vy = obj->unk8.unk44;
+                e->unk1C.vz = 0;
+                e->unk6 = obj->unk74;
+                e->unk5 = 5;
+                e->unk8 = unit->unk568;
+                e->unkC = (unit->unk584 & 0x40) != 0;
+            }
+            return 1;
+        }
+    }
+}
 
 void func_800705E4(UnkStruct_800D8DE8 *map) {
     UnkStruct_8001E62C *obj;

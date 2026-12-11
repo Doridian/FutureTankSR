@@ -407,6 +407,7 @@ void func_80028E4C(UnkStruct_800219C4 *unit);
 void func_800292A8(UnkStruct_800219C4 *unit, s32 how, s16 angle);
 void func_80029660(UnkStruct_800219C4 *unit);
 void func_800296AC(UnkStruct_800219C4 *unit);
+void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s16 arg3);
 void func_80029CC0(UnkStruct_80043310 *views);
 void func_80029E2C(s16 range);
 void func_80029FA0(void);

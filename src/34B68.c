@@ -173,7 +173,7 @@ void func_8004B018(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit) {
     unit->unk48C = 0;
     for (i = 0; i < 16; i++) {
         unit->unk490[i] = unit->unk6C.unkBC;
-        unit->unk490[i].vy += D_80091304[unit->unk8].unk16;
+        unit->unk490[i].vy += D_80091304[unit->unk8].unk14.vy;
         unit->unk510[i] = 0;
     }
     func_8004B018_around(&unit->unk5C0[0].unk10, &unit->unk6C.unkBC, unit->unk5C0[0].unk28 + unit->unk6C.unkB4.vy,

@@ -321,7 +321,7 @@ void func_80043310(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkS
             } else {
                 ang.vx = vehicle->unk6C.unkB4.vy + (vehicle->unk20C.unk0.unk2C >> 12);
             }
-            dist = kind->unk10 * 2;
+            dist = kind->unkC.vz * 2;
             ang.vx = (ang.vx + 0x800) & 0xFFF;
             if (dist < 0x100) {
                 dist = 0x100;
@@ -349,10 +349,10 @@ void func_80043310(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkS
             } else {
                 ang.vx = vehicle->unk6C.unkB4.vy + (vehicle->unk20C.unk0.unk2C >> 12);
             }
-            dist = kind->unk10 * 2 + 0x20;
+            dist = kind->unkC.vz * 2 + 0x20;
             ang.vx = (ang.vx + 0x800) & 0xFFF;
             place_(&camera->unk8, &vehicle->unk6C.unkBC, ang.vx, dist);
-            h = kind->unk16 - kind->unkE * 2;
+            h = kind->unk14.vy - kind->unkC.vy * 2;
             if (vehicle->unk8 == 9) {
                 h -= 0x20;
             }
