@@ -301,7 +301,7 @@ segments:
       - { type: .sbss, vram: 0x801F8A70, name: 34B68 }
       - { type: .sbss, vram: 0x801F8A90, name: 46130 }
       - { type: sbss, vram: 0x801F8AA8, name: 4B16C }
-      - { type: sbss, vram: 0x801F8AAC, name: 5DD08 }
+      - { type: .sbss, vram: 0x801F8AAC, name: 5DD08 }
       - { type: sbss, vram: 0x801F8AB0, name: libapi/patch }
       - { type: sbss, vram: 0x801F8AC0, name: libgte/patchgte }
       - { type: sbss, vram: 0x801F8AD0, name: libcard/patch }
