@@ -407,7 +407,7 @@ INCLUDE_ASM("asm/nonmatchings/28D28", func_8003B074);
 #endif
 
 #ifdef NON_MATCHING
-/* 464 differing words (us 464, eu 464): register allocation from the first loop on (the original spills more, other registers) */
+/* 463 differing words (us 463, eu 463): register allocation from the first loop on (the original spills more, other registers) */
 s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     RECT rect;
     u16 x0;
@@ -547,8 +547,13 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
             D_801F85A8[D_801F857C][t].unk24[7] += 0x80;
         }
         if (D_800D8DE8.unk40 != 0) {
-            for (u = 1; u < 16; u++) {
+            u = 1;
+            while (1) {
+                if (u >= 16) {
+                    break;
+                }
                 D_801F85A8[D_801F857C][t].unk2[u - 1] = D_801F85A8[D_801F857C][t].unk0;
+                u++;
             }
         } else {
             for (u = 1; u < 16; u++) {
@@ -568,7 +573,7 @@ INCLUDE_ASM("asm/nonmatchings/28D28", func_8003B38C);
 #endif
 
 #ifdef NON_MATCHING
-/* 483 differing words (us 483, eu 483): the loops' registers and strength reduction (the places' loop steps a pointer) */
+/* 398 differing words (us 398, eu 398): the loops' registers (the original keeps the images' table in one) and the slots' arithmetic */
 s32 func_8003BB30(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *size) {
     RECT rect;
     u16 n;
@@ -638,9 +643,14 @@ s32 func_8003BB30(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     StoreImage(&rect, (u32 *) level->unk158[1].unk0);
     i = 0;
     if (level->unkBA >= 0) {
-        for (i = 0; i < 15; i++) {
+        i = 0;
+        while (1) {
+            if (i >= 15) {
+                break;
+            }
             level->unk568[i][0] = x0 + chunk_s16(chunk);
             level->unk568[i][1] = y0 + chunk_s16(chunk);
+            i++;
         }
     }
     if (level->unk90[0] >= 0) {
