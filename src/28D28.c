@@ -138,7 +138,8 @@ void func_80038528(char *pattern, char *dst, s32 n) {
 }
 
 #ifdef NON_MATCHING
-/* 166 differing words (us 166, eu 166): the level pointer is copied to $v1 at the start and stored after the `if` */
+/* 0 differing words (us 0, eu 0): the code matches (since 4B16C's func_80062424 took the forms), but its
+   .rdata (0x60 bytes) can't be C until 28D28's .rodata before it is */
 /* Loads a level: its .TUN file, its .LVL file, its vehicles' and its .AI
    file; 0 (and the CD reset) if any fails. */
 s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
@@ -407,7 +408,7 @@ INCLUDE_ASM("asm/nonmatchings/28D28", func_8003B074);
 #endif
 
 #ifdef NON_MATCHING
-/* 463 differing words (us 463, eu 463): register allocation from the first loop on (the original spills more, other registers) */
+/* 464 differing words (us 464, eu 464): register allocation from the first loop on (the original spills more, other registers) */
 s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     RECT rect;
     u16 x0;
@@ -719,7 +720,7 @@ s32 func_8003BB30(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
         }
         img->unk20 = D_801F8A50[img->unk20];
         for (j = 0; j < 16; j++) {
-            (&img->unk0)[j] = cluts[(&img->unk0)[j]];
+            img->unk0[j] = cluts[img->unk0[j]];
         }
         img++;
         i++;
