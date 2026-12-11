@@ -3,6 +3,22 @@
 #include "psyq/libapi.h"
 #include "psyq/libc.h"
 #include "4B16C.h"
+#include "game/display.h"
+#include "game/text.h"
+#include "game/heap.h"
+#include "game/list.h"
+#include "B9E8.h"
+#include "1C4B8.h"
+#include "46130.h"
+#include "48A24.h"
+#include "49BA0.h"
+#include "D924.h"
+#include "28D28.h"
+#include "3370.h"
+#include "259C4.h"
+#include "game/level.h"
+#include "1CCE8.h"
+#include "game/pad.h"
 
 /* .sdata and .sbss the C reaches through $gp: tentative definitions until
    the object's data is C (D_801F8960 "BASCUS-94902", D_801F8964 "STEEL
@@ -14,6 +30,20 @@ char *D_801F8964;
 char *D_801F8E7C_eu;
 #endif
 UnkStruct_800609B8 *D_801F8AA8;
+char *D_801F89F8;
+char *D_801F89FC;
+char *D_801F8A00;
+s32 D_801F8A28;
+s32 D_801F8A2C;
+
+/* The next word of a stream. */
+static inline s32 stream_word(UnkStruct_800593A0 *stream) {
+    u8 *p;
+
+    p = stream->unk4;
+    stream->unk4 = p + 4;
+    return *(s32 *) p;
+}
 
 void func_8005A96C(UnkStruct_801DED1C *card) {
     s32 i;
@@ -36,15 +66,16 @@ void func_8005A96C(UnkStruct_801DED1C *card) {
     card->unk4EC = 1;
 }
 
-#if VERSION_EU
-/* eu also leaves state 4 alone while the menu's unkA8 is 0 (the menu's
-   struct isn't typed yet) */
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005A9D0);
-#else
 void func_8005A9D0(UnkStruct_801DED1C *card) {
+#if VERSION_EU
+    if (card->unk4 == 4 && D_801F8AA8 != NULL && D_801F8AA8->unkA8 != 0) {
+        card->unk4 = 0;
+    }
+#else
     if (card->unk4 == 4) {
         card->unk4 = 0;
     }
+#endif
     if (card->unk4 == 10) {
         card->unk4 = 5;
     }
@@ -53,7 +84,6 @@ void func_8005A9D0(UnkStruct_801DED1C *card) {
     }
     D_801F8AF0 = 0;
 }
-#endif
 
 void func_8005AA24(UnkStruct_801DED1C *card) {
     func_80017204();
@@ -208,7 +238,25 @@ s32 func_8005B37C(UnkStruct_801014A4 *save) {
     return save->unk2C > 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B388);
+/* Clears spawn points 500 to 505's counts and player `player`'s. */
+void func_8005B388(UnkStruct_801014A4 *save, s32 player) {
+    UnkStruct_800D1EFC *p;
+    s32 i;
+
+    i = 0;
+    p = D_800D1EFC;
+    while (1) {
+        if (i >= 6) {
+            break;
+        }
+        i++;
+        p->unk4 = 0;
+        p->unk0 = 0;
+        p++;
+    }
+    save->unk238[player] = 0;
+    save->unk258[player] = 0;
+}
 
 void func_8005B3C4(UnkStruct_801014A4 *save) {
     s32 i;
@@ -250,7 +298,30 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B4AC);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B750);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B8C4);
+/* Whether item `item` (500 to 505) is held by D_801F8588's player and, when
+   D_801F8580 is set, none of its spawn points' objects is out. */
+s32 func_8005B8C4(UnkStruct_801014A4 *save, s32 item) {
+    s32 i;
+    s32 n;
+
+    item -= 500;
+    if ((u32) item < 6) {
+        if (save->unk1D8[D_801F8588][item] == 0) {
+            return 0;
+        }
+        if (D_801F8580 == 0) {
+            return 1;
+        }
+        n = 0;
+        for (i = 0; i < D_8010148C; i++) {
+            if (D_80101498[i].unk0.unk0 == item + 500) {
+                n += D_80101498[i].unk58;
+            }
+        }
+        return n == 0;
+    }
+    return 0;
+}
 
 void func_8005B98C(UnkStruct_801014A4 *save, s32 item) {
     if (item >= 0) {
@@ -327,15 +398,98 @@ void func_8005C6CC(s32 n, char *dst) {
     dst[i] = 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C79C);
+void func_8005C79C(UnkStruct_8005C79C *item) {
+    func_80055930(&item->unk0);
+    item->unk8 = 16;
+    item->unkB = 0;
+    item->unkA = 35;
+    item->unk9 = 1;
+    item->unk18 = 1;
+    item->unk1C = -1;
+    item->unk1A = 1;
+    item->unk20_0 = 0;
+    item->unk28[0].r = item->unk28[0].g = item->unk28[0].b = 127;
+    item->unk28[1].r = item->unk28[1].g = item->unk28[1].b = 127;
+    item->unk28[2].r = item->unk28[2].g = item->unk28[2].b = 127;
+    item->unk28[3].r = item->unk28[3].g = item->unk28[3].b = 127;
+    item->unkC = item->unkE = item->unk10 = item->unk12 = 0;
+    item->unk14 = NULL;
+    item->unk38.unk38 = NULL;
+    item->unk44 = 0;
+    item->unk3C = item->unk3E = item->unk40 = item->unk42 = 0;
+    item->unk20_8 = 0;
+    item->unk20_9 = 0;
+    item->unk20_10 = 0;
+    item->unk20_11 = 0;
+    item->unk20_12 = 0;
+    item->unk45 = 0;
+    item->unk46 = 0;
+    item->unk47 = 0;
+    item->unk1E = -1;
+    item->unk24 = NULL;
+    item->unk48 = NULL;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C8A0);
+void func_8005C8A0(UnkStruct_8005C79C *item) {
+    func_80055930(&item->unk0);
+    item->unk14 = NULL;
+    item->unk38.unk38 = NULL;
+    item->unk24 = NULL;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C8D4);
+void func_8005C8D4(UnkStruct_8005C8D4 *pic, UnkStruct_800593A0 *stream) {
+    memcpy(pic, stream->unk4, sizeof(UnkStruct_8005C8D4));
+    stream->unk4 += sizeof(UnkStruct_8005C8D4);
+    func_80055930(&pic->unk0);
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C924);
+void func_8005C924(UnkStruct_8005C924 *text, UnkStruct_800593A0 *stream) {
+    s32 offset;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C9B0);
+    memcpy(text, stream->unk4, sizeof(UnkStruct_8005C924));
+    stream->unk4 += sizeof(UnkStruct_8005C924);
+    func_80055930(&text->unk0);
+    offset = stream_word(stream);
+    if (offset >= 0) {
+        text->unkC = D_801DF20C.unkAC + offset;
+    } else {
+        text->unkC = NULL;
+    }
+}
+
+void func_8005C9B0(UnkStruct_8005C79C *item, UnkStruct_800593A0 *stream) {
+    s32 offset;
+    s32 n;
+    s32 i;
+
+    memcpy(item, stream->unk4, sizeof(UnkStruct_8005C79C));
+    stream->unk4 += sizeof(UnkStruct_8005C79C);
+    func_8005C8A0(item);
+    offset = stream_word(stream);
+    if (offset >= 0) {
+        item->unk14 = D_801DF20C.unkAC + offset;
+    } else {
+        item->unk14 = NULL;
+    }
+    n = stream_word(stream);
+    if (n != 0) {
+        item->unk38.unk38 = heap_alloc_bottom(&D_8010304C, n * sizeof(char *));
+        i = 0;
+        while (1) {
+            if (i >= n) {
+                break;
+            }
+            offset = stream_word(stream);
+            item->unk38.unk38[i] = (offset >= 0) ? D_801DF20C.unkAC + offset : NULL;
+            i++;
+        }
+    }
+    if (item->unk48 != NULL) {
+        item->unk48 = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_8005C9B0));
+        memcpy(item->unk48, stream->unk4, sizeof(UnkStruct_8005C9B0));
+        stream->unk4 += sizeof(UnkStruct_8005C9B0);
+    }
+}
 
 void func_8005CB98(void) {
 }
@@ -349,11 +503,31 @@ void func_8005CBA8(void) {
 void func_8005CBB0(void) {
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005CBB8);
+/* An item of kind 8: turns its unit and passes it to func_800367C0 with
+   the item's camera. */
+void func_8005CBB8(UnkStruct_8005C79C *item) {
+    UnkStruct_800219C4 *unit;
+
+    if (item->unk48->unk10 != NULL) {
+        item->unk48->unk14.unk0.vy += 12;
+        unit = item->unk48->unk10;
+        if (unit->unk248.unk0.unk0.unk2A == 0) {
+            unit->unk248.unk0.unk0.unk20 = unit->unk248.unk0.unk0.unk24 = 0;
+        }
+        unit = item->unk48->unk10;
+        if (unit->unk20C.unk0.unk0.unk2A == 0) {
+            unit->unk20C.unk0.unk0.unk20 = unit->unk20C.unk0.unk0.unk24 = 0;
+        }
+        func_800367C0(&D_800D8DE8, item->unk48->unk10, &item->unk48->unk14);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005CC60);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005CD3C);
+void func_8005CD3C(UnkStruct_8005C79C *item) {
+    func_8005CD84(item);
+    func_8005CC60(item, (item->unk10 + item->unk45) * item->unk44);
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005CD84);
 
@@ -385,25 +559,162 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005F810);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005F8D0);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005FC30);
+/* Kind 8: shows the vehicle its paired item's value names, if it is loaded. */
+void func_8005FC30(UnkStruct_8005C79C *item) {
+    s16 kind;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005FCC0);
+    if (item->unk8 == 8) {
+        kind = item->unk24->unk3C;
+        if (D_8009130C[kind].unk0 != 0 && item->unk48->unk10 != NULL) {
+            func_80021D9C(item->unk48->unk10, 0, kind, 0, 0, NULL);
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005FD88);
+/* Keeps the value within its least and most (kind 6 wraps around); 0 when
+   it had to be clamped. */
+s32 func_8005FCC0(UnkStruct_8005C79C *item) {
+    if (item->unk8 == 6) {
+        if (item->unk3C > item->unk40) {
+            item->unk3C = item->unk3E;
+        }
+        if (item->unk3C < item->unk3E) {
+            item->unk3C = item->unk40;
+        }
+    } else if (item->unk3C > item->unk40) {
+        item->unk3C = item->unk40;
+        return 0;
+    } else if (item->unk3C < item->unk3E) {
+        item->unk3C = item->unk3E;
+        return 0;
+    }
+    if (item->unk24 != NULL) {
+        func_8005FC30(item->unk24);
+    }
+    return 1;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005FE8C);
+/* Steps the value up: a vehicle's choice (the form's unk24 and unk28) to
+   the next one D_8010171C allows. */
+s32 func_8005FD88(UnkStruct_8005C79C *item) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005FF90);
+    if (item->unk1C == D_801F8AA8->unk24 || item->unk1C == D_801F8AA8->unk28) {
+        for (i = item->unk3E; i <= item->unk40; i++) {
+            item->unk3C++;
+            func_8005FCC0(item);
+            if (D_8010171C[item->unk3C] != 0 || (D_801F8578 == 2 && item->unk3C != 11)) {
+                break;
+            }
+        }
+    } else {
+        item->unk3C += item->unk42;
+    }
+    return func_8005FCC0(item);
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005FFE8);
+/* Steps the value down (func_8005FD88's other way). */
+s32 func_8005FE8C(UnkStruct_8005C79C *item) {
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060040);
+    if (item->unk1C == D_801F8AA8->unk24 || item->unk1C == D_801F8AA8->unk28) {
+        for (i = item->unk3E; i <= item->unk40; i++) {
+            item->unk3C--;
+            func_8005FCC0(item);
+            if (D_8010171C[item->unk3C] != 0 || (D_801F8578 == 2 && item->unk3C != 11)) {
+                break;
+            }
+        }
+    } else {
+        item->unk3C -= item->unk42;
+    }
+    return func_8005FCC0(item);
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006004C);
+/* Steps the value of the item, or of the next one, up. */
+s32 func_8005FF90(UnkStruct_8005C79C *item) {
+    if (item->unk20_9 || ((item = (UnkStruct_8005C79C *) item->unk0.unk0) != NULL && item->unk20_9)) {
+        return func_8005FD88(item);
+    }
+    return 0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006006C);
+/* Steps the value of the item, or of the next one, down. */
+s32 func_8005FFE8(UnkStruct_8005C79C *item) {
+    if (item->unk20_9 || ((item = (UnkStruct_8005C79C *) item->unk0.unk0) != NULL && item->unk20_9)) {
+        return func_8005FE8C(item);
+    }
+    return 0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800600A8);
+s32 func_80060040(UnkStruct_8005C79C *item) {
+    return item->unk3C;
+}
+
+void func_8006004C(UnkStruct_8005C79C *item, s32 value) {
+    item->unk3C = value;
+    func_8005FCC0(item);
+}
+
+void func_8006006C(UnkStruct_800600A8 *form) {
+    func_80055930(&form->unk0);
+    form->unkC = NULL;
+    form->unk10 = NULL;
+    form->unk14 = NULL;
+    form->unk18 = NULL;
+    form->unk1C = NULL;
+}
+
+void func_800600A8(UnkStruct_800600A8 *form, UnkStruct_800593A0 *stream) {
+    UnkStruct_8005C79C *item;
+    UnkStruct_8005C924 *text;
+    UnkStruct_8005C8D4 *pic;
+    s32 n;
+
+    func_8006006C(form);
+    form->unk8 = stream_word(stream);
+    func_800593A0(stream, (void **) &form->unk18);
+    func_800593A0(stream, (void **) &form->unk1C);
+    n = stream_word(stream);
+    while (1) {
+        if (--n == -1) {
+            break;
+        }
+        item = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_8005C79C));
+        func_8005C9B0(item, stream);
+        if (form->unkC != NULL) {
+            func_8005595C(&form->unkC->unk0, &item->unk0);
+        } else {
+            form->unkC = item;
+        }
+    }
+    n = stream_word(stream);
+    while (1) {
+        if (--n == -1) {
+            break;
+        }
+        text = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_8005C924));
+        func_8005C924(text, stream);
+        if (form->unk10 != NULL) {
+            func_8005595C(&form->unk10->unk0, &text->unk0);
+        } else {
+            form->unk10 = text;
+        }
+    }
+    n = stream_word(stream);
+    while (1) {
+        if (--n == -1) {
+            break;
+        }
+        pic = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_8005C8D4));
+        func_8005C8D4(pic, stream);
+        if (form->unk14 != NULL) {
+            func_8005595C(&form->unk14->unk0, &pic->unk0);
+        } else {
+            form->unk14 = pic;
+        }
+    }
+}
 
 void func_8006031C(void) {
 }
@@ -413,97 +724,869 @@ void func_80060324(void) {
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006032C);
 
+#ifdef NON_MATCHING
+/* 10 differing words (us 10, eu 10): its D_801F8A28 and D_801F8A2C are reached with lui, func_800628CC's through $gp (two of the original's files?) */
+/* Puts the units the items of kind 8 show back in D_800934AC's pool. */
+void func_80060624(UnkStruct_800609B8 *form) {
+    UnkStruct_8005C79C *item;
+
+    for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+        if (item->unk8 == 8 && item->unk48->unk10 != NULL) {
+            func_8002A6E4(&D_800934AC, item->unk48->unk10);
+        }
+    }
+    D_801F8A2C = 0;
+    D_801F8A28 = -1;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060624);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800606B8);
+/* The item `id`. */
+UnkStruct_8005C79C *func_800606B8(UnkStruct_800609B8 *form, s32 id) {
+    UnkStruct_8005C79C *item;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800606E0);
+    for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+        if (item->unk1C == id) {
+            return item;
+        }
+    }
+    return NULL;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060720);
+/* The value of item `id`; -1 when there is none. */
+s32 func_800606E0(UnkStruct_800609B8 *form, s32 id) {
+    UnkStruct_8005C79C *item;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006078C);
+    for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+        if (item->unk1C == id) {
+            return func_80060040(item);
+        }
+    }
+    return -1;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800608F8);
+/* Sets the value of the items `id`. */
+void func_80060720(UnkStruct_800609B8 *form, s32 id, s32 value) {
+    UnkStruct_8005C79C *item;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800609B8);
+    for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+        if (item->unk1C == id) {
+            func_8006004C(item, value);
+        }
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060A90);
+/* Draws the form: the cursor (kind 12) by the selected item, the texts,
+   the pictures, the items. */
+void func_8006078C(UnkStruct_800609B8 *form) {
+    UnkStruct_8005C79C *item;
+    UnkStruct_8005C924 *text;
+    UnkStruct_8005C8D4 *pic;
+    s32 shown;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060BD8);
+    shown = 0;
+    if (form->unk14 != NULL) {
+        for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+            if (form->unk14 != NULL && item->unk20_8 && !item->unk20_9
+                && (item == form->unkC[0] || item == form->unkC[1])) {
+                form->unk14->unkC = item->unkC - form->unk14->unk10 - 2;
+                form->unk14->unkE = item->unkE - ((form->unk14->unk12 - item->unk12) >> 1);
+                shown = 1;
+            }
+        }
+        if (!shown) {
+            form->unk14->unkC = 0x201;
+        }
+    }
+    for (text = form->unk4; text != NULL; text = (UnkStruct_8005C924 *) text->unk0.unk0) {
+        func_8005F810(text);
+    }
+    for (pic = form->unk8; pic != NULL; pic = (UnkStruct_8005C8D4 *) pic->unk0.unk0) {
+        func_8005D15C(pic);
+    }
+    for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+        func_8005F8D0(item);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060C00);
+/* Shows the frame drawn, over the form's background. */
+void func_800608F8(UnkStruct_800609B8 *form) {
+    VSync(0);
+    DrawSync(0);
+    func_8001B248(&D_80085CE8);
+    D_801F8534 = 0;
+    if (form->unk38 != 0 && form->unk68 != NULL) {
+        form->unk50.prect->x = D_80085CE8.unk88D0->unk0[0].clip.x;
+        form->unk50.prect->y = D_80085CE8.unk88D0->unk0[0].clip.y;
+#if VERSION_EU
+        form->unk50.prect->y += 8;
+#endif
+        LoadImage(form->unk50.prect, form->unk50.paddr);
+        DrawSync(0);
+    }
+    DrawOTag(D_80085CE8.unk88D8.unk4);
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060E68);
+/* Updates which items can be selected (kinds 9 and 10). */
+void func_800609B8(UnkStruct_800609B8 *form, s32 arg1) {
+    UnkStruct_8005C79C *item;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060F78);
+    for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+        switch (item->unk8) {
+        case 9:
+            item->unk20_8 = 1;
+            break;
+        case 10:
+            item->unk20_8 = D_801DF188[item->unk1C] >= 0;
+            break;
+        }
+    }
+    if (form->unkC[0] == NULL || !form->unkC[0]->unk20_8) {
+        func_80060A90(form);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061038);
+/* Selects each player's first item: one for that player, else one for
+   either. */
+void func_80060A90(UnkStruct_800609B8 *form) {
+    UnkStruct_8005C79C *item;
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061148);
+    for (i = 1; i >= 0; i--) {
+        form->unkC[i] = NULL;
+    }
+    for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+        if (item->unk20_8) {
+            if (item->unk20_0 == 1 && form->unkC[0] == NULL) {
+                form->unkC[0] = item;
+            } else if (item->unk20_0 == 2 && form->unkC[1] == NULL) {
+                form->unkC[1] = item;
+            }
+        }
+    }
+    for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+        if (item->unk20_8) {
+            if (item->unk20_0 == 0) {
+                if (form->unkC[0] == NULL) {
+                    form->unkC[0] = item;
+                }
+                if (form->unkC[1] == NULL) {
+                    form->unkC[1] = item;
+                }
+            }
+        }
+    }
+    if (form->unk14 != NULL && form->unkC[0] == NULL && form->unkC[1] == NULL) {
+        form->unk14->unkC = 0x201;
+    }
+}
+
+void func_80060BD8(UnkStruct_800609B8 *form) {
+    s32 i;
+
+    for (i = 0; i < 2; i++) {
+        form->unk18[i] = 0;
+        form->unk2C[i] = 5;
+    }
+}
+
+/* Starts the form for `players` (0 both, or the one). */
+void func_80060C00(UnkStruct_800609B8 *form, s32 players) {
+    UnkStruct_8002C4E8 view;
+    UnkStruct_8005C79C *item;
+    UnkStruct_800219C4 *unit;
+    s32 i;
+    s16 kind;
+
+    form->unk20 = players;
+    for (i = 0; i < 2; i++) {
+        form->unkC[i] = NULL;
+        form->unk18[i] = 0;
+        form->unk2C[i] = 5;
+    }
+    form->unk14 = NULL;
+    for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+        item->unk24 = func_800606B8(form, item->unk1E);
+        if (item->unk24 != NULL) {
+            item->unk24->unk24 = item;
+        }
+    }
+    item = form->unk0;
+    while (1) {
+        if (item == NULL) {
+            break;
+        }
+        switch (item->unk8) {
+#if VERSION_EU
+        case 9:
+            form->unkA8 = 1;
+            form->unkA4 = 1;
+            func_8005A9D0(&D_801DED1C);
+            break;
+        case 10:
+            form->unkAC = 1;
+            form->unkA4 = 1;
+            func_8005A9D0(&D_801DED1C);
+            break;
+#else
+        case 9:
+        case 10:
+            form->unkA4 = 1;
+            func_8005A9D0(&D_801DED1C);
+            break;
+#endif
+        case 12:
+            item->unk38.time = D_801F8538;
+            form->unk14 = item;
+            break;
+        case 8:
+            item->unk48->unk10 = NULL;
+            if (item->unk24 == NULL) {
+                item->unk24 = item;
+                item->unk3C = 1;
+            }
+            func_8002CF00(&view, &item->unk48->unk14);
+            item->unk24->unk1E = item->unk1C;
+            kind = item->unk24->unk3C;
+            if (D_8009130C[kind].unk0 != 0) {
+                unit = D_800934AC.unk24304;
+                item->unk48->unk10 = unit;
+                func_80021D9C(item->unk48->unk10, 0, kind, 0, 0, NULL);
+                func_8002A64C(&D_800934AC, item->unk48->unk10);
+                item->unk48->unk14.unk8.vx = item->unk48->unk0.vx;
+                item->unk48->unk14.unk8.vy = item->unk48->unk0.vy;
+                item->unk48->unk14.unk8.vz = item->unk48->unk0.vz;
+                item->unk48->unk14.unk0 = item->unk48->unk8;
+            }
+            break;
+        }
+        item = (UnkStruct_8005C79C *) item->unk0.unk0;
+    }
+    func_80060A90(form);
+    func_800181AC(&D_8008E6AC);
+}
+
+/* Selects the item before player `player`'s with the same x; 0 when there is none. */
+s32 func_80060E68(UnkStruct_800609B8 *form, s32 player) {
+    UnkStruct_8005C79C *cur;
+    UnkStruct_8005C79C *item;
+    s16 x;
+
+    cur = item = form->unkC[player];
+    if (item != NULL) {
+        x = item->unkC;
+        item = (UnkStruct_8005C79C *) item->unk0.unk4;
+        if (item == NULL) {
+            item = (UnkStruct_8005C79C *) func_80055BB0(&form->unk0->unk0);
+        }
+    }
+    while (1) {
+        if (item == NULL || item == cur) {
+            break;
+        }
+        if (item->unk20_8 && x == item->unkC && (item->unk20_0 == 0 || item->unk20_0 == player - 1)) {
+            form->unkC[player] = item;
+            return 1;
+        }
+        item = (UnkStruct_8005C79C *) item->unk0.unk4;
+        if (item == NULL) {
+            item = (UnkStruct_8005C79C *) func_80055BB0(&form->unk0->unk0);
+        }
+    }
+    return 0;
+}
+
+/* Selects the item after player `player`'s with the same x. */
+s32 func_80060F78(UnkStruct_800609B8 *form, s32 player) {
+    UnkStruct_8005C79C *cur;
+    UnkStruct_8005C79C *item;
+    s16 x;
+
+    cur = item = form->unkC[player];
+    if (item != NULL) {
+        x = item->unkC;
+        item = (UnkStruct_8005C79C *) item->unk0.unk0;
+        if (item == NULL) {
+            item = form->unk0;
+        }
+    }
+    while (1) {
+        if (item == NULL || item == cur) {
+            break;
+        }
+        if (item->unk20_8 && x == item->unkC && (item->unk20_0 == 0 || item->unk20_0 == player - 1)) {
+            form->unkC[player] = item;
+            return 1;
+        }
+        item = (UnkStruct_8005C79C *) item->unk0.unk0;
+        if (item == NULL) {
+            item = form->unk0;
+        }
+    }
+}
+
+/* Steps player `player`'s item's value up, or selects the next item with
+   the same y; 0 when it can't. */
+s32 func_80061038(UnkStruct_800609B8 *form, s32 player) {
+    UnkStruct_8005C79C *cur;
+    UnkStruct_8005C79C *item;
+    s16 y;
+
+    cur = item = form->unkC[player];
+    if (item == NULL) {
+        return 0;
+    }
+    if (func_8005FF90(item)) {
+        return 1;
+    }
+    y = item->unkE;
+    item = (UnkStruct_8005C79C *) item->unk0.unk0;
+    if (item == NULL) {
+        item = form->unk0;
+    }
+    while (1) {
+        if (item == NULL || item == cur) {
+            break;
+        }
+        if (item->unk20_8 && y == item->unkE && (item->unk20_0 == 0 || item->unk20_0 == player - 1)) {
+            form->unkC[player] = item;
+            return 1;
+        }
+        item = (UnkStruct_8005C79C *) item->unk0.unk0;
+        if (item == NULL) {
+            item = form->unk0;
+        }
+    }
+    return 0;
+}
+
+/* Steps player `player`'s item's value down, or selects the item before
+   with the same y; 0 when it can't. */
+s32 func_80061148(UnkStruct_800609B8 *form, s32 player) {
+    UnkStruct_8005C79C *cur;
+    UnkStruct_8005C79C *item;
+    s16 y;
+
+    cur = item = form->unkC[player];
+    if (item == NULL) {
+        return 0;
+    }
+    if (func_8005FFE8(item)) {
+        return 1;
+    }
+    y = item->unkE;
+    item = (UnkStruct_8005C79C *) item->unk0.unk4;
+    if (item == NULL) {
+        item = (UnkStruct_8005C79C *) func_80055BB0(&form->unk0->unk0);
+    }
+    while (1) {
+        if (item == NULL || item == cur) {
+            break;
+        }
+        if (item->unk20_8 && y == item->unkE && (item->unk20_0 == 0 || item->unk20_0 == player - 1)) {
+            form->unkC[player] = item;
+            return 1;
+        }
+        item = (UnkStruct_8005C79C *) item->unk0.unk4;
+        if (item == NULL) {
+            item = (UnkStruct_8005C79C *) func_80055BB0(&form->unk0->unk0);
+        }
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006126C);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061804);
+/* Reads the pads and lets each player (or the one) move through the form. */
+void func_80061804(UnkStruct_800609B8 *form) {
+    s32 i;
+
+    func_80017EEC(&D_8008E6AC);
+    if (form->unk20 == 0) {
+        func_8006126C(form, 0);
+        func_8006126C(form, 1);
+        return;
+    }
+    func_8006126C(form, form->unk20 - 1);
+    if (form->unk20 == 1) {
+        i = func_80017D6C(&D_8008E6AC, 1);
+    } else {
+        i = func_80017D6C(&D_8008E6AC, 0);
+    }
+    if (i) {
+        func_8005A1CC(&D_8008EBD0, 30, 255, 255);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_800618B4);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061A38);
+/* A frame of the form: its sound, the memory card, the pads, drawing. */
+void func_80061A38(UnkStruct_800609B8 *form) {
+    func_8005A14C(&D_8008EBD0, 26, 540);
+    if (form->unk20 != 0) {
+        func_80060BD8(form);
+    }
+    if (form->unkA4 != 0) {
+        func_8005B208(&D_801DED1C);
+    }
+    func_8001B2A8(&D_80085CE8);
+    func_8001CABC(&D_80085CE8);
+    func_80061804(form);
+    if (form->unkA4 != 0) {
+        func_800618B4(form);
+    }
+    func_8006078C(form);
+    func_800608F8(form);
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061AF8);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061D68);
+/* The id of the item player `player` (0 or 1: the first) has selected; -1 for none. */
+s32 func_80061D68(UnkStruct_800609B8 *form, s32 player) {
+    UnkStruct_8005C79C *item;
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061DA0);
+    i = 0;
+    if (player != 0) {
+        i = player - 1;
+    }
+    item = form->unkC[i];
+    if (item != NULL) {
+        return item->unk1C;
+    }
+    return -1;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061DEC);
+/* Selects item `id` for player `player` (1 or 2). */
+void func_80061DA0(UnkStruct_800609B8 *form, s32 player, s32 id) {
+    UnkStruct_8005C79C *item;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061E1C);
+    item = func_800606B8(form, id);
+    if (item != NULL) {
+        form->unkC[player - 1] = item;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061E3C);
+s32 func_80061DEC(UnkStruct_800609B8 *form) {
+    if (form->unk2C[0] == form->unk2C[1]) {
+        return form->unk2C[1];
+    }
+    if (form->unk2C[0] == 2 || form->unk2C[1] == 2) {
+        return 2;
+    }
+    return 5;
+}
+
+s32 func_80061E1C(UnkStruct_800609B8 *form, s32 player) {
+    s32 i;
+
+    i = 0;
+    if (player != 0) {
+        i = player - 1;
+    }
+    return form->unk2C[i];
+}
+
+s32 func_80061E3C(UnkStruct_800609B8 *form) {
+    if (form->unk18[1] == 0) {
+        return 0;
+    }
+    if (form->unk18[0] == 0) {
+        return 1;
+    }
+    return (u32) form->unk18[1] < (u32) form->unk18[0];
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061E70);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006213C);
+/* Shows form `n` of the file's. */
+UnkStruct_800609B8 *func_8006213C(UnkStruct_801DF20C *forms, s32 n) {
+    UnkStruct_800600A8 *form;
+
+    func_800624C4(forms);
+    for (form = forms->unk0; form != NULL; form = (UnkStruct_800600A8 *) form->unk0.unk0) {
+        if (form->unk8 == n) {
+            DrawSync(0);
+            VSync(0);
+            func_8006032C(&forms->unk4, form);
+            D_801F8AA8 = &forms->unk4;
+            return &forms->unk4;
+        }
+    }
+    return NULL;
+}
 
 void func_800621D4(void) {
 }
 
+#ifdef NON_MATCHING
+/* 145 differing words (us 145, eu 145): ok and the file's buffer in other registers */
+/* Reads the forms of file `name`; 0 when it can't. */
+s32 func_800621DC(UnkStruct_801DF20C *forms, char *name) {
+    UnkStruct_800593A0 stream;
+    s32 mark;
+    UnkStruct_800600A8 *form;
+    s32 size;
+    u32 *buf;
+    s32 ok;
+    s32 len;
+    s32 n;
+
+    ok = 1;
+    forms->unk0 = NULL;
+    mark = heap_mark(&D_8010304C);
+    size = func_80058244(&D_801F88F0, name);
+    if (size != 0) {
+        buf = heap_alloc_top(&D_8010304C, size);
+        if (buf != NULL && func_800583C4(&D_801F88F0, name, buf) != 0) {
+            stream.unk0 = stream.unk4 = (u8 *) buf;
+            if (stream_word(&stream) == 0x1005) {
+                len = stream_word(&stream);
+                forms->unkAC = heap_alloc_bottom(&D_8010304C, len);
+                if (forms->unkAC != NULL) {
+                    memcpy(forms->unkAC, stream.unk4, len);
+                    stream.unk4 += len;
+                    n = stream_word(&stream);
+                    while (1) {
+                        ok = 1;
+                        if (--n == -1) {
+                            break;
+                        }
+                        form = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_800600A8));
+                        func_800600A8(form, &stream);
+                        if (forms->unk0 != NULL) {
+                            func_8005595C(&forms->unk0->unk0, &form->unk0);
+                        } else {
+                            forms->unk0 = form;
+                        }
+                        func_800624C4(forms);
+                    }
+                } else {
+                    ok = 0;
+                }
+            } else {
+                ok = 0;
+            }
+        } else {
+            ok = 0;
+        }
+    } else {
+        ok = 0;
+    }
+    D_8010304C.unk0 = mark;
+    func_800624C4(forms);
+    return ok;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_800621DC);
-
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006241C);
-
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062424);
-
-#if VERSION_EU
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062920_eu);
 #endif
 
-void func_800624C4(void) {
+void func_8006241C(UnkStruct_801DF20C *forms) {
+    forms->unk4.unk68 = NULL;
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800624CC);
+/* Reads the forms' file (`which` 0: the game's, its name a pattern when
+   D_801F8558; 1: the other); 0 when it can't. */
+s32 func_80062424(UnkStruct_801DF20C *forms, s32 which) {
+    char name[40];
+    char *file;
+    s32 ok;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800625A0);
+    forms->unk0 = NULL;
+    if (which == 0) {
+        if (D_801F8558 != 0) {
+            func_8002C348(D_801F89FC, name);
+            file = name;
+        } else {
+            file = D_801F89F8;
+        }
+    } else {
+        file = D_801F8A00;
+    }
+    ok = func_800621DC(forms, file);
+    if (forms->unk4.unk68 != NULL) {
+        D_8010304C.unk0 = forms->unk4.unk64;
+    }
+    forms->unk4.unk3C[0] = 0;
+    forms->unk4.unk68 = NULL;
+    forms->unk4.unk64 = D_8010304C.unk0;
+#if VERSION_EU
+    if (ok) {
+        func_80062920_eu(forms, 8);
+    }
+#endif
+    return ok;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800625D0);
+#if VERSION_EU
+/* Moves every form's items, texts and pictures down by `dy` (PAL's taller
+   screen). */
+void func_80062920_eu(UnkStruct_801DF20C *forms, s32 dy) {
+    UnkStruct_800600A8 *form;
+    UnkStruct_8005C79C *item;
+    UnkStruct_8005C924 *text;
+    UnkStruct_8005C8D4 *pic;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800625FC);
+    for (form = forms->unk0; form != NULL; form = (UnkStruct_800600A8 *) form->unk0.unk0) {
+        for (item = form->unkC; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+            item->unkE += dy;
+        }
+        for (text = form->unk10; text != NULL; text = (UnkStruct_8005C924 *) text->unk0.unk0) {
+            text->unkA += dy;
+        }
+        for (pic = form->unk14; pic != NULL; pic = (UnkStruct_8005C8D4 *) pic->unk0.unk0) {
+            pic->unkE += dy;
+        }
+    }
+}
+#endif
+
+void func_800624C4(UnkStruct_801DF20C *forms) {
+}
+
+/* Shows `s` alone, in the middle of the screen, at once. */
+void func_800624CC(char *s) {
+    UnkStruct_80062DA0 text;
+
+    func_8001B2A8(&D_80085CE8);
+    func_8001CABC(&D_80085CE8);
+    func_80062DA0(&text, 0);
+    text.unk28 = &D_80085CC4;
+    text.unk4 = 2;
+    text.unk6 = 1;
+    text.unk8 = 0;
+    text.unk10 = 200;
+    text.unk12 = 200;
+    text.unk14 = 200;
+    func_80062794(&text, s);
+    VSync(0);
+    DrawSync(0);
+    func_8001B248(&D_80085CE8);
+    DrawOTag(D_80085CE8.unk88D8.unk4);
+    VSync(0);
+    DrawSync(0);
+    func_8001B248(&D_80085CE8);
+    VSync(0);
+}
+
+/* Sets a font up from its file and its image. */
+void func_800625A0(UnkStruct_80085CC4 *font, UnkStruct_800625A0 *file, s16 image) {
+    font->unk0 = file->unk0;
+    font->unk1 = file->unk1;
+    font->unk2 = file->unk2;
+    font->unk4 = file->unk3;
+    font->unk8 = image;
+}
+
+/* The height of a line. */
+s32 func_800625D0(UnkStruct_80062DA0 *text) {
+    return ((text->unk6 * text->unk28->unk1) >> text->unk8) + text->unkA;
+}
+
+void func_800625FC(UnkStruct_80062DA0 *text) {
+    if (text->unk28 != NULL) {
+        text->unk0 = text->unkC;
+        text->unk2 += text->unkA + ((text->unk6 * text->unk28->unk1) >> text->unk8);
+    }
+}
 
 void func_80062658(void) {
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062660);
+/* The width of `s`. */
+s16 func_80062660(UnkStruct_80062DA0 *text, char *s) {
+    UnkStruct_80085CC4 *font;
+    s32 width;
+    u8 c;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800626F0);
+    width = 0;
+    if (text->unk28 != NULL) {
+        for (; *s != 0; s++) {
+            font = text->unk28;
+            c = *s;
+            if (c >= font->unk0) {
+                width = width + ((text->unk4 * font->unk4[c - font->unk0].unk2) >> text->unk8) + 1;
+            }
+        }
+    }
+    return width;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062794);
+/* Draws `s` at the cursor, aligned in `width` (0 left, 1 right, 2 centred). */
+void func_800626F0(UnkStruct_80062DA0 *text, char *s, s16 width, s32 align) {
+    s16 w;
+    s16 x;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062868);
+    w = func_80062660(text, s);
+    x = text->unk0;
+    switch (align) {
+    case 2:
+        x += (width - w) >> 1;
+        break;
+    case 1:
+        x += width - w;
+        break;
+    }
+    func_800628CC(text, s, x, text->unk2);
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800628CC);
+/* Draws `s` in the middle of the screen. */
+void func_80062794(UnkStruct_80062DA0 *text, char *s) {
+    s16 x;
+    s16 y;
+    s16 w;
+    u32 dx;
+    u32 dy;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062DA0);
+    x = text->unkC;
+    y = text->unkE;
+    w = func_80062660(text, s);
+    dx = (u32) (0x200 - w) >> 1;
+    if (text->unk28 != NULL) {
+#if VERSION_EU
+        dy = (u32) (256 - text->unk28->unk1) >> 1;
+    } else {
+        dy = 128;
+    }
+#else
+        dy = (u32) (240 - text->unk28->unk1) >> 1;
+    } else {
+        dy = 120;
+    }
+#endif
+    text->unk0 = 0;
+    text->unkC = 0;
+    text->unk2 = 0;
+    text->unkE = 0;
+    func_800628CC(text, s, dx, dy);
+    if (x >= 0) {
+        text->unk0 = x;
+        text->unkC = x;
+    }
+    if (y >= 0) {
+        text->unk2 = y;
+        text->unkE = y;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062DDC);
+/* Draws `n` in decimal. */
+void func_80062868(UnkStruct_80062DA0 *text, s32 n, s16 x, s16 y) {
+    char buf[24];
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062DFC);
+    func_8005C6CC(n, buf);
+    func_800628CC(text, buf, x, y);
+}
+
+/* Draws `s` from (x, y) (each kept where it is when < 0), a POLY_FT4 a
+   character; a character below the font's first starts a new line. */
+void func_800628CC(UnkStruct_80062DA0 *text, char *s, s16 x, s16 y) {
+    POLY_FT4 *p;
+    UnkStruct_801F85A4 *img;
+    u32 c;
+    s32 i;
+
+    if (text->unk28 == NULL || text->unk28->unk8 < 0) {
+        return;
+    }
+    if (x >= 0) {
+        text->unk0 = x;
+    }
+    if (y >= 0) {
+        text->unk2 = y;
+    }
+    for (; *s != 0; s++) {
+        c = (u8) *s;
+        if (c >= text->unk28->unk0) {
+        i = c - text->unk28->unk0;
+        if (c != ' ') {
+            p = D_8008E5C0.unkA4.unkC;
+            if (p >= D_8008E5C0.unkC8.unkC) {
+                return;
+            }
+            img = &D_801F85A4[text->unk28->unk8];
+            p->clut = img->unk0;
+            p->tpage = img->unk20;
+            SetSemiTrans(p, text->unk18 != 0);
+            p->x0 = text->unk0;
+            p->y0 = text->unk2;
+            p->x1 = text->unk0 + ((text->unk4 * text->unk28->unk4[i].unk2) >> text->unk8);
+            p->y1 = text->unk2;
+            p->x2 = text->unk0;
+            p->y2 = text->unk2 + ((text->unk6 * text->unk28->unk1) >> text->unk8);
+            p->x3 = text->unk0 + ((text->unk4 * text->unk28->unk4[i].unk2) >> text->unk8);
+            p->y3 = text->unk2 + ((text->unk6 * text->unk28->unk1) >> text->unk8);
+            if (p->x0 < text->unk20) {
+                text->unk20 = p->x0;
+            }
+            if (p->x1 > text->unk24) {
+                text->unk24 = p->x1;
+            }
+            if (p->y0 < text->unk22) {
+                text->unk22 = p->y0;
+            }
+            if (p->y2 > text->unk26) {
+                text->unk26 = p->y2;
+            }
+            p->u0 = img->unk24[0] + text->unk28->unk4[i].unk0;
+            p->u1 = img->unk24[0] + text->unk28->unk4[i].unk0 + text->unk28->unk4[i].unk2 - 1;
+            p->u2 = img->unk24[0] + text->unk28->unk4[i].unk0;
+            p->u3 = img->unk24[0] + text->unk28->unk4[i].unk0 + text->unk28->unk4[i].unk2 - 1;
+            p->v0 = img->unk24[1] + text->unk28->unk4[i].unk1;
+            p->v1 = img->unk24[1] + text->unk28->unk4[i].unk1;
+            p->v2 = img->unk24[1] + text->unk28->unk4[i].unk1 + text->unk28->unk1;
+            p->v3 = img->unk24[1] + text->unk28->unk4[i].unk1 + text->unk28->unk1;
+            setRGB0(p, text->unk10, text->unk12, text->unk14);
+            if (D_801F8A28 < 0 || D_801F8A2C++ < D_801F8A28) {
+                u32 *ot = D_8008E5C0.unk0 + text->unk1C;
+                addPrim(ot, p);
+                D_8008E5C0.unkA4.unkC++;
+            }
+        }
+        text->unk0 += (text->unk4 * text->unk28->unk4[i].unk2 + 1) >> text->unk8;
+        } else {
+            func_800625FC(text);
+        }
+    }
+}
+
+void func_80062DA0(UnkStruct_80062DA0 *text, s32 ot) {
+    text->unk2 = 16;
+    text->unk0 = 16;
+    text->unkE = 16;
+    text->unkC = 16;
+    text->unk4 = 2;
+    text->unk6 = 1;
+    text->unk8 = 0;
+    text->unkA = 1;
+    text->unk28 = NULL;
+    text->unk18 = 0;
+    text->unk1C = ot;
+}
+
+void func_80062DDC(UnkStruct_80062DA0 *text) {
+    text->unk18 = 1;
+    text->unk20 = 0x7FFF;
+    text->unk22 = 0x7FFF;
+    text->unk24 = 0;
+    text->unk26 = 0;
+}
+
+/* Draws a dark box around what was drawn since func_80062DDC. */
+void func_80062DFC(UnkStruct_80062DA0 *text) {
+    POLY_F4 *p;
+
+    text->unk18 = 0;
+    p = D_8008E5C0.unkA4.unk1C;
+    if (p < D_8008E5C0.unkC8.unk1C) {
+        SetSemiTrans(p, 1);
+        setXY4(p, text->unk20 - 4, text->unk22 - 2, text->unk24 + 4, text->unk22 - 2,
+               text->unk20 - 4, text->unk26 + 2, text->unk24 + 4, text->unk26 + 2);
+        setRGB0(p, 0, 0, 0);
+        {
+            u32 *ot = D_8008E5C0.unk0 + text->unk1C;
+            addPrim(ot + 1, p);
+        }
+        D_8008E5C0.unkA4.unk1C++;
+    }
+}

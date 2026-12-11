@@ -51,7 +51,7 @@ extern s32 D_801F862C;
 extern s32 D_801F8630;
 extern s32 D_801F8634;
 extern struct UnkStruct_801DF20C D_801DF20C; /* (.data) given to func_80062424 */
-s32 func_80062424(struct UnkStruct_801DF20C *arg0);                /* 4B16C */
+s32 func_80062424(struct UnkStruct_801DF20C *forms, s32 which);   /* 4B16C */
 
 void func_80038528(char *pattern, char *dst, s32 n);
 s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent);

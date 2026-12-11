@@ -55,7 +55,7 @@ s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
     level->unkC = heap_bottom(&D_8010304C);
     D_801F8578 = percent;
     D_801F85EC = heap_bottom(&D_8010304C);
-    if (func_80062424(&D_801DF20C) == 0) {
+    if (func_80062424(&D_801DF20C, at) == 0) {
         goto fail;
     }
     D_801F85EC = heap_bottom(&D_8010304C) - D_801F85EC;
