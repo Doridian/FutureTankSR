@@ -83,61 +83,6 @@ typedef struct UnkStruct_80050B00 {
 SIZE_CHECK(UnkStruct_80050B00, 0x54);
 
 
-/* what D_800BCA4C's list's unk68 points to */
-typedef struct UnkStruct_800BCA4C_68 {
-    /* 0x0 */ u8 unk0[0xC];
-    /* 0xC */ s16 *unkC;         /* an image of D_801F85A4 per frame */
-} UnkStruct_800BCA4C_68;
-SIZE_CHECK(UnkStruct_800BCA4C_68, 0x10); /* as far as known */
-
-/* a list of things func_800500D4 draws as sprites (its owner isn't known) */
-typedef struct UnkStruct_800BCA4C {
-    /* 0x00 */ struct UnkStruct_800BCA4C *unk0; /* the next */
-    /* 0x04 */ u8 unk4[0x4C];
-    /* 0x50 */ SVECTOR unk50;    /* the position */
-    /* 0x58 */ u8 unk58[0x10];
-    /* 0x68 */ UnkStruct_800BCA4C_68 *unk68;
-    /* 0x6C */ s16 unk6C;        /* the frame */
-    /* 0x6E */ u8 unk6E[0xA];
-    /* 0x78 */ s16 unk78;        /* width */
-    /* 0x7A */ s16 unk7A;        /* height */
-    /* 0x7C */ CVECTOR unk7C;
-    /* 0x80 */ u8 unk80[0x20];
-    /* 0xA0 */ s32 unkA0;        /* width, 8192 = 1 */
-    /* 0xA4 */ u8 unkA4[0x34];
-    /* 0xD8 */ s32 unkD8;        /* height, 8192 = 1 */
-    /* 0xDC */ u8 unkDC[0x34];
-    /* 0x110 */ s32 unk110;      /* brightness or red, 4096 = 1 */
-    /* 0x114 */ u8 unk114[0x34];
-    /* 0x148 */ s32 unk148;      /* green, 4096 = 1 */
-    /* 0x14C */ u8 unk14C[0x34];
-    /* 0x180 */ s32 unk180;      /* blue, 4096 = 1 */
-    /* 0x184 */ u8 unk184[0x38];
-    /* 0x1BC */ s32 unk1BC;      /* the turn on the screen, 4096 * 4096 = a full turn */
-} UnkStruct_800BCA4C;
-SIZE_CHECK(UnkStruct_800BCA4C, 0x1C0); /* as far as known */
-
-/* func_800500D4's list and func_80050424's (the same layout) */
-extern UnkStruct_800BCA4C *D_800BCA4C;
-extern UnkStruct_800BCA4C *D_800D0B64;
-extern UnkStruct_800BCA4C *D_800C3D54; /* func_8004FB54's */
-
-/* func_800507AC's list: a sprite on one of UnkStruct_800219C4's */
-typedef struct UnkStruct_800D106C {
-    /* 0x00 */ struct UnkStruct_800D106C *unk0; /* the next */
-    /* 0x04 */ u8 unk4[4];
-    /* 0x08 */ struct UnkStruct_800219C4 *unk8;
-    /* 0x0C */ u8 unkC[8];
-    /* 0x14 */ UnkStruct_800BCA4C_68 *unk14;
-    /* 0x18 */ s16 unk18;        /* the frame */
-    /* 0x1A */ u8 unk1A[6];
-    /* 0x20 */ s16 unk20;        /* width */
-    /* 0x22 */ s16 unk22;        /* height */
-} UnkStruct_800D106C;
-SIZE_CHECK(UnkStruct_800D106C, 0x24); /* as far as known */
-
-extern UnkStruct_800D106C *D_800D106C;
-
 /* a column of the sky, around the camera (D_800D8DE8.unk28680's) */
 typedef struct UnkStruct_800467B8 {
     /* 0x00 */ SVECTOR unk0;  /* its top */
@@ -149,9 +94,43 @@ typedef struct UnkStruct_800467B8 {
 SIZE_CHECK(UnkStruct_800467B8, 0x1C);
 
 
+/* a face of the sky's dome (the level's unk28690 and unk28694; a triangle
+   uses three of each) */
+typedef struct UnkStruct_80045D74 {
+    /* 0x00 */ s16 unk0[4];    /* its corners: the level's unk2868C */
+    /* 0x08 */ u8 unk8[4][3];  /* their colours */
+} UnkStruct_80045D74;
+SIZE_CHECK(UnkStruct_80045D74, 0x14);
+
+/* the CLUT of the level's sky image (in .data, the 3370 piece) */
+extern u32 D_80102A70[];
+
 /* a cell's corners, (0, 0) to (256, 256) (in .data, the 3370 piece; the
    asm's D_801029F4 is its first vz) */
 extern SVECTOR D_801029F0[4];
+
+/* a beam's two quads' corners, crossed along z from 0 to 4096 (in .data,
+   the 3370 piece) */
+extern SVECTOR D_80102BF0[8];
+
+/* func_8004E47C's work area: 0x39 words taken off the word stack
+   (game/stack.h). */
+typedef struct UnkStruct_8004E47C {
+    /* 0x00 */ s32 unk0;          /* the ordering table entry */
+    /* 0x04 */ u8 unk4[0x20];
+    /* 0x24 */ SVECTOR unk24;     /* the beam's axes: across, */
+    /* 0x2C */ SVECTOR unk2C;     /* up, */
+    /* 0x34 */ SVECTOR unk34;     /* along it (its length) */
+    /* 0x3C */ s32 unk3C[8];      /* D_80102BF0 on the screen (the GTE's SXY words) */
+    /* 0x5C */ SVECTOR unk5C[8];  /* D_80102BF0 along the beam */
+    /* 0x9C */ u8 unk9C[8];
+    /* 0xA4 */ MATRIX unkA4;      /* the beam's axes and its start */
+    /* 0xC4 */ MATRIX unkC4;      /* the view's translation, kept */
+} UnkStruct_8004E47C;
+SIZE_CHECK(UnkStruct_8004E47C, 0xE4);
+
+/* 53BF0's (handwritten, no header): the square root of n */
+s32 func_800634E4(s32 n);
 
 
 
@@ -165,6 +144,7 @@ void func_80045D74(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam);
 void func_800470DC(UnkStruct_800D8DE8 *map, MATRIX *view, UnkStruct_80043310 *cam);
 void func_80047FA0(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, MATRIX *view);
 void func_800467B8(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam);
+void func_80046B68(UnkStruct_80050BA8 *model, s32 clut, s16 bright, UnkStruct_801F85A4 *imgs);
 void func_80049128(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_80043310 *cam, MATRIX *view);
 void func_8004B018(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit);
 void func_8004B3CC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, MATRIX *view);
@@ -172,7 +152,7 @@ void func_8004CD4C(UnkStruct_800D8DE8 *map, struct UnkStruct_800B8C3C *p, UnkStr
 void func_8004D5AC(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view);
 void func_8004E47C(UnkStruct_800D8DE8 *map);
 void func_8004EAAC(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view);
-void func_8004F540(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam);
+void func_8004F540(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view);
 void func_80050BA8(UnkStruct_80050BA8 *model, s32 colour, s32 one);
 void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view);
 void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);

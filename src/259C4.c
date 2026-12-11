@@ -741,8 +741,7 @@ void func_80037164(UnkStruct_800D8DE8 *map, s32 player, UnkStruct_80043310 *cam)
     func_80037164_load();
     func_800470DC(map, &cam->unk18, cam);
     func_80037164_load();
-    /* 34B68's prototype has two arguments; it is called with three */
-    ((void (*)(UnkStruct_800D8DE8 *, UnkStruct_80043310 *, MATRIX *)) func_8004F540)(map, cam, &cam->unk18);
+    func_8004F540(map, cam, &cam->unk18);
     func_80037164_load();
     func_8004EAAC(map, cam, &cam->unk18);
     func_80037164_load();
