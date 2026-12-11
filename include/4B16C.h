@@ -215,7 +215,7 @@ extern u8 D_8010171C[];     /* by a vehicle's number: it may be chosen (func_800
 extern s32 D_801DF188[14];  /* by an item's id (func_800609B8: kind 10 can be selected when >= 0) */
 
 /* What 3370 defines that 4B16C calls (not C yet). */
-void func_80016ED0(void);
+s32 func_80016ED0(void);   /* 0 when the card's events can't be opened */
 void func_80017204(void);
 s32 func_80017300(void);   /* the card's state: 1 when it is there */
 void func_800175A8(char *name);
