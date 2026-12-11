@@ -231,6 +231,14 @@ typedef struct UnkStruct_80069248 {
 } UnkStruct_80069248;
 SIZE_CHECK(UnkStruct_80069248, 0x20);
 
+/* func_80067F48's and func_800688C8's scratch, on D_8008EBC4's stack */
+typedef struct UnkStruct_80067F48 {
+    /* 0x00 */ UnkStruct_80063D24_8 unk0[4]; /* a triangle's corners, or a quad's */
+    /* 0x20 */ s32 unk20;       /* its depth */
+    /* 0x24 */ s32 unk24;       /* the normal clip's result */
+} UnkStruct_80067F48;
+SIZE_CHECK(UnkStruct_80067F48, 0x28);
+
 /* .data, in 3370's piece (not C yet) */
 extern SVECTOR D_80101730[81]; /* an 8 by 8 patch's vertices, x and z in a cell */
 extern SVECTOR D_801019B8[25]; /* a 4 by 4 patch's */

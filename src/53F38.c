@@ -1826,9 +1826,311 @@ void func_80067C84(UnkStruct_800D8DE8 *map, s16 y) {
     D_8008EBC8.unk0 = top;
 }
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80067F48);
+/* an SVECTOR of a patch's grid copied as its two words */
+static inline void svec_copy(UnkStruct_80063D24_8 *d, SVECTOR *s) {
+    d->unk0_w[0] = ((s32 *) s)[0];
+    d->unk0_w[1] = ((s32 *) s)[1];
+}
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_800688C8);
+/* draws the 8 by 8 patches: the water's both sides, the ground's only
+   facing the camera */
+void func_80067F48(UnkStruct_800D8DE8 *map) {
+    s32 top;
+    UnkStruct_80067F48 *s;
+    UnkStruct_80063F9C *p;
+    POLY_GT3 *tri;
+    POLY_GT4 *quad;
+    s32 n;
+    s32 m;
+    UnkStruct_80101D20 *t;
+    UnkStruct_80101B34 *q;
+
+    top = D_8008EBC8.unk0;
+    s = (UnkStruct_80067F48 *) &D_8008EBC4[D_8008EBC8.unk0 = top - sizeof(UnkStruct_80067F48) / 4];
+    p = map->unk28664[D_801F857C];
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        n = 32;
+        tri = p->unk294[D_801F8654]->unk4;
+        svec_copy(&s->unk0[0], &p->unk8.unk0[D_80101D20[0].unk4[0].unk4]);
+        svec_copy(&s->unk0[1], &p->unk8.unk0[D_80101D20[0].unk4[1].unk4]);
+        svec_copy(&s->unk0[2], &p->unk8.unk0[D_80101D20[0].unk4[2].unk4]);
+        t = D_80101D20;
+        while (1) {
+            if (n == 0) {
+                break;
+            }
+            gte_ldv3(&s->unk0[0], &s->unk0[1], &s->unk0[2]);
+            gte_rtpt();
+            t++;
+            svec_copy(&s->unk0[0], &p->unk8.unk0[t->unk4[0].unk4]);
+            svec_copy(&s->unk0[1], &p->unk8.unk0[t->unk4[1].unk4]);
+            svec_copy(&s->unk0[2], &p->unk8.unk0[t->unk4[2].unk4]);
+            gte_avsz3();
+            gte_stsxy3_gt3(tri);
+            gte_stotz(&s->unk20);
+            if (s->unk20 > 0 && s->unk20 < 0x800) {
+                addPrim(D_8008E5C0.unk0 + s->unk20, tri);
+            }
+            tri++;
+            n--;
+        }
+        n = 48;
+        quad = p->unk294[D_801F8654]->unk504;
+        q = D_80101B34;
+        svec_copy(&s->unk0[0], &p->unk8.unk0[q->unk2]);
+        svec_copy(&s->unk0[1], &p->unk8.unk0[q->unk4]);
+        svec_copy(&s->unk0[2], &p->unk8.unk0[q->unk8]);
+        svec_copy(&s->unk0[3], &p->unk8.unk0[q->unk6]);
+        while (1) {
+            if (n == 0) {
+                break;
+            }
+            gte_ldv3(&s->unk0[0], &s->unk0[1], &s->unk0[2]);
+            gte_rtpt();
+            q++;
+            svec_copy(&s->unk0[0], &p->unk8.unk0[q->unk2]);
+            svec_copy(&s->unk0[1], &p->unk8.unk0[q->unk4]);
+            svec_copy(&s->unk0[2], &p->unk8.unk0[q->unk8]);
+            gte_avsz3();
+            gte_stsxy3_gt4(quad);
+            gte_stotz(&s->unk20);
+            if (s->unk20 > 0 && s->unk20 < 0x800) {
+                gte_ldv0(&s->unk0[3]);
+                gte_rtps();
+                gte_stsxy(&quad->x3);
+                addPrim(D_8008E5C0.unk0 + s->unk20, quad);
+            }
+            svec_copy(&s->unk0[3], &p->unk8.unk0[q->unk6]);
+            quad++;
+            n--;
+        }
+        p = p->unk0;
+    }
+    p = map->unk2864C[D_801F857C];
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        m = 32;
+        tri = p->unk294[D_801F8654]->unk4;
+        svec_copy(&s->unk0[0], &p->unk8.unk0[D_80101D20[0].unk4[0].unk4]);
+        svec_copy(&s->unk0[1], &p->unk8.unk0[D_80101D20[0].unk4[1].unk4]);
+        svec_copy(&s->unk0[2], &p->unk8.unk0[D_80101D20[0].unk4[2].unk4]);
+        t = D_80101D20;
+        while (1) {
+            if (m == 0) {
+                break;
+            }
+            gte_ldv3(&s->unk0[0], &s->unk0[1], &s->unk0[2]);
+            gte_rtpt();
+            t++;
+            svec_copy(&s->unk0[0], &p->unk8.unk0[t->unk4[0].unk4]);
+            svec_copy(&s->unk0[1], &p->unk8.unk0[t->unk4[1].unk4]);
+            gte_nclip();
+            svec_copy(&s->unk0[2], &p->unk8.unk0[t->unk4[2].unk4]);
+            gte_stopz(&s->unk24);
+            if (s->unk24 > 0) {
+                gte_avsz3();
+                gte_stsxy3_gt3(tri);
+                gte_stotz(&s->unk20);
+                if (s->unk20 > 0 && s->unk20 < 0x800) {
+                    addPrim(D_8008E5C0.unk0 + s->unk20, tri);
+                }
+            }
+            tri++;
+            m--;
+        }
+        m = 48;
+        quad = p->unk294[D_801F8654]->unk504;
+        q = D_80101B34;
+        svec_copy(&s->unk0[0], &p->unk8.unk0[q->unk2]);
+        svec_copy(&s->unk0[1], &p->unk8.unk0[q->unk4]);
+        svec_copy(&s->unk0[2], &p->unk8.unk0[q->unk8]);
+        svec_copy(&s->unk0[3], &p->unk8.unk0[q->unk6]);
+        while (1) {
+            if (m == 0) {
+                break;
+            }
+            gte_ldv3(&s->unk0[0], &s->unk0[1], &s->unk0[2]);
+            gte_rtpt();
+            q++;
+            svec_copy(&s->unk0[0], &p->unk8.unk0[q->unk2]);
+            svec_copy(&s->unk0[1], &p->unk8.unk0[q->unk4]);
+            svec_copy(&s->unk0[2], &p->unk8.unk0[q->unk8]);
+            gte_nclip();
+            gte_stopz(&s->unk24);
+            if (s->unk24 > 0) {
+                gte_avsz3();
+                gte_stsxy3_gt4(quad);
+                gte_stotz(&s->unk20);
+                if (s->unk20 > 0 && s->unk20 < 0x800) {
+                    gte_ldv0(&s->unk0[3]);
+                    gte_rtps();
+                    gte_stsxy(&quad->x3);
+                    addPrim(D_8008E5C0.unk0 + s->unk20, quad);
+                }
+            }
+            svec_copy(&s->unk0[3], &p->unk8.unk0[q->unk6]);
+            quad++;
+            m--;
+        }
+        p = p->unk0;
+    }
+    D_8008EBC8.unk0 = top;
+}
+
+/* draws the 4 by 4 patches: the water's both sides, the ground's only
+   facing the camera */
+void func_800688C8(UnkStruct_800D8DE8 *map) {
+    s32 top;
+    UnkStruct_80067F48 *s;
+    UnkStruct_80063E60 *p;
+    POLY_GT3 *tri;
+    POLY_GT4 *quad;
+    s32 n;
+    s32 m;
+    UnkStruct_80101D20 *t;
+    UnkStruct_80101B34 *q;
+
+    top = D_8008EBC8.unk0;
+    s = (UnkStruct_80067F48 *) &D_8008EBC4[D_8008EBC8.unk0 = top - sizeof(UnkStruct_80067F48) / 4];
+    p = map->unk2865C[D_801F857C];
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        n = 16;
+        tri = p->unkD4[D_801F8654]->unk4;
+        svec_copy(&s->unk0[0], &p->unk8.unk0[D_80102118[0].unk4[0].unk4]);
+        svec_copy(&s->unk0[1], &p->unk8.unk0[D_80102118[0].unk4[1].unk4]);
+        svec_copy(&s->unk0[2], &p->unk8.unk0[D_80102118[0].unk4[2].unk4]);
+        t = D_80102118;
+        while (1) {
+            if (n == 0) {
+                break;
+            }
+            gte_ldv3(&s->unk0[0], &s->unk0[1], &s->unk0[2]);
+            gte_rtpt();
+            t++;
+            svec_copy(&s->unk0[0], &p->unk8.unk0[t->unk4[0].unk4]);
+            svec_copy(&s->unk0[1], &p->unk8.unk0[t->unk4[1].unk4]);
+            svec_copy(&s->unk0[2], &p->unk8.unk0[t->unk4[2].unk4]);
+            gte_avsz3();
+            gte_stsxy3_gt3(tri);
+            gte_stotz(&s->unk20);
+            if (s->unk20 > 0 && s->unk20 < 0x800) {
+                addPrim(D_8008E5C0.unk0 + s->unk20, tri);
+            }
+            tri++;
+            n--;
+        }
+        n = 8;
+        quad = p->unkD4[D_801F8654]->unk284;
+        q = D_801020BC;
+        svec_copy(&s->unk0[0], &p->unk8.unk0[q->unk2]);
+        svec_copy(&s->unk0[1], &p->unk8.unk0[q->unk4]);
+        svec_copy(&s->unk0[2], &p->unk8.unk0[q->unk8]);
+        svec_copy(&s->unk0[3], &p->unk8.unk0[q->unk6]);
+        while (1) {
+            if (n == 0) {
+                break;
+            }
+            gte_ldv3(&s->unk0[0], &s->unk0[1], &s->unk0[2]);
+            gte_rtpt();
+            q++;
+            svec_copy(&s->unk0[0], &p->unk8.unk0[q->unk2]);
+            svec_copy(&s->unk0[1], &p->unk8.unk0[q->unk4]);
+            svec_copy(&s->unk0[2], &p->unk8.unk0[q->unk8]);
+            gte_avsz3();
+            gte_stsxy3_gt4(quad);
+            gte_stotz(&s->unk20);
+            if (s->unk20 > 0 && s->unk20 < 0x800) {
+                gte_ldv0(&s->unk0[3]);
+                gte_rtps();
+                gte_stsxy(&quad->x3);
+                addPrim(D_8008E5C0.unk0 + s->unk20, quad);
+            }
+            svec_copy(&s->unk0[3], &p->unk8.unk0[q->unk6]);
+            quad++;
+            n--;
+        }
+        p = p->unk0;
+    }
+    p = map->unk28644[D_801F857C];
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        m = 16;
+        tri = p->unkD4[D_801F8654]->unk4;
+        svec_copy(&s->unk0[0], &p->unk8.unk0[D_80102118[0].unk4[0].unk4]);
+        svec_copy(&s->unk0[1], &p->unk8.unk0[D_80102118[0].unk4[1].unk4]);
+        svec_copy(&s->unk0[2], &p->unk8.unk0[D_80102118[0].unk4[2].unk4]);
+        t = D_80102118;
+        while (1) {
+            if (m == 0) {
+                break;
+            }
+            gte_ldv3(&s->unk0[0], &s->unk0[1], &s->unk0[2]);
+            gte_rtpt();
+            t++;
+            svec_copy(&s->unk0[0], &p->unk8.unk0[t->unk4[0].unk4]);
+            svec_copy(&s->unk0[1], &p->unk8.unk0[t->unk4[1].unk4]);
+            gte_nclip();
+            svec_copy(&s->unk0[2], &p->unk8.unk0[t->unk4[2].unk4]);
+            gte_stopz(&s->unk24);
+            if (s->unk24 > 0) {
+                gte_avsz3();
+                gte_stsxy3_gt3(tri);
+                gte_stotz(&s->unk20);
+                if (s->unk20 > 0 && s->unk20 < 0x800) {
+                    addPrim(D_8008E5C0.unk0 + s->unk20, tri);
+                }
+            }
+            tri++;
+            m--;
+        }
+        m = 8;
+        quad = p->unkD4[D_801F8654]->unk284;
+        q = D_801020BC;
+        svec_copy(&s->unk0[0], &p->unk8.unk0[q->unk2]);
+        svec_copy(&s->unk0[1], &p->unk8.unk0[q->unk4]);
+        svec_copy(&s->unk0[2], &p->unk8.unk0[q->unk8]);
+        svec_copy(&s->unk0[3], &p->unk8.unk0[q->unk6]);
+        while (1) {
+            if (m == 0) {
+                break;
+            }
+            gte_ldv3(&s->unk0[0], &s->unk0[1], &s->unk0[2]);
+            gte_rtpt();
+            q++;
+            svec_copy(&s->unk0[0], &p->unk8.unk0[q->unk2]);
+            svec_copy(&s->unk0[1], &p->unk8.unk0[q->unk4]);
+            svec_copy(&s->unk0[2], &p->unk8.unk0[q->unk8]);
+            gte_nclip();
+            gte_stopz(&s->unk24);
+            if (s->unk24 > 0) {
+                gte_avsz3();
+                gte_stsxy3_gt4(quad);
+                gte_stotz(&s->unk20);
+                if (s->unk20 > 0 && s->unk20 < 0x800) {
+                    gte_ldv0(&s->unk0[3]);
+                    gte_rtps();
+                    gte_stsxy(&quad->x3);
+                    addPrim(D_8008E5C0.unk0 + s->unk20, quad);
+                }
+            }
+            svec_copy(&s->unk0[3], &p->unk8.unk0[q->unk6]);
+            quad++;
+            m--;
+        }
+        p = p->unk0;
+    }
+    D_8008EBC8.unk0 = top;
+}
 
 /* a patch's vertex copied as its two words */
 static inline void vtx_copy(UnkStruct_80063D24_8 *d, UnkStruct_80063D24_8 *s) {
