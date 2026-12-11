@@ -3066,8 +3066,6 @@ void func_8006B0C0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
     D_8008EBC8.unk0 = top;
 }
 
-#ifdef NON_MATCHING
-/* 14 differing words (us 14, eu 14): z's offset in $a3 for the original's $a1, and the stack's top, map and y in $s6, $s5, $s4 for $s4, $s6, $s5 */
 void func_8006BF58(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s16 y) {
     s32 top;
     UnkStruct_80063F9C_8 *grid;
@@ -3185,21 +3183,18 @@ void func_8006BF58(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
                 p->unk4 = y;
                 p->unk0 = map->unk28664[D_801F857C];
                 map->unk28664[D_801F857C] = p;
+                D_8008EBC8.unk0 = top;
+                return;
             }
         }
         D_8008EBC8.unk0 = top;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006BF58);
-#endif
 
 /* makes a cell's 4 by 4 patch of water (when it has one, 0x8000) at its
    water's height and puts it on the water's list: the images are those of
    the water's record below or above y, the triangles' texture coordinates
    the image's corner plus its edges scaled by D_80102118's (0 or 0xFF) */
-#ifdef NON_MATCHING
-/* 15 differing words (us 15, eu 15): z's offset in $a3 for the original's $a1, and the stack's top, map and y in $s6, $s5, $s4 for $s4, $s6, $s5 */
 void func_8006C7B0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s16 y) {
     s32 top;
     UnkStruct_80063E60_8 *grid;
@@ -3317,13 +3312,12 @@ void func_8006C7B0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
             p->unk4 = y;
             p->unk0 = map->unk2865C[D_801F857C];
             map->unk2865C[D_801F857C] = p;
+            D_8008EBC8.unk0 = top;
+            return;
         }
     }
     D_8008EBC8.unk0 = top;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006C7B0);
-#endif
 
 /* makes a cell's 2 by 2 patch of water (when it has one, 0x8000) at its
    water's height and puts it on the water's list: the images are those of
