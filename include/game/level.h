@@ -39,6 +39,35 @@ typedef struct UnkStruct_80064E7C {
 } UnkStruct_80064E7C;
 SIZE_CHECK(UnkStruct_80064E7C, 0xC);
 
+/* A thing on a cell of kind 0x4000 or 0x5000: a kind of D_800927FC's,
+   drawn as its sprites (34B68's func_8004F540) */
+typedef struct UnkStruct_8003F498 {
+    /* 0x0 */ SVECTOR unk0; /* where */
+    /* 0x8 */ s32 unk8;     /* its kind: index into D_800927FC (and 3370's D_800D2D18) */
+} UnkStruct_8003F498;
+SIZE_CHECK(UnkStruct_8003F498, 0xC);
+
+/* one of a kind of thing's sprites */
+typedef struct UnkStruct_800927FC_28 {
+    /* 0x0 */ SVECTOR unk0; /* where, from the thing */
+    /* 0x8 */ s16 unk8;     /* half its width */
+    /* 0xA */ s16 unkA;     /* half its height */
+    /* 0xC */ s16 unkC;     /* its image (D_801F85A4's) */
+    /* 0xE */ u8 unkE[2];
+} UnkStruct_800927FC_28;
+SIZE_CHECK(UnkStruct_800927FC_28, 0x10);
+
+/* A kind of thing (D_800927FC, .data, the 3370 piece; 28D28 loads them) */
+typedef struct UnkStruct_800927FC {
+    /* 0x00 */ s16 unk0;
+    /* 0x02 */ s16 unk2;     /* how many sprites */
+    /* 0x04 */ u8 unk4[0x24];
+    /* 0x28 */ UnkStruct_800927FC_28 *unk28; /* its sprites */
+} UnkStruct_800927FC;
+SIZE_CHECK(UnkStruct_800927FC, 0x2C);
+
+extern UnkStruct_800927FC D_800927FC[];
+
 /* What stands on a cell of kind 0x3000 */
 typedef struct UnkStruct_8003E4F8 {
     /* 0x0 */ s16 unk0; /* index into D_801F85D4 */
@@ -60,12 +89,14 @@ typedef struct UnkStruct_800D8DE8_5F8 {
     /* 0x0B */ u8 unkB;
     /* 0x0C */ s16 unkC; /* flags (53F38): 0xF the quarters with layers to draw, 0x1000 a
                             flat patch to make, 0x20/0x100/0x810/0x80 a patch kept */
-    /* 0x0E */ s16 unkE;
+    /* 0x0E */ u8 unkE;  /* the CLUT of D_801F85A4's images the things on it are drawn with (34B68) */
+    /* 0x0F */ u8 unkF;  /* how far its brightness goes toward 0x80 (or 0), in 128ths (34B68) */
     /* 0x10 */ union {
         UnkStruct_8003E0FC *unk1000;
         UnkStruct_8003E0FC_2000 *unk2000;
         UnkStruct_8003E4F8 *unk3000;
-        s32 unk4000; /* kinds 0x4000 and 0x5000: what 2E710's func_8003F498 and func_8003F61C take */
+        struct UnkStruct_8003F498 *unk4000; /* kinds 0x4000 and 0x5000: what 2E710's func_8003F498 and
+                                               func_8003F61C take, 34B68 draws */
         UnkStruct_80064E7C *unk53F38; /* its layers (53F38) */
     } unk10;
 } UnkStruct_800D8DE8_5F8;
@@ -82,7 +113,8 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x0001E */ u16 unk1E;      /* the largest z */
     /* 0x00020 */ u8 unk20[0x1C];
     /* 0x0003C */ CVECTOR unk3C;   /* the sky's colour above its images (34B68) */
-    /* 0x00040 */ u8 unk40[0x10];
+    /* 0x00040 */ s32 unk40;       /* non-zero: the things' brightness goes toward 0, else 0x80 (34B68) */
+    /* 0x00044 */ u8 unk44[0xC];
     /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
     /* 0x00054 */ u8 unk54[4];
     /* 0x00058 */ s16 unk58[4];   /* a brightness per layer of a cell (53F38) */
@@ -97,9 +129,9 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00146 */ s16 unk146[8];   /* the radar's arrow, an image per eighth of a turn (34B68) */
     /* 0x00156 */ u8 unk156[0x5F0 - 0x156];
     /* 0x005F0 */ u16 unk5F0;     /* cells along x (2E710) */
-    /* 0x005F2 */ u16 unk5F2;
+    /* 0x005F2 */ u16 unk5F2;     /* a mask of x (34B68) */
     /* 0x005F4 */ u16 unk5F4;     /* cells along z */
-    /* 0x005F6 */ u16 unk5F6;
+    /* 0x005F6 */ u16 unk5F6;     /* a mask of z (34B68) */
     /* 0x005F8 */ UnkStruct_800D8DE8_5F8 unk5F8[64][128]; /* the ground's cells, [x][z] */
     /* 0x285F8 */ UnkStruct_80063C64 unk285F8; /* the ground's primitive pools (53F38) */
     /* each player's patches being drawn (53F38) */
