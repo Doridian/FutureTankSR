@@ -890,7 +890,49 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_800524CC);
 #endif
 
 #if VERSION_EU
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80052A88_eu);
+/* A grid over the screen, lines from black to white every 0x20 pixels. */
+void func_80052A88_eu(void) {
+    LINE_G2 *p;
+    s32 i;
+
+    if (D_8008E5C0.unkA4.unk20 + 32 >= D_8008E5C0.unkC8.unk20) {
+        return;
+    }
+    for (i = 0; i < 0x100; i += 0x20) {
+        p = D_8008E5C0.unkA4.unk20;
+        p->x0 = 0;
+        p->x1 = 0x200;
+        p->y0 = p->y1 = i;
+        p->r0 = 0;
+        p->r1 = 0xFF;
+        p->g0 = 0;
+        p->g1 = 0xFF;
+        p->b0 = 0;
+        p->b1 = 0xFF;
+        {
+            u32 *ot = D_8008E5C0.unk0;
+            addPrim(ot + 1, p);
+        }
+        D_8008E5C0.unkA4.unk20++;
+    }
+    for (i = 0; i < 0x200; i += 0x20) {
+        p = D_8008E5C0.unkA4.unk20;
+        p->y0 = 0;
+        p->y1 = 0x100;
+        p->x0 = p->x1 = i;
+        p->r0 = 0;
+        p->r1 = 0xFF;
+        p->g0 = 0;
+        p->g1 = 0xFF;
+        p->b0 = 0;
+        p->b1 = 0xFF;
+        {
+            u32 *ot = D_8008E5C0.unk0;
+            addPrim(ot + 1, p);
+        }
+        D_8008E5C0.unkA4.unk20++;
+    }
+}
 #endif
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8005292C);
