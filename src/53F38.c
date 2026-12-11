@@ -1601,8 +1601,6 @@ static inline void cell_light(UnkStruct_800D8DE8 *map, u16 *v, s32 x, s32 z) {
 
 /* the light at the corners of the cells in view: each row's and the next
    one's, over the z the row and the one before it cover */
-#ifdef NON_MATCHING
-/* 1 differing words (us 1, eu 1): the next row's first cell adds its two halves the other way round */
 void func_8006691C(UnkStruct_800D8DE8 *map) {
     s32 i;
     s32 lo;
@@ -1610,7 +1608,6 @@ void func_8006691C(UnkStruct_800D8DE8 *map) {
     s32 z;
     s32 x;
     UnkStruct_800D8DE8_5F8 *cell;
-    UnkStruct_800D8DE8_5F8 *next;
 
     i = 0;
     while (1) {
@@ -1642,20 +1639,16 @@ void func_8006691C(UnkStruct_800D8DE8 *map) {
     if (i != 0) {
         z = lo;
         x = map->unk28698->unk2 + 1;
-        next = &map->unk5F8[x][z];
         while (1) {
             if (hi < z) {
                 break;
             }
-            cell_light(map, (u16 *) &next->unkC, x, z);
-            next++;
+            cell = &map->unk5F8[x][z];
+            cell_light(map, (u16 *) &cell->unkC, x, z);
             z++;
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006691C);
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/53F38", func_80066D30);
 
@@ -2200,7 +2193,7 @@ void func_80069ECC(UnkStruct_800D8DE8 *map, UnkStruct_800638DC *g, UnkStruct_800
 /* makes a cell's 2 by 2 patch (when it has one, 0x8000) and puts it on the
    first list: its corners and centre, its triangles' images, both sets */
 #ifdef NON_MATCHING
-/* 64 differing words (us 64, eu 64): the copy's offset loop keeps the triangles' offset 4 apart; registers */
+/* 2 differing words (us 2, eu 2): z's offset in $a3 for the original's $a1 */
 void func_8006A128(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s32 high) {
     UnkStruct_80063D24 *p;
     UnkStruct_80063D24_8 *v;
@@ -2208,6 +2201,7 @@ void func_8006A128(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
     UnkStruct_801F85A4 *im;
     UnkStruct_801F85D4 *r;
     POLY_GT3 *tri;
+    POLY_GT3 *src;
 
     if (cell->unk0 & 0x8000) {
         p = func_80063D24(&map->unk285F8);
@@ -2266,7 +2260,9 @@ void func_8006A128(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
                 if (i >= 4) {
                     break;
                 }
-                p->unk34[1]->unk4[i] = p->unk34[0]->unk4[i];
+                src = &p->unk34[0]->unk4[i];
+                tri = &p->unk34[1]->unk4[i];
+                *tri = *src;
                 i++;
             }
             p->unk0 = map->unk2863C[D_801F857C];
@@ -2286,4 +2282,91 @@ INCLUDE_ASM("asm/nonmatchings/53F38", func_8006BF58);
 
 INCLUDE_ASM("asm/nonmatchings/53F38", func_8006C7B0);
 
+/* makes a cell's 2 by 2 patch of water (when it has one, 0x8000) at its
+   water's height and puts it on the water's list: the images are those of
+   the water's record below or above y */
+#ifdef NON_MATCHING
+/* 5 differing words (us 5, eu 5): the vertices' pointer and z's offset swap registers */
+void func_8006CFF8(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s16 y) {
+    UnkStruct_80063D24 *p;
+    UnkStruct_80063D24_8 *v;
+    s32 i;
+    UnkStruct_801F85A4 *im;
+    UnkStruct_801F85D4 *r;
+    POLY_GT3 *tri;
+    POLY_GT3 *src;
+    UnkStruct_8003E0FC *on;
+
+    if (cell->unk0 & 0x8000) {
+        p = func_80063D24(&map->unk285F8);
+        if (p != NULL) {
+            p->unk30 = cell;
+            v = p->unk8;
+            for (i = 0; i < 5; i++) {
+                v[i].unk0.vx = D_80101A80[i].vx + (x << 8);
+                v[i].unk0.vz = D_80101A80[i].vz + (z << 8);
+            }
+            for (i = 0; i < 5; i++) {
+                v[i].unk0.vy = cell->unk10.unk1000->unk0;
+            }
+            on = cell->unk10.unk1000;
+            if (y < on->unk0) {
+                r = &D_801F85D4[on->unk2];
+            } else {
+                r = &D_801F85D4[on->unk6];
+            }
+            i = 0;
+            while (1) {
+                if (i >= 4) {
+                    break;
+                }
+                im = &D_801F85A4[(&r->unkA0)[D_80101AA8[i].unk0]];
+                tri = &p->unk34[0]->unk4[i];
+                tri->tpage = im->unk20;
+                if (im->unk2C == 0) {
+                    tri->u0 = im->unk24[0] + (im->unk30 >> D_80101AA8[i].unk4[0].unk2);
+                    tri->u1 = im->unk24[0] + (im->unk30 >> D_80101AA8[i].unk4[1].unk2);
+                    tri->u2 = im->unk24[0] + (im->unk30 >> D_80101AA8[i].unk4[2].unk2);
+                } else if (im->unk30 == 0) {
+                    tri->u0 = im->unk24[0] + (im->unk2C >> D_80101AA8[i].unk4[0].unk0);
+                    tri->u1 = im->unk24[0] + (im->unk2C >> D_80101AA8[i].unk4[1].unk0);
+                    tri->u2 = im->unk24[0] + (im->unk2C >> D_80101AA8[i].unk4[2].unk0);
+                } else {
+                    tri->u0 = im->unk24[0] + (im->unk2C >> D_80101AA8[i].unk4[0].unk0) + (im->unk30 >> D_80101AA8[i].unk4[0].unk2);
+                    tri->u1 = im->unk24[0] + (im->unk2C >> D_80101AA8[i].unk4[1].unk0) + (im->unk30 >> D_80101AA8[i].unk4[1].unk2);
+                    tri->u2 = im->unk24[0] + (im->unk2C >> D_80101AA8[i].unk4[2].unk0) + (im->unk30 >> D_80101AA8[i].unk4[2].unk2);
+                }
+                if (im->unk2E == 0) {
+                    tri->v0 = im->unk24[1] + (im->unk32 >> D_80101AA8[i].unk4[0].unk2);
+                    tri->v1 = im->unk24[1] + (im->unk32 >> D_80101AA8[i].unk4[1].unk2);
+                    tri->v2 = im->unk24[1] + (im->unk32 >> D_80101AA8[i].unk4[2].unk2);
+                } else if (im->unk32 == 0) {
+                    tri->v0 = im->unk24[1] + (im->unk2E >> D_80101AA8[i].unk4[0].unk0);
+                    tri->v1 = im->unk24[1] + (im->unk2E >> D_80101AA8[i].unk4[1].unk0);
+                    tri->v2 = im->unk24[1] + (im->unk2E >> D_80101AA8[i].unk4[2].unk0);
+                } else {
+                    tri->v0 = im->unk24[1] + (im->unk2E >> D_80101AA8[i].unk4[0].unk0) + (im->unk32 >> D_80101AA8[i].unk4[0].unk2);
+                    tri->v1 = im->unk24[1] + (im->unk2E >> D_80101AA8[i].unk4[1].unk0) + (im->unk32 >> D_80101AA8[i].unk4[1].unk2);
+                    tri->v2 = im->unk24[1] + (im->unk2E >> D_80101AA8[i].unk4[2].unk0) + (im->unk32 >> D_80101AA8[i].unk4[2].unk2);
+                }
+                i++;
+            }
+            i = 0;
+            while (1) {
+                if (i >= 4) {
+                    break;
+                }
+                src = &p->unk34[0]->unk4[i];
+                tri = &p->unk34[1]->unk4[i];
+                *tri = *src;
+                i++;
+            }
+            p->unk4 = y;
+            p->unk0 = map->unk28654[D_801F857C];
+            map->unk28654[D_801F857C] = p;
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/53F38", func_8006CFF8);
+#endif
