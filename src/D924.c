@@ -1369,15 +1369,14 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_80028E4C);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002911C);
 
-static inline s32 func_800292A8_rand(s16 range) {
+static inline s32 func_800292A8_rand(s32 range) {
     return (rand() * range) >> 15;
 }
 
-#ifdef NON_MATCHING
-/* 25 differing words (us 25, eu 25): the hundred for rand() is in a saved register before the call in the original; the last call's argument order */
 void func_800292A8(UnkStruct_800219C4 *unit, s32 how, s16 angle) {
     UnkStruct_8001F84C *q;
     s32 r;
+    s32 n;
 
     if (unit->unk2B6 == 0 && unit->unk564 != NULL && unit->unk564->unk58 != 0) {
         func_8001D70C(unit->unk564);
@@ -1398,7 +1397,8 @@ void func_800292A8(UnkStruct_800219C4 *unit, s32 how, s16 angle) {
     }
     unit->unkC = 3;
     if (unit->unk540 & 0x400) {
-        r = func_800292A8_rand(100);
+        n = 100;
+        r = func_800292A8_rand(n);
         if (r <= 32) {
             func_8005A1CC(&D_8008EBD0, 11, 0xFF, 0xFF);
         } else if (r <= 65) {
@@ -1476,17 +1476,13 @@ void func_800292A8(UnkStruct_800219C4 *unit, s32 how, s16 angle) {
     }
     if (unit->unk64 != NULL) {
         if (unit->unk568 != 0) {
-            r = 20;
+            func_8002F218(unit->unk64, NULL, 20);
         } else {
-            r = 19;
+            func_8002F218(unit->unk64, NULL, 19);
         }
-        func_8002F218(unit->unk64, NULL, r);
     }
     func_80028E4C(unit);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_800292A8);
-#endif
 
 void func_80029660(UnkStruct_800219C4 *unit) {
     func_8001F818(&unit->unk8EC);
