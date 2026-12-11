@@ -10,8 +10,9 @@
 /* An image (sprite) in VRAM: D_801F85A4 points at an array of them (at
    D_800D8EA6's, D924 says); the HUD (34B68) and D924 index it. */
 typedef struct UnkStruct_801F85A4 {
-    /* 0x00 */ u16 unk0[16];    /* CLUTs: [0] its own; 34B68 draws things of the map with the
-                                   one their cell says */
+    /* 0x00 */ u16 unk0[16];    /* CLUTs: [0] its own, [1..15] it faded towards the level's
+                                   colour, a step each (28D28); 34B68 draws things of the map
+                                   with the one their cell says */
     /* 0x20 */ u16 unk20;       /* a texture page */
     /* 0x22 */ u8 unk22[2];
     /* 0x24 */ u8 unk24[8];     /* the corners' u, v */
