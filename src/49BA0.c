@@ -397,8 +397,6 @@ void func_800599F0(UnkStruct_8008EBD0 *snd) {
 
 /* Each frame: eases the looping sounds' volumes, and restarts the CD
    track when the drive has stopped playing it. */
-#ifdef NON_MATCHING
-/* 23 differing words (us 23, eu 23): snd and the pointer to the volumes swap $s2 and $s3 */
 void func_80059A14(UnkStruct_8008EBD0 *snd) {
     u8 result[8];
     s32 i;
@@ -452,18 +450,19 @@ void func_80059A14(UnkStruct_8008EBD0 *snd) {
             i++;
         }
     }
-    if (snd->unk254 == 0 && snd->unkBE >= 0 && snd->unk10 < 5 && snd->unk258 < D_801F853C) {
+    if (snd->unk254 == 0 && snd->unkBE >= 0 && snd->unk10 < 5 && D_801F853C > snd->unk258) {
         snd->unk258 = D_801F853C + 60;
         CdControl(CdlNop, NULL, result);
         if (!(result[0] & (CdlStatPlay | CdlStatSeek | CdlStatShellOpen)) || CdReady(1, result) == CdlDiskError) {
             func_80059D40(snd, snd->unkBE, 0, 0);
-            snd->unk10++;
+            /* a do-while (a macro's, perhaps): its loop notes count snd's
+               uses twice, which gives snd $s2 before the loop's pointer */
+            do {
+                snd->unk10++;
+            } while (0);
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/49BA0", func_80059A14);
-#endif
 
 void func_80059C6C(UnkStruct_8008EBD0 *snd, s32 slot) {
     s16 seq;
