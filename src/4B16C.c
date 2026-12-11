@@ -3,6 +3,8 @@
 #include "psyq/libapi.h"
 #include "psyq/libc.h"
 #include "4B16C.h"
+#include "game/display.h"
+#include "game/text.h"
 
 /* .sdata and .sbss the C reaches through $gp: tentative definitions until
    the object's data is C (D_801F8960 "BASCUS-94902", D_801F8964 "STEEL
@@ -14,6 +16,8 @@ char *D_801F8964;
 char *D_801F8E7C_eu;
 #endif
 UnkStruct_800609B8 *D_801F8AA8;
+s32 D_801F8A28;
+s32 D_801F8A2C;
 
 void func_8005A96C(UnkStruct_801DED1C *card) {
     s32 i;
@@ -483,27 +487,216 @@ void func_800624C4(void) {
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_800624CC);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800625A0);
+/* Sets a font up from its file and its image. */
+void func_800625A0(UnkStruct_80085CC4 *font, UnkStruct_800625A0 *file, s16 image) {
+    font->unk0 = file->unk0;
+    font->unk1 = file->unk1;
+    font->unk2 = file->unk2;
+    font->unk4 = file->unk3;
+    font->unk8 = image;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800625D0);
+/* The height of a line. */
+s32 func_800625D0(UnkStruct_80062DA0 *text) {
+    return ((text->unk6 * text->unk28->unk1) >> text->unk8) + text->unkA;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800625FC);
+void func_800625FC(UnkStruct_80062DA0 *text) {
+    if (text->unk28 != NULL) {
+        text->unk0 = text->unkC;
+        text->unk2 += text->unkA + ((text->unk6 * text->unk28->unk1) >> text->unk8);
+    }
+}
 
 void func_80062658(void) {
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062660);
+/* The width of `s`. */
+s16 func_80062660(UnkStruct_80062DA0 *text, char *s) {
+    UnkStruct_80085CC4 *font;
+    s32 width;
+    u8 c;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800626F0);
+    width = 0;
+    if (text->unk28 != NULL) {
+        for (; *s != 0; s++) {
+            font = text->unk28;
+            c = *s;
+            if (c >= font->unk0) {
+                width = width + ((text->unk4 * font->unk4[c - font->unk0].unk2) >> text->unk8) + 1;
+            }
+        }
+    }
+    return width;
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062794);
+/* Draws `s` at the cursor, aligned in `width` (0 left, 1 right, 2 centred). */
+void func_800626F0(UnkStruct_80062DA0 *text, char *s, s16 width, s32 align) {
+    s16 w;
+    s16 x;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062868);
+    w = func_80062660(text, s);
+    x = text->unk0;
+    switch (align) {
+    case 2:
+        x += (width - w) >> 1;
+        break;
+    case 1:
+        x += width - w;
+        break;
+    }
+    func_800628CC(text, s, x, text->unk2);
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800628CC);
+/* Draws `s` in the middle of the screen. */
+void func_80062794(UnkStruct_80062DA0 *text, char *s) {
+    s16 x;
+    s16 y;
+    s16 w;
+    u32 dx;
+    u32 dy;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062DA0);
+    x = text->unkC;
+    y = text->unkE;
+    w = func_80062660(text, s);
+    dx = (u32) (0x200 - w) >> 1;
+    if (text->unk28 != NULL) {
+        dy = (u32) (240 - text->unk28->unk1) >> 1;
+    } else {
+        dy = 120;
+    }
+    text->unk0 = 0;
+    text->unkC = 0;
+    text->unk2 = 0;
+    text->unkE = 0;
+    func_800628CC(text, s, dx, dy);
+    if (x >= 0) {
+        text->unk0 = x;
+        text->unkC = x;
+    }
+    if (y >= 0) {
+        text->unk2 = y;
+        text->unkE = y;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062DDC);
+/* Draws `n` in decimal. */
+void func_80062868(UnkStruct_80062DA0 *text, s32 n, s16 x, s16 y) {
+    char buf[24];
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062DFC);
+    func_8005C6CC(n, buf);
+    func_800628CC(text, buf, x, y);
+}
+
+/* Draws `s` from (x, y) (each kept where it is when < 0), a POLY_FT4 a
+   character; a character below the font's first starts a new line. */
+void func_800628CC(UnkStruct_80062DA0 *text, char *s, s16 x, s16 y) {
+    POLY_FT4 *p;
+    UnkStruct_801F85A4 *img;
+    u32 c;
+    s32 i;
+
+    if (text->unk28 == NULL || text->unk28->unk8 < 0) {
+        return;
+    }
+    if (x >= 0) {
+        text->unk0 = x;
+    }
+    if (y >= 0) {
+        text->unk2 = y;
+    }
+    for (; *s != 0; s++) {
+        c = (u8) *s;
+        if (c >= text->unk28->unk0) {
+        i = c - text->unk28->unk0;
+        if (c != ' ') {
+            p = D_8008E5C0.unkA4.unkC;
+            if (p >= D_8008E5C0.unkC8.unkC) {
+                return;
+            }
+            img = &D_801F85A4[text->unk28->unk8];
+            p->clut = img->unk0;
+            p->tpage = img->unk20;
+            SetSemiTrans(p, text->unk18 != 0);
+            p->x0 = text->unk0;
+            p->y0 = text->unk2;
+            p->x1 = text->unk0 + ((text->unk4 * text->unk28->unk4[i].unk2) >> text->unk8);
+            p->y1 = text->unk2;
+            p->x2 = text->unk0;
+            p->y2 = text->unk2 + ((text->unk6 * text->unk28->unk1) >> text->unk8);
+            p->x3 = text->unk0 + ((text->unk4 * text->unk28->unk4[i].unk2) >> text->unk8);
+            p->y3 = text->unk2 + ((text->unk6 * text->unk28->unk1) >> text->unk8);
+            if (p->x0 < text->unk20) {
+                text->unk20 = p->x0;
+            }
+            if (p->x1 > text->unk24) {
+                text->unk24 = p->x1;
+            }
+            if (p->y0 < text->unk22) {
+                text->unk22 = p->y0;
+            }
+            if (p->y2 > text->unk26) {
+                text->unk26 = p->y2;
+            }
+            p->u0 = img->unk24[0] + text->unk28->unk4[i].unk0;
+            p->u1 = img->unk24[0] + text->unk28->unk4[i].unk0 + text->unk28->unk4[i].unk2 - 1;
+            p->u2 = img->unk24[0] + text->unk28->unk4[i].unk0;
+            p->u3 = img->unk24[0] + text->unk28->unk4[i].unk0 + text->unk28->unk4[i].unk2 - 1;
+            p->v0 = img->unk24[1] + text->unk28->unk4[i].unk1;
+            p->v1 = img->unk24[1] + text->unk28->unk4[i].unk1;
+            p->v2 = img->unk24[1] + text->unk28->unk4[i].unk1 + text->unk28->unk1;
+            p->v3 = img->unk24[1] + text->unk28->unk4[i].unk1 + text->unk28->unk1;
+            setRGB0(p, text->unk10, text->unk12, text->unk14);
+            if (D_801F8A28 < 0 || D_801F8A2C++ < D_801F8A28) {
+                u32 *ot = D_8008E5C0.unk0 + text->unk1C;
+                addPrim(ot, p);
+                D_8008E5C0.unkA4.unkC++;
+            }
+        }
+        text->unk0 += (text->unk4 * text->unk28->unk4[i].unk2 + 1) >> text->unk8;
+        } else {
+            func_800625FC(text);
+        }
+    }
+}
+
+void func_80062DA0(UnkStruct_80062DA0 *text, s32 ot) {
+    text->unk2 = 16;
+    text->unk0 = 16;
+    text->unkE = 16;
+    text->unkC = 16;
+    text->unk4 = 2;
+    text->unk6 = 1;
+    text->unk8 = 0;
+    text->unkA = 1;
+    text->unk28 = NULL;
+    text->unk18 = 0;
+    text->unk1C = ot;
+}
+
+void func_80062DDC(UnkStruct_80062DA0 *text) {
+    text->unk18 = 1;
+    text->unk20 = 0x7FFF;
+    text->unk22 = 0x7FFF;
+    text->unk24 = 0;
+    text->unk26 = 0;
+}
+
+/* Draws a dark box around what was drawn since func_80062DDC. */
+void func_80062DFC(UnkStruct_80062DA0 *text) {
+    POLY_F4 *p;
+
+    text->unk18 = 0;
+    p = D_8008E5C0.unkA4.unk1C;
+    if (p < D_8008E5C0.unkC8.unk1C) {
+        SetSemiTrans(p, 1);
+        setXY4(p, text->unk20 - 4, text->unk22 - 2, text->unk24 + 4, text->unk22 - 2,
+               text->unk20 - 4, text->unk26 + 2, text->unk24 + 4, text->unk26 + 2);
+        setRGB0(p, 0, 0, 0);
+        {
+            u32 *ot = D_8008E5C0.unk0 + text->unk1C;
+            addPrim(ot + 1, p);
+        }
+        D_8008E5C0.unkA4.unk1C++;
+    }
+}

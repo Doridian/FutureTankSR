@@ -21,12 +21,22 @@ SIZE_CHECK(UnkStruct_80085CC4_4, 0x3);
 typedef struct UnkStruct_80085CC4 {
     /* 0x0 */ u8 unk0;                    /* the first character it has */
     /* 0x1 */ u8 unk1;                    /* its characters' height */
-    /* 0x2 */ u8 unk2[2];
+    /* 0x2 */ u8 unk2;
+    /* 0x3 */ u8 unk3;
     /* 0x4 */ UnkStruct_80085CC4_4 *unk4; /* its characters, from unk0 on */
     /* 0x8 */ s16 unk8;                   /* its image (D_801F85A4's); < 0: none */
     /* 0xA */ u8 unkA[2];
 } UnkStruct_80085CC4;
 SIZE_CHECK(UnkStruct_80085CC4, 0xC);
+
+/* A font's file, as func_800625A0 reads it. */
+typedef struct UnkStruct_800625A0 {
+    /* 0x0 */ u8 unk0;                    /* the first character it has */
+    /* 0x1 */ u8 unk1;                    /* its characters' height */
+    /* 0x2 */ u8 unk2;
+    /* 0x3 */ UnkStruct_80085CC4_4 unk3[1]; /* its characters, from unk0 on */
+} UnkStruct_800625A0;
+SIZE_CHECK(UnkStruct_800625A0, 0x6);
 
 /* A text cursor (func_80062DA0 sets one up). */
 typedef struct UnkStruct_80062DA0 {
@@ -55,7 +65,13 @@ SIZE_CHECK(UnkStruct_80062DA0, 0x2C);
 extern UnkStruct_80085CC4 D_80085CC4;
 extern UnkStruct_80085CC4 D_80085CD0;
 
+void func_800625A0(UnkStruct_80085CC4 *font, UnkStruct_800625A0 *file, s16 image);
+s32 func_800625D0(UnkStruct_80062DA0 *text);
 void func_800625FC(UnkStruct_80062DA0 *text);
+s16 func_80062660(UnkStruct_80062DA0 *text, char *s);
+void func_800626F0(UnkStruct_80062DA0 *text, char *s, s16 width, s32 align);
+void func_80062794(UnkStruct_80062DA0 *text, char *s);
+void func_80062868(UnkStruct_80062DA0 *text, s32 n, s16 x, s16 y);
 void func_800628CC(UnkStruct_80062DA0 *text, char *s, s16 x, s16 y);
 void func_80062DA0(UnkStruct_80062DA0 *text, s32 ot);
 void func_80062DDC(UnkStruct_80062DA0 *text);
