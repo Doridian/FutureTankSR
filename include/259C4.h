@@ -6,6 +6,7 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 #include "2E710.h"
+#include "game/camera.h"
 
 /* What func_800352C0 hands 53BF0's func_80063420, a handwritten twin of func_800351E4 (which nothing calls): two levels from a distance */
 typedef struct UnkStruct_800351E4 {
@@ -43,16 +44,44 @@ typedef struct UnkStruct_80036344 {
 } UnkStruct_80036344;
 SIZE_CHECK(UnkStruct_80036344, 0x84);
 
+/* a stack for func_800633F0 to run a function on */
+typedef struct UnkStruct_80036720_1C {
+    /* 0x00 */ s32 unk0[0x32];
+} UnkStruct_80036720_1C;
+SIZE_CHECK(UnkStruct_80036720_1C, 0xC8);
+
+/* What func_80036720 and func_80038248 set up on D_8008EBC4's stack for
+   func_80035BA8 and func_80038014, which run on the stack's unk1C: where
+   the rows of cells in view are worked out (unkC) and copied to (unk10) */
+typedef struct UnkStruct_80036720 {
+    /* 0x00 */ UnkStruct_80043310 *unk0; /* the camera (func_80035BA8) */
+    /* 0x04 */ UnkStruct_800D8DE8 *unk4; /* the level */
+    /* 0x08 */ s16 unk8;                 /* how far (func_80035BA8: the view's reach) */
+    /* 0x0C */ UnkStruct_800363B4 *unkC; /* the rows, worked out (on the stack too) */
+    /* 0x10 */ UnkStruct_80036344 *unk10; /* the rows, copied (the level's unk28698) */
+    /* 0x14 */ SVECTOR unk14; /* func_80038014's centre */
+    /* 0x1C */ UnkStruct_80036720_1C unk1C; /* the stack func_800633F0 runs the function on */
+} UnkStruct_80036720;
+SIZE_CHECK(UnkStruct_80036720, 0xE4);
+
 /* in address order */
 s32 func_800351C4(s32 a, s32 b, s32 c);
 void func_800351CC(UnkStruct_800D8DE8 *map, DRAWENV *env);
 void func_800351E4(s32 unused, s16 dist, UnkStruct_800351E4 *e, s16 near, s16 far);
+void func_80035BA8(UnkStruct_80036720 *f);
 void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b);
 void func_800362AC(UnkStruct_800363B4 *rows, DVECTOR *p);
+void func_80036344(UnkStruct_80036344 *dst, UnkStruct_800363B4 *rows);
+void func_800363B4(UnkStruct_800363B4 *rows);
+void func_8003643C(UnkStruct_800363B4 *rows, u16 maxx, u16 maxz);
+void func_80036720(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 r);
 struct UnkStruct_800219C4;
 struct UnkStruct_80043310;
 void func_800367C0(UnkStruct_800D8DE8 *level, struct UnkStruct_800219C4 *unit, struct UnkStruct_80043310 *camera);
-void func_80036344(UnkStruct_80036344 *dst, UnkStruct_800363B4 *rows);
-void func_800363B4(UnkStruct_800363B4 *rows);
+void func_80037D5C(UnkStruct_800D8DE8 *map);
+void func_80037F38(UnkStruct_800D8DE8 *map);
+void func_80038014(UnkStruct_80036720 *f);
+void func_80038248(UnkStruct_800D8DE8 *map, UnkStruct_80036344 *dst, SVECTOR centre, s32 r);
+void func_80038300(UnkStruct_800D8DE8 *map);
 
 #endif /* OBJ_259C4_H */

@@ -20,8 +20,10 @@ typedef struct UnkStruct_8003E0FC {
     /* 0x4 */ s16 unk4;
     /* 0x6 */ s16 unk6;
     /* 0x8 */ s16 unk8; /* passed to func_8003EC44 */
-} UnkStruct_8003E0FC;
-SIZE_CHECK(UnkStruct_8003E0FC, 0xA);
+    /* 0xA */ s16 unkA; /* an id (259C4's func_80038300 sends the things with the level's unk5E0 a message) */
+    /* 0xC */ u8 unkC[8];
+} UnkStruct_8003E0FC; /* off the same free list as 1F950's UnkStruct_80030C94 */
+SIZE_CHECK(UnkStruct_8003E0FC, 0x14);
 
 /* What stands on a cell of kind 0x2000 */
 typedef struct UnkStruct_8003E0FC_2000 {
@@ -132,7 +134,7 @@ SIZE_CHECK(UnkStruct_80101484, 0x20);
 typedef struct UnkStruct_800D8DE8 {
     /* 0x00000 */ u8 unk0[0xC];
     /* 0x0000C */ s32 unkC;       /* the heap's bottom when the level started loading (28D28) */
-    /* 0x00010 */ u8 unk10[4];
+    /* 0x00010 */ s32 unk10;      /* the heap's bottom (D_80103050) while the level is played (259C4) */
     /* 0x00014 */ char unk14[4];  /* the last chunk's tag (28D28's func_80038CA8) */
     /* 0x00018 */ char unk18;     /* its terminator */
     /* 0x00019 */ u8 unk19[3];
@@ -154,7 +156,15 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x000DA */ s16 unkDA[18][3]; /* images of D_801F85A4, one row per 1C4B8's D_800D1F5C.unk0
                                       (34B68) */
     /* 0x00146 */ s16 unk146[8];   /* the radar's arrow, an image per eighth of a turn (34B68) */
-    /* 0x00156 */ u8 unk156[0x5EC - 0x156];
+    /* 0x00156 */ u8 unk156[0x5CC - 0x156];
+    /* a wave spreading out from unk5E4, every unk5D4 frames (259C4's func_80038300) */
+    /* 0x005CC */ s32 unk5CC;     /* non-zero while it spreads */
+    /* 0x005D0 */ s32 unk5D0;     /* how far it has reached */
+    /* 0x005D4 */ s32 unk5D4;     /* frames between steps */
+    /* 0x005D8 */ s32 unk5D8;     /* the next step's frame (D_801F8538's) */
+    /* 0x005DC */ s32 unk5DC;     /* how much further each step */
+    /* 0x005E0 */ s32 unk5E0;     /* the id of the things it reaches */
+    /* 0x005E4 */ SVECTOR unk5E4; /* where it starts */
     /* 0x005EC */ struct UnkStruct_80030C94 *unk5EC; /* the free list of what stands on cells (1F950) */
     /* 0x005F0 */ u16 unk5F0;     /* cells along x (2E710) */
     /* 0x005F2 */ u16 unk5F2;     /* a mask of x (34B68) */
