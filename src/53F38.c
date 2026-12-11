@@ -924,8 +924,6 @@ UnkStruct_80063938 *func_80065328(UnkStruct_80063C64 *pools) {
     return p;
 }
 
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): $s0 saved before the first constant */
 UnkStruct_80063938 **func_800653D4(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds, UnkStruct_80063938 **link) {
     UnkStruct_80063938 *p;
     UnkStruct_80063938 *q;
@@ -941,8 +939,8 @@ UnkStruct_80063938 **func_800653D4(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *
     s32 made;
     s32 quarter;
 
+    p = *link;
     while (1) {
-        p = *link;
     again:
         if (p == NULL || cmds->unk2 != 0) {
             break;
@@ -1016,12 +1014,10 @@ UnkStruct_80063938 **func_800653D4(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *
         link = &p->unk0;
         p->unk6 = made;
         cell->unkC &= ~quarter;
+        p = *link;
     }
     return link;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_800653D4);
-#endif
 
 void func_800656BC(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds) {
     UnkStruct_80064D30_4 *c = cmds->unk4;
