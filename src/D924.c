@@ -119,16 +119,8 @@ s32 func_8001D388(SVECTOR pos) {
     return 0;
 }
 
-static inline s32 func_8001D42C_due(u32 delay, u32 since) {
-    return since + delay < D_801F8538;
-}
-
-#ifdef NON_MATCHING
-/* 1 differing word (us 1, eu 1): delay + last's operands in the other order */
 s32 func_8001D42C(UnkStruct_8001D42C *p, s32 dist) {
     UnkStruct_800219C4 *unit;
-    u32 last;
-    u32 delay;
 
     if (p->unk32 >= p->unk20) {
         return 0;
@@ -169,23 +161,18 @@ s32 func_8001D42C(UnkStruct_8001D42C *p, s32 dist) {
         }
     }
     if (p->unkC != 0) {
-        last = p->unk2C;
-        if (last != 0) {
-            delay = p->unk24;
-            if (delay == 0) {
-                goto range;
+        if (p->unk2C != 0) {
+            if (p->unk24 != 0 && p->unk2C + p->unk24 < D_801F8538) {
+                p->unk32++;
+                p->unk2C = D_801F8538;
+                return 1;
             }
-        } else {
-            delay = p->unkC;
-            last = p->unk28;
-        }
-        if (func_8001D42C_due(delay, last)) {
+        } else if (p->unkC + p->unk28 < D_801F8538) {
             p->unk2C = D_801F8538;
             p->unk32++;
             return 1;
         }
     }
-range:
     if (p->unk1A == 0) {
         return 0;
     }
@@ -214,9 +201,6 @@ range:
     }
     return 0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001D42C);
-#endif
 
 void func_8001D70C(UnkStruct_8001D7C4 *p) {
     p->unk58--;
@@ -371,11 +355,10 @@ static inline void func_8001ECC4_axis(UnkStruct_80057C00 *a, s32 v, s32 rate) {
     a->unk0.unk18 = a->unk0.unk24 = rate;
 }
 
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): the time's store is scheduled before the call's first argument */
 void func_8001ECC4(UnkStruct_8001EC14 *p, SVECTOR *pos, UnkStruct_800D6368 *def) {
     UnkStruct_80102C9C *anim = &D_80102C9C[def->unk0];
     u32 when;
+    u32 end;
 
     func_8005779C(&p->unk60);
     p->unk60.unk8 = anim;
@@ -386,10 +369,11 @@ void func_8001ECC4(UnkStruct_8001EC14 *p, SVECTOR *pos, UnkStruct_800D6368 *def)
         } else {
             when = 0;
         }
-        p->unk18C = D_801F8538 + when;
+        end = D_801F8538 + when;
     } else {
-        p->unk18C = def->unk4 + D_801F8538;
+        end = def->unk4 + D_801F8538;
     }
+    p->unk18C = end;
     func_80057EE4(&p->unk8, pos, def->unkC, def->unk10, def->unk14);
     p->unk8.unk8.unk0.unk20 = def->unk8;
     func_8001ECC4_axis(&p->unk74[0], (def->unk18 << 16) >> 4, ((def->unk1C - def->unk18) << 12) / def->unk4);
@@ -405,9 +389,6 @@ void func_8001ECC4(UnkStruct_8001EC14 *p, SVECTOR *pos, UnkStruct_800D6368 *def)
     p->unk74[4].unk34 = 0xFF000;
     func_8001ECC4_axis(&p->unk190.unk0, ((u16) def->unk40 << 16) >> 4, ((u16) def->unk42 << 16) >> 4);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001ECC4);
-#endif
 
 void func_8001EFC4(UnkStruct_8001EFC4 *p) {
     func_80055930((UnkStruct_80055930 *) p);
