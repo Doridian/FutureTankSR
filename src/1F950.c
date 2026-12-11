@@ -517,7 +517,36 @@ void func_80030274(UnkStruct_8002F184 *ctx, u32 point) {
 INCLUDE_ASM("asm/nonmatchings/1F950", func_80030274);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_800309F0);
+/* The thing the event is about (on its cell, events 2 and 3: 2E710's
+   func_8003F64C and func_8003F4C0), or else the unit, becomes the kind it
+   becomes when it goes. */
+void func_800309F0(UnkStruct_8002F184 *ctx) {
+    UnkStruct_8002BB90 *event = ctx->unk78;
+    UnkStruct_800219C4 *unit;
+    u32 kind;
+
+    if (event != NULL) {
+        if (event->unk4 == 2) {
+            kind = D_800D2190.unk0[event->unk6].unk4;
+            if (kind < 0x7A) {
+                ((UnkStruct_800D8DE8_5F8 *) event->unk8)->unk10.unk5000->unk10 = kind;
+            }
+        } else if (event->unk4 == 3) {
+            kind = D_800D2D18.unk0[event->unk6].unk0;
+            if (kind < 0x48) {
+                ((UnkStruct_800D8DE8_5F8 *) event->unk8)->unk10.unk4000->unk8 = kind;
+            }
+        }
+    } else {
+        unit = ctx->unk8;
+        if (unit != NULL) {
+            kind = D_800D2190.unk0[unit->unk8].unk4;
+            if (kind < 0x7A) {
+                unit->unk8 = kind;
+            }
+        }
+    }
+}
 
 /* Clears what stands on cell [cx][cz], kinds 0x1000 and 0x5000 back to
    the level's free list, and removes D924's D_800B77B4 objects there. */
@@ -1303,8 +1332,6 @@ void func_80032A60(UnkStruct_8002F184 *ctx) {
     func_8002A6E4(&D_800934AC, ctx->unk8);
 }
 
-#ifdef NON_MATCHING
-/* 7 differing words (us 7, eu 7): the target's heading's 0x800 folded into the subtraction */
 /* Where the target and the path's point are from the unit (unk58..unk62,
    unk68..unk72), each frame before the scripts run. */
 void func_80032AA8(UnkStruct_8002F184 *ctx) {
@@ -1325,7 +1352,7 @@ void func_80032AA8(UnkStruct_8002F184 *ctx) {
         }
         ctx->unk60 = ratan2(-ctx->unk5A, ctx->unk48);
         ctx->unk4E = ctx->unk8->unk6C.unkB4.vy;
-        ctx->unk4C = (ctx->unk62 - ((ctx->unkC->unk6C.unk60.unk0.unk2C >> 12) - 0x800)) & 0xFFF;
+        ctx->unk4C = (ctx->unk62 + (0x800 - (ctx->unkC->unk6C.unk60.unk0.unk2C >> 12))) & 0xFFF;
     }
     ctx->unk72 = 0;
     ctx->unk70 = 0;
@@ -1345,9 +1372,6 @@ void func_80032AA8(UnkStruct_8002F184 *ctx) {
         ctx->unk70 = ratan2(-ctx->unk6A, ctx->unk50);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80032AA8);
-#endif
 
 void func_80032D00(UnkStruct_8002F184 *ctx, s32 path) {
     UnkStruct_800219C4 *unit;
