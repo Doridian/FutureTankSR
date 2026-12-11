@@ -9,6 +9,7 @@
 #include "1F950.h"
 #include "2E710.h"
 #include "33060.h"
+#include "49BA0.h"
 #include "5DD08.h"
 
 static s32 D_801F8AAC; /* func_8006D75C's D_8008EBC8.unk4 while its lists stand */
@@ -202,7 +203,73 @@ void func_8006E590(UnkStruct_8006D75C *lists) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006E708);
+/* Whether p is inside the box of half sizes *half about c, seen from above. */
+static inline s32 func_8006E708_inside(SVECTOR *c, SVECTOR *half, SVECTOR *p) {
+    return p->vx > c->vx - half->vx && p->vx < c->vx + half->vx
+        && p->vz > c->vz - half->vz && p->vz < c->vz + half->vz;
+}
+
+void func_8006E708(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_8002A88C *obj) {
+    UnkStruct_80091304 *kind;
+    UnkStruct_80091304 *okind;
+    SVECTOR half;
+    SVECTOR c;
+    s32 w0;
+    s32 w1;
+    s32 w2;
+    s32 w3;
+    s32 any;
+
+    if (unit->unk540 & 0x10) {
+        any = 0;
+        if (unit->unk6C.unk8.unk24 != 0 || unit->unk6C.unk34.unk24 != 0 || unit->unk568 != 0) {
+            kind = &D_80091304[unit->unk8];
+            okind = &D_80091304[obj->unk8];
+            if (obj->unk3C != 0) {
+                half = okind->unkC;
+                c = obj->unk28;
+                c.vx += okind->unk14.vx;
+                c.vy += okind->unk14.vy;
+                c.vz += okind->unk14.vz;
+            } else {
+                half = okind->unk1C;
+                c = obj->unk28;
+                c.vx += okind->unk24.vx;
+                c.vy += okind->unk24.vy;
+                c.vz += okind->unk24.vz;
+            }
+            w0 = func_8006E708_inside(&c, &half, &unit->unk5C0[0].unk10);
+            w1 = func_8006E708_inside(&c, &half, &unit->unk5C0[1].unk10);
+            w3 = func_8006E708_inside(&c, &half, &unit->unk5C0[3].unk10);
+            w2 = func_8006E708_inside(&c, &half, &unit->unk5C0[2].unk10);
+            if (!w0 && !w1 && !w3 && !w2) {
+                if (func_8006E708_inside(&unit->unk6C.unkBC, &kind->unk1C, &c)) {
+                    w1 = 1;
+                    w0 = 1;
+                }
+            }
+            if (w0) {
+                any = 1;
+                unit->unk5C0[0].unk2C = half.vy;
+            }
+            if (w1) {
+                any = 1;
+                unit->unk5C0[1].unk2C = half.vy;
+            }
+            if (w2) {
+                any = 1;
+                unit->unk5C0[2].unk2C = half.vy;
+            }
+            if (w3) {
+                any = 1;
+                unit->unk5C0[3].unk2C = half.vy;
+            }
+            if (any && obj->unk8 == 0x79) {
+                func_8005A14C(&D_8008EBD0, 0xE, 0xF0);
+            }
+        }
+    }
+}
 
 /* D_800B8C44's objects against the units: listed with their places on
    D_8008EBC4's stack (D_80085C48's when the first is short of room),
