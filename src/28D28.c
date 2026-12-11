@@ -137,9 +137,6 @@ void func_80038528(char *pattern, char *dst, s32 n) {
     *dst = 0;
 }
 
-#ifdef NON_MATCHING
-/* 0 differing words (us 0, eu 0): the code matches (since 4B16C's func_80062424 took the forms), but its
-   .rdata (0x60 bytes) can't be C until 28D28's .rodata before it is */
 /* Loads a level: its .TUN file, its .LVL file, its vehicles' and its .AI
    file; 0 (and the CD reset) if any fails. */
 s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
@@ -195,9 +192,6 @@ s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
     }
     return ret;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_800385B8);
-#endif
 
 #ifdef NON_MATCHING
 /* 236 differing words (us 236, eu 236): the heap's address goes in other registers, and the top after each release is reloaded rather than known to be the mark */
