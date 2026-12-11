@@ -2271,9 +2271,343 @@ void func_8006A128(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
 INCLUDE_ASM("asm/nonmatchings/53F38", func_8006A128);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006A688);
+#ifdef NON_MATCHING
+/* 2 differing words (us 2, eu 2): z's offset in $a3 for the original's $a1 */
+void func_8006A688(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z) {
+    s32 top;
+    UnkStruct_80063E60_8 *grid;
+    UnkStruct_80063E60 *p;
+    s32 i;
+    UnkStruct_801F85A4 *im;
+    UnkStruct_801F85D4 *r;
+    POLY_GT3 *tri;
+    POLY_GT3 *src;
+    POLY_GT4 *quad;
+    POLY_GT4 *qsrc;
+    s16 h;
 
+    top = D_8008EBC8.unk0;
+    grid = (UnkStruct_80063E60_8 *) &D_8008EBC4[D_8008EBC8.unk0 = top - sizeof(UnkStruct_80063E60_8) / 4];
+    if (cell->unk0 & 0x8000) {
+        p = func_80063E60(&map->unk285F8);
+        if (p != NULL) {
+            p->unkD0 = cell;
+            for (i = 0; i < 25; i++) {
+                grid->unk0[i].vx = D_801019B8[i].vx + (x << 8);
+                grid->unk0[i].vz = D_801019B8[i].vz + (z << 8);
+            }
+            grid->unk0[0].vy = map->unk5F8[x][z].unk6;
+            grid->unk0[4].vy = map->unk5F8[x + 1][z].unk6;
+            grid->unk0[12].vy = map->unk5F8[x][z].unk8;
+            grid->unk0[20].vy = map->unk5F8[x][z + 1].unk6;
+            h = map->unk5F8[x + 1][z + 1].unk6;
+            grid->unk0[2].vy = (grid->unk0[0].vy + grid->unk0[4].vy) >> 1;
+            grid->unk0[24].vy = h;
+            grid->unk0[6].vy = (grid->unk0[0].vy + grid->unk0[12].vy) >> 1;
+            grid->unk0[8].vy = (grid->unk0[4].vy + grid->unk0[12].vy) >> 1;
+            grid->unk0[10].vy = (grid->unk0[0].vy + grid->unk0[20].vy) >> 1;
+            grid->unk0[16].vy = (grid->unk0[12].vy + grid->unk0[20].vy) >> 1;
+            grid->unk0[14].vy = (grid->unk0[4].vy + grid->unk0[24].vy) >> 1;
+            grid->unk0[18].vy = (grid->unk0[12].vy + grid->unk0[24].vy) >> 1;
+            grid->unk0[22].vy = (grid->unk0[20].vy + grid->unk0[24].vy) >> 1;
+            grid->unk0[1].vy = (grid->unk0[0].vy + grid->unk0[2].vy) >> 1;
+            grid->unk0[3].vy = (grid->unk0[2].vy + grid->unk0[4].vy) >> 1;
+            grid->unk0[5].vy = (grid->unk0[0].vy + grid->unk0[10].vy) >> 1;
+            grid->unk0[7].vy = (grid->unk0[6].vy + grid->unk0[8].vy) >> 1;
+            grid->unk0[9].vy = (grid->unk0[4].vy + grid->unk0[14].vy) >> 1;
+            grid->unk0[11].vy = (grid->unk0[10].vy + grid->unk0[12].vy) >> 1;
+            grid->unk0[13].vy = (grid->unk0[12].vy + grid->unk0[14].vy) >> 1;
+            grid->unk0[15].vy = (grid->unk0[10].vy + grid->unk0[20].vy) >> 1;
+            grid->unk0[17].vy = (grid->unk0[16].vy + grid->unk0[18].vy) >> 1;
+            grid->unk0[19].vy = (grid->unk0[14].vy + grid->unk0[24].vy) >> 1;
+            grid->unk0[21].vy = (grid->unk0[20].vy + grid->unk0[22].vy) >> 1;
+            grid->unk0[23].vy = (grid->unk0[22].vy + grid->unk0[24].vy) >> 1;
+            i = 0;
+            while (1) {
+                if (i >= 16) {
+                    break;
+                }
+                r = &D_801F85D4[cell->unk4];
+                im = &D_801F85A4[r->unk80[D_80102118[i].unk0]];
+                tri = &p->unkD4[0]->unk4[i];
+                tri->tpage = im->unk20;
+                if (im->unk2C == 0) {
+                    tri->u0 = im->unk24[0] + ((im->unk30 * D_80102118[i].unk4[0].unk2) >> 8);
+                    tri->u1 = im->unk24[0] + ((im->unk30 * D_80102118[i].unk4[1].unk2) >> 8);
+                    tri->u2 = im->unk24[0] + ((im->unk30 * D_80102118[i].unk4[2].unk2) >> 8);
+                } else if (im->unk30 == 0) {
+                    tri->u0 = im->unk24[0] + ((im->unk2C * D_80102118[i].unk4[0].unk0) >> 8);
+                    tri->u1 = im->unk24[0] + ((im->unk2C * D_80102118[i].unk4[1].unk0) >> 8);
+                    tri->u2 = im->unk24[0] + ((im->unk2C * D_80102118[i].unk4[2].unk0) >> 8);
+                } else {
+                    tri->u0 = im->unk24[0] + ((im->unk2C * D_80102118[i].unk4[0].unk0) >> 8) + ((im->unk30 * D_80102118[i].unk4[0].unk2) >> 8);
+                    tri->u1 = im->unk24[0] + ((im->unk2C * D_80102118[i].unk4[1].unk0) >> 8) + ((im->unk30 * D_80102118[i].unk4[1].unk2) >> 8);
+                    tri->u2 = im->unk24[0] + ((im->unk2C * D_80102118[i].unk4[2].unk0) >> 8) + ((im->unk30 * D_80102118[i].unk4[2].unk2) >> 8);
+                }
+                if (im->unk2E == 0) {
+                    tri->v0 = im->unk24[1] + ((im->unk32 * D_80102118[i].unk4[0].unk2) >> 8);
+                    tri->v1 = im->unk24[1] + ((im->unk32 * D_80102118[i].unk4[1].unk2) >> 8);
+                    tri->v2 = im->unk24[1] + ((im->unk32 * D_80102118[i].unk4[2].unk2) >> 8);
+                } else if (im->unk32 == 0) {
+                    tri->v0 = im->unk24[1] + ((im->unk2E * D_80102118[i].unk4[0].unk0) >> 8);
+                    tri->v1 = im->unk24[1] + ((im->unk2E * D_80102118[i].unk4[1].unk0) >> 8);
+                    tri->v2 = im->unk24[1] + ((im->unk2E * D_80102118[i].unk4[2].unk0) >> 8);
+                } else {
+                    tri->v0 = im->unk24[1] + ((im->unk2E * D_80102118[i].unk4[0].unk0) >> 8) + ((im->unk32 * D_80102118[i].unk4[0].unk2) >> 8);
+                    tri->v1 = im->unk24[1] + ((im->unk2E * D_80102118[i].unk4[1].unk0) >> 8) + ((im->unk32 * D_80102118[i].unk4[1].unk2) >> 8);
+                    tri->v2 = im->unk24[1] + ((im->unk2E * D_80102118[i].unk4[2].unk0) >> 8) + ((im->unk32 * D_80102118[i].unk4[2].unk2) >> 8);
+                }
+                i++;
+            }
+            i = 0;
+            while (1) {
+                if (i >= 8) {
+                    break;
+                }
+                quad = &p->unkD4[0]->unk284[i];
+                r = &D_801F85D4[cell->unk4];
+                im = D_801F85A4;
+                im += r->unk80[D_801020BC[i].unk0];
+                quad->tpage = im->unk20;
+                quad->u0 = im->unk24[0];
+                quad->v0 = im->unk24[1];
+                quad->u1 = im->unk24[2];
+                quad->v1 = im->unk24[3];
+                quad->u2 = im->unk24[4];
+                quad->v2 = im->unk24[5];
+                quad->u3 = im->unk24[6];
+                quad->v3 = im->unk24[7];
+                i++;
+            }
+            /* 25, not 16: the copy runs on over the quads, copied next */
+            i = 0;
+            while (1) {
+                if (i >= 25) {
+                    break;
+                }
+                src = &p->unkD4[0]->unk4[i];
+                tri = &p->unkD4[1]->unk4[i];
+                *tri = *src;
+                i++;
+            }
+            i = 0;
+            while (1) {
+                if (i >= 8) {
+                    break;
+                }
+                qsrc = &p->unkD4[0]->unk284[i];
+                quad = &p->unkD4[1]->unk284[i];
+                *quad = *qsrc;
+                i++;
+            }
+            p->unk8 = *grid;
+            p->unk0 = map->unk28644[D_801F857C];
+            map->unk28644[D_801F857C] = p;
+        }
+    }
+    D_8008EBC8.unk0 = top;
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/53F38", func_8006A688);
+#endif
+
+/* makes a cell's 8 by 8 patch (when it has one, 0x8000) and puts it on the
+   third list: its heights from the cell's corners and centre, halved
+   between them; the images are the cell's record's unk0 */
+#ifdef NON_MATCHING
+/* 2 differing words (us 2, eu 2): z's offset in $a3 for the original's $a1 */
+void func_8006B0C0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z) {
+    s32 top;
+    UnkStruct_80063F9C_8 *grid;
+    UnkStruct_80063F9C *p;
+    s32 i;
+    UnkStruct_801F85A4 *im;
+    UnkStruct_801F85D4 *r;
+    POLY_GT3 *tri;
+    POLY_GT3 *src;
+    POLY_GT4 *quad;
+    POLY_GT4 *qsrc;
+    s16 h;
+
+    top = D_8008EBC8.unk0;
+    grid = (UnkStruct_80063F9C_8 *) &D_8008EBC4[D_8008EBC8.unk0 = top - sizeof(UnkStruct_80063F9C_8) / 4];
+    if (cell->unk0 & 0x8000) {
+        p = func_80063F9C(&map->unk285F8);
+        if (p != NULL) {
+            p->unk290 = cell;
+            for (i = 0; i < 81; i++) {
+                grid->unk0[i].vx = D_80101730[i].vx + (x << 8);
+                grid->unk0[i].vz = D_80101730[i].vz + (z << 8);
+            }
+            grid->unk0[0].vy = map->unk5F8[x][z].unk6;
+            grid->unk0[8].vy = map->unk5F8[x + 1][z].unk6;
+            grid->unk0[40].vy = map->unk5F8[x][z].unk8;
+            grid->unk0[72].vy = map->unk5F8[x][z + 1].unk6;
+            h = map->unk5F8[x + 1][z + 1].unk6;
+            grid->unk0[4].vy = (grid->unk0[0].vy + grid->unk0[8].vy) >> 1;
+            grid->unk0[80].vy = h;
+            grid->unk0[20].vy = (grid->unk0[0].vy + grid->unk0[40].vy) >> 1;
+            grid->unk0[24].vy = (grid->unk0[40].vy + grid->unk0[8].vy) >> 1;
+            grid->unk0[36].vy = (grid->unk0[0].vy + grid->unk0[72].vy) >> 1;
+            grid->unk0[56].vy = (grid->unk0[72].vy + grid->unk0[40].vy) >> 1;
+            grid->unk0[44].vy = (grid->unk0[8].vy + grid->unk0[80].vy) >> 1;
+            grid->unk0[60].vy = (grid->unk0[40].vy + grid->unk0[80].vy) >> 1;
+            grid->unk0[76].vy = (grid->unk0[72].vy + grid->unk0[80].vy) >> 1;
+            grid->unk0[2].vy = (grid->unk0[0].vy + grid->unk0[4].vy) >> 1;
+            grid->unk0[6].vy = (grid->unk0[4].vy + grid->unk0[8].vy) >> 1;
+            grid->unk0[10].vy = (grid->unk0[0].vy + grid->unk0[20].vy) >> 1;
+            grid->unk0[12].vy = (grid->unk0[20].vy + grid->unk0[4].vy) >> 1;
+            grid->unk0[14].vy = (grid->unk0[4].vy + grid->unk0[24].vy) >> 1;
+            grid->unk0[16].vy = (grid->unk0[24].vy + grid->unk0[8].vy) >> 1;
+            grid->unk0[18].vy = (grid->unk0[0].vy + grid->unk0[36].vy) >> 1;
+            grid->unk0[22].vy = (grid->unk0[20].vy + grid->unk0[24].vy) >> 1;
+            grid->unk0[26].vy = (grid->unk0[8].vy + grid->unk0[44].vy) >> 1;
+            grid->unk0[28].vy = (grid->unk0[36].vy + grid->unk0[20].vy) >> 1;
+            grid->unk0[30].vy = (grid->unk0[20].vy + grid->unk0[40].vy) >> 1;
+            grid->unk0[32].vy = (grid->unk0[40].vy + grid->unk0[24].vy) >> 1;
+            grid->unk0[34].vy = (grid->unk0[24].vy + grid->unk0[44].vy) >> 1;
+            grid->unk0[38].vy = (grid->unk0[36].vy + grid->unk0[40].vy) >> 1;
+            grid->unk0[42].vy = (grid->unk0[40].vy + grid->unk0[44].vy) >> 1;
+            grid->unk0[46].vy = (grid->unk0[36].vy + grid->unk0[56].vy) >> 1;
+            grid->unk0[48].vy = (grid->unk0[56].vy + grid->unk0[40].vy) >> 1;
+            grid->unk0[50].vy = (grid->unk0[40].vy + grid->unk0[60].vy) >> 1;
+            grid->unk0[52].vy = (grid->unk0[60].vy + grid->unk0[44].vy) >> 1;
+            grid->unk0[54].vy = (grid->unk0[36].vy + grid->unk0[72].vy) >> 1;
+            grid->unk0[58].vy = (grid->unk0[56].vy + grid->unk0[60].vy) >> 1;
+            grid->unk0[62].vy = (grid->unk0[44].vy + grid->unk0[80].vy) >> 1;
+            grid->unk0[64].vy = (grid->unk0[72].vy + grid->unk0[56].vy) >> 1;
+            grid->unk0[66].vy = (grid->unk0[56].vy + grid->unk0[76].vy) >> 1;
+            grid->unk0[68].vy = (grid->unk0[76].vy + grid->unk0[60].vy) >> 1;
+            grid->unk0[70].vy = (grid->unk0[60].vy + grid->unk0[80].vy) >> 1;
+            grid->unk0[74].vy = (grid->unk0[72].vy + grid->unk0[76].vy) >> 1;
+            grid->unk0[78].vy = (grid->unk0[76].vy + grid->unk0[80].vy) >> 1;
+            grid->unk0[1].vy = (grid->unk0[0].vy + grid->unk0[2].vy) >> 1;
+            grid->unk0[3].vy = (grid->unk0[2].vy + grid->unk0[4].vy) >> 1;
+            grid->unk0[5].vy = (grid->unk0[4].vy + grid->unk0[6].vy) >> 1;
+            grid->unk0[7].vy = (grid->unk0[6].vy + grid->unk0[8].vy) >> 1;
+            grid->unk0[9].vy = (grid->unk0[0].vy + grid->unk0[18].vy) >> 1;
+            grid->unk0[11].vy = (grid->unk0[10].vy + grid->unk0[12].vy) >> 1;
+            grid->unk0[13].vy = (grid->unk0[12].vy + grid->unk0[14].vy) >> 1;
+            grid->unk0[15].vy = (grid->unk0[14].vy + grid->unk0[16].vy) >> 1;
+            grid->unk0[17].vy = (grid->unk0[8].vy + grid->unk0[26].vy) >> 1;
+            grid->unk0[19].vy = (grid->unk0[18].vy + grid->unk0[20].vy) >> 1;
+            grid->unk0[21].vy = (grid->unk0[20].vy + grid->unk0[22].vy) >> 1;
+            grid->unk0[23].vy = (grid->unk0[22].vy + grid->unk0[24].vy) >> 1;
+            grid->unk0[25].vy = (grid->unk0[24].vy + grid->unk0[26].vy) >> 1;
+            grid->unk0[27].vy = (grid->unk0[18].vy + grid->unk0[36].vy) >> 1;
+            grid->unk0[29].vy = (grid->unk0[28].vy + grid->unk0[30].vy) >> 1;
+            grid->unk0[31].vy = (grid->unk0[30].vy + grid->unk0[32].vy) >> 1;
+            grid->unk0[33].vy = (grid->unk0[32].vy + grid->unk0[34].vy) >> 1;
+            grid->unk0[35].vy = (grid->unk0[26].vy + grid->unk0[44].vy) >> 1;
+            grid->unk0[37].vy = (grid->unk0[36].vy + grid->unk0[38].vy) >> 1;
+            grid->unk0[39].vy = (grid->unk0[38].vy + grid->unk0[40].vy) >> 1;
+            grid->unk0[41].vy = (grid->unk0[40].vy + grid->unk0[42].vy) >> 1;
+            grid->unk0[43].vy = (grid->unk0[42].vy + grid->unk0[44].vy) >> 1;
+            grid->unk0[45].vy = (grid->unk0[36].vy + grid->unk0[54].vy) >> 1;
+            grid->unk0[47].vy = (grid->unk0[46].vy + grid->unk0[48].vy) >> 1;
+            grid->unk0[49].vy = (grid->unk0[48].vy + grid->unk0[50].vy) >> 1;
+            grid->unk0[51].vy = (grid->unk0[50].vy + grid->unk0[52].vy) >> 1;
+            grid->unk0[53].vy = (grid->unk0[44].vy + grid->unk0[62].vy) >> 1;
+            grid->unk0[55].vy = (grid->unk0[54].vy + grid->unk0[56].vy) >> 1;
+            grid->unk0[57].vy = (grid->unk0[56].vy + grid->unk0[58].vy) >> 1;
+            grid->unk0[59].vy = (grid->unk0[58].vy + grid->unk0[60].vy) >> 1;
+            grid->unk0[61].vy = (grid->unk0[60].vy + grid->unk0[62].vy) >> 1;
+            grid->unk0[63].vy = (grid->unk0[54].vy + grid->unk0[72].vy) >> 1;
+            grid->unk0[65].vy = (grid->unk0[64].vy + grid->unk0[66].vy) >> 1;
+            grid->unk0[67].vy = (grid->unk0[66].vy + grid->unk0[68].vy) >> 1;
+            grid->unk0[69].vy = (grid->unk0[68].vy + grid->unk0[70].vy) >> 1;
+            grid->unk0[71].vy = (grid->unk0[62].vy + grid->unk0[80].vy) >> 1;
+            grid->unk0[73].vy = (grid->unk0[72].vy + grid->unk0[74].vy) >> 1;
+            grid->unk0[75].vy = (grid->unk0[74].vy + grid->unk0[76].vy) >> 1;
+            grid->unk0[77].vy = (grid->unk0[76].vy + grid->unk0[78].vy) >> 1;
+            grid->unk0[79].vy = (grid->unk0[78].vy + grid->unk0[80].vy) >> 1;
+            i = 0;
+            while (1) {
+                if (i >= 32) {
+                    break;
+                }
+                r = &D_801F85D4[cell->unk4];
+                im = &D_801F85A4[r->unk0[D_80101D20[i].unk0]];
+                tri = &p->unk294[0]->unk4[i];
+                tri->tpage = im->unk20;
+                if (im->unk2C == 0) {
+                    tri->u0 = im->unk24[0] + ((im->unk30 * D_80101D20[i].unk4[0].unk2) >> 8);
+                    tri->u1 = im->unk24[0] + ((im->unk30 * D_80101D20[i].unk4[1].unk2) >> 8);
+                    tri->u2 = im->unk24[0] + ((im->unk30 * D_80101D20[i].unk4[2].unk2) >> 8);
+                } else if (im->unk30 == 0) {
+                    tri->u0 = im->unk24[0] + ((im->unk2C * D_80101D20[i].unk4[0].unk0) >> 8);
+                    tri->u1 = im->unk24[0] + ((im->unk2C * D_80101D20[i].unk4[1].unk0) >> 8);
+                    tri->u2 = im->unk24[0] + ((im->unk2C * D_80101D20[i].unk4[2].unk0) >> 8);
+                } else {
+                    tri->u0 = im->unk24[0] + ((im->unk2C * D_80101D20[i].unk4[0].unk0) >> 8) + ((im->unk30 * D_80101D20[i].unk4[0].unk2) >> 8);
+                    tri->u1 = im->unk24[0] + ((im->unk2C * D_80101D20[i].unk4[1].unk0) >> 8) + ((im->unk30 * D_80101D20[i].unk4[1].unk2) >> 8);
+                    tri->u2 = im->unk24[0] + ((im->unk2C * D_80101D20[i].unk4[2].unk0) >> 8) + ((im->unk30 * D_80101D20[i].unk4[2].unk2) >> 8);
+                }
+                if (im->unk2E == 0) {
+                    tri->v0 = im->unk24[1] + ((im->unk32 * D_80101D20[i].unk4[0].unk2) >> 8);
+                    tri->v1 = im->unk24[1] + ((im->unk32 * D_80101D20[i].unk4[1].unk2) >> 8);
+                    tri->v2 = im->unk24[1] + ((im->unk32 * D_80101D20[i].unk4[2].unk2) >> 8);
+                } else if (im->unk32 == 0) {
+                    tri->v0 = im->unk24[1] + ((im->unk2E * D_80101D20[i].unk4[0].unk0) >> 8);
+                    tri->v1 = im->unk24[1] + ((im->unk2E * D_80101D20[i].unk4[1].unk0) >> 8);
+                    tri->v2 = im->unk24[1] + ((im->unk2E * D_80101D20[i].unk4[2].unk0) >> 8);
+                } else {
+                    tri->v0 = im->unk24[1] + ((im->unk2E * D_80101D20[i].unk4[0].unk0) >> 8) + ((im->unk32 * D_80101D20[i].unk4[0].unk2) >> 8);
+                    tri->v1 = im->unk24[1] + ((im->unk2E * D_80101D20[i].unk4[1].unk0) >> 8) + ((im->unk32 * D_80101D20[i].unk4[1].unk2) >> 8);
+                    tri->v2 = im->unk24[1] + ((im->unk2E * D_80101D20[i].unk4[2].unk0) >> 8) + ((im->unk32 * D_80101D20[i].unk4[2].unk2) >> 8);
+                }
+                i++;
+            }
+            i = 0;
+            while (1) {
+                if (i >= 48) {
+                    break;
+                }
+                quad = &p->unk294[0]->unk504[i];
+                r = &D_801F85D4[cell->unk4];
+                im = D_801F85A4;
+                im += r->unk0[D_80101B34[i].unk0];
+                quad->tpage = im->unk20;
+                quad->u0 = im->unk24[0];
+                quad->v0 = im->unk24[1];
+                quad->u1 = im->unk24[2];
+                quad->v1 = im->unk24[3];
+                quad->u2 = im->unk24[4];
+                quad->v2 = im->unk24[5];
+                quad->u3 = im->unk24[6];
+                quad->v3 = im->unk24[7];
+                i++;
+            }
+            i = 0;
+            while (1) {
+                if (i >= 32) {
+                    break;
+                }
+                src = &p->unk294[0]->unk4[i];
+                tri = &p->unk294[1]->unk4[i];
+                *tri = *src;
+                i++;
+            }
+            i = 0;
+            while (1) {
+                if (i >= 48) {
+                    break;
+                }
+                qsrc = &p->unk294[0]->unk504[i];
+                quad = &p->unk294[1]->unk504[i];
+                *quad = *qsrc;
+                i++;
+            }
+            p->unk8 = *grid;
+            p->unk0 = map->unk2864C[D_801F857C];
+            map->unk2864C[D_801F857C] = p;
+        }
+    }
+    D_8008EBC8.unk0 = top;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/53F38", func_8006B0C0);
+#endif
 
 #ifdef NON_MATCHING
 /* 14 differing words (us 14, eu 14): z's offset in $a3 for the original's $a1, and the stack's top, map and y in $s6, $s5, $s4 for $s4, $s6, $s5 */
