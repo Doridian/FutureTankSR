@@ -30,11 +30,15 @@ s16 func_8003E214(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, UnkStruct_800219
 s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y);
 s16 func_8003E80C(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s16 *on);
 s32 func_8003E920(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *a, UnkStruct_800219C4 *b); /* whether a sees b */
+s32 func_8003E9EC(UnkStruct_800D8DE8 *map, SVECTOR *a, SVECTOR *b);
 s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all);
 void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos);
+void func_8003F0BC(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s32 a, s32 b, s32 c);
 s32 func_8003F498(s32 arg0);
 s32 func_8003F61C(s32 arg0);
+void func_8003F958(UnkStruct_800D8DE8 *map, SVECTOR *pos);
 void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_800219C4_5C0 *wheel);
+void func_8004173C(UnkStruct_800219C4 *unit, s16 cx, s16 cz);
 void func_80041A74(UnkStruct_800219C4 *unit);
 
 #endif /* OBJ_2E710_H */

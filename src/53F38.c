@@ -32,7 +32,7 @@
 
 /* whether a and b are on different sides of c */
 static inline s32 sides_differ(s32 a, s32 b, s32 c) {
-    return ((a - c) >> 31) != ((b - c) >> 31);
+    return (((a - c) >> 31) ^ ((b - c) >> 31)) != 0;
 }
 
 /* the next of func_80064D30's commands; the list is full at 40 */
@@ -623,8 +623,6 @@ void func_80064D30(UnkStruct_800D8DE8 *map) {
     D_8008EBC8.unk0 = top;
 }
 
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): an addition's operands swapped */
 s32 func_80064E7C(UnkStruct_800D8DE8 *map, s32 row, UnkStruct_80064D30 *cmds) {
     s32 z;
     s32 x;
@@ -642,6 +640,7 @@ s32 func_80064E7C(UnkStruct_800D8DE8 *map, s32 row, UnkStruct_80064D30 *cmds) {
     POLY_GT4 *pr;
     s16 *img;
     UnkStruct_801F85A4 *im;
+    UnkStruct_801F85D4 *r;
     u16 t;
     UnkStruct_80064D30_4 *c;
 
@@ -687,7 +686,8 @@ s32 func_80064E7C(UnkStruct_800D8DE8 *map, s32 row, UnkStruct_80064D30 *cmds) {
                             if (n == 0) {
                                 break;
                             }
-                            im = &D_801F85A4[D_801F85D4[img[q]].unkA0];
+                            r = &D_801F85D4[img[q]];
+                            im = &D_801F85A4[r->unkA0];
                             t = UV(im->unk24[0]);
                             UV(pq->u0) = t;
                             UV(pr->u0) = t;
@@ -768,9 +768,6 @@ s32 func_80064E7C(UnkStruct_800D8DE8 *map, s32 row, UnkStruct_80064D30 *cmds) {
     }
     return row;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80064E7C);
-#endif
 
 UnkStruct_80063938 *func_80065328(UnkStruct_80063C64 *pools) {
     UnkStruct_80063938 *p;
@@ -1245,7 +1242,7 @@ INCLUDE_ASM("asm/nonmatchings/53F38", func_80065FA0);
 #endif
 
 #ifdef NON_MATCHING
-/* 33 differing words (us 33, eu 33): registers; the second loop doesn't keep the pools' offset in a register */
+/* 44 differing words (us 44, eu 44): registers; the sides' comparison is a branch, the original's a value */
 void func_80066134(UnkStruct_800D8DE8 *map, s16 y) {
     UnkStruct_80063E60 **link;
     UnkStruct_80063E60 *p;
@@ -1278,15 +1275,22 @@ void func_80066134(UnkStruct_800D8DE8 *map, s16 y) {
             break;
         }
         cell = p->unkD0;
-        if (!(cell->unkC & 0x100) || sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
+        if (cell->unkC & 0x100) {
+            if (!sides_differ(y, p->unk4, cell->unk10.unk1000->unk0)) {
+                link = &p->unk0;
+                cell->unkC &= ~0x100;
+                p = p->unk0;
+            } else {
+                q = p;
+                p = p->unk0;
+                *link = p;
+                func_80064160(&map->unk285F8, q);
+            }
+        } else {
             q = p;
             p = p->unk0;
             *link = p;
             func_80064160(&map->unk285F8, q);
-        } else {
-            link = &p->unk0;
-            cell->unkC &= ~0x100;
-            p = p->unk0;
         }
     }
 }

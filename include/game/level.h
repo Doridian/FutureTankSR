@@ -44,8 +44,9 @@ typedef struct UnkStruct_8003E4F8 {
     /* 0x0 */ s16 unk0; /* index into D_801F85D4 */
     /* 0x2 */ u8 unk2;  /* passed to func_8003EC44 */
     /* 0x3 */ u8 unk3;  /* flags: 2, 4 */
+    /* 0x4 */ s32 unk4; /* a sound, played when unk0 moves on (2E710's func_8003F0BC) */
 } UnkStruct_8003E4F8;
-SIZE_CHECK(UnkStruct_8003E4F8, 0x4);
+SIZE_CHECK(UnkStruct_8003E4F8, 0x8);
 
 /* A cell of the ground's grid, 256 units square (2E710; D924 tests what
    stands on it) */
