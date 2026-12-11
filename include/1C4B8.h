@@ -38,16 +38,40 @@ typedef struct UnkStruct_800D1F5C {
     /* 0x000 */ UnkStruct_800D1F5C_0 unk0[18];
 } UnkStruct_800D1F5C;
 SIZE_CHECK(UnkStruct_800D1F5C, 0x18C);
+/* one of UnkStruct_800D20E8's: 2E710's func_8003F7B0 takes its unk6 off a
+   count of the level's (D_800D8DE8.unk5C8) */
+typedef struct UnkStruct_800D20E8_0 {
+    /* 0x0 */ u8 unk0[6];
+    /* 0x6 */ s16 unk6;
+} UnkStruct_800D20E8_0;
+SIZE_CHECK(UnkStruct_800D20E8_0, 0x8);
 typedef struct UnkStruct_800D20E8 {
-    /* 0x000 */ u8 unk0[0x98];
+    /* 0x000 */ UnkStruct_800D20E8_0 unk0[19];
 } UnkStruct_800D20E8;
 SIZE_CHECK(UnkStruct_800D20E8, 0x98);
+/* one of UnkStruct_800D2190's, a kind of thing on a cell of kind 0x5000
+   (game/level.h's UnkStruct_80030C94.unk10) */
+typedef struct UnkStruct_800D2190_0 {
+    /* 0x00 */ s32 unk0;
+    /* 0x04 */ s32 unk4; /* the kind it becomes when it goes (2E710's func_8003F64C;
+                            itself when it can't, func_8003F61C) */
+    /* 0x08 */ u8 unk8[0x10];
+} UnkStruct_800D2190_0;
+SIZE_CHECK(UnkStruct_800D2190_0, 0x18);
 typedef struct UnkStruct_800D2190 {
-    /* 0x000 */ u8 unk0[0xB88];
+    /* 0x000 */ UnkStruct_800D2190_0 unk0[123];
 } UnkStruct_800D2190;
 SIZE_CHECK(UnkStruct_800D2190, 0xB88);
+/* one of UnkStruct_800D2D18's, a kind of thing on a cell of kind 0x4000
+   (game/level.h's UnkStruct_8003F498.unk8) */
+typedef struct UnkStruct_800D2D18_0 {
+    /* 0x0 */ s32 unk0; /* the kind it becomes when it goes (2E710's func_8003F4C0;
+                           itself when it can't, func_8003F498) */
+    /* 0x4 */ s32 unk4;
+} UnkStruct_800D2D18_0;
+SIZE_CHECK(UnkStruct_800D2D18_0, 0x8);
 typedef struct UnkStruct_800D2D18 {
-    /* 0x000 */ u8 unk0[0x248];
+    /* 0x000 */ UnkStruct_800D2D18_0 unk0[73];
 } UnkStruct_800D2D18;
 SIZE_CHECK(UnkStruct_800D2D18, 0x248);
 typedef struct UnkStruct_800D2FA8 {

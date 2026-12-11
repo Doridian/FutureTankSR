@@ -3,6 +3,9 @@
 #include "psyq/libgte.h"
 #include "49BA0.h"
 #include "33060.h"
+#include "1C4B8.h"
+#include "D924.h"
+#include "game/globals.h"
 #include "2E710.h"
 
 /* The ground's height at (x, z): the cell's corners and centre make four
@@ -395,15 +398,104 @@ void func_8003F17C(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit) {
     func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx + kind->unkC) >> 8, (unit->unk6C.unkBC.vz - kind->unk10) >> 8), 0, 3, 5);
 }
 
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003F498);
+/* Whether the thing can go (its kind becomes another). */
+s32 func_8003F498(UnkStruct_8003F498 *thing) {
+    return D_800D2D18.unk0[thing->unk8].unk0 != thing->unk8;
+}
 
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003F4C0);
+/* The thing on the cell (kind 0x4000) goes: a message of kind 3 says so,
+   or, with none free, it becomes what it becomes at once. */
+void func_8003F4C0(UnkStruct_800D8DE8_5F8 *cell, SVECTOR *pos) {
+    UnkStruct_8001F84C *q;
+    UnkStruct_8002BB90 *e;
 
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003F61C);
+    q = D_800D1EF8;
+    if (q != NULL) {
+        func_8001F8B0(q, pos, &D_80102CFC[0], &D_80102CFC[1]);
+        func_8002B568(&D_800D1074, q);
+    }
+    func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
+    e = func_8002BB90_new();
+    if (e != NULL) {
+        e->unk4 = 3;
+        e->unk5 = 0;
+        e->unk6 = cell->unk10.unk4000->unk8;
+        e->unk8 = (s32) cell;
+        e->unkC = 0;
+        e->unk14 = *pos;
+        e->unk1C = cell->unk10.unk5000->unk8;
+    } else {
+        cell->unk10.unk4000->unk8 = D_800D2D18.unk0[cell->unk10.unk4000->unk8].unk0;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003F64C);
+/* Whether the thing can go (its kind becomes another). */
+s32 func_8003F61C(UnkStruct_80030C94 *thing) {
+    return D_800D2190.unk0[thing->unk10].unk4 != thing->unk10;
+}
 
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003F7B0);
+/* The thing on the cell (kind 0x5000) goes: a message of kind 2 says so,
+   or, with none free, it becomes what it becomes at once. */
+void func_8003F64C(UnkStruct_800D8DE8_5F8 *cell, SVECTOR *pos) {
+    UnkStruct_8001F84C *q;
+    UnkStruct_8002BB90 *e;
+
+    q = D_800D1EF8;
+    if (q != NULL) {
+        func_8001F8B0(q, pos, &D_80102CFC[0], &D_80102CFC[1]);
+        func_8002B568(&D_800D1074, q);
+    }
+    func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
+    e = func_8002BB90_new();
+    if (e != NULL) {
+        e->unk4 = 2;
+        e->unk5 = 0;
+        e->unk6 = cell->unk10.unk5000->unk10;
+        e->unk8 = (s32) cell;
+        e->unkC = 0;
+        e->unk14 = *pos;
+        e->unk1C = cell->unk10.unk5000->unk8;
+    } else {
+        cell->unk10.unk5000->unk10 = D_800D2190.unk0[cell->unk10.unk5000->unk10].unk4;
+    }
+}
+
+/* A hit of kind `kind` at pos: takes from the count of the cell's
+   (kind 0x1000) unkA; the first to run out starts the level's unk5CC. */
+void func_8003F7B0(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 kind) {
+    UnkStruct_800D20E8_0 *k;
+    s32 cx;
+    s32 cz;
+    s32 i;
+    UnkStruct_800D8DE8_5F8 *cell;
+
+    func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
+    k = &D_800D20E8.unk0[kind];
+    cx = pos->vx >> 8;
+    cz = pos->vz >> 8;
+    if (cx >= 0 && cz >= 0 && cx < 64 && cz <= 128) {
+        cell = &map->unk5F8[cx][cz];
+        if ((cell->unk0 & 0x7000) == 0x1000) {
+            i = cell->unk10.unk1000->unkA;
+            if (i >= 0 && i < map->unk5C4 && map->unk5C8[i] >= 0) {
+                map->unk5C8[i] -= k->unk6;
+                if (map->unk5C8[i] <= 0) {
+                    if (map->unk5CC == 0) {
+                        map->unk5CC = 1;
+                        map->unk5D0 = 0;
+                        map->unk5D8 = D_801F8538 + map->unk5D4;
+                        map->unk5E4 = *pos;
+                        map->unk5D4 = 0xC;
+                        map->unk5DC = 0x80;
+                        map->unk5E0 = i;
+                    } else {
+                        map->unk5C8[i] = 1;
+                    }
+                }
+            }
+        }
+    }
+}
 
 void func_8003F958(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
     func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);

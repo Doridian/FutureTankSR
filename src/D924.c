@@ -114,7 +114,7 @@ s32 func_8001D388(SVECTOR pos) {
         return func_8003F498(cell->unk10.unk4000) == 0;
     }
     if ((cell->unk0 & 0x7000) == 0x5000) {
-        return func_8003F61C(cell->unk10.unk4000) == 0;
+        return func_8003F61C(cell->unk10.unk5000) == 0;
     }
     return 0;
 }
