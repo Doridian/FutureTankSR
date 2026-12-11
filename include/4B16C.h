@@ -12,6 +12,7 @@
 #include "game/list.h"
 #include "game/text.h"
 #include "49BA0.h"
+#include "game/pad.h"
 
 /* the memory card's files (D_801DED1C, in .data of the 3370 piece) */
 typedef struct UnkStruct_801DED1C {
@@ -207,6 +208,7 @@ void func_80017204(void);
 s32 func_80017300(void);   /* the card's state: 1 when it is there */
 void func_800175A8(char *name);
 s8 func_800179AC(char *name, void *buf, s32 size);
+s32 func_80017D6C(UnkStruct_8008E6AC *pads, s32 i);
 
 void func_8005A96C(UnkStruct_801DED1C *card);
 void func_8005A9D0(UnkStruct_801DED1C *card);
@@ -222,6 +224,7 @@ s32 func_8005ADA4_eu(UnkStruct_801DED1C *card, s32 file, char *prefix);
 #endif
 s8 func_8005B090(UnkStruct_801DED1C *card, s32 file, void *buf, s32 size);
 s32 func_8005B0CC(UnkStruct_801DED1C *card, char *name, void *buf, s32 size);
+void func_8005B208(UnkStruct_801DED1C *card);
 s32 func_8005B37C(UnkStruct_801014A4 *save);
 void func_8005B388(UnkStruct_801014A4 *save, s32 player);
 void func_8005B3C4(UnkStruct_801014A4 *save);
@@ -242,6 +245,9 @@ void func_8005CB98(void);
 void func_8005CBA0(void);
 void func_8005CBA8(void);
 void func_8005CBB0(void);
+void func_8005D15C(UnkStruct_8005C8D4 *pic);
+void func_8005F810(UnkStruct_8005C924 *text);
+void func_8005F8D0(UnkStruct_8005C79C *item);
 void func_8005FC30(UnkStruct_8005C79C *item);
 s32 func_8005FCC0(UnkStruct_8005C79C *item);
 s32 func_8005FD88(UnkStruct_8005C79C *item);
@@ -254,11 +260,25 @@ void func_8006006C(UnkStruct_800600A8 *form);
 void func_800600A8(UnkStruct_800600A8 *form, UnkStruct_800593A0 *stream);
 void func_8006031C(void);
 void func_80060324(void);
+void func_8006032C(UnkStruct_800609B8 *form, UnkStruct_800600A8 *def);
+void func_80060624(UnkStruct_800609B8 *form);
 UnkStruct_8005C79C *func_800606B8(UnkStruct_800609B8 *form, s32 id);
 s32 func_800606E0(UnkStruct_800609B8 *form, s32 id);
 void func_80060720(UnkStruct_800609B8 *form, s32 id, s32 value);
-void func_800609B8(UnkStruct_800609B8 *menu, s32 arg1);
+void func_8006078C(UnkStruct_800609B8 *form);
+void func_800608F8(UnkStruct_800609B8 *form);
+void func_800609B8(UnkStruct_800609B8 *form, s32 arg1);
+void func_80060A90(UnkStruct_800609B8 *form);
 void func_80060BD8(UnkStruct_800609B8 *form);
+void func_80060C00(UnkStruct_800609B8 *form, s32 players);
+s32 func_80060E68(UnkStruct_800609B8 *form, s32 player);
+s32 func_80060F78(UnkStruct_800609B8 *form, s32 player);
+s32 func_80061038(UnkStruct_800609B8 *form, s32 player);
+s32 func_80061148(UnkStruct_800609B8 *form, s32 player);
+void func_8006126C(UnkStruct_800609B8 *form, s32 player);
+void func_80061804(UnkStruct_800609B8 *form);
+void func_800618B4(UnkStruct_800609B8 *form);
+void func_80061A38(UnkStruct_800609B8 *form);
 s32 func_80061D68(UnkStruct_800609B8 *form, s32 player);
 void func_80061DA0(UnkStruct_800609B8 *form, s32 player, s32 id);
 s32 func_80061DEC(UnkStruct_800609B8 *form);
