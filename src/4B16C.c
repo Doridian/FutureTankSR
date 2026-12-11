@@ -565,7 +565,7 @@ void func_8005FC30(UnkStruct_8005C79C *item) {
 
     if (item->unk8 == 8) {
         kind = item->unk24->unk3C;
-        if (D_8009130C[kind].unk0 != 0 && item->unk48->unk10 != NULL) {
+        if (D_80091304[kind].unk8 != NULL && item->unk48->unk10 != NULL) {
             func_80021D9C(item->unk48->unk10, 0, kind, 0, 0, NULL);
         }
     }
@@ -949,7 +949,7 @@ void func_80060C00(UnkStruct_800609B8 *form, s32 players) {
             func_8002CF00(&view, &item->unk48->unk14);
             item->unk24->unk1E = item->unk1C;
             kind = item->unk24->unk3C;
-            if (D_8009130C[kind].unk0 != 0) {
+            if (D_80091304[kind].unk8 != NULL) {
                 unit = D_800934AC.unk24304;
                 item->unk48->unk10 = unit;
                 func_80021D9C(item->unk48->unk10, 0, kind, 0, 0, NULL);

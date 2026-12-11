@@ -12,16 +12,6 @@
 /* 53BF0's (handwritten): func_800351E4's work with the division done
    beforehand, scale = 0x10000 / (far - near) */
 void func_80063420(s16 dist, UnkStruct_800D8DE8_5F8 *cell, s32 near, s32 scale);
-/* 53F38's, what func_80037164 calls them with */
-void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y);
-void func_8006691C(UnkStruct_800D8DE8 *map);
-void func_80066D30(UnkStruct_800D8DE8 *map, s16 y);
-void func_80067708(UnkStruct_800D8DE8 *map, s16 y);
-void func_80067C84(UnkStruct_800D8DE8 *map, s16 y);
-void func_80067F48(UnkStruct_800D8DE8 *map);
-void func_800688C8(UnkStruct_800D8DE8 *map);
-void func_80069248(UnkStruct_800D8DE8 *map);
-void func_80069730(UnkStruct_800D8DE8 *map);
 /* 5DD08's */
 void func_80071150(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam);
 
