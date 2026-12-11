@@ -5,6 +5,13 @@
 #include "48A24.h"
 #include "1F950.h"
 
+/* out = pos moved dist backwards along heading angle (in x and z; as
+   33060's) */
+static inline void splace_(SVECTOR *out, SVECTOR *pos, s16 angle, s16 dist) {
+    out->vx = pos->vx - ((dist * trig_sin(angle)) >> 12);
+    out->vz = pos->vz + ((dist * trig_cos(angle)) >> 12);
+}
+
 void func_8002F150(UnkStruct_8002F184 *ctx) {
     ctx->unk78 = NULL;
     func_80055930(&ctx->unk0);
@@ -373,23 +380,178 @@ INCLUDE_ASM("asm/nonmatchings/1F950", func_80030274);
 
 INCLUDE_ASM("asm/nonmatchings/1F950", func_800309F0);
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80030AE4);
+/* Clears what stands on cell [cx][cz], kinds 0x1000 and 0x5000 back to
+   the level's free list, and removes D924's D_800B77B4 objects there. */
+void func_80030AE4(UnkStruct_8002F184 *ctx, u32 cx, u32 cz) {
+    UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_8002A88C *obj;
+    s32 again;
+    s32 ox;
+    s32 oz;
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80030C30);
+    if (cx >= 64 || cz >= 128) {
+        return;
+    }
+    cell = &D_800D8DE8.unk5F8[cx][cz];
+    switch (cell->unk0 & 0x7000) {
+        case 0x3000:
+        case 0x4000:
+        default:
+            cell->unk0 &= 0x8FFF;
+            cell->unk10.unk5000 = NULL;
+            break;
+        case 0x1000:
+        case 0x5000:
+            cell->unk0 &= 0x8FFF;
+            cell->unk10.unk5000->unk0.next = D_800D8DE8.unk5EC;
+            D_800D8DE8.unk5EC = cell->unk10.unk5000;
+            cell->unk10.unk5000 = NULL;
+            break;
+    }
+    do {
+        again = 0;
+        obj = D_800B8034;
+        while (1) {
+            if (obj == NULL) {
+                break;
+            }
+            ox = obj->unk28.vx >> 8;
+            oz = obj->unk28.vz >> 8;
+            if (ox == cx && oz == cz) {
+                func_8002A900(&D_800B77B4, obj);
+                again = 1;
+                break;
+            }
+            obj = obj->next;
+        }
+    } while (again);
+}
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80030C94);
+void func_80030C30(UnkStruct_8002F184 *ctx) {
+    if (ctx->unk78 != NULL) {
+        func_80030AE4(ctx, ctx->unk78->unk14.vx >> 8, ctx->unk78->unk14.vz >> 8);
+    } else if (ctx->unk8 != NULL) {
+        func_80030AE4(ctx, ctx->unk8->unk6C.unkBC.vx >> 8, ctx->unk8->unk6C.unkBC.vz >> 8);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80030D94);
+/* Puts a UnkStruct_80030C94 on the cell at (x, z) (kind 0x5000). */
+void func_80030C94(UnkStruct_8002F184 *ctx, s32 arg1, s32 x, s32 y, s32 z, s32 arg5, s32 arg6) {
+    UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_80030C94 *p;
+    u32 cx = x >> 8;
+    u32 cz = z >> 8;
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80030E44);
+    if (cx >= 64 || cz >= 128) {
+        return;
+    }
+    cell = &D_800D8DE8.unk5F8[cx][cz];
+    func_80030AE4(ctx, cx, cz);
+    p = D_800D8DE8.unk5EC;
+    if (p != NULL) {
+        D_800D8DE8.unk5EC = p->unk0.next;
+        p->unk0.pos.vx = x;
+        p->unk0.pos.vz = z;
+        p->unk0.pos.vy = y;
+        p->unk10 = arg1;
+        p->unk8 = arg5;
+        p->unkA = arg6;
+        p->unkC = 0;
+        cell->unk10.unk5000 = p;
+        cell->unk0 |= 0x5000;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80030E98);
+void func_80030D94(UnkStruct_8002F184 *ctx, s32 arg1, s32 dx, s32 unused, s32 dz, s32 arg5, s32 arg6) {
+    if (ctx->unk78 != NULL) {
+        func_80030C94(ctx, arg1, ctx->unk78->unk14.vx + dx, ctx->unk78->unk14.vy, ctx->unk78->unk14.vz + dz, arg5,
+                      arg6);
+    } else if (ctx->unk8 != NULL) {
+        func_80030C94(ctx, arg1, ctx->unk8->unk6C.unkBC.vx + dx, ctx->unk8->unk6C.unkBC.vy,
+                      ctx->unk8->unk6C.unkBC.vz + dz, ctx->unk8->unk6C.unkB4.vx + arg5,
+                      ctx->unk8->unk6C.unkB4.vy + arg6);
+    }
+}
 
+s32 func_80030E44(UnkStruct_8002F184 *ctx, u32 cx, u32 cz) {
+    UnkStruct_800D8DE8_5F8 *cell;
+
+    if (cx >= 64 || cz >= 128) {
+        return 0;
+    }
+    cell = &D_800D8DE8.unk5F8[cx][cz];
+    return cell->unk0 & 0x7000;
+}
+
+s32 func_80030E98(UnkStruct_8002F184 *ctx) {
+    if (ctx->unk78 != NULL) {
+        return func_80030E44(ctx, ctx->unk78->unk14.vx >> 8, ctx->unk78->unk14.vz >> 8);
+    }
+    if (ctx->unk8 != NULL) {
+        return func_80030E44(ctx, ctx->unk8->unk6C.unkBC.vx >> 8, ctx->unk8->unk6C.unkBC.vz >> 8);
+    }
+    return 0;
+}
+
+#ifdef NON_MATCHING
+/* 13 differing words (us 13, eu 13): the halves' tests and the cell's indices in other registers */
+s32 func_80030F04(UnkStruct_8002F184 *ctx, s32 x, s32 z) {
+    u32 cx;
+    u32 cz;
+    s32 hx;
+    s32 hz;
+    UnkStruct_800D8DE8_5F8 *cell;
+    u16 v;
+
+    hx = (x >> 7) != 0;
+    cx = x >> 8;
+    hz = (z >> 7) != 0;
+    cz = z >> 8;
+    if (cx >= 63 || cz >= 127) {
+        return 0;
+    }
+    cell = &D_800D8DE8.unk5F8[cx][cz];
+    v = cell->unk2;
+    if (hx) {
+        v >>= 8;
+    }
+    if (hz) {
+        v >>= 4;
+    }
+    return v & 0xF;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/1F950", func_80030F04);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80030F84);
+s32 func_80030F84(UnkStruct_8002F184 *ctx) {
+    if (ctx->unk78 != NULL) {
+        return func_80030F04(ctx, ctx->unk78->unk14.vx, ctx->unk78->unk14.vz);
+    }
+    if (ctx->unk8 != NULL) {
+        return func_80030F04(ctx, ctx->unk8->unk6C.unkBC.vx, ctx->unk8->unk6C.unkBC.vz);
+    }
+    return 0;
+}
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80030FE4);
+s32 func_80030FE4(UnkStruct_8002F184 *ctx, s32 wheel) {
+    UnkStruct_800219C4 *unit = ctx->unk8;
+
+    if (unit == NULL) {
+        return 0;
+    }
+    switch (wheel) {
+        case 0:
+            return unit->unk5C0[0].unk2E;
+        case 1:
+            return unit->unk5C0[1].unk2E;
+        case 2:
+            return unit->unk5C0[2].unk2E;
+        case 3:
+            return unit->unk5C0[3].unk2E;
+    }
+    return 0;
+}
 
 s32 func_8003106C(UnkStruct_8002F184 *ctx, u32 flag) {
     if (flag >= 10) {
@@ -408,11 +570,36 @@ s32 func_80031094(UnkStruct_8002F184 *ctx) {
     return speed;
 }
 
+#ifdef NON_MATCHING
+/* 13 differing words (us 13, eu 13): the nibbles' shifts in other registers */
+void func_800310B0(UnkStruct_8002F184 *ctx, s32 x, s32 z, s32 v) {
+    u32 cx = x >> 8;
+    u32 cz = z >> 8;
+    UnkStruct_800D8DE8_5F8 *cell;
+
+    if (cx >= 63 || cz >= 127) {
+        return;
+    }
+    cell = &D_800D8DE8.unk5F8[cx][cz];
+    cell->unk2 = (((((cell->unk2 & 0xFFF0) | v) & ~0xF0 | (v << 4)) & ~0xF00 | (v << 8)) & 0xFFF) | (v << 12);
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/1F950", func_800310B0);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80031134);
+void func_80031134(UnkStruct_8002F184 *ctx, s32 v) {
+    if (ctx->unk78 != NULL) {
+        func_800310B0(ctx, ctx->unk78->unk14.vx, ctx->unk78->unk14.vz, v);
+    } else if (ctx->unk8 != NULL) {
+        func_800310B0(ctx, ctx->unk8->unk6C.unkBC.vx, ctx->unk8->unk6C.unkBC.vz, v);
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_8003118C);
+void func_8003118C(UnkStruct_8002F184 *ctx, u32 i) {
+    if (i < 8) {
+        D_800D6368 = D_800D4288[i];
+    }
+}
 
 void func_80031204(UnkStruct_8002F184 *ctx, s32 arg1) {
     D_800D6368.unk0 = arg1;
@@ -650,7 +837,24 @@ void func_80031FAC(UnkStruct_8002F184 *ctx, s32 i) {
     ctx->unk8->unk7A0 = i;
 }
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80032018);
+void func_80032018(UnkStruct_8002F184 *ctx) {
+    s32 n;
+
+    if (ctx->unkC == NULL) {
+        return;
+    }
+    ctx->unk8->unk558 = ctx->unkC;
+    ctx->unk8->unk55C = ctx->unkC;
+    n = ctx->unkC->unk568;
+    if (n > 0 && ctx->unk8->unk7A0 != 10 && ctx->unk8->unk7A0 != 17 && ctx->unk8->unk298[n - 1] == 0) {
+        return;
+    }
+    if (ctx->unk8->unk7A0 == 4 || ctx->unk8->unk7A0 == 0 || ctx->unk8->unk7A0 == 1) {
+        func_800250C4(ctx->unk8, 0);
+    } else {
+        func_80024F7C(ctx->unk8);
+    }
+}
 
 void func_800320E0(UnkStruct_8002F184 *ctx, s16 arg1) {
     ctx->unk8->unk53E = arg1;
@@ -820,7 +1024,26 @@ void func_80032694(UnkStruct_8002F184 *ctx, s32 id) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80032704);
+void func_80032704(UnkStruct_8002F184 *ctx, s32 id, s32 angle, s32 dist) {
+    s32 i;
+    SVECTOR pos;
+
+    if (ctx->unkC == NULL) {
+        return;
+    }
+    i = 0;
+    while (1) {
+        if (i >= D_80101484.unk8) {
+            break;
+        }
+        if (D_80101484.unk14[i].unk0.unk0 == id) {
+            splace_(&pos, &ctx->unkC->unk6C.unkBC, angle, dist);
+            func_8001D8D4(&D_80101484.unk14[i], ctx->unkC, &pos);
+            break;
+        }
+        i++;
+    }
+}
 
 void func_80032850(UnkStruct_8002F184 *ctx, s32 id) {
     UnkStruct_800219C4 *unit;
