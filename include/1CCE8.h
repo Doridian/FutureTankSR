@@ -63,9 +63,10 @@ SIZE_CHECK(UnkStruct_8002D324, 0x60);
 
 /* A view's set-up (func_8002C4E8; 3370's and 4B16C's). */
 typedef struct UnkStruct_8002C4E8 {
-    /* 0x00 */ u8 unk0[8];
-    /* 0x08 */ s32 unk8;
-    /* 0x0C */ s32 unkC;
+    /* 0x00 */ s32 unk0;  /* the free camera's step this frame (func_8002CFD4) */
+    /* 0x04 */ s32 unk4;  /* its turn this frame */
+    /* 0x08 */ s32 unk8;  /* its step */
+    /* 0x0C */ s32 unkC;  /* its turn (x 3) */
     /* 0x10 */ s32 unk10;
     /* 0x14 */ s32 unk14;
     /* 0x18 */ s32 unk18;
@@ -84,6 +85,7 @@ extern s32 D_801F8638;
 void func_8002C4E8(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera);
 void func_8002C59C(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera);
 void func_8002CF00(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera);
+void func_8002CFD4(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera);
 void func_8002D324(UnkStruct_8002D324 *ctl, s32 pad, UnkStruct_8002D324_4 *digital, UnkStruct_8002D324_4 *analog2,
                    UnkStruct_8002D324_4 *analog1, s32 scheme, UnkStruct_800219C4 *unit, UnkStruct_800219C4 *target);
 void func_8002D390(UnkStruct_8002D324 *ctl);

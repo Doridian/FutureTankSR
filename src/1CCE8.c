@@ -5,6 +5,7 @@
 #include "game/list.h"
 #include "game/pad.h"
 #include "3370.h"
+#include "1C4B8.h"
 #include "D924.h"
 #include "1CCE8.h"
 
@@ -46,6 +47,26 @@ static inline void stop(UnkStruct_80057B58 *q) {
     if (q->unk2A == 0) {
         q->unk24 = 0;
         q->unk20 = 0;
+    }
+}
+
+/* A controlled quantity driven at its full rate forwards or backwards (and
+   stopped at once from the other way). */
+static inline void forwards(UnkStruct_80057B58 *q) {
+    if (q->unk2A == 0) {
+        q->unk20 = q->unkC;
+    }
+    if (q->unk24 < 0) {
+        q->unk24 = 0;
+    }
+}
+
+static inline void backwards(UnkStruct_80057B58 *q) {
+    if (q->unk2A == 0) {
+        q->unk20 = q->unk10;
+    }
+    if (q->unk24 > 0) {
+        q->unk24 = 0;
     }
 }
 
@@ -101,7 +122,65 @@ void func_8002CF00(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     D_801F8638 = camera->unk38;
 }
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002CFD4);
+/* The free camera, on pad 1: the d-pad turns it (left or right with down rolls it), L1/L2 and R1/R2 move it; start pauses. */
+void func_8002CFD4(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
+    s32 roll_left;
+    s32 roll_right;
+
+    func_80017EEC(&D_8008E6AC);
+    view->unk0 = view->unk8;
+    view->unk4 = view->unkC * 3;
+    view->unk0 *= D_801F8540;
+    view->unk4 *= D_801F8540;
+    if (pressed(&D_8008E6AC, 0, 0x800)) {
+        D_801F8544 = 0x16;
+        D_801F8590[0] = 0;
+    }
+    pressed(&D_8008E6AC, 0, 0x100);
+    view->unk0 *= D_801F8540;
+    view->unk4 *= D_801F8540;
+    roll_left = 0;
+    if (held(&D_8008E6AC, 0, 0x8000)) {
+        roll_left = held(&D_8008E6AC, 0, 0x4000) != 0;
+    }
+    if (roll_left) {
+        camera->unk0.vz = (camera->unk0.vz + view->unk4) & 0xFFF;
+    } else {
+        roll_right = 0;
+        if (held(&D_8008E6AC, 0, 0x2000)) {
+            roll_right = held(&D_8008E6AC, 0, 0x4000) != 0;
+        }
+        if (roll_right) {
+            camera->unk0.vz = (camera->unk0.vz - view->unk4) & 0xFFF;
+        } else {
+            if (held(&D_8008E6AC, 0, 0x1000)) {
+                camera->unk0.vx = (camera->unk0.vx + view->unk4) & 0xFFF;
+            }
+            if (held(&D_8008E6AC, 0, 0x4000)) {
+                camera->unk0.vx = (camera->unk0.vx - view->unk4) & 0xFFF;
+            }
+            if (held(&D_8008E6AC, 0, 0x8000)) {
+                camera->unk0.vy = (camera->unk0.vy + view->unk4) & 0xFFF;
+            }
+            if (held(&D_8008E6AC, 0, 0x2000)) {
+                camera->unk0.vy = (camera->unk0.vy - view->unk4) & 0xFFF;
+            }
+        }
+    }
+    if (held(&D_8008E6AC, 0, 4)) {
+        camera->unk8.vz += view->unk0;
+    }
+    if (held(&D_8008E6AC, 0, 1)) {
+        camera->unk8.vz -= view->unk0;
+    }
+    if (held(&D_8008E6AC, 0, 8)) {
+        camera->unk8.vy += view->unk0;
+    }
+    if (held(&D_8008E6AC, 0, 2)) {
+        camera->unk8.vy -= view->unk0;
+    }
+    D_801F8638 = camera->unk38;
+}
 
 void func_8002D324(UnkStruct_8002D324 *ctl, s32 pad, UnkStruct_8002D324_4 *digital, UnkStruct_8002D324_4 *analog2,
                    UnkStruct_8002D324_4 *analog1, s32 scheme, UnkStruct_800219C4 *unit, UnkStruct_800219C4 *target) {
@@ -321,11 +400,155 @@ void func_8002DD88(UnkStruct_8002D324 *ctl) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002E048);
+/* The buttons drive the unit: forwards, backwards (it coasts down to half its top speed), left, right. */
+void func_8002E048(UnkStruct_8002D324 *ctl) {
+    UnkStruct_80057B58 *q;
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002E240);
+    if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk8)) {
+        q = &ctl->unk18->unk6C.unk8;
+        if (q->unk2A == 0) {
+            q->unk20 = q->unkC;
+        }
+        if (q->unk24 < 0) {
+            q->unk24 = 0;
+        }
+    } else if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unkC)) {
+        q = &ctl->unk18->unk6C.unk8;
+        if (q->unk2A == 0) {
+            q->unk20 = q->unk10;
+        }
+        if (q->unk24 > 0) {
+            q->unk24 = 0;
+        }
+    } else {
+        q = &ctl->unk18->unk6C.unk8;
+        if (q->unk2A == 0) {
+            q->unk20 = 0;
+            if (q->unk24 > 0) {
+                if (q->unk24 < q->unk18 >> 1) {
+                    q->unk24 = 0;
+                }
+            } else if (q->unk24 < 0) {
+                if (q->unk24 > q->unk1C >> 1) {
+                    q->unk24 = 0;
+                }
+            }
+        }
+    }
+    if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk10)) {
+        q = &ctl->unk18->unk6C.unk60.unk0.unk0;
+        if (q->unk2A == 0) {
+            q->unk20 = q->unkC;
+        }
+        if (q->unk24 < 0) {
+            q->unk24 = 0;
+        }
+    } else if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk14)) {
+        q = &ctl->unk18->unk6C.unk60.unk0.unk0;
+        if (q->unk2A == 0) {
+            q->unk20 = q->unk10;
+        }
+        if (q->unk24 > 0) {
+            q->unk24 = 0;
+        }
+    } else {
+        stop(&ctl->unk18->unk6C.unk60.unk0.unk0);
+    }
+}
 
+/* The buttons drive the turret: up and down (not in the first second), and left and right, or a flying unit's climb. */
+void func_8002E240(UnkStruct_8002D324 *ctl) {
+    s32 left;
+    s32 both;
+
+    if (ctl->unk24 != 0) {
+        if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk20)) {
+            if (D_801F8538 > 30) {
+                forwards(&ctl->unk18->unk248.unk0.unk0);
+                ctl->unk18->unk290 = D_801F8538 + 0x78;
+            }
+        } else if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk24)) {
+            backwards(&ctl->unk18->unk248.unk0.unk0);
+            ctl->unk18->unk290 = D_801F8538 + 0x78;
+        } else if (func_80021330(ctl->unk18) == 3) {
+            stop(&ctl->unk18->unk248.unk0.unk0);
+        }
+    }
+    if (ctl->unk1C != 0) {
+        stop(&ctl->unk18->unk20C.unk0.unk0);
+        if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk1C)) {
+            backwards(&ctl->unk18->unk6C.unk34);
+        } else if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk18)) {
+            forwards(&ctl->unk18->unk6C.unk34);
+        } else {
+            stop(&ctl->unk18->unk6C.unk34);
+        }
+    } else {
+        stop(&ctl->unk18->unk6C.unk34);
+        if (ctl->unk20 != 0) {
+            left = held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk2C);
+            both = 0;
+            if (left) {
+                both = held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk28) != 0;
+            }
+            if (both) {
+                func_80057C70(&ctl->unk18->unk20C, 0);
+            } else if (left) {
+                backwards(&ctl->unk18->unk20C.unk0.unk0);
+            } else if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk28)) {
+                forwards(&ctl->unk18->unk20C.unk0.unk0);
+            } else {
+                stop(&ctl->unk18->unk20C.unk0.unk0);
+            }
+        }
+    }
+}
+
+#ifdef NON_MATCHING
+/* 0 differing words (us 0): it matches, but D924.h's func_80024FCC, func_80025034, func_800250C4 and func_800250EC (and func_8002411C) take the camera as an s32 (D924's to retype), hence the casts */
+void func_8002E5E0(UnkStruct_8002D324 *ctl) {
+    if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk3C)) {
+        func_800252E0(ctl->unk18, held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk38) ? -1 : 1, 1);
+    }
+    if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk38)) {
+        func_80024FCC(ctl->unk18, (s32)ctl->unk28);
+    }
+    if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk38)) {
+        func_800250C4(ctl->unk18, (s32)ctl->unk28);
+        if (func_80021330(ctl->unk18) == 3) {
+            ctl->unk18->unk290 = D_801F8538 + 0x78;
+        }
+    }
+    if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk34)) {
+        func_80025310(ctl->unk18, held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk30) ? -1 : 1, 1);
+    }
+    if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk30)) {
+        func_80025034(ctl->unk18, (s32)ctl->unk28);
+    }
+    if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk30)) {
+        func_800250EC(ctl->unk18, (s32)ctl->unk28);
+        if (func_80021330(ctl->unk18) == 3) {
+            ctl->unk18->unk290 = D_801F8538 + 0x78;
+        }
+    }
+    if (func_80017D0C(&D_8008E6AC, ctl->unk0) == 2) {
+        if (pressed(&D_8008E6AC, ctl->unk0, 0x400)) {
+            func_80024FCC(ctl->unk18, (s32)ctl->unk28);
+        }
+        if (held(&D_8008E6AC, ctl->unk0, 0x400)) {
+            func_800250C4(ctl->unk18, (s32)ctl->unk28);
+        }
+        if (pressed(&D_8008E6AC, ctl->unk0, 0x200)) {
+            func_80025034(ctl->unk18, (s32)ctl->unk28);
+        }
+        if (held(&D_8008E6AC, ctl->unk0, 0x200)) {
+            func_800250EC(ctl->unk18, (s32)ctl->unk28);
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002E5E0);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002EAF8);
 
