@@ -22,6 +22,14 @@ struct UnkStruct_801F85D4; /* 2E710.h */
 /* a primitive's colour and code as one word */
 #define RGBC(r) (*(u32 *) &(r))
 
+/* a patch's vertex: an SVECTOR, word-aligned (the game copies it as two
+   words) */
+typedef union UnkStruct_80063D24_8 {
+    SVECTOR unk0;
+    s32 unk0_w[2];
+} UnkStruct_80063D24_8;
+SIZE_CHECK(UnkStruct_80063D24_8, 0x8);
+
 /* a 2 by 2 grid's primitives: the 4 triangles of its diagonals */
 typedef struct UnkStruct_80063738 {
     /* 0x00 */ struct UnkStruct_80063738 *unk0; /* the next free one */
@@ -100,11 +108,10 @@ SIZE_CHECK(UnkStruct_80063A18, 0x44);
 typedef struct UnkStruct_80063D24 {
     /* 0x00 */ struct UnkStruct_80063D24 *unk0;
     /* 0x04 */ s16 unk4;
-    /* 0x06 */ s16 unk6;
-    /* 0x08 */ u8 unk8[0x28];
+    /* 0x06 */ s16 unk6;     /* non-zero: drawn behind everything (the ordering table's last entry) */
+    /* 0x08 */ UnkStruct_80063D24_8 unk8[5]; /* its corners and its centre (D_80101AA8's unk4) */
     /* 0x30 */ struct UnkStruct_800D8DE8_5F8 *unk30; /* the cell */
-    /* 0x34 */ UnkStruct_80063738 *unk34;
-    /* 0x38 */ UnkStruct_80063738 *unk38;
+    /* 0x34 */ UnkStruct_80063738 *unk34[2]; /* its primitives, a set per D_801F8654 */
 } UnkStruct_80063D24;
 SIZE_CHECK(UnkStruct_80063D24, 0x3C);
 
@@ -113,8 +120,7 @@ typedef struct UnkStruct_80063E60 {
     /* 0x04 */ s16 unk4;
     /* 0x06 */ u8 unk6[0xCA];
     /* 0xD0 */ struct UnkStruct_800D8DE8_5F8 *unkD0; /* the cell */
-    /* 0xD4 */ UnkStruct_80063790 *unkD4;
-    /* 0xD8 */ UnkStruct_80063790 *unkD8;
+    /* 0xD4 */ UnkStruct_80063790 *unkD4[2];
 } UnkStruct_80063E60;
 SIZE_CHECK(UnkStruct_80063E60, 0xDC);
 
@@ -123,8 +129,7 @@ typedef struct UnkStruct_80063F9C {
     /* 0x004 */ s16 unk4;
     /* 0x006 */ u8 unk6[0x28A];
     /* 0x290 */ struct UnkStruct_800D8DE8_5F8 *unk290; /* the cell */
-    /* 0x294 */ UnkStruct_80063808 *unk294;
-    /* 0x298 */ UnkStruct_80063808 *unk298;
+    /* 0x294 */ UnkStruct_80063808 *unk294[2];
 } UnkStruct_80063F9C;
 SIZE_CHECK(UnkStruct_80063F9C, 0x29C);
 
@@ -199,6 +204,36 @@ typedef struct UnkStruct_80069730 {
 } UnkStruct_80069730;
 SIZE_CHECK(UnkStruct_80069730, 0x70);
 
+/* a corner of a patch's triangle */
+typedef struct UnkStruct_80101AA8_4 {
+    /* 0x0 */ s16 unk0[2];
+    /* 0x4 */ s32 unk4; /* which: 0-3 the cell's corners, 4 its centre */
+} UnkStruct_80101AA8_4;
+SIZE_CHECK(UnkStruct_80101AA8_4, 0x8);
+
+/* one of a 2 by 2 patch's four triangles (D_80101AA8) */
+typedef struct UnkStruct_80101AA8 {
+    /* 0x00 */ u16 unk0; /* its image, from the cell's record's unkA0 on (0: unkA0) */
+    /* 0x02 */ u16 unk2;
+    /* 0x04 */ UnkStruct_80101AA8_4 unk4[3];
+} UnkStruct_80101AA8;
+SIZE_CHECK(UnkStruct_80101AA8, 0x1C);
+
+/* 53F38's .data, not C yet: a cell's quarters (unk0 & 0xF) with the bits of
+   the sides the camera may see them from (func_800645F0) */
+extern u8 D_801DFA24[16];
+
+/* func_80069248's scratch, on D_8008EBC4's stack */
+typedef struct UnkStruct_80069248 {
+    /* 0x00 */ UnkStruct_80063D24_8 unk0[3]; /* a triangle's corners */
+    /* 0x18 */ s32 unk18;       /* its depth */
+    /* 0x1C */ s32 unk1C;       /* the normal clip's result */
+} UnkStruct_80069248;
+SIZE_CHECK(UnkStruct_80069248, 0x20);
+
+/* .data, in 3370's piece (not C yet) */
+extern UnkStruct_80101AA8 D_80101AA8[5]; /* the last a copy of the fourth: the drawing reads one ahead */
+
 /* .sdata, defined elsewhere (3370's piece) */
 extern s32 D_801F8654;
 
@@ -234,6 +269,7 @@ UnkStruct_800639DC *func_80064270(UnkStruct_80063C64 *pools);
 void func_8006431C(UnkStruct_80063C64 *pools, UnkStruct_800639DC *p);
 void func_8006433C(UnkStruct_80063C64 *pools);
 void func_80064558(struct UnkStruct_800D8DE8 *map, struct UnkStruct_80036344 *rows);
+void func_800645F0(struct UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y);
 void func_800648EC(struct UnkStruct_800D8DE8 *map);
 void func_80064924(struct UnkStruct_800D8DE8 *map);
 void func_800649EC(struct UnkStruct_800D8DE8 *map);
@@ -260,6 +296,9 @@ void func_800662BC(struct UnkStruct_800D8DE8 *map, s16 y);
 void func_80066444(struct UnkStruct_800D8DE8 *map, s16 y);
 void func_800665E8(struct UnkStruct_800D8DE8 *map, s16 y);
 void func_8006678C(struct UnkStruct_800D8DE8 *map, s16 y);
+void func_8006691C(struct UnkStruct_800D8DE8 *map);
+void func_80067C84(struct UnkStruct_800D8DE8 *map, s16 y);
+void func_80069248(struct UnkStruct_800D8DE8 *map);
 void func_80069730(struct UnkStruct_800D8DE8 *map);
 void func_80069A34(struct UnkStruct_800D8DE8 *map, UnkStruct_80069730 *ctx, POLY_GT4 *q);
 void func_80069C70(struct UnkStruct_800D8DE8 *map, UnkStruct_80063880 *g, UnkStruct_80069730 *ctx);

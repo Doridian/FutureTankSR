@@ -267,18 +267,18 @@ UnkStruct_80063D24 *func_80063D24(UnkStruct_80063C64 *pools) {
     p->unk0 = NULL;
     if (p != NULL) {
             p->unk30 = NULL;
-            p->unk34 = func_80063A60(pools);
-            p->unk38 = func_80063A60(pools);
-            if (p->unk34 == NULL || p->unk38 == NULL) {
-                if (p->unk34 != NULL) {
-                    p->unk34->unk0 = pools->unk0;
-                    pools->unk0 = p->unk34;
-                    p->unk34 = NULL;
+            p->unk34[0] = func_80063A60(pools);
+            p->unk34[1] = func_80063A60(pools);
+            if (p->unk34[0] == NULL || p->unk34[1] == NULL) {
+                if (p->unk34[0] != NULL) {
+                    p->unk34[0]->unk0 = pools->unk0;
+                    pools->unk0 = p->unk34[0];
+                    p->unk34[0] = NULL;
                 }
-                if (p->unk38 != NULL) {
-                    p->unk38->unk0 = pools->unk0;
-                    pools->unk0 = p->unk38;
-                    p->unk38 = NULL;
+                if (p->unk34[1] != NULL) {
+                    p->unk34[1]->unk0 = pools->unk0;
+                    pools->unk0 = p->unk34[1];
+                    p->unk34[1] = NULL;
                 }
                 p->unk0 = pools->unk14;
                 pools->unk14 = p;
@@ -304,18 +304,18 @@ UnkStruct_80063E60 *func_80063E60(UnkStruct_80063C64 *pools) {
     p->unk0 = NULL;
     if (p != NULL) {
             p->unkD0 = NULL;
-            p->unkD4 = func_80063B0C(pools);
-            p->unkD8 = func_80063B0C(pools);
-            if (p->unkD4 == NULL || p->unkD8 == NULL) {
-                if (p->unkD4 != NULL) {
-                    p->unkD4->unk0 = pools->unk4;
-                    pools->unk4 = p->unkD4;
-                    p->unkD4 = NULL;
+            p->unkD4[0] = func_80063B0C(pools);
+            p->unkD4[1] = func_80063B0C(pools);
+            if (p->unkD4[0] == NULL || p->unkD4[1] == NULL) {
+                if (p->unkD4[0] != NULL) {
+                    p->unkD4[0]->unk0 = pools->unk4;
+                    pools->unk4 = p->unkD4[0];
+                    p->unkD4[0] = NULL;
                 }
-                if (p->unkD8 != NULL) {
-                    p->unkD8->unk0 = pools->unk4;
-                    pools->unk4 = p->unkD8;
-                    p->unkD8 = NULL;
+                if (p->unkD4[1] != NULL) {
+                    p->unkD4[1]->unk0 = pools->unk4;
+                    pools->unk4 = p->unkD4[1];
+                    p->unkD4[1] = NULL;
                 }
                 p->unk0 = pools->unk10;
                 pools->unk10 = p;
@@ -341,18 +341,18 @@ UnkStruct_80063F9C *func_80063F9C(UnkStruct_80063C64 *pools) {
     p->unk0 = NULL;
     if (p != NULL) {
             p->unk290 = NULL;
-            p->unk294 = func_80063BB8(pools);
-            p->unk298 = func_80063BB8(pools);
-            if (p->unk294 == NULL || p->unk298 == NULL) {
-                if (p->unk294 != NULL) {
-                    p->unk294->unk0 = pools->unk8;
-                    pools->unk8 = p->unk294;
-                    p->unk294 = NULL;
+            p->unk294[0] = func_80063BB8(pools);
+            p->unk294[1] = func_80063BB8(pools);
+            if (p->unk294[0] == NULL || p->unk294[1] == NULL) {
+                if (p->unk294[0] != NULL) {
+                    p->unk294[0]->unk0 = pools->unk8;
+                    pools->unk8 = p->unk294[0];
+                    p->unk294[0] = NULL;
                 }
-                if (p->unk298 != NULL) {
-                    p->unk298->unk0 = pools->unk8;
-                    pools->unk8 = p->unk298;
-                    p->unk298 = NULL;
+                if (p->unk294[1] != NULL) {
+                    p->unk294[1]->unk0 = pools->unk8;
+                    pools->unk8 = p->unk294[1];
+                    p->unk294[1] = NULL;
                 }
                 p->unk0 = pools->unkC;
                 pools->unkC = p;
@@ -366,11 +366,11 @@ end:
 void func_800640D8(UnkStruct_80063C64 *pools, UnkStruct_80063D24 *p) {
     if (p != NULL) {
         if (D_801F8654 == 0) {
-            func_80063C64(pools, p->unk34);
-            func_80063CC4(pools, p->unk38);
+            func_80063C64(pools, p->unk34[0]);
+            func_80063CC4(pools, p->unk34[1]);
         } else {
-            func_80063C64(pools, p->unk38);
-            func_80063CC4(pools, p->unk34);
+            func_80063C64(pools, p->unk34[1]);
+            func_80063CC4(pools, p->unk34[0]);
         }
         p->unk0 = pools->unk14;
         pools->unk14 = p;
@@ -380,11 +380,11 @@ void func_800640D8(UnkStruct_80063C64 *pools, UnkStruct_80063D24 *p) {
 void func_80064160(UnkStruct_80063C64 *pools, UnkStruct_80063E60 *p) {
     if (p != NULL) {
         if (D_801F8654 == 0) {
-            func_80063C84(pools, p->unkD4);
-            func_80063CE4(pools, p->unkD8);
+            func_80063C84(pools, p->unkD4[0]);
+            func_80063CE4(pools, p->unkD4[1]);
         } else {
-            func_80063C84(pools, p->unkD8);
-            func_80063CE4(pools, p->unkD4);
+            func_80063C84(pools, p->unkD4[1]);
+            func_80063CE4(pools, p->unkD4[0]);
         }
         p->unk0 = pools->unk10;
         pools->unk10 = p;
@@ -394,11 +394,11 @@ void func_80064160(UnkStruct_80063C64 *pools, UnkStruct_80063E60 *p) {
 void func_800641E8(UnkStruct_80063C64 *pools, UnkStruct_80063F9C *p) {
     if (p != NULL) {
         if (D_801F8654 == 0) {
-            func_80063CA4(pools, p->unk294);
-            func_80063D04(pools, p->unk298);
+            func_80063CA4(pools, p->unk294[0]);
+            func_80063D04(pools, p->unk294[1]);
         } else {
-            func_80063CA4(pools, p->unk298);
-            func_80063D04(pools, p->unk294);
+            func_80063CA4(pools, p->unk294[1]);
+            func_80063D04(pools, p->unk294[0]);
         }
         p->unk0 = pools->unkC;
         pools->unkC = p;
@@ -463,7 +463,144 @@ void func_80064558(UnkStruct_800D8DE8 *map, UnkStruct_80036344 *rows) {
     }
 }
 
+/* sets the flags (unkC) of the cells in view, from where the camera is (x, z
+   in cells, y): the sides of a cell's layers it sees and each layer's
+   detail by its distance (kind 0x2000), the patches to make (0x8000) */
+#ifdef NON_MATCHING
+/* 164 differing words (us 164, eu 164): registers (the constant 0x1000 kept in one, $s0-$s5 for the original's $s0-$s4 and its 8 bytes of frame) */
+void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
+    s32 i;
+    s32 zz;
+    s32 row;
+    UnkStruct_800D8DE8_5F8 *cell;
+    u16 kind;
+    s32 f;
+    UnkStruct_80064E7C *layers;
+    s32 h;
+    s32 n;
+    s32 bits;
+    s32 j;
+    s32 hj;
+    s32 d;
+    s32 e;
+    s32 far;
+    s32 lo;
+
+    i = 0;
+    while (1) {
+        if (i >= map->unk28698->unk0) {
+            break;
+        }
+        zz = map->unk28698->unk4[i][0];
+        lo = y - 0x80;
+        while (1) {
+            if (map->unk28698->unk4[i][1] < zz) {
+                break;
+            }
+            row = map->unk28698->unk1 + i;
+            cell = &map->unk5F8[row][zz];
+            kind = cell->unk0;
+            f = 0;
+            if ((kind & 0x7000) == 0x2000) {
+                f = (z < zz) << 1;
+                if (zz < z) {
+                    f |= 1;
+                }
+                if (row < x) {
+                    f |= 4;
+                }
+                if (x < row) {
+                    f |= 8;
+                }
+                f &= D_801DFA24[kind & 0xF];
+                layers = cell->unk10.unk53F38;
+                h = cell->unk8;
+                n = layers->unk0;
+                if (f != 0) {
+                    bits = 0;
+                    far = cell->unkB;
+                    j = n - 1;
+                    hj = n << 8;
+                    while (1) {
+                        if (j < 0) {
+                            break;
+                        }
+                        d = (h - hj) - lo;
+                        if (d < 0) {
+                            d = -d;
+                        }
+                        d = (d >> 6) + far;
+                        if (d < 6) {
+                            bits |= 4;
+                        } else if (d < 16) {
+                            bits |= 2;
+                        } else {
+                            bits |= 1;
+                        }
+                        bits <<= 3;
+                        hj -= 0x100;
+                        j--;
+                    }
+                    layers->unk2 = bits >> 3;
+                }
+                if (y < h - (n << 8)) {
+                    f |= 0x1000;
+                }
+            }
+            if (kind & 0x8000) {
+                far = cell->unkB;
+                if (far < 6) {
+                    if ((kind & 0x7000) == 0x1000) {
+                        d = y - cell->unk8;
+                        if (d < 0) {
+                            d = -d;
+                        }
+                        e = y - cell->unk10.unk1000->unk0;
+                        if (e < 0) {
+                            e = -e;
+                        }
+                        if (e < d) {
+                            f |= 0xA20;
+                        } else {
+                            f |= 0x940;
+                        }
+                    } else {
+                        f |= 0x840;
+                    }
+                } else if (far < 16) {
+                    if ((kind & 0x7000) == 0x1000) {
+                        d = y - cell->unk8;
+                        if (d < 0) {
+                            d = -d;
+                        }
+                        e = y - cell->unk10.unk1000->unk0;
+                        if (e < 0) {
+                            e = -e;
+                        }
+                        if (e < d) {
+                            f |= 0x110;
+                        } else {
+                            f |= 0x8A0;
+                        }
+                    } else {
+                        f |= 0x820;
+                    }
+                } else {
+                    f |= 0x10;
+                    if ((kind & 0x7000) == 0x1000) {
+                        f |= 0x80;
+                    }
+                }
+            }
+            cell->unkC = f;
+            zz++;
+        }
+        i++;
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/53F38", func_800645F0);
+#endif
 
 void func_800648EC(UnkStruct_800D8DE8 *map) {
     func_80064924(map);
@@ -1428,19 +1565,265 @@ void func_8006678C(UnkStruct_800D8DE8 *map, s16 y) {
     }
 }
 
+/* a light faded with a distance f (0-127): towards 0 when the level's unk40
+   says so, else towards 128 */
+static inline void light_fade(UnkStruct_800D8DE8 *map, u16 *v, s16 f) {
+    if (map->unk40 != 0) {
+        *v -= (*v * f) >> 7;
+    } else {
+        *v += (f * (0x80 - *v)) >> 7;
+    }
+}
+
+/* a cell's light (unkC, for its corner) from the cell of the level's at
+   (x, z): its unkA, scrolled along z with the frame count when the level's
+   unk50 says so, then faded with its distance (unkF) */
+static inline void cell_light(UnkStruct_800D8DE8 *map, u16 *v, s32 x, s32 z) {
+    UnkStruct_800D8DE8_5F8 *src;
+    u32 t;
+    s32 xm;
+    s32 zm;
+
+    if (map->unk50 != 0) {
+        t = D_801F8538;
+        xm = x & map->unk5F2;
+        zm = (z + (t >> 4)) & map->unk5F6;
+        src = &map->unk5F8[xm][zm];
+        *v = (((map->unk5F8[xm][(zm + 1) & map->unk5F6].unkA - src->unkA) * (t & 0xF)) >> 4) + src->unkA;
+        src = &map->unk5F8[xm & map->unk5F2][z & map->unk5F6];
+    } else {
+        src = &map->unk5F8[x & map->unk5F2][z & map->unk5F6];
+        *v = src->unkA;
+    }
+    light_fade(map, v, src->unkF);
+}
+
+/* the light at the corners of the cells in view: each row's and the next
+   one's, over the z the row and the one before it cover */
+#ifdef NON_MATCHING
+/* 1 differing words (us 1, eu 1): the next row's first cell adds its two halves the other way round */
+void func_8006691C(UnkStruct_800D8DE8 *map) {
+    s32 i;
+    s32 lo;
+    s32 hi;
+    s32 z;
+    s32 x;
+    UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_800D8DE8_5F8 *next;
+
+    i = 0;
+    while (1) {
+        if (i >= map->unk28698->unk0) {
+            break;
+        }
+        hi = map->unk28698->unk4[i][1] + 1;
+        lo = map->unk28698->unk4[i][0];
+        if (i != 0) {
+            if (map->unk28698->unk4[i - 1][0] < lo) {
+                lo = map->unk28698->unk4[i - 1][0];
+            }
+            if (hi < map->unk28698->unk4[i - 1][1] + 1) {
+                hi = map->unk28698->unk4[i - 1][1] + 1;
+            }
+        }
+        z = lo;
+        while (1) {
+            if (hi < z) {
+                break;
+            }
+            x = map->unk28698->unk1 + i;
+            cell = &map->unk5F8[x][z];
+            cell_light(map, (u16 *) &cell->unkC, x, z);
+            z++;
+        }
+        i++;
+    }
+    if (i != 0) {
+        z = lo;
+        x = map->unk28698->unk2 + 1;
+        next = &map->unk5F8[x][z];
+        while (1) {
+            if (hi < z) {
+                break;
+            }
+            cell_light(map, (u16 *) &next->unkC, x, z);
+            next++;
+            z++;
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/53F38", func_8006691C);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/53F38", func_80066D30);
 
 INCLUDE_ASM("asm/nonmatchings/53F38", func_80067708);
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80067C84);
+/* lights the 2 by 2 patches (both lists): each triangle's corners from
+   the four cells' unkC around it and their average, its image and CLUT */
+void func_80067C84(UnkStruct_800D8DE8 *map, s16 y) {
+    s32 top;
+    s16 *light;
+    s32 k;
+    UnkStruct_80063D24 *p;
+    POLY_GT3 *tri;
+    UnkStruct_801F85D4 *r;
+    UnkStruct_801F85A4 *im;
+    UnkStruct_8003E0FC *on;
+    s32 i;
+
+    k = 0;
+    top = D_8008EBC8.unk0;
+    light = (s16 *) &D_8008EBC4[D_8008EBC8.unk0 = top - 3];
+    while (1) {
+        if (k >= 2) {
+            break;
+        }
+        if (k == 0) {
+            p = map->unk2863C[D_801F857C];
+        } else {
+            p = map->unk28654[D_801F857C];
+        }
+        while (1) {
+            if (p == NULL) {
+                break;
+            }
+            light[0] = p->unk30[0].unkC;
+            light[1] = p->unk30[128].unkC;
+            light[2] = p->unk30[1].unkC;
+            light[3] = p->unk30[129].unkC;
+            light[4] = (light[0] + light[1] + light[2] + light[3]) >> 2;
+            tri = p->unk34[D_801F8654]->unk4;
+            if (k == 0) {
+                r = &D_801F85D4[p->unk30->unk4];
+            } else {
+                on = p->unk30->unk10.unk1000;
+                if (y < on->unk0) {
+                    r = &D_801F85D4[on->unk2];
+                } else {
+                    r = &D_801F85D4[on->unk6];
+                }
+            }
+            i = 0;
+            while (1) {
+                if (i >= 4) {
+                    break;
+                }
+                im = &D_801F85A4[(&r->unkA0)[D_80101AA8[i].unk0]];
+                tri->clut = im->unk0[p->unk30->unkE];
+                tri->r0 = tri->g0 = tri->b0 = light[D_80101AA8[i].unk4[0].unk4];
+                tri->r1 = tri->g1 = tri->b1 = light[D_80101AA8[i].unk4[1].unk4];
+                tri->r2 = tri->g2 = tri->b2 = light[D_80101AA8[i].unk4[2].unk4];
+                tri++;
+                i++;
+            }
+            p = p->unk0;
+        }
+        k++;
+    }
+    D_8008EBC8.unk0 = top;
+}
 
 INCLUDE_ASM("asm/nonmatchings/53F38", func_80067F48);
 
 INCLUDE_ASM("asm/nonmatchings/53F38", func_800688C8);
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80069248);
+/* a patch's vertex copied as its two words */
+static inline void vtx_copy(UnkStruct_80063D24_8 *d, UnkStruct_80063D24_8 *s) {
+    d->unk0_w[0] = s->unk0_w[0];
+    d->unk0_w[1] = s->unk0_w[1];
+}
+
+/* draws the 2 by 2 patches: those of the second list (on what stands on a
+   cell) both sides, those of the first only facing the camera */
+void func_80069248(UnkStruct_800D8DE8 *map) {
+    s32 top;
+    UnkStruct_80069248 *s;
+    UnkStruct_80063D24 *p;
+    POLY_GT3 *tri;
+    s32 n;
+    s32 m;
+    UnkStruct_80101AA8 *t;
+    s32 back;
+
+    top = D_8008EBC8.unk0;
+    s = (UnkStruct_80069248 *) &D_8008EBC4[D_8008EBC8.unk0 = top - sizeof(UnkStruct_80069248) / 4];
+    p = map->unk28654[D_801F857C];
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        n = 4;
+        tri = p->unk34[D_801F8654]->unk4;
+        vtx_copy(&s->unk0[0], &p->unk8[D_80101AA8[0].unk4[0].unk4]);
+        vtx_copy(&s->unk0[1], &p->unk8[D_80101AA8[0].unk4[1].unk4]);
+        vtx_copy(&s->unk0[2], &p->unk8[D_80101AA8[0].unk4[2].unk4]);
+        t = D_80101AA8;
+        while (1) {
+            if (n == 0) {
+                break;
+            }
+            gte_ldv3(&s->unk0[0], &s->unk0[1], &s->unk0[2]);
+            gte_rtpt();
+            t++;
+            vtx_copy(&s->unk0[0], &p->unk8[t->unk4[0].unk4]);
+            vtx_copy(&s->unk0[1], &p->unk8[t->unk4[1].unk4]);
+            vtx_copy(&s->unk0[2], &p->unk8[t->unk4[2].unk4]);
+            gte_avsz3();
+            gte_stsxy3_gt3(tri);
+            gte_stotz(&s->unk18);
+            if (s->unk18 > 0 && s->unk18 < 0x800) {
+                addPrim(D_8008E5C0.unk0 + s->unk18, tri);
+            }
+            tri++;
+            n--;
+        }
+        p = p->unk0;
+    }
+    p = map->unk2863C[D_801F857C];
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        m = 4;
+        tri = p->unk34[D_801F8654]->unk4;
+        vtx_copy(&s->unk0[0], &p->unk8[D_80101AA8[0].unk4[0].unk4]);
+        vtx_copy(&s->unk0[1], &p->unk8[D_80101AA8[0].unk4[1].unk4]);
+        vtx_copy(&s->unk0[2], &p->unk8[D_80101AA8[0].unk4[2].unk4]);
+        t = D_80101AA8;
+        while (1) {
+            if (m == 0) {
+                break;
+            }
+            gte_ldv3(&s->unk0[0], &s->unk0[1], &s->unk0[2]);
+            gte_rtpt();
+            t++;
+            vtx_copy(&s->unk0[0], &p->unk8[t->unk4[0].unk4]);
+            vtx_copy(&s->unk0[1], &p->unk8[t->unk4[1].unk4]);
+            gte_nclip();
+            vtx_copy(&s->unk0[2], &p->unk8[t->unk4[2].unk4]);
+            gte_stopz(&s->unk1C);
+            if (s->unk1C > 0) {
+                gte_avsz3();
+                back = p->unk6;
+                gte_stsxy3_gt3(tri);
+                gte_stotz(&s->unk18);
+                if (s->unk18 > 0 && s->unk18 < 0x800) {
+                    if (back == 0) {
+                        addPrim(D_8008E5C0.unk0 + s->unk18, tri);
+                    } else {
+                        addPrim(D_8008E5C0.unk4, tri);
+                    }
+                }
+            }
+            tri++;
+            m--;
+        }
+        p = p->unk0;
+    }
+    D_8008EBC8.unk0 = top;
+}
 
 /* draws the cells' layers: a wall 256 high per layer, along the quarter's edge,
    lit by the level's brightness for the quarter and the cell's distance */
