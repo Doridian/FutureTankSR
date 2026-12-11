@@ -402,8 +402,6 @@ INCLUDE_ASM("asm/nonmatchings/33060", func_80043310);
     (t).unk4[i].unk0 = (u); \
     (t).unk4[i].unk2 = (v)
 
-#ifdef NON_MATCHING
-/* 4 differing words (us 4, eu 4): two induction variables stepped in the other order */
 void func_80043C68(void) {
     s32 row;
     s32 col;
@@ -437,11 +435,15 @@ void func_80043C68(void) {
                 SETP(D_80101D20[nt], 2, row * 9 + col + 1, 0xFF, 0xFF);
                 nt++;
             } else {
-                D_80101B34[nq].unk4 = (row + 1) * 9 + col + 1;
-                D_80101B34[nq].unk0 = row * 8 + col;
-                D_80101B34[nq].unk2 = (row + 1) * 9 + col;
-                D_80101B34[nq].unk8 = row * 9 + col;
-                D_80101B34[nq].unk6 = row * 9 + col + 1;
+                s32 cell = row * 8 + col;
+                s32 next = (row + 1) * 9 + col;
+                s32 here = row * 9 + col;
+
+                D_80101B34[nq].unk4 = next + 1;
+                D_80101B34[nq].unk0 = cell;
+                D_80101B34[nq].unk2 = next;
+                D_80101B34[nq].unk8 = here;
+                D_80101B34[nq].unk6 = here + 1;
                 nq++;
             }
         }
@@ -473,11 +475,15 @@ void func_80043C68(void) {
                 SETP(D_80102118[nt], 2, row * 5 + col + 1, 0xFF, 0xFF);
                 nt++;
             } else {
-                D_801020BC[nq].unk4 = (row + 1) * 5 + col + 1;
-                D_801020BC[nq].unk0 = row * 4 + col;
-                D_801020BC[nq].unk2 = (row + 1) * 5 + col;
-                D_801020BC[nq].unk8 = row * 5 + col;
-                D_801020BC[nq].unk6 = row * 5 + col + 1;
+                s32 cell = row * 4 + col;
+                s32 next = (row + 1) * 5 + col;
+                s32 here = row * 5 + col;
+
+                D_801020BC[nq].unk4 = next + 1;
+                D_801020BC[nq].unk0 = cell;
+                D_801020BC[nq].unk2 = next;
+                D_801020BC[nq].unk8 = here;
+                D_801020BC[nq].unk6 = here + 1;
                 nq++;
             }
         }
@@ -487,6 +493,3 @@ void func_80043C68(void) {
     D_80101B34[48] = D_80101B34[47];
     D_80101D20[32] = D_80101D20[31];
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/33060", func_80043C68);
-#endif
