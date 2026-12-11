@@ -468,14 +468,14 @@ void func_80064558(UnkStruct_800D8DE8 *map, UnkStruct_80036344 *rows) {
    in cells, y): the sides of a cell's layers it sees and each layer's
    detail by its distance (kind 0x2000), the patches to make (0x8000) */
 #ifdef NON_MATCHING
-/* 164 differing words (us 164, eu 164): registers (the constant 0x1000 kept in one, $s0-$s5 for the original's $s0-$s4 and its 8 bytes of frame) */
+/* 161 differing words (us 161, eu 161): the inner loop keeps the constant 0x1000 of its three type tests in a register (loop.c combines the three loads and moves them out; the original loads it at each test), so $s0-$s5 for the original's $s0-$s4; the original also has 8 bytes of locals in its frame */
 void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
     s32 i;
     s32 zz;
     s32 row;
     UnkStruct_800D8DE8_5F8 *cell;
     u16 kind;
-    s32 f;
+    u16 f;
     UnkStruct_80064E7C *layers;
     s32 h;
     s32 n;
