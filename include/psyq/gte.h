@@ -274,6 +274,10 @@
                      : "r"(r0)                                                      \
                      : "memory")
 
+/* the same into a POLY_FT3's or POLY_FT4's (their corners are as far apart) */
+#define gte_stsxy3_ft3(r0) gte_stsxy3_g4(r0)
+#define gte_stsxy3_ft4(r0) gte_stsxy3_g4(r0)
+
 #else /* M2CTX or TARGET_PC: no GTE (the port will need its own) */
 
 #define gte_SetRotMatrix(r0)
@@ -311,6 +315,8 @@
 #define gte_stsxy3_g4(r0)
 #define gte_stsxy3_gt4(r0)
 #define gte_stsxy3_gt3(r0)
+#define gte_stsxy3_ft3(r0)
+#define gte_stsxy3_ft4(r0)
 
 #endif
 

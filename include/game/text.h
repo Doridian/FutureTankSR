@@ -66,11 +66,14 @@ extern UnkStruct_80085CC4 D_80085CC4;
 extern UnkStruct_80085CC4 D_80085CD0;
 
 void func_800625A0(UnkStruct_80085CC4 *font, UnkStruct_800625A0 *file, s16 image);
+/* the height of a line */
 s32 func_800625D0(UnkStruct_80062DA0 *text);
 void func_800625FC(UnkStruct_80062DA0 *text);
+/* the width of a string */
 s16 func_80062660(UnkStruct_80062DA0 *text, char *s);
 void func_800626F0(UnkStruct_80062DA0 *text, char *s, s16 width, s32 align);
 void func_80062794(UnkStruct_80062DA0 *text, char *s);
+/* draws a number */
 void func_80062868(UnkStruct_80062DA0 *text, s32 n, s16 x, s16 y);
 void func_800628CC(UnkStruct_80062DA0 *text, char *s, s16 x, s16 y);
 void func_80062DA0(UnkStruct_80062DA0 *text, s32 ot);

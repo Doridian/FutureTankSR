@@ -24,13 +24,27 @@ SIZE_CHECK(UnkStruct_80042D7C, 0x6);
 
 /* a kind of vehicle (D_80091304, .data, its owner isn't C yet) */
 typedef struct UnkStruct_80091304 {
-    /* 0x00 */ u8 unk0[0xC];
+    /* 0x00 */ s16 unk0; /* its own index once loaded, 0x7A before (28D28's func_8003D178) */
+    /* 0x02 */ u8 unk2[2];
+    /* 0x04 */ struct UnkStruct_801F85A4 *unk4; /* the images its model's faces use (28D28) */
+    /* 0x08 */ struct UnkStruct_8003D178 *unk8; /* its model's first part, NULL when not loaded (28D28) */
+    /* four points of three halfwords each, which 28D28's func_8003D178 reads last to first */
     /* 0x0C */ s16 unkC; /* x offset of a corner checked against the ground (2E710's func_8003F17C) */
     /* 0x0E */ u16 unkE;
     /* 0x10 */ s16 unk10; /* z offset of the same */
-    /* 0x12 */ u8 unk12[4];
+    /* 0x12 */ u8 unk12[2];
+    /* 0x14 */ s16 unk14;
     /* 0x16 */ u16 unk16;
-    /* 0x18 */ u8 unk18[0x14];
+    /* 0x18 */ s16 unk18;
+    /* 0x1A */ u8 unk1A[2];
+    /* 0x1C */ s16 unk1C;
+    /* 0x1E */ s16 unk1E;
+    /* 0x20 */ s16 unk20;
+    /* 0x22 */ u8 unk22[2];
+    /* 0x24 */ s16 unk24;
+    /* 0x26 */ s16 unk26;
+    /* 0x28 */ s16 unk28;
+    /* 0x2A */ u8 unk2A[2];
 } UnkStruct_80091304;
 SIZE_CHECK(UnkStruct_80091304, 0x2C);
 
