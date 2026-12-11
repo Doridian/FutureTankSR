@@ -138,7 +138,7 @@ void func_800708FC(SVECTOR *from, SVECTOR *to, s32 size);
 void func_80070A04(UnkStruct_801DFA34 *line);
 void func_80070BE0(UnkStruct_801DFA34 *line);
 void func_80070C94(UnkStruct_80070C94 *tmp, UnkStruct_801DFA34 *line, struct UnkStruct_80043310 *view);
-void func_80071150(s32 arg0, struct UnkStruct_80043310 *view);
+void func_80071150(struct UnkStruct_800D8DE8 *map, struct UnkStruct_80043310 *view); /* map: unused (259C4 passes it) */
 void func_80071A0C(UnkStruct_801DFA34 *line);
 void func_80071A4C(UnkStruct_801DFA34 *line, s32 anim);
 void func_80071AA8(UnkStruct_801DFA34_Pool *pool);

@@ -1140,7 +1140,7 @@ void func_80070C94(UnkStruct_80070C94 *tmp, UnkStruct_801DFA34 *line, UnkStruct_
    each of D_8009344C's units of its unk568.  Each is reshaped
    (func_800708BC or func_80070A04) and drawn (func_80070C94, its scratch
    space on D_8008EBC4's stack). */
-void func_80071150(s32 arg0, UnkStruct_80043310 *view) {
+void func_80071150(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *view) {
     s16 angle[4];
     SVECTOR corners[4];
     s32 saved;
