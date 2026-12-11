@@ -429,7 +429,7 @@ void func_8004F540(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
 }
 
 void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam) {
-    UnkStruct_800BCA4C *n;
+    UnkStruct_8001EC14 *n;
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
     u32 *ot;
@@ -438,16 +438,16 @@ void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
     s16 c;
     s16 sn;
 
-    n = D_800C3D54;
+    n = D_800BCA54.unk7300;
     i = 0;
     while (1) {
         if (n == NULL) {
             return;
         }
         i++;
-        w->unk4 = n->unk50;
-        w->unkC = n->unkA0 >> 13;
-        w->unkE = n->unkD8 >> 13;
+        w->unk4 = n->unk8.unk48;
+        w->unkC = n->unk74[0].unk2C >> 13;
+        w->unkE = n->unk74[1].unk2C >> 13;
         gte_ldv0(&w->unk4);
         gte_rtps();
         gte_stsxy(&w->unk10);
@@ -457,7 +457,7 @@ void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
             w->unkC = w->unkC * cam->unk3C / w->unk14;
             w->unkE = w->unkE * cam->unk40 / w->unk14;
             if ((w->unkC < 0x65 && w->unkE < 0x65) || (i & 1)) {
-                a = n->unk1BC >> 12;
+                a = n->unk190.unk0.unk2C >> 12;
                 c = trig_cos(a);
                 sn = trig_sin(a);
                 w->unk18.m[0][0] = c;
@@ -507,7 +507,7 @@ void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
                 p->x3 = w->unk10.vx + w->unk40.vx;
                 p->y3 = w->unk10.vy + w->unk40.vy;
                 SetSemiTrans(p, 1);
-                img = &D_801F85A4[n->unk68->unkC[n->unk6C]];
+                img = &D_801F85A4[n->unk60.unk8->unkC[n->unk60.unkC]];
                 p->clut = img->unk0[0];
                 p->tpage = img->unk20;
                 p->u0 = img->unk24[0];
@@ -518,26 +518,26 @@ void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
                 p->v1 = img->unk24[3];
                 p->v2 = img->unk24[5];
                 p->v3 = img->unk24[7];
-                p->r0 = n->unk110 >> 12;
-                p->g0 = n->unk148 >> 12;
-                p->b0 = n->unk180 >> 12;
+                p->r0 = n->unk74[2].unk2C >> 12;
+                p->g0 = n->unk74[3].unk2C >> 12;
+                p->b0 = n->unk74[4].unk2C >> 12;
                 ot = D_8008E5C0.unk0 + w->unk0;
                 addPrim(ot, p);
                 D_8008E5C0.unkA4.unkC++;
             }
         }
-        n = n->unk0;
+        n = n->next;
     }
 }
 
 void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam) {
-    UnkStruct_800BCA4C *n;
+    UnkStruct_8001E62C *n;
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
     u32 *ot;
 
-    for (n = D_800BCA4C; n != NULL; n = n->unk0) {
-        w->unk4 = n->unk50;
+    for (n = D_800BA84C.unk2200; n != NULL; n = n->next) {
+        w->unk4 = n->unk8.unk48;
         w->unkC = n->unk78 >> 1;
         w->unkE = n->unk7A >> 1;
         gte_ldv0(&w->unk4);
@@ -557,7 +557,7 @@ void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
             p->y0 = p->y1 = w->unk10.vy - w->unkE;
             p->y2 = p->y3 = w->unk10.vy + w->unkE;
             SetSemiTrans(p, 1);
-            img = &D_801F85A4[n->unk68->unkC[n->unk6C]];
+            img = &D_801F85A4[n->unk60.unk8->unkC[n->unk60.unkC]];
             p->clut = img->unk0[0];
             p->tpage = img->unk20;
             p->u0 = img->unk24[0];
@@ -577,20 +577,20 @@ void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
 }
 
 void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam) {
-    UnkStruct_800BCA4C *n;
+    UnkStruct_8001F240 *n;
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
     u32 *ot;
 
-    n = D_800D0B64;
+    n = D_800C7B64.unk9000;
     while (1) {
         if (n == NULL) {
             return;
         }
-        w->unk4 = n->unk50;
-        w->unkC = n->unkA0 >> 13;
-        w->unkE = n->unkD8 >> 13;
-        w->unk50 = n->unk110 >> 12;
+        w->unk4 = n->unk8.unk48;
+        w->unkC = n->unk74[0].unk2C >> 13;
+        w->unkE = n->unk74[1].unk2C >> 13;
+        w->unk50 = n->unk74[2].unk2C >> 12;
         gte_ldv0(&w->unk4);
         gte_rtps();
         gte_stsxy(&w->unk10);
@@ -614,7 +614,7 @@ void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
             p->y0 = p->y1 = w->unk10.vy - w->unkE;
             p->y2 = p->y3 = w->unk10.vy + w->unkE;
             SetSemiTrans(p, 1);
-            img = &D_801F85A4[n->unk68->unkC[n->unk6C]];
+            img = &D_801F85A4[n->unk60.unk8->unkC[n->unk60.unkC]];
             p->clut = img->unk0[0];
             p->tpage = img->unk20;
             p->u0 = img->unk24[0];
@@ -630,17 +630,17 @@ void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
             addPrim(ot, p);
             D_8008E5C0.unkA4.unkC++;
         }
-        n = n->unk0;
+        n = n->next;
     }
 }
 
 void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam) {
-    UnkStruct_800D106C *n;
+    UnkStruct_8001F550 *n;
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
     u32 *ot;
 
-    for (n = D_800D106C; n != NULL; n = n->unk0) {
+    for (n = D_800D0B6C.unk500; n != NULL; n = n->next) {
         w->unk4 = n->unk8->unk6C.unkBC;
         w->unkC = n->unk20 >> 1;
         w->unkE = n->unk22 >> 1;
@@ -662,7 +662,7 @@ void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
             p->y0 = p->y1 = w->unk10.vy - w->unkE;
             p->y2 = p->y3 = w->unk10.vy + w->unkE;
             SetSemiTrans(p, 1);
-            img = &D_801F85A4[n->unk14->unkC[n->unk18]];
+            img = &D_801F85A4[n->unkC.unk8->unkC[n->unkC.unkC]];
             p->clut = img->unk0[0];
             p->tpage = img->unk20;
             p->u0 = img->unk24[0];

@@ -83,61 +83,6 @@ typedef struct UnkStruct_80050B00 {
 SIZE_CHECK(UnkStruct_80050B00, 0x54);
 
 
-/* what D_800BCA4C's list's unk68 points to */
-typedef struct UnkStruct_800BCA4C_68 {
-    /* 0x0 */ u8 unk0[0xC];
-    /* 0xC */ s16 *unkC;         /* an image of D_801F85A4 per frame */
-} UnkStruct_800BCA4C_68;
-SIZE_CHECK(UnkStruct_800BCA4C_68, 0x10); /* as far as known */
-
-/* a list of things func_800500D4 draws as sprites (its owner isn't known) */
-typedef struct UnkStruct_800BCA4C {
-    /* 0x00 */ struct UnkStruct_800BCA4C *unk0; /* the next */
-    /* 0x04 */ u8 unk4[0x4C];
-    /* 0x50 */ SVECTOR unk50;    /* the position */
-    /* 0x58 */ u8 unk58[0x10];
-    /* 0x68 */ UnkStruct_800BCA4C_68 *unk68;
-    /* 0x6C */ s16 unk6C;        /* the frame */
-    /* 0x6E */ u8 unk6E[0xA];
-    /* 0x78 */ s16 unk78;        /* width */
-    /* 0x7A */ s16 unk7A;        /* height */
-    /* 0x7C */ CVECTOR unk7C;
-    /* 0x80 */ u8 unk80[0x20];
-    /* 0xA0 */ s32 unkA0;        /* width, 8192 = 1 */
-    /* 0xA4 */ u8 unkA4[0x34];
-    /* 0xD8 */ s32 unkD8;        /* height, 8192 = 1 */
-    /* 0xDC */ u8 unkDC[0x34];
-    /* 0x110 */ s32 unk110;      /* brightness or red, 4096 = 1 */
-    /* 0x114 */ u8 unk114[0x34];
-    /* 0x148 */ s32 unk148;      /* green, 4096 = 1 */
-    /* 0x14C */ u8 unk14C[0x34];
-    /* 0x180 */ s32 unk180;      /* blue, 4096 = 1 */
-    /* 0x184 */ u8 unk184[0x38];
-    /* 0x1BC */ s32 unk1BC;      /* the turn on the screen, 4096 * 4096 = a full turn */
-} UnkStruct_800BCA4C;
-SIZE_CHECK(UnkStruct_800BCA4C, 0x1C0); /* as far as known */
-
-/* func_800500D4's list and func_80050424's (the same layout) */
-extern UnkStruct_800BCA4C *D_800BCA4C;
-extern UnkStruct_800BCA4C *D_800D0B64;
-extern UnkStruct_800BCA4C *D_800C3D54; /* func_8004FB54's */
-
-/* func_800507AC's list: a sprite on one of UnkStruct_800219C4's */
-typedef struct UnkStruct_800D106C {
-    /* 0x00 */ struct UnkStruct_800D106C *unk0; /* the next */
-    /* 0x04 */ u8 unk4[4];
-    /* 0x08 */ struct UnkStruct_800219C4 *unk8;
-    /* 0x0C */ u8 unkC[8];
-    /* 0x14 */ UnkStruct_800BCA4C_68 *unk14;
-    /* 0x18 */ s16 unk18;        /* the frame */
-    /* 0x1A */ u8 unk1A[6];
-    /* 0x20 */ s16 unk20;        /* width */
-    /* 0x22 */ s16 unk22;        /* height */
-} UnkStruct_800D106C;
-SIZE_CHECK(UnkStruct_800D106C, 0x24); /* as far as known */
-
-extern UnkStruct_800D106C *D_800D106C;
-
 /* a column of the sky, around the camera (D_800D8DE8.unk28680's) */
 typedef struct UnkStruct_800467B8 {
     /* 0x00 */ SVECTOR unk0;  /* its top */

@@ -110,9 +110,9 @@ typedef struct UnkStruct_8001E62C {
     /* 0x08 */ UnkStruct_80057E58 unk8;
     /* 0x60 */ UnkStruct_8005779C unk60;
     /* 0x74 */ u8 unk74[0x4];
-    /* 0x78 */ s16 unk78;
-    /* 0x7A */ s16 unk7A;
-    /* 0x7C */ u8 unk7C[0x4];
+    /* 0x78 */ s16 unk78; /* width (34B68) */
+    /* 0x7A */ s16 unk7A; /* height (34B68) */
+    /* 0x7C */ CVECTOR unk7C; /* its colour (34B68) */
     /* 0x80 */ s32 unk80;
     /* 0x84 */ u32 unk84; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
 } UnkStruct_8001E62C;
