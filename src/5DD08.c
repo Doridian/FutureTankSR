@@ -22,20 +22,21 @@ void func_8006D508(UnkStruct_8006D75C *lists) {
     func_80063670(lists->unk0, lists->unk4);
 }
 
-#ifdef NON_MATCHING
-/* 6 differing words (us 6, eu 6): the stack's top is loaded after n * 8, not before */
+/* Sorts entries (func_8006D508), with $sp on D_8008EBC4's stack
+   (func_800633F0) when it has room. */
 void func_8006D534(UnkStruct_8006D75C *lists, UnkStruct_8006D534_Entry *entries, s32 n) {
     s32 saved;
     s32 new;
     u32 words;
 
-    if ((D_8008EBC8.unk0 - (saved = D_8008EBC8.unk4)) * 4 >= n * 8 + 0x50) {
+    if ((D_8008EBC8.unk0 - D_8008EBC8.unk4) * 4 >= n * 8 + 0x50) {
+        saved = D_8008EBC8.unk4;
         words = (u32) (n * 4 + 0x53) >> 2;
         new = saved + words;
         D_8008EBC8.unk4 = new;
         lists->unk0 = entries;
         lists->unk4 = entries + n;
-        func_800633F0((s32 *) ((u8 *) D_8008EBC4 + new * 4 - words * 4 + n * 4 + 0x4C), (void (*)(void *)) func_8006D508, lists);
+        func_800633F0(D_8008EBC4 + new - words + n + 0x13, (void (*)(void *)) func_8006D508, lists);
         D_8008EBC8.unk4 = saved;
     } else {
         lists->unk0 = entries;
@@ -43,9 +44,6 @@ void func_8006D534(UnkStruct_8006D75C *lists, UnkStruct_8006D534_Entry *entries,
         func_8006D508(lists);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D534);
-#endif
 
 void func_8006D5FC(UnkStruct_8006D75C *lists) {
     s32 saved;
@@ -101,9 +99,6 @@ void func_8006D6AC(UnkStruct_8006D75C *lists) {
     func_8006D534(lists, entries, lists->unk14);
 }
 
-
-
-
 void func_8006D75C(void) {
     UnkStruct_8006D75C *lists;
 
@@ -123,36 +118,7 @@ void func_8006D75C(void) {
     D_8008EBC8.unk4 = D_801F8AAC;
 }
 
-#ifdef NON_MATCHING
-/* 10 differing words (us 10, eu 10): the two entries' pointers in each other's saved registers */
-void func_8006D814(UnkStruct_8006D75C *lists) {
-    s32 i;
-    s32 j;
-    UnkStruct_8006D534_Entry *a;
-    UnkStruct_8006D534_Entry *b;
-
-    i = 0;
-    a = lists->unkC;
-    while (1) {
-        if (i >= lists->unk8) {
-            break;
-        }
-        for (j = i + 1, b = a + 1; j < lists->unk8; j++, b++) {
-            if (b->unk4 - a->unk4 > 0x100) {
-                break;
-            }
-            if (b->unk6 - a->unk6 <= 0x100 && a->unk6 - b->unk6 <= 0x100) {
-                func_8006D938(&D_800D8DE8, a->unk0.unit, b->unk0.unit);
-                func_8006D938(&D_800D8DE8, b->unk0.unit, a->unk0.unit);
-            }
-        }
-        i++;
-        a++;
-    }
-}
-#else
 INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D814);
-#endif
 
 /* Whether p is inside the box of half sizes *half about c moved by *off
    (a vehicle kind's box, D_80091304's unkC and unk14 or unk1C and unk24, about
