@@ -550,7 +550,44 @@ void func_8002E5E0(UnkStruct_8002D324 *ctl) {
 INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002E5E0);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002EAF8);
+/* One frame of a player's controls in their unit: the weapons, the turret's aim (at the unit aimed at, or back to the middle), and the sticks' or the buttons' driving. */
+void func_8002EAF8(UnkStruct_8002D324 *ctl) {
+    func_8002E5E0(ctl);
+    if (ctl->unk1C == 0) {
+        stop(&ctl->unk18->unk6C.unk34);
+    }
+    if (func_80021330(ctl->unk18) != 3) {
+        if (ctl->unk2C != NULL) {
+            func_8002D390(ctl);
+            func_8002D460(ctl);
+        } else {
+            func_80057C70(&ctl->unk18->unk248, 0);
+        }
+    }
+    if (ctl->unk1C != 0) {
+        stop(&ctl->unk18->unk20C.unk0.unk0);
+    } else if (func_80021330(ctl->unk18) == 0) {
+        if (ctl->unk2C != NULL) {
+            func_8002D48C(ctl);
+        } else {
+            func_80057C70(&ctl->unk18->unk20C, 0);
+        }
+    }
+    if (func_80017D0C(&D_8008E6AC, ctl->unk0) == 1) {
+        func_8002DBD8(ctl);
+        func_8002DD88(ctl);
+    } else if (func_80017D0C(&D_8008E6AC, ctl->unk0) == 2) {
+        func_8002DBD8(ctl);
+        if (ctl->unk14 == 0) {
+            func_8002DD88(ctl);
+        } else {
+            func_8002E240(ctl);
+        }
+    } else {
+        func_8002E048(ctl);
+        func_8002E240(ctl);
+    }
+}
 
 /* The unit's speed, turning and climb stopped. */
 void func_8002EC98(UnkStruct_8002D324 *ctl) {
