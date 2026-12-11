@@ -91,8 +91,39 @@ typedef struct UnkStruct_800D2FA8 {
     /* 0x000 */ u8 unk0[0x908];
 } UnkStruct_800D2FA8;
 SIZE_CHECK(UnkStruct_800D2FA8, 0x908);
+/* a vehicle kind's (a unit's unk8) */
+typedef struct UnkStruct_800D38B0_0 {
+    /* 0x00 */ s32 unk0;
+    /* 0x04 */ s16 unk4; /* D924's func_80021BA8: percentages of a unit's rates (unk6C.unk8's unk18) */
+    /* 0x06 */ s16 unk6; /* (unk1C) */
+    /* 0x08 */ s16 unk8; /* (unk14, unkC, unk10) */
+    /* 0x0A */ s16 unkA; /* (unk8) */
+    /* 0x0C */ s16 unkC;
+    /* 0x0E */ s16 unkE;
+    /* 0x10 */ s16 unk10;
+    /* 0x12 */ s16 unk12;
+    /* 0x14 */ s16 unk14;
+    /* 0x16 */ s16 unk16;
+    /* 0x18 */ s16 unk18;
+    /* 0x1A */ s16 unk1A;
+    /* 0x1C */ s16 unk1C;
+    /* 0x1E */ s16 unk1E;
+    /* 0x20 */ s16 unk20;
+    /* 0x22 */ s16 unk22;
+    /* 0x24 */ s16 unk24;
+    /* 0x26 */ s16 unk26;
+    /* 0x28 */ s16 unk28;
+    /* 0x2A */ s16 unk2A;
+    /* 0x2C */ s16 unk2C;
+    /* 0x2E */ s16 unk2E;
+    /* 0x30 */ s16 unk30;
+    /* 0x32 */ s16 unk32;
+    /* 0x34 */ s16 unk34;
+    /* 0x36 */ s16 unk36;
+} UnkStruct_800D38B0_0;
+SIZE_CHECK(UnkStruct_800D38B0_0, 0x38);
 typedef struct UnkStruct_800D38B0 {
-    /* 0x000 */ u8 unk0[0x9D8];
+    /* 0x000 */ UnkStruct_800D38B0_0 unk0[45];
 } UnkStruct_800D38B0;
 SIZE_CHECK(UnkStruct_800D38B0, 0x9D8);
 typedef struct UnkStruct_800D45DC {

@@ -761,7 +761,20 @@ void func_80021B78(UnkStruct_800219C4 *unit) {
     unit->unk5B0 = 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80021BA8);
+void func_80021BA8(UnkStruct_800219C4 *unit, s32 kind, s32 scale) {
+    unit->unk6C.unk8.unk8 = 0x40;
+    unit->unk6C.unk8.unk14 = 0x800;
+    unit->unk6C.unk8.unk18 = 0x12000;
+    unit->unk6C.unk8.unk1C = -0x12000;
+    unit->unk6C.unk8.unkC = 0x2AA;
+    unit->unk6C.unk8.unk10 = -0x2AA;
+    unit->unk6C.unk8.unk14 = scale * unit->unk6C.unk8.unk14 * D_800D38B0.unk0[kind].unk8 / 100;
+    unit->unk6C.unk8.unk8 = scale * unit->unk6C.unk8.unk8 * D_800D38B0.unk0[kind].unkA / 100;
+    unit->unk6C.unk8.unkC = scale * unit->unk6C.unk8.unkC * D_800D38B0.unk0[kind].unk8 / 100;
+    unit->unk6C.unk8.unk10 = scale * unit->unk6C.unk8.unk10 * D_800D38B0.unk0[kind].unk8 / 100;
+    unit->unk6C.unk8.unk18 = scale * unit->unk6C.unk8.unk18 * D_800D38B0.unk0[kind].unk4 / 100;
+    unit->unk6C.unk8.unk1C = scale * unit->unk6C.unk8.unk1C * D_800D38B0.unk0[kind].unk6 / 100;
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80021D9C);
 

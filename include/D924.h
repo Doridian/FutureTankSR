@@ -356,6 +356,7 @@ s32 func_80021330(UnkStruct_800219C4 *unit);
 void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i);
 void func_800219C4(UnkStruct_800219C4 *unit);
 void func_80021B78(UnkStruct_800219C4 *unit);
+void func_80021BA8(UnkStruct_800219C4 *unit, s32 kind, s32 scale);
 void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s32 x, s32 z, struct UnkStruct_8002F184 *arg5);
 void func_80023044(UnkStruct_800219C4 *unit);
 void func_800230E4(UnkStruct_800219C4 *unit);
