@@ -554,4 +554,50 @@ INCLUDE_ASM("asm/nonmatchings/2E710", func_80041AA8);
 
 INCLUDE_ASM("asm/nonmatchings/2E710", func_800423D8);
 
-INCLUDE_ASM("asm/nonmatchings/2E710", func_800426F0);
+/* D_800B803C's objects in use: each that hits a unit or the ground goes
+   (unkC 0x12), in unkAC's time; one a unit is in, at once. */
+void func_800426F0(UnkStruct_800D8DE8 *map) {
+    UnkStruct_8001FADC *p;
+    UnkStruct_8001FADC *next;
+    UnkStruct_800219C4 *hit;
+    s32 r;
+
+    p = D_800B803C.unkC00;
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        next = p->next;
+        if (p->unkC != 0x12) {
+            hit = func_8002092C(p);
+            if (hit != NULL) {
+                func_80029944(hit, p->unkB0, p->unkC, p->unk10.unk44);
+                if (p->unkB0->unk568 != 0 && p->unkB0->unk580 == p) {
+                    p->unkC = 0x12;
+                    p->unk8 = 0x7A;
+                    p->unk10.unk42 = 0;
+                    p->unkAC = D_801F8538 + 0x2D;
+                } else {
+                    p->unkAC = D_801F8538 - 1;
+                }
+            } else {
+                r = func_8003FCDC(map, p->unkC, &p->unk10, p->unkB0);
+                if (r != 0) {
+                    if (p->unkB0->unk568 != 0 && p->unkB0->unk580 == p) {
+                        if (r == 2) {
+                            p->unkAC = D_801F8538 - 1;
+                        } else {
+                            p->unkAC = D_801F8538 + 0x2D;
+                        }
+                        p->unkC = 0x12;
+                        p->unk8 = 0x7A;
+                        p->unk10.unk42 = 0;
+                    } else {
+                        p->unkAC = D_801F8538 - 1;
+                    }
+                }
+            }
+        }
+        p = next;
+    }
+}

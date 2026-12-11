@@ -42,11 +42,12 @@ void func_8003F64C(UnkStruct_800D8DE8_5F8 *cell, SVECTOR *pos);
 void func_8003F7B0(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 kind);
 void func_8003F958(UnkStruct_800D8DE8 *map, SVECTOR *pos);
 void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *unit);
-s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, s32 b8);
+s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, UnkStruct_800219C4 *unit);
 void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_800219C4_5C0 *wheel);
 void func_800415E4(UnkStruct_800219C4 *unit, s32 lo, s32 target, s32 hi);
 void func_8004173C(UnkStruct_800219C4 *unit, s16 cx, s16 cz);
 void func_80041AA8(UnkStruct_800D8DE8 *map);
 void func_80041A74(UnkStruct_800219C4 *unit);
+void func_800426F0(UnkStruct_800D8DE8 *map);
 
 #endif /* OBJ_2E710_H */

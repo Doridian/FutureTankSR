@@ -47,18 +47,24 @@ typedef struct UnkStruct_800219C4_5C0 {
 } UnkStruct_800219C4_5C0;
 SIZE_CHECK(UnkStruct_800219C4_5C0, 0x38);
 
-/* what a unit's unk580 points at (33060's func_80043310 follows it) */
-typedef struct UnkStruct_800219C4_580 {
-    /* 0x00 */ u8 unk0[0xC];
-    /* 0x0C */ s32 unkC;
-    /* 0x10 */ u8 unk10[0x44];
-    /* 0x54 */ s16 unk54;     /* heading */
-    /* 0x56 */ u8 unk56[2];
-    /* 0x58 */ SVECTOR unk58; /* position */
-    /* 0x60 */ SVECTOR unk60;
-    /* 0x68 */ UnkStruct_80057B58 unk68; /* its speed (1CCE8's func_8002D4C8 drives it) */
-} UnkStruct_800219C4_580;
-SIZE_CHECK(UnkStruct_800219C4_580, 0x94);
+/* the objects of D924's D_800B803C pool (func_8001FADC sets one up), what
+   a unit's unk580 points at, the vehicle it is in (33060's func_80043310
+   follows it) */
+typedef struct UnkStruct_8001FADC {
+    /* 0x00 */ struct UnkStruct_8001FADC *next;
+    /* 0x04 */ struct UnkStruct_8001FADC *prev;
+    /* 0x08 */ s32 unk8;
+    /* 0x0C */ s32 unkC; /* its kind: 5, 10 (33060); 0x12 once gone (2E710's func_800426F0) */
+    /* 0x10 */ UnkStruct_80057E58 unk10; /* unk44 its heading, unk48 its position (33060) */
+    /* 0x68 */ UnkStruct_80057DE8 unk68; /* its speed (1CCE8's func_8002D4C8 drives it) */
+    /* 0xA4 */ s16 unkA4;
+    /* 0xA6 */ s16 unkA6;
+    /* 0xA8 */ u8 unkA8[0x4];
+    /* 0xAC */ u32 unkAC; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
+    /* 0xB0 */ struct UnkStruct_800219C4 *unkB0; /* the unit in it (2E710's func_800426F0) */
+    /* 0xB4 */ u8 unkB4[0xC];
+} UnkStruct_8001FADC;
+SIZE_CHECK(UnkStruct_8001FADC, 0xC0);
 
 /* what a spawn point (UnkStruct_8001D7C4) and a UnkStruct_8001DB40
    start with: func_8001D42C says when it goes off */
@@ -171,7 +177,7 @@ typedef struct UnkStruct_800219C4 {
     /* 0x570 */ u8 unk570[0x4];
     /* 0x574 */ SVECTOR unk574;        /* where it was hit (D924's func_800292A8) */
     /* 0x57C */ s32 unk57C;            /* the scripts read the first player's (1F950) */
-    /* 0x580 */ UnkStruct_800219C4_580 *unk580;
+    /* 0x580 */ UnkStruct_8001FADC *unk580; /* the vehicle it is in */
     /* 0x584 */ s32 unk584;
     /* 0x588 */ u8 unk588[0x1C];
     /* 0x5A4 */ s16 unk5A4;

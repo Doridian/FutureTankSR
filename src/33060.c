@@ -263,7 +263,7 @@ void func_80043310(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkS
     SVECTOR rot;
     SVECTOR ang;
     SVECTOR pos;
-    UnkStruct_800219C4_580 *target;
+    UnkStruct_8001FADC *target;
     UnkStruct_80091304 *kind;
     s16 dist;
     s16 d;
@@ -275,16 +275,16 @@ void func_80043310(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkS
         d = -0x40;
         if (target->unkC == 10) {
             camera->unk0.vz = 0;
-            camera->unk0.vy = target->unk54;
+            camera->unk0.vy = target->unk10.unk44;
             camera->unk0.vx = 0xE3;
-            place_(&camera->unk8, &target->unk60, camera->unk0.vy, d);
-            camera->unk8.vy = target->unk58.vy - 0x5C;
+            place_(&camera->unk8, &target->unk10.unk50, camera->unk0.vy, d);
+            camera->unk8.vy = target->unk10.unk48.vy - 0x5C;
         } else if (target->unkC == 5) {
-            camera->unk0.vy = target->unk54;
+            camera->unk0.vy = target->unk10.unk44;
             camera->unk0.vx = 0;
             camera->unk0.vz = 0;
-            place_(&camera->unk8, &target->unk58, camera->unk0.vy, d);
-            y = target->unk58.vy;
+            place_(&camera->unk8, &target->unk10.unk48, camera->unk0.vy, d);
+            y = target->unk10.unk48.vy;
             camera->unk8.vy = (D_801F8578 == 2) ? y - 0xC : y - 0x18;
         }
     } else {
