@@ -10,6 +10,14 @@
 #include "common.h"
 #include "game/globals.h"
 #include "game/pad.h"
+#include "game/stack.h"
+
+/* A second word stack (game/stack.h's kind) on D_80085448's 0x200 words:
+   D_80085C48 its ends, D_80085C50 its words (main sets it up; 34B68 and
+   5DD08 use it). */
+extern s32 D_80085448[0x200];
+extern UnkStruct_8008EBC8 D_80085C48;
+extern s32 *D_80085C50;
 
 /* indexed by D_801F8580 (34B68's func_80053FF4: non-zero, with two
    players, shows only the first message) */
@@ -59,6 +67,7 @@ void func_80017964(void);
 s32 func_80017A8C(u8 c);
 /* a Shift-JIS code's ASCII character, or ' ' */
 u8 func_80017B98(u32 code);
+s32 main(void);
 void func_80017C34(UnkStruct_80018284 *pad);
 void func_80017C84(UnkStruct_8008E6AC *pads);
 /* the pad's kind: 0 digital, 1 and 2 analog, 3 none */

@@ -102,6 +102,25 @@ extern s32 D_801F8564;
    frames (func_80017EEC) */
 extern u32 D_801F8574;
 
+/* 3370's .sdata, by player (main sets them up) */
+extern s32 D_801F8594[2];
+extern s32 D_801F859C[2];
+extern s32 D_801F85B4[]; /* (D924.h) */
+extern s32 D_801F85B8[2];
+extern s32 D_801F85C0[2];
+extern s32 D_801F85C8[2];
+/* 3370's .sdata (main clears or sets them) */
+extern s32 D_801F8640;
+extern s32 D_801F8644;
+extern s32 D_801F8648;
+/* D_8008EBD0.unkC0 (the track numbers' offset), which main reaches as a
+   symbol of its own */
+extern s16 D_8008EC90;
+#if VERSION_EU
+/* eu's splash screen, before the movie */
+extern char D_80010078_eu[];
+#endif
+
 /* "\STEEL\TIM\BG.TIM;1" and "\STEEL\TIM\CHANT.TIM;1" */
 extern char D_8001004C[];
 extern char D_80010060[];
@@ -593,7 +612,102 @@ s32 func_8001524C(s32 level, s32 show) {
 
 INCLUDE_ASM("asm/nonmatchings/3370", func_80015388);
 
+/* The game: set-up, the movie, the front end (func_80015388), shut-down. */
+#ifdef NON_MATCHING
+/* 13 differing words (us 13, eu 13): at the end the original keeps -1 in $v1 and
+   stores D_801F85B4[0] last; GCC hoists its store */
+s32 main(void) {
+    s32 i;
+#if VERSION_EU
+    s32 frame;
+#endif
+
+#if VERSION_EU
+    SetVideoMode(MODE_PAL);
+    frame = 0;
+#endif
+    func_8001420C();
+    SetDispMask(0);
+    D_80085C50 = D_80085448;
+    D_80085C48.unk0 = 0x200;
+    D_80085C48.unk4 = 0;
+    SetMem(2);
+    func_8001428C();
+    func_8001BA78(&D_80085CE8);
+    D_801F85E8 = D_80103050;
+    func_80059588(&D_8008EBD0);
+    func_8006241C(&D_801DF20C);
+    D_801F85E8 = D_80103050 - D_801F85E8;
+    D_800D8DF4 = D_80103050;
+    func_800599B0(&D_8008EBD0);
+    func_80059A14(&D_8008EBD0);
+    func_80059A14(&D_8008EBD0);
+    func_80059A14(&D_8008EBD0);
+    D_801F856C = 0;
+    D_801F8570 = 0;
+    D_801F8574 = -1;
+    D_8008EC90 = 0;
+#if VERSION_EU
+    SetDispMask(1);
+    func_80014688(D_80010078_eu);
+    do {
+        VSync(0);
+        frame++;
+    } while (frame < 200);
+    SetDispMask(0);
+#endif
+    func_80012C48(0);
+    SetDispMask(0);
+    func_80012B70();
+    D_801F863C = 0;
+    D_801F8644 = 1;
+    D_801F854C = 1;
+    D_801F8648 = 0;
+    D_801F8550 = 0;
+    D_801F8554 = 0;
+    D_801F8640 = 0;
+    D_801F8568 = 0;
+    func_800573B0(&D_80102C30);
+    D_80085CA0[1] = 2;
+    D_80085CA0[2] = 2;
+    D_80085CA0[3] = 2;
+    D_80085CA0[4] = 2;
+    D_80085CA0[5] = 2;
+    D_80085CA0[6] = 2;
+    D_80085CA0[7] = 2;
+    D_80085CA0[8] = 2;
+    for (i = 0; i < 2; i++) {
+        D_801F8594[i] = 1;
+        D_801F8514[i] = 0;
+        D_801F85C0[i] = 1;
+        D_801F85C8[i] = 1;
+        D_801F859C[i] = 0;
+        D_801F85B8[i] = 0;
+    }
+    D_801F855C = 1;
+    D_801F8558 = 1;
+    D_801F8564 = 1;
+    D_801F8560 = 1;
+    D_801F853C = 0;
+    D_801F8538 = 0;
+    D_801F8544 = 0;
+    D_801F8580 = -1;
+    D_801F8588 = 0;
+    D_801F85B4[0] = 2;
+    func_8005B3C4(&D_801014A4);
+    SetDispMask(1);
+    func_80015388();
+    CdControl(CdlStop, NULL, NULL);
+    DrawSyncCallback(NULL);
+    VSyncCallback(NULL);
+    func_80014360();
+    func_80014254();
+    DrawSync(0);
+    return 0;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/3370", main);
+#endif
 
 /* Opens the memory card's events, software (func_800177A0) then hardware
    (func_800178A8), starts the card and enables them: 0 when one fails. */
