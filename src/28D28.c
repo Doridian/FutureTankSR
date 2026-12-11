@@ -1011,8 +1011,8 @@ s32 func_8003C5EC(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
 INCLUDE_ASM("asm/nonmatchings/28D28", func_8003C5EC);
 #endif
 
-#ifdef NON_MATCHING
-/* 21 differing words (us 21, eu 21): the faces' inner loops and the last loop swap two registers, the frame is 8 bytes smaller, and a parent's link is reached from the other end */
+/* A .LVL file's vehicles' models (an "SMPM" chunk: each vehicle's tree of
+   parts, with their lists), then the things after them (D_800927FC). */
 s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *size) {
     UnkStruct_8003D178 *parents[32];
     UnkStruct_8003D178 *node;
@@ -1022,7 +1022,9 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     s32 depth;
     s32 k;
     s32 m;
+    s32 j;
     s32 count;
+    s32 e;
 
     if (D_801F8A60 < 2) {
         for (i = 0; i < 0x7A; i++) {
@@ -1121,14 +1123,14 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
                         node->unk1C[k].unk2[m] = chunk_u16(chunk);
                         m++;
                     }
-                    m = 0;
+                    j = 0;
                     while (1) {
-                        if (m >= 4) {
+                        if (j >= 4) {
                             break;
                         }
-                        node->unk1C[k].unkA[m] = chunk_u8(chunk);
-                        node->unk1C[k].unkE[m] = chunk_u8(chunk);
-                        m++;
+                        node->unk1C[k].unkA[j] = chunk_u8(chunk);
+                        node->unk1C[k].unkE[j] = chunk_u8(chunk);
+                        j++;
                     }
                     k++;
                 }
@@ -1152,14 +1154,14 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
                         node->unk20[k].unk2[m] = chunk_u16(chunk);
                         m++;
                     }
-                    m = 0;
+                    j = 0;
                     while (1) {
-                        if (m >= 3) {
+                        if (j >= 3) {
                             break;
                         }
-                        node->unk20[k].unk8[m] = chunk_u8(chunk);
-                        node->unk20[k].unkB[m] = chunk_u8(chunk);
-                        m++;
+                        node->unk20[k].unk8[j] = chunk_u8(chunk);
+                        node->unk20[k].unkB[j] = chunk_u8(chunk);
+                        j++;
                     }
                     chunk_u16(chunk);
                     k++;
@@ -1219,18 +1221,18 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
         if (D_800927FC[i].unk28 == NULL) {
             return 0;
         }
-        k = 0;
+        e = 0;
         while (1) {
-            if (k >= count) {
+            if (e >= count) {
                 break;
             }
-            D_800927FC[i].unk28[k].unkC = chunk_u16(chunk);
-            D_800927FC[i].unk28[k].unk0.vx = chunk_u16(chunk);
-            D_800927FC[i].unk28[k].unk0.vy = chunk_u16(chunk);
-            D_800927FC[i].unk28[k].unk0.vz = chunk_u16(chunk);
-            D_800927FC[i].unk28[k].unk8 = chunk_u16(chunk);
-            D_800927FC[i].unk28[k].unkA = chunk_u16(chunk);
-            k++;
+            D_800927FC[i].unk28[e].unkC = chunk_u16(chunk);
+            D_800927FC[i].unk28[e].unk0.vx = chunk_u16(chunk);
+            D_800927FC[i].unk28[e].unk0.vy = chunk_u16(chunk);
+            D_800927FC[i].unk28[e].unk0.vz = chunk_u16(chunk);
+            D_800927FC[i].unk28[e].unk8 = chunk_u16(chunk);
+            D_800927FC[i].unk28[e].unkA = chunk_u16(chunk);
+            e++;
         }
     }
     if (D_801F8A60 < 2) {
@@ -1239,6 +1241,3 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     *size = chunk_s32(chunk);
     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_8003D178);
-#endif
