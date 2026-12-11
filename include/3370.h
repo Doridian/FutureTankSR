@@ -12,12 +12,8 @@
 #include "game/pad.h"
 #include "game/stack.h"
 
-/* A second word stack (game/stack.h's kind) on D_80085448's 0x200 words:
-   D_80085C48 its ends, D_80085C50 its words (main sets it up; 34B68 and
-   5DD08 use it). */
+/* the words of game/stack.h's second stack (D_80085C50; main sets it up) */
 extern s32 D_80085448[0x200];
-extern UnkStruct_8008EBC8 D_80085C48;
-extern s32 *D_80085C50;
 
 /* indexed by D_801F8580 (34B68's func_80053FF4: non-zero, with two
    players, shows only the first message) */

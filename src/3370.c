@@ -629,8 +629,8 @@ s32 main(void) {
     func_8001420C();
     SetDispMask(0);
     D_80085C50 = D_80085448;
-    D_80085C48.unk0 = 0x200;
-    D_80085C48.unk4 = 0;
+    D_80085C48 = 0x200;
+    D_80085C4C = 0;
     SetMem(2);
     func_8001428C();
     func_8001BA78(&D_80085CE8);
