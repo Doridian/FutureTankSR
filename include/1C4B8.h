@@ -42,8 +42,17 @@ typedef struct UnkStruct_800D20E8 {
     /* 0x000 */ u8 unk0[0x98];
 } UnkStruct_800D20E8;
 SIZE_CHECK(UnkStruct_800D20E8, 0x98);
+/* one of UnkStruct_800D2190's: by a unit's kind (its unk8, as
+   D_80091304; 5DD08's func_8006D938) */
+typedef struct UnkStruct_800D2190_0 {
+    /* 0x00 */ u8 unk0[0x12];
+    /* 0x12 */ u8 unk12; /* non-zero: what it runs into gets func_80029944's kind 0x10 */
+    /* 0x13 */ u8 unk13; /* which of two units' boxes are tested against the other's wheels */
+    /* 0x14 */ u8 unk14[4];
+} UnkStruct_800D2190_0;
+SIZE_CHECK(UnkStruct_800D2190_0, 0x18);
 typedef struct UnkStruct_800D2190 {
-    /* 0x000 */ u8 unk0[0xB88];
+    /* 0x000 */ UnkStruct_800D2190_0 unk0[0x7B];
 } UnkStruct_800D2190;
 SIZE_CHECK(UnkStruct_800D2190, 0xB88);
 typedef struct UnkStruct_800D2D18 {

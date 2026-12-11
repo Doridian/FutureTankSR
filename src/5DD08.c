@@ -5,7 +5,11 @@
 #include "psyq/gte.h"
 #include "game/unit.h"
 #include "game/message.h"
+#include "game/display.h"
+#include "game/camera.h"
+#include "psyq/libgpu.h"
 #include "D924.h"
+#include "1C4B8.h"
 #include "1F950.h"
 #include "2E710.h"
 #include "33060.h"
@@ -150,7 +154,185 @@ void func_8006D814(UnkStruct_8006D75C *lists) {
 INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D814);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D938);
+/* Whether p is inside the box of half sizes *half about c moved by *off
+   (a vehicle kind's box, D_80091304's unkC and unk14 or unk1C and unk24, about
+   the unit's position). */
+static inline s32 in_box(SVECTOR *half, SVECTOR c, SVECTOR *off, SVECTOR *p) {
+    c.vx += off->vx;
+    c.vy += off->vy;
+    c.vz += off->vz;
+    return p->vx > c.vx - half->vx && p->vx < c.vx + half->vx
+        && p->vz > c.vz - half->vz && p->vz < c.vz + half->vz
+        && p->vy > c.vy - half->vy && p->vy < c.vy + half->vy;
+}
+
+/* Whether p is inside the box of half sizes *half about c, seen from above. */
+static inline s32 in_box_xz(SVECTOR *c, SVECTOR *half, SVECTOR *p) {
+    return p->vx > c->vx - half->vx && p->vx < c->vx + half->vx
+        && p->vz > c->vz - half->vz && p->vz < c->vz + half->vz;
+}
+
+/* Unit a's wheels against unit b's boxes (or b's wheels against a's, by
+   D_800D2190's unk13 of their kinds), seen from above.  A wheel inside
+   lifts it (a's unk568 set and b's unk540 bit 0x20), or turns a about
+   it (D924's func_800259C8 and the like); then b is told (func_80029944)
+   or a sound is played. */
+void func_8006D938(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *a, UnkStruct_800219C4 *b) {
+    UnkStruct_80091304 *kind;
+    UnkStruct_80091304 *bkind;
+    SVECTOR half;
+    SVECTOR c;
+    s32 w0;
+    s32 w1;
+    s32 w2;
+    s32 w3;
+    s32 any;
+    s32 both;
+    s32 k;
+
+    if (!(a->unk540 & 0x10)) {
+        return;
+    }
+    if (b->unk540 & 1) {
+        return;
+    }
+    if (b == a) {
+        return;
+    }
+    if (((b->unk5C0[0].unk36 + b->unk5C0[1].unk36 + b->unk5C0[2].unk36 + b->unk5C0[3].unk36)
+         ^ (a->unk5C0[0].unk36 + a->unk5C0[1].unk36 + a->unk5C0[2].unk36 + a->unk5C0[3].unk36))
+        & 0x10000000) {
+        return;
+    }
+    any = 0;
+    if (a->unk6C.unk8.unk24 == 0 && a->unk6C.unk34.unk24 == 0 && a->unk568 == 0) {
+        return;
+    }
+    k = a->unk8;
+    kind = &D_80091304[k];
+    bkind = &D_80091304[b->unk8];
+    if (bkind->unk24.vy > 0x200) {
+        return;
+    }
+    if (D_800D2190.unk0[k].unk13 != 0) {
+        if (D_800D2190.unk0[b->unk8].unk13 == 0) {
+            half = kind->unk1C;
+            c.vx = a->unk6C.unkBC.vx + kind->unk24.vx;
+            c.vy = a->unk6C.unkBC.vy + kind->unk24.vy;
+            c.vz = a->unk6C.unkBC.vz + kind->unk24.vz;
+            w0 = in_box_xz(&c, &half, &b->unk5C0[0].unk10);
+            w1 = in_box_xz(&c, &half, &b->unk5C0[1].unk10);
+            w3 = in_box_xz(&c, &half, &b->unk5C0[3].unk10);
+            w2 = in_box_xz(&c, &half, &b->unk5C0[2].unk10);
+            half = kind->unkC;
+            c.vx = a->unk6C.unkBC.vx + kind->unk14.vx;
+            c.vy = a->unk6C.unkBC.vy + kind->unk14.vy;
+            c.vz = a->unk6C.unkBC.vz + kind->unk14.vz;
+            w0 |= in_box_xz(&c, &half, &b->unk5C0[0].unk10);
+            w1 |= in_box_xz(&c, &half, &b->unk5C0[1].unk10);
+            w3 |= in_box_xz(&c, &half, &b->unk5C0[3].unk10);
+            w2 |= in_box_xz(&c, &half, &b->unk5C0[2].unk10);
+        }
+    } else if (D_800D2190.unk0[b->unk8].unk13 != 0) {
+        half = bkind->unk1C;
+        c.vx = b->unk6C.unkBC.vx + bkind->unk24.vx;
+        c.vy = b->unk6C.unkBC.vy + bkind->unk24.vy;
+        c.vz = b->unk6C.unkBC.vz + bkind->unk24.vz;
+        w0 = in_box_xz(&c, &half, &a->unk5C0[0].unk10);
+        w1 = in_box_xz(&c, &half, &a->unk5C0[1].unk10);
+        w3 = in_box_xz(&c, &half, &a->unk5C0[3].unk10);
+        w2 = in_box_xz(&c, &half, &a->unk5C0[2].unk10);
+        half = bkind->unkC;
+        c.vx = b->unk6C.unkBC.vx + bkind->unk14.vx;
+        c.vy = b->unk6C.unkBC.vy + bkind->unk14.vy;
+        c.vz = b->unk6C.unkBC.vz + bkind->unk14.vz;
+        w0 |= in_box_xz(&c, &half, &a->unk5C0[0].unk10);
+        w1 |= in_box_xz(&c, &half, &a->unk5C0[1].unk10);
+        w3 |= in_box_xz(&c, &half, &a->unk5C0[3].unk10);
+        w2 |= in_box_xz(&c, &half, &a->unk5C0[2].unk10);
+    } else {
+        if (b->unk540 & 0x10) {
+            half = bkind->unkC;
+            c.vx = b->unk6C.unkBC.vx + bkind->unk14.vx;
+            c.vy = b->unk6C.unkBC.vy + bkind->unk14.vy;
+            c.vz = b->unk6C.unkBC.vz + bkind->unk14.vz;
+        } else {
+            half = bkind->unk1C;
+            c.vx = b->unk6C.unkBC.vx + bkind->unk24.vx;
+            c.vy = b->unk6C.unkBC.vy + bkind->unk24.vy;
+            c.vz = b->unk6C.unkBC.vz + bkind->unk24.vz;
+        }
+        w0 = in_box_xz(&c, &half, &a->unk5C0[0].unk10);
+        w1 = in_box_xz(&c, &half, &a->unk5C0[1].unk10);
+        w3 = in_box_xz(&c, &half, &a->unk5C0[3].unk10);
+        w2 = in_box_xz(&c, &half, &a->unk5C0[2].unk10);
+        if (!w0 && !w1 && !w3 && !w2) {
+            if (in_box_xz(&a->unk6C.unkBC, &kind->unkC, &c)) {
+                w1 = 1;
+                w0 = 1;
+            }
+        }
+    }
+    both = a->unk568 != 0 && (b->unk540 & 0x20);
+    if (both) {
+        if (w0) {
+            any = 1;
+            a->unk5C0[0].unk2C = (u16) half.vy * 2;
+        }
+        if (w1) {
+            any = 1;
+            a->unk5C0[1].unk2C = (u16) half.vy * 2;
+        }
+        if (w2) {
+            any = 1;
+            a->unk5C0[2].unk2C = (u16) half.vy * 2;
+        }
+        if (w3) {
+            any = 1;
+            a->unk5C0[3].unk2C = (u16) half.vy * 2;
+        }
+    } else if (b->unk2B6 == 0) {
+        if (w0) {
+            if (w1) {
+                func_800259C8(a);
+            } else if (w2) {
+                func_80026634(a);
+            } else {
+                func_80026A58(a);
+            }
+            any = 1;
+        } else if (w1) {
+            if (w3) {
+                func_80026210(a);
+            } else {
+                func_800272DC(a);
+            }
+            any = 1;
+        } else if (w3) {
+            if (w2) {
+                func_80025DEC(a);
+            } else {
+                func_80027B24(a);
+            }
+            any = 1;
+        } else if (w2) {
+            func_8002837C(a);
+            any = 1;
+        }
+    }
+    if (any) {
+        a->unk5AC++;
+        if (b->unk2B6 == 0) {
+            if (D_800D2190.unk0[k].unk12 != 0) {
+                func_80029944(b, NULL, 0x10, 0);
+            } else if (both) {
+                func_80029944(b, NULL, 0xC, 0);
+            } else if (a->unk568 != 0 && (a->unk6C.unk8.unk24 != 0 || a->unk6C.unk34.unk24 != 0)) {
+                func_8005A14C(&D_8008EBD0, 0x10, 0xF);
+            }
+        }
+    }
+}
 
 void func_8006E590(UnkStruct_8006D75C *lists) {
     s32 n;
@@ -201,24 +383,6 @@ void func_8006E590(UnkStruct_8006D75C *lists) {
         o++;
         k++;
     }
-}
-
-/* Whether p is inside the box of half sizes *half about c moved by *off
-   (a vehicle kind's box, D_80091304's unkC and unk14 or unk1C and unk24, about
-   the unit's position). */
-static inline s32 in_box(SVECTOR *half, SVECTOR c, SVECTOR *off, SVECTOR *p) {
-    c.vx += off->vx;
-    c.vy += off->vy;
-    c.vz += off->vz;
-    return p->vx > c.vx - half->vx && p->vx < c.vx + half->vx
-        && p->vz > c.vz - half->vz && p->vz < c.vz + half->vz
-        && p->vy > c.vy - half->vy && p->vy < c.vy + half->vy;
-}
-
-/* Whether p is inside the box of half sizes *half about c, seen from above. */
-static inline s32 in_box_xz(SVECTOR *c, SVECTOR *half, SVECTOR *p) {
-    return p->vx > c->vx - half->vx && p->vx < c->vx + half->vx
-        && p->vz > c->vz - half->vz && p->vz < c->vz + half->vz;
 }
 
 void func_8006E708(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_8002A88C *obj) {
