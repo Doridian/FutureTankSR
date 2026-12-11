@@ -1207,27 +1207,24 @@ void func_80032534(UnkStruct_8002F184 *ctx, s32 id) {
 }
 
 #ifdef NON_MATCHING
-/* 35 differing words (us 35, eu 35): the found spawn point's code goes after the step to the next, not before; D_80101484.unk8's address in a register */
+/* 7 differing words (us 7, eu 7): the original's loop has no test at its end (ours tests unit again), and unit is v0, D_80101484.unk8's address a2 (ours a2, a3) */
 void func_800325CC(UnkStruct_8002F184 *ctx, s32 id) {
     s32 i = 0;
-    UnkStruct_800219C4 *unit;
+    UnkStruct_800219C4 *spawned;
+    UnkStruct_800219C4 *unit = ctx->unk8;
 
-    if (ctx->unk8 == NULL) {
-        return;
-    }
-    while (1) {
+    while (unit != NULL) {
         if (i >= D_80101484.unk8) {
             break;
         }
-        if (D_80101484.unk14[i].unk0.unk0 != id) {
-            i++;
-            continue;
+        if (D_80101484.unk14[i].unk0.unk0 == id) {
+            spawned = func_8001D8D4(&D_80101484.unk14[i], ctx->unkC, &ctx->unk8->unk6C.unkBC);
+            if (spawned != NULL) {
+                spawned->unk6C.unk60.unk0.unk2C = ((ctx->unk8->unk6C.unk60.unk0.unk2C << 4) >> 16) << 12;
+            }
+            break;
         }
-        unit = func_8001D8D4(&D_80101484.unk14[i], ctx->unkC, &ctx->unk8->unk6C.unkBC);
-        if (unit != NULL) {
-            unit->unk6C.unk60.unk0.unk2C = ((ctx->unk8->unk6C.unk60.unk0.unk2C << 4) >> 16) << 12;
-        }
-        break;
+        i++;
     }
 }
 #else
