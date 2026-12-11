@@ -661,8 +661,6 @@ s32 func_80030E98(UnkStruct_8002F184 *ctx) {
     return 0;
 }
 
-#ifdef NON_MATCHING
-/* 13 differing words (us 13, eu 13): the halves' tests and the cell's indices in other registers */
 s32 func_80030F04(UnkStruct_8002F184 *ctx, s32 x, s32 z) {
     u32 cx;
     u32 cz;
@@ -671,9 +669,11 @@ s32 func_80030F04(UnkStruct_8002F184 *ctx, s32 x, s32 z) {
     UnkStruct_800D8DE8_5F8 *cell;
     u16 v;
 
-    hx = (x >> 7) != 0;
+    cx = x >> 7;
+    cz = z >> 7;
+    hx = cx != 0;
     cx = x >> 8;
-    hz = (z >> 7) != 0;
+    hz = cz != 0;
     cz = z >> 8;
     if (cx >= 63 || cz >= 127) {
         return 0;
@@ -688,9 +688,6 @@ s32 func_80030F04(UnkStruct_8002F184 *ctx, s32 x, s32 z) {
     }
     return v & 0xF;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80030F04);
-#endif
 
 s32 func_80030F84(UnkStruct_8002F184 *ctx) {
     if (ctx->unk78 != NULL) {
@@ -738,8 +735,13 @@ s32 func_80031094(UnkStruct_8002F184 *ctx) {
     return speed;
 }
 
-#ifdef NON_MATCHING
-/* 13 differing words (us 13, eu 13): the nibbles' shifts in other registers */
+/* n with its nibble at bit s set to v */
+static inline u16 nibble_(u16 n, s32 v, s32 s) {
+    s32 bits = v << s;
+
+    return (n & ~(0xF << s)) | bits;
+}
+
 void func_800310B0(UnkStruct_8002F184 *ctx, s32 x, s32 z, s32 v) {
     u32 cx = x >> 8;
     u32 cz = z >> 8;
@@ -749,11 +751,8 @@ void func_800310B0(UnkStruct_8002F184 *ctx, s32 x, s32 z, s32 v) {
         return;
     }
     cell = &D_800D8DE8.unk5F8[cx][cz];
-    cell->unk2 = (((((cell->unk2 & 0xFFF0) | v) & ~0xF0 | (v << 4)) & ~0xF00 | (v << 8)) & 0xFFF) | (v << 12);
+    cell->unk2 = nibble_(nibble_(nibble_(nibble_(cell->unk2, v, 0), v, 4), v, 8), v, 12);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_800310B0);
-#endif
 
 void func_80031134(UnkStruct_8002F184 *ctx, s32 v) {
     if (ctx->unk78 != NULL) {
