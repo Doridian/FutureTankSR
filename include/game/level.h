@@ -68,6 +68,10 @@ typedef struct UnkStruct_800D8DE8_5F8 {
         UnkStruct_8003E4F8 *unk3000;
         s32 unk4000; /* kinds 0x4000 and 0x5000: what 2E710's func_8003F498 and func_8003F61C take */
         UnkStruct_80064E7C *unk53F38; /* its layers (53F38) */
+        /* what 28D28's func_8003C5EC reads for its kinds 2, 4 and 5 (28D28.h) */
+        struct UnkStruct_8003C5EC_2 *unkC5EC_2;
+        struct UnkStruct_8003C5EC_4 *unkC5EC_4; /* kinds 0x4000 and 0x5000 start the same */
+        struct UnkStruct_8003C5EC_5 *unkC5EC_5;
     } unk10;
 } UnkStruct_800D8DE8_5F8;
 SIZE_CHECK(UnkStruct_800D8DE8_5F8, 0x14);
@@ -93,7 +97,8 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00019 */ u8 unk19[3];
     /* 0x0001C */ u16 unk1C;      /* the largest x (33060) */
     /* 0x0001E */ u16 unk1E;      /* the largest z */
-    /* 0x00020 */ u8 unk20[4];
+    /* 0x00020 */ s16 unk20;      /* the highest of the cells' heights (28D28's func_8003C5EC) */
+    /* 0x00022 */ s16 unk22;      /* the lowest */
     /* 0x00024 */ s16 unk24;      /* an image (D_801F85A4), or negative: unk26 and unk2C say where it is in VRAM */
     /* 0x00026 */ s16 unk26;      /* its CLUT's x and y */
     /* 0x00028 */ s16 unk28;
@@ -126,7 +131,10 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x005A4 */ s16 unk5A4[2];  /* where unkBA's image is in VRAM (x, y) */
     /* 0x005A8 */ s16 unk5A8[2];  /* a place in VRAM (x, y), when unk90[0] isn't negative */
     /* 0x005AC */ s16 unk5AC[3][2]; /* where unk90's images are in VRAM (x, y) */
-    /* 0x005B8 */ u8 unk5B8[0x5F0 - 0x5B8];
+    /* 0x005B8 */ u8 unk5B8[0x5CC - 0x5B8];
+    /* 0x005CC */ s32 unk5CC;
+    /* 0x005D0 */ u8 unk5D0[0x5EC - 0x5D0];
+    /* 0x005EC */ struct UnkStruct_800D8DE8_5EC *unk5EC; /* 32 of them, linked (28D28's func_8003C5EC) */
     /* 0x005F0 */ u16 unk5F0;     /* cells along x (2E710) */
     /* 0x005F2 */ u16 unk5F2;
     /* 0x005F4 */ u16 unk5F4;     /* cells along z */

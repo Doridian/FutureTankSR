@@ -7,6 +7,7 @@
 #include "1C4B8.h"
 #include "28D28.h"
 #include "2E710.h"
+#include "53F38.h"
 #include "game/list.h"
 
 /* .sdata of the 3370 piece reached through $gp: declared here as the
@@ -34,6 +35,21 @@ static inline u16 chunk_u16(UnkStruct_80038878 *chunk) {
 /* The next byte of a chunk. */
 static inline u8 chunk_u8(UnkStruct_80038878 *chunk) {
     return *chunk->unk4++;
+}
+
+/* v with the nibble of quarter (i, j) set to bits. */
+static inline u16 nibble_set(u16 v, s32 i, s32 j, s32 bits) {
+    s32 mask = 0xF;
+
+    if (i != 0) {
+        mask = 0xF00;
+        bits <<= 8;
+    }
+    if (j != 0) {
+        mask <<= 4;
+        bits <<= 4;
+    }
+    return (v & ~mask) | bits;
 }
 
 /* The next signed halfword of a chunk. */
@@ -755,7 +771,232 @@ s32 func_8003C588(s32 arg0) {
     }
 }
 
+#ifdef NON_MATCHING
+/* 2 differing words (us 2, eu 2): the layers' loop adds a row's offset and the pointer the other way round */
+s32 func_8003C5EC(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *size) {
+    char tag[8];
+    UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_800D8DE8_5EC *p;
+    s32 x;
+    s32 z;
+    s32 i;
+    s32 j;
+    s32 k;
+    s32 m;
+    s32 mark;
+    u8 n;
+
+    level->unk5F0 = chunk_u16(chunk);
+    level->unk5F2 = level->unk5F0 - 1;
+    level->unk5F4 = chunk_u16(chunk);
+    level->unk5F6 = level->unk5F4 - 1;
+    level->unk20 = -10000;
+    level->unk22 = 10000;
+    level->unk5CC = 0;
+    level->unk1C = (level->unk5F0 - 1) << 8;
+    level->unk1E = (level->unk5F4 - 1) << 8;
+    /* the pools, as 53F38 clears them */
+    func_80063A18((UnkStruct_80063A18 *) &level->unk285F8);
+    level->unk2863C[0] = NULL;
+    level->unk28644[0] = NULL;
+    level->unk2864C[0] = NULL;
+    level->unk2863C[1] = NULL;
+    level->unk28644[1] = NULL;
+    level->unk2864C[1] = NULL;
+    level->unk28654[0] = NULL;
+    level->unk2865C[0] = NULL;
+    level->unk28664[0] = NULL;
+    level->unk28654[1] = NULL;
+    level->unk2865C[1] = NULL;
+    level->unk28664[1] = NULL;
+    level->unk2866C[0] = NULL;
+    level->unk2866C[1] = NULL;
+    level->unk28674[0] = NULL;
+    level->unk28674[1] = NULL;
+    for (x = 0; x < level->unk5F0; x++) {
+        for (z = 0; z < level->unk5F4; z++) {
+            level->unk5F8[x][z].unkC = 0;
+        }
+    }
+    level->unk5EC = heap_alloc_bottom_words(&D_8010304C, 32 * sizeof(UnkStruct_800D8DE8_5EC) / 4);
+    p = level->unk5EC;
+    for (x = 0; x + 1 < 32; x++) {
+        p->unk0 = p + 1;
+        p = p + 1;
+    }
+    level->unk5EC[31].unk0 = NULL;
+    D_801F85F0 = 0;
+    D_801F85F4 = 0;
+    D_801F85F8 = 0;
+    D_801F85FC = 0;
+    D_801F8600 = 0;
+    D_801F85E0 = level->unk5F0;
+    D_801F85E4 = level->unk5F4;
+    x = 0;
+    while (1) {
+        if (x >= level->unk5F0) {
+            break;
+        }
+        z = 0;
+        while (1) {
+            if (z >= level->unk5F4) {
+                break;
+            }
+            cell = &level->unk5F8[x][z];
+            cell->unk0 = chunk_u16(chunk);
+            cell->unk2 = 0;
+            i = 0;
+            while (1) {
+                if (i >= 2) {
+                    break;
+                }
+                j = 0;
+                while (1) {
+                    if (j >= 2) {
+                        break;
+                    }
+                    cell->unk2 = nibble_set(cell->unk2, i, j, chunk_u8(chunk));
+                    j++;
+                }
+                i++;
+            }
+            cell->unkA = chunk_u8(chunk);
+            chunk->unk4 += 3;
+            cell->unk6 = chunk_u16(chunk);
+            chunk->unk4 += 4;
+            cell->unk8 = chunk_u16(chunk);
+            chunk->unk4 += 2;
+            cell->unk4 = chunk_s32(chunk);
+            switch (chunk_s32(chunk)) {
+                case 1:
+                    mark = heap_bottom(&D_8010304C);
+                    n = chunk_u8(chunk);
+                    chunk->unk4 += 3;
+                    cell->unk10.unk53F38 = heap_alloc_bottom_words(&D_8010304C, n * 2 | 1);
+                    if (cell->unk10.unk53F38 == NULL) {
+                        return 0;
+                    }
+                    cell->unk10.unk53F38->unk0 = n;
+                    k = 0;
+                    while (1) {
+                        if (k >= n) {
+                            break;
+                        }
+                        m = 0;
+                        while (1) {
+                            if (m >= 4) {
+                                break;
+                            }
+                            (cell->unk10.unk53F38->unk4 + k)[0][m] = chunk_u16(chunk);
+                            if ((cell->unk10.unk53F38->unk4 + k)[0][m] < 0) {
+                                (cell->unk10.unk53F38->unk4 + k)[0][m] = 0;
+                            }
+                            m++;
+                        }
+                        k++;
+                    }
+                    D_801F85F0 += heap_bottom(&D_8010304C) - mark;
+                    break;
+                case 2:
+                    mark = heap_bottom(&D_8010304C);
+                    cell->unk10.unkC5EC_2 = heap_alloc_bottom_words(&D_8010304C, sizeof(UnkStruct_8003C5EC_2) / 4);
+                    if (cell->unk10.unkC5EC_2 == NULL) {
+                        return 0;
+                    }
+                    cell->unk10.unkC5EC_2->unk0 = chunk_u16(chunk);
+                    cell->unk10.unkC5EC_2->unk2 = chunk_u16(chunk);
+                    cell->unk10.unkC5EC_2->unk4 = chunk_u16(chunk);
+                    cell->unk10.unkC5EC_2->unk6 = chunk_u16(chunk);
+                    cell->unk10.unkC5EC_2->unk8 = chunk_u16(chunk);
+                    cell->unk10.unkC5EC_2->unkA = chunk_u16(chunk);
+                    D_801F85F4 += heap_bottom(&D_8010304C) - mark;
+                    break;
+                case 3:
+                    mark = heap_bottom(&D_8010304C);
+                    cell->unk10.unk3000 = heap_alloc_bottom_words(&D_8010304C, sizeof(UnkStruct_8003E4F8) / 4);
+                    if (cell->unk10.unk3000 == NULL) {
+                        return 0;
+                    }
+                    cell->unk10.unk3000->unk0 = chunk_u16(chunk);
+                    cell->unk10.unk3000->unk2 = chunk_u8(chunk);
+                    cell->unk10.unk3000->unk3 = chunk_u8(chunk);
+                    cell->unk10.unk3000->unk4 = func_8003C588(chunk_s32(chunk));
+                    D_801F8600 += heap_bottom(&D_8010304C) - mark;
+                    break;
+                case 4:
+                    mark = heap_bottom(&D_8010304C);
+                    cell->unk10.unkC5EC_4 = heap_alloc_bottom_words(&D_8010304C, sizeof(UnkStruct_8003C5EC_4) / 4);
+                    if (cell->unk10.unkC5EC_4 == NULL) {
+                        return 0;
+                    }
+                    cell->unk10.unkC5EC_4->unk8 = chunk_s16(chunk);
+                    cell->unk10.unkC5EC_4->unk0 = chunk_s16(chunk) + (x << 8);
+                    cell->unk10.unkC5EC_4->unk2 = chunk_u16(chunk);
+                    cell->unk10.unkC5EC_4->unk4 = chunk_s16(chunk) + (z << 8);
+                    D_801F85FC += heap_bottom(&D_8010304C) - mark;
+                    break;
+                case 5:
+                    mark = heap_bottom(&D_8010304C);
+                    cell->unk10.unkC5EC_5 = heap_alloc_bottom_words(&D_8010304C, sizeof(UnkStruct_8003C5EC_5) / 4);
+                    if (cell->unk10.unkC5EC_5 == NULL) {
+                        return 0;
+                    }
+                    cell->unk10.unkC5EC_5->unk10 = chunk_s32(chunk);
+                    cell->unk10.unkC5EC_5->unk0 = chunk_s16(chunk) + (x << 8);
+                    cell->unk10.unkC5EC_5->unk2 = chunk_u16(chunk);
+                    cell->unk10.unkC5EC_5->unk4 = chunk_s16(chunk) + (z << 8);
+                    cell->unk10.unkC5EC_5->unk8 = chunk_u16(chunk);
+                    cell->unk10.unkC5EC_5->unkA = chunk_u16(chunk);
+                    cell->unk10.unkC5EC_5->unkC = chunk_u16(chunk);
+                    D_801F85F8 += heap_bottom(&D_8010304C) - mark;
+                    break;
+            }
+            if (level->unk20 < cell->unk6) {
+                level->unk20 = cell->unk6;
+            }
+            if (level->unk20 < cell->unk8) {
+                level->unk20 = cell->unk8;
+            }
+            if (cell->unk6 < level->unk22) {
+                level->unk22 = cell->unk6;
+            }
+            if (cell->unk8 < level->unk22) {
+                level->unk22 = cell->unk8;
+            }
+            z++;
+        }
+        x++;
+    }
+    x = 0;
+    while (1) {
+        if (x >= level->unk5F0) {
+            break;
+        }
+        z = 0;
+        while (1) {
+            if (z >= level->unk5F4) {
+                break;
+            }
+            cell = &level->unk5F8[x][z];
+            if ((cell->unk0 & 0x7000) == 0x4000 || (cell->unk0 & 0x7000) == 0x5000) {
+                cell->unk10.unkC5EC_4->unk2 += func_8003DF10(level, cell->unk10.unkC5EC_4->unk0, cell->unk10.unkC5EC_4->unk4);
+            }
+            z++;
+        }
+        x++;
+    }
+    memcpy(tag, chunk->unk4, 3);
+    chunk->unk4 += 3;
+    tag[4] = '\0';
+    if (tag[0] != 'E' || tag[1] != 'O' || tag[2] != 'F') {
+        return 0;
+    }
+    *size = 0;
+    return 1;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/28D28", func_8003C5EC);
+#endif
 
 #ifdef NON_MATCHING
 /* 854 differing words (us 854, eu 854): register allocation: the original spills less (a frame 0x18 smaller) and keeps the size in s3 */

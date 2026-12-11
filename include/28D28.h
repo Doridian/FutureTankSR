@@ -108,6 +108,48 @@ typedef struct UnkStruct_800927FC {
 SIZE_CHECK(UnkStruct_800927FC, 0x2C);
 extern UnkStruct_800927FC D_800927FC[0x48];
 
+/* What a .LVL file's cells point at (UnkStruct_800D8DE8_5F8's unk10),
+   by the kind 28D28's func_8003C5EC reads for each */
+typedef struct UnkStruct_8003C5EC_2 {
+    /* 0x00 */ s16 unk0;
+    /* 0x02 */ s16 unk2;
+    /* 0x04 */ s16 unk4;
+    /* 0x06 */ s16 unk6;
+    /* 0x08 */ s16 unk8;
+    /* 0x0A */ s16 unkA;
+    /* 0x0C */ u8 unkC[8];
+} UnkStruct_8003C5EC_2;
+SIZE_CHECK(UnkStruct_8003C5EC_2, 0x14);
+
+typedef struct UnkStruct_8003C5EC_4 {
+    /* 0x0 */ s16 unk0; /* x */
+    /* 0x2 */ s16 unk2; /* y, over the ground's height there */
+    /* 0x4 */ s16 unk4; /* z */
+    /* 0x6 */ u8 unk6[2];
+    /* 0x8 */ s32 unk8;
+} UnkStruct_8003C5EC_4;
+SIZE_CHECK(UnkStruct_8003C5EC_4, 0xC);
+
+typedef struct UnkStruct_8003C5EC_5 {
+    /* 0x00 */ s16 unk0; /* x */
+    /* 0x02 */ s16 unk2; /* y, over the ground's height there */
+    /* 0x04 */ s16 unk4; /* z */
+    /* 0x06 */ u8 unk6[2];
+    /* 0x08 */ s16 unk8;
+    /* 0x0A */ s16 unkA;
+    /* 0x0C */ s16 unkC;
+    /* 0x0E */ u8 unkE[2];
+    /* 0x10 */ s32 unk10;
+} UnkStruct_8003C5EC_5;
+SIZE_CHECK(UnkStruct_8003C5EC_5, 0x14);
+
+/* 32 of them, linked, at UnkStruct_800D8DE8's unk5EC */
+typedef struct UnkStruct_800D8DE8_5EC {
+    /* 0x00 */ struct UnkStruct_800D8DE8_5EC *unk0; /* the next */
+    /* 0x04 */ u8 unk4[0x10];
+} UnkStruct_800D8DE8_5EC;
+SIZE_CHECK(UnkStruct_800D8DE8_5EC, 0x14);
+
 /* What 28D28 uses of other objects (not C yet). */
 /* The level's use of the heap, in words, by what it holds (.sdata, the
    3370 piece; 8E34's "Memory Usage" and "Level Breakdown" menus show them
@@ -119,6 +161,8 @@ extern s32 D_801F85F4;
 extern s32 D_801F85F8;
 extern s32 D_801F85FC;
 extern s32 D_801F8600;
+extern s32 D_801F85E0; /* the cells along x and z (3370's .sdata) */
+extern s32 D_801F85E4;
 extern s32 D_801F8604;
 extern s32 D_801F8608;
 extern s32 D_801F860C;
