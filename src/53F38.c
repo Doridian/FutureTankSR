@@ -1142,8 +1142,6 @@ void func_800659A0(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 11 differing words (us 11, eu 11): the map and the image pointer in each other's registers */
 void func_80065A10(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
     UnkStruct_80063880 *p;
     POLY_GT4 *q;
@@ -1184,23 +1182,20 @@ void func_80065A10(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
             if (i >= 16) {
                 break;
             }
+            im = &D_801F85A4[*src++];
             i++;
-            im = &D_801F85A4[*src];
             t = UV(im->unk24[0]);
             UV(q->u0) = t;
             UV(r->u0) = t;
             t = im->unk20;
             q->tpage = t;
             r->tpage = t;
-            do {
-                t = UV(im->unk24[2]);
-                UV(q->u1) = t;
-                UV(r->u1) = t;
-                t = UV(im->unk24[4]);
-                src++;
-                UV(q->u2) = t;
-                UV(r->u2) = t;
-            } while (0);
+            t = UV(im->unk24[2]);
+            UV(q->u1) = t;
+            UV(r->u1) = t;
+            t = UV(im->unk24[4]);
+            UV(q->u2) = t;
+            UV(r->u2) = t;
             t = UV(im->unk24[6]);
             UV(q->u3) = t;
             UV(r->u3) = t;
@@ -1218,9 +1213,6 @@ void func_80065A10(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
         *c->unk8.unk1 = (UnkStruct_80065804 *) p;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80065A10);
-#endif
 
 UnkStruct_80063880 *func_80065C38(UnkStruct_80063C64 *pools) {
     UnkStruct_80063880 *p;
