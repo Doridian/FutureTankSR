@@ -715,6 +715,13 @@ static inline void func_80056914_step(UnkStruct_80057B58 *p) {
     }
 }
 
+/* Steps everything on the lists D_801F8540 frames on: D_801F88D4's speeds;
+   D_801F88D8's and D_801F88DC's values by their speeds (within their
+   limits; the second's 24 bits, wrapping, its signed value in unk38);
+   D_801F88E0's positions along their headings, D_801F88E4's by their two
+   speeds (forwards and sideways, turned by unkB4), within their bounds;
+   D_801F88CC's animations' frames (from D_801F8538), restarting at the
+   end with unkE set. */
 void func_80056914(void) {
     UnkStruct_80057B58 *b;
     UnkStruct_80057C00 *c;
@@ -797,7 +804,7 @@ void func_80056914(void) {
             f->unk9C -= D_801F8540 * ((v * sn) >> 12);
             f->unkA0 += D_801F8540 * ((v * cs) >> 12);
         }
-        pa = &angle;
+        pa = &angle; /* angle lives on the stack in the original */
         *pa = (f->unkB4.vy + 0x400) & 0xFFF;
         v = (f->unkCC * f->unk34.unk24 * trig_cos(f->unkB4.vz)) >> 12;
         if (v != 0) {
@@ -1193,12 +1200,8 @@ void func_80057C3C(UnkStruct_80057C00 *p) {
    target when D_801F8570 says so); the difference is 24 bits, signed. */
 void func_80057C70(UnkStruct_80057DE8 *axis, s32 target) {
     s32 d;
-    s32 *pd = &d; /* d lives on the stack in the original */
 
-    *pd = (target - axis->unk38) & 0xFFFFFF;
-    if (d > 0x800000) {
-        d += 0xFF000000;
-    }
+    wrap24(&d, target - axis->unk38);
     if (d < axis->unk0.unk0.unk1C) {
         if (axis->unk0.unk0.unk2A == 0) {
             axis->unk0.unk0.unk20 = axis->unk0.unk0.unk10;
