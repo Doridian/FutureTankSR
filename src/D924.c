@@ -882,37 +882,259 @@ void func_80025424(UnkStruct_800219C4 *unit) {
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80025470);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_800259C8);
+void func_800259C8(UnkStruct_800219C4 *unit) {
+    if (unit->unk5C0[0].unk24 != 0) {
+        if (unit->unk5C0[1].unk24 == 0 || unit->unk5C0[0].unk22 > unit->unk5C0[1].unk22) {
+            func_80026A58(unit);
+        } else {
+            func_800272DC(unit);
+        }
+    } else if (unit->unk5C0[1].unk24 != 0) {
+        func_800272DC(unit);
+    } else if (unit->unk5AC == 0) {
+        unit->unk6EC[0].unk28 = (s16) D_800D45C8[4] << 12;
+        func_80025A70(unit);
+    }
+}
 
+static inline void func_80025A70_move(UnkStruct_80058058 *p) {
+    s32 v;
+    s32 s;
+    s32 c;
+    s16 side;
+
+    v = (p->unkCC * p->unk8.unk24 * trig_cos(p->unkB4.vx)) >> 12;
+    if (v != 0) {
+        s = trig_sin(p->unkB4.vy);
+        c = trig_cos(p->unkB4.vy);
+        p->unk9C -= D_801F8540 * ((v * s) >> 12);
+        p->unkA0 += D_801F8540 * ((v * c) >> 12);
+    }
+    side = (p->unkB4.vy + 0x400) & 0xFFF;
+    v = (p->unkCC * p->unk34.unk24 * trig_cos(p->unkB4.vz)) >> 12;
+    if (v != 0) {
+        s = trig_sin(*&side);
+        c = trig_cos(*&side);
+        p->unk9C -= D_801F8540 * ((v * s) >> 12);
+        p->unkA0 += D_801F8540 * ((v * c) >> 12);
+    }
+    if (p->unk9C < p->unkA4) {
+        p->unk9C = p->unkA4;
+    } else if (p->unk9C > p->unkA8) {
+        p->unk9C = p->unkA8;
+    }
+    if (p->unkA0 < p->unkAC) {
+        p->unkA0 = p->unkAC;
+    } else if (p->unkA0 > p->unkB0) {
+        p->unkA0 = p->unkB0;
+    }
+    p->unkBC.vx = p->unk9C >> 12;
+    p->unkB4.vy = p->unk60.unk0.unk2C >> 12;
+    p->unkBC.vz = p->unkA0 >> 12;
+}
+
+#ifdef NON_MATCHING
+/* 111 differing words (us 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
+void func_80025A70(UnkStruct_800219C4 *unit) {
+    if (unit->unk6C.unk8.unk24 > 0) {
+        unit->unk6C.unk8.unk24 = -unit->unk6C.unk8.unk24;
+    } else if (unit->unk6C.unk8.unk24 < 0) {
+        unit->unk6C.unk8.unk24 *= 2;
+    } else {
+        unit->unk6C.unk8.unk24 = unit->unk6C.unk8.unk1C >> 2;
+    }
+    unit->unk6C.unk8.unk20 = 0;
+    if (unit->unk6C.unk34.unk2A == 0) {
+        unit->unk6C.unk34.unk24 = 0;
+        unit->unk6C.unk34.unk20 = 0;
+    }
+    unit->unk6C.unkC4 = unit->unk6C.unkBC;
+    func_80025A70_move(&unit->unk6C);
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_80025A70);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80025DEC);
+void func_80025DEC(UnkStruct_800219C4 *unit) {
+    if (unit->unk5C0[2].unk24 != 0) {
+        if (unit->unk5C0[3].unk24 == 0 || unit->unk5C0[2].unk22 > unit->unk5C0[1].unk22) {
+            func_8002837C(unit);
+        } else {
+            func_80027B24(unit);
+        }
+    } else if (unit->unk5C0[1].unk24 != 0) {
+        func_80027B24(unit);
+    } else if (unit->unk5AC == 0) {
+        unit->unk6EC[2].unk28 = (s16) D_800D45C8[4] << 12;
+        func_80025E94(unit);
+    }
+}
 
+#ifdef NON_MATCHING
+/* 111 differing words (us 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
+void func_80025E94(UnkStruct_800219C4 *unit) {
+    if (unit->unk6C.unk8.unk24 < 0) {
+        unit->unk6C.unk8.unk24 = -unit->unk6C.unk8.unk24;
+    } else if (unit->unk6C.unk8.unk24 > 0) {
+        unit->unk6C.unk8.unk24 *= 2;
+    } else {
+        unit->unk6C.unk8.unk24 = unit->unk6C.unk8.unk18 >> 2;
+    }
+    unit->unk6C.unk8.unk20 = 0;
+    if (unit->unk6C.unk34.unk2A == 0) {
+        unit->unk6C.unk34.unk24 = 0;
+        unit->unk6C.unk34.unk20 = 0;
+    }
+    unit->unk6C.unkC4 = unit->unk6C.unkBC;
+    func_80025A70_move(&unit->unk6C);
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_80025E94);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80026210);
+void func_80026210(UnkStruct_800219C4 *unit) {
+    if (unit->unk5C0[1].unk24 != 0) {
+        if (unit->unk5C0[3].unk24 == 0 || unit->unk5C0[3].unk22 <= unit->unk5C0[1].unk22) {
+            func_800272DC(unit);
+        } else {
+            func_80027B24(unit);
+        }
+    } else if (unit->unk5C0[3].unk24 != 0) {
+        func_80027B24(unit);
+    } else if (unit->unk5AC == 0) {
+        unit->unk6EC[1].unk28 = (s16) D_800D45C8[4] << 12;
+        func_800262B8(unit);
+    }
+}
 
+#ifdef NON_MATCHING
+/* 111 differing words (us 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
+void func_800262B8(UnkStruct_800219C4 *unit) {
+    if (unit->unk6C.unk34.unk24 > 0) {
+        unit->unk6C.unk34.unk24 = unit->unk6C.unk34.unk24 * 2;
+    } else if (unit->unk6C.unk34.unk24 < 0) {
+        unit->unk6C.unk34.unk24 = -unit->unk6C.unk34.unk24;
+    } else {
+        unit->unk6C.unk34.unk24 = unit->unk6C.unk34.unk18 >> 2;
+    }
+    unit->unk6C.unk34.unk20 = 0;
+    if (unit->unk6C.unk8.unk2A == 0) {
+        unit->unk6C.unk8.unk24 = 0;
+        unit->unk6C.unk8.unk20 = 0;
+    }
+    unit->unk6C.unkC4 = unit->unk6C.unkBC;
+    func_80025A70_move(&unit->unk6C);
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_800262B8);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80026634);
+void func_80026634(UnkStruct_800219C4 *unit) {
+    if (unit->unk5C0[0].unk24 != 0) {
+        if (unit->unk5C0[2].unk24 == 0 || unit->unk5C0[2].unk22 <= unit->unk5C0[0].unk22) {
+            func_80026A58(unit);
+        } else {
+            func_8002837C(unit);
+        }
+    } else if (unit->unk5C0[3].unk24 != 0) {
+        func_8002837C(unit);
+    } else if (unit->unk5AC == 0) {
+        unit->unk6EC[3].unk28 = (s16) D_800D45C8[4] << 12;
+        func_800266DC(unit);
+    }
+}
 
+#ifdef NON_MATCHING
+/* 111 differing words (us 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
+void func_800266DC(UnkStruct_800219C4 *unit) {
+    if (unit->unk6C.unk34.unk24 < 0) {
+        unit->unk6C.unk34.unk24 = unit->unk6C.unk34.unk24 * 2;
+    } else if (unit->unk6C.unk34.unk24 > 0) {
+        unit->unk6C.unk34.unk24 = -unit->unk6C.unk34.unk24;
+    } else {
+        unit->unk6C.unk34.unk24 = unit->unk6C.unk34.unk1C >> 2;
+    }
+    unit->unk6C.unk34.unk20 = 0;
+    if (unit->unk6C.unk8.unk2A == 0) {
+        unit->unk6C.unk8.unk24 = 0;
+        unit->unk6C.unk8.unk20 = 0;
+    }
+    unit->unk6C.unkC4 = unit->unk6C.unkBC;
+    func_80025A70_move(&unit->unk6C);
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_800266DC);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80026A58);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80027120);
+static inline void func_80027120_turn(UnkStruct_80057DE8 *a) {
+    a->unk0.unk2C += D_801F8540 * a->unk0.unk0.unk24;
+    if (a->unk0.unk30 == a->unk0.unk34) {
+        a->unk0.unk2C &= 0xFFFFFF;
+        a->unk38 = a->unk0.unk2C & 0xFFFFFF;
+        if (a->unk38 > 0x800000) {
+            a->unk38 += 0xFF000000;
+        }
+    } else {
+        a->unk0.unk2C &= 0xFFFFFF;
+        if (a->unk0.unk2C > 0x800000) {
+            a->unk0.unk2C += 0xFF000000;
+        }
+        if (a->unk0.unk2C < a->unk0.unk30) {
+            a->unk0.unk2C = a->unk0.unk30;
+        } else if (a->unk0.unk2C > a->unk0.unk34) {
+            a->unk0.unk2C = a->unk0.unk34;
+        }
+        a->unk38 = a->unk0.unk2C;
+        a->unk0.unk2C &= 0xFFFFFF;
+    }
+}
+
+static inline void func_80027120_spin(UnkStruct_800219C4 *unit, s32 start) {
+    UnkStruct_80057DE8 *a = &unit->unk6C.unk60;
+
+    unit->unk6C.unk60.unk0.unk0.unk20 = 0;
+    unit->unk6C.unk60.unk0.unk0.unk24 = start;
+    if ((unit->unk6C.unk60.unk0.unk0.unk2A -= D_801F8540) < 0) {
+        unit->unk6C.unk60.unk0.unk0.unk2A = 0;
+    }
+    unit->unk6C.unk60.unk0.unk0.unk24 += D_801F8540 * (unit->unk6C.unk60.unk0.unk0.unk20 - ((unit->unk6C.unk60.unk0.unk0.unk24 * unit->unk6C.unk60.unk0.unk0.unk8) >> 12));
+    if (unit->unk6C.unk60.unk0.unk0.unk28 == 0) {
+        if (unit->unk6C.unk60.unk0.unk0.unk24 < unit->unk6C.unk60.unk0.unk0.unk1C) {
+            unit->unk6C.unk60.unk0.unk0.unk24 = unit->unk6C.unk60.unk0.unk0.unk1C;
+        } else if (unit->unk6C.unk60.unk0.unk0.unk24 > unit->unk6C.unk60.unk0.unk0.unk18) {
+            unit->unk6C.unk60.unk0.unk0.unk24 = unit->unk6C.unk60.unk0.unk0.unk18;
+        }
+    } else if ((unit->unk6C.unk60.unk0.unk0.unk24 < 0 && unit->unk6C.unk60.unk0.unk0.unk20 < 0) ||
+               (unit->unk6C.unk60.unk0.unk0.unk24 > 0 && unit->unk6C.unk60.unk0.unk0.unk20 > 0)) {
+        a->unk0.unk0.unk24 = 0;
+        a->unk0.unk0.unk20 = 0;
+    }
+    func_80027120_turn(a);
+}
+
+void func_80027120(UnkStruct_800219C4 *unit) {
+    func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk1C);
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_800272DC);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80027968);
+void func_80027968(UnkStruct_800219C4 *unit) {
+    func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk18);
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80027B24);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_800281C0);
+void func_800281C0(UnkStruct_800219C4 *unit) {
+    func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk1C);
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002837C);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80028A14);
+void func_80028A14(UnkStruct_800219C4 *unit) {
+    func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk18);
+}
 
 void func_80028BD0(UnkStruct_800219C4 *unit) {
     UnkStruct_8001F550 *q;

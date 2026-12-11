@@ -34,7 +34,13 @@ typedef struct UnkStruct_800219C4_5C0 {
     /* 0x10 */ s16 unk10; /* x */
     /* 0x12 */ s16 unk12; /* y: the ground's height under it */
     /* 0x14 */ s16 unk14; /* z */
-    /* 0x16 */ u8 unk16[0x16];
+    /* 0x16 */ u8 unk16[0xA];
+    /* 0x20 */ s16 unk20; /* an angle (D924) */
+    /* 0x22 */ s16 unk22;
+    /* 0x24 */ s16 unk24; /* non-zero: D924's func_800259C8 and the like turn the unit about it */
+    /* 0x26 */ u8 unk26[0x2];
+    /* 0x28 */ s16 unk28;
+    /* 0x2A */ u8 unk2A[0x2];
     /* 0x2C */ u16 unk2C; /* taken off unk12, then cleared */
     /* 0x2E */ s16 unk2E; /* index into D_800114CC */
     /* 0x30 */ u8 unk30[4];
