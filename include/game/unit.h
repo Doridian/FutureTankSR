@@ -31,11 +31,11 @@ SIZE_CHECK(UnkStruct_8001D124, 0x12);
 /* one of a unit's four wheels (33060) */
 typedef struct UnkStruct_800219C4_5C0 {
     /* 0x00 */ u8 unk0[0x10];
-    /* 0x10 */ s16 unk10; /* x */
-    /* 0x12 */ s16 unk12; /* y: the ground's height under it */
-    /* 0x14 */ s16 unk14; /* z */
-    /* 0x16 */ u8 unk16[0x16];
-    /* 0x2C */ u16 unk2C; /* taken off unk12, then cleared */
+    /* 0x10 */ SVECTOR unk10; /* where: vy the ground's height under it */
+    /* 0x18 */ u8 unk18[0x10];
+    /* 0x28 */ s16 unk28; /* where, from the unit's position: the angle from its heading (34B68) */
+    /* 0x2A */ s16 unk2A; /* and how far */
+    /* 0x2C */ u16 unk2C; /* taken off unk10.vy, then cleared */
     /* 0x2E */ s16 unk2E; /* index into D_800114CC */
     /* 0x30 */ u8 unk30[4];
     /* 0x34 */ s16 unk34; /* unk36's previous value */

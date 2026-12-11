@@ -20,6 +20,7 @@
 #include "game/display.h"
 #include "49BA0.h"
 #include "259C4.h"
+#include "33060.h"
 
 /* func_80050B00's work area: 0x15 words taken off the word stack
    (game/stack.h). */
@@ -116,6 +117,7 @@ extern SVECTOR D_801029F0[4];
 /* in address order */
 void func_80044368(UnkStruct_800D8DE8 *map, s32 y);
 void func_800467B8(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam);
+void func_8004B018(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit);
 void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);
 void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);
 void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);

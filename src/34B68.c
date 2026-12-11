@@ -160,7 +160,32 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_80047FA0);
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80049128);
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_8004B018);
+/* p: dist from pos, at angle */
+static inline void func_8004B018_around(SVECTOR *p, SVECTOR *pos, s16 angle, s16 dist) {
+    p->vx = pos->vx - ((dist * trig_sin(angle)) >> 12);
+    p->vz = pos->vz + ((dist * trig_cos(angle)) >> 12);
+}
+
+/* Puts a unit's 16 points at its position, and its wheels around it. */
+void func_8004B018(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit) {
+    s32 i;
+
+    unit->unk48C = 0;
+    for (i = 0; i < 16; i++) {
+        unit->unk490[i] = unit->unk6C.unkBC;
+        unit->unk490[i].vy += D_80091304[unit->unk8].unk16;
+        unit->unk510[i] = 0;
+    }
+    func_8004B018_around(&unit->unk5C0[0].unk10, &unit->unk6C.unkBC, unit->unk5C0[0].unk28 + unit->unk6C.unkB4.vy,
+                         unit->unk5C0[0].unk2A);
+    func_8004B018_around(&unit->unk5C0[1].unk10, &unit->unk6C.unkBC, unit->unk5C0[1].unk28 + unit->unk6C.unkB4.vy,
+                         unit->unk5C0[1].unk2A);
+    func_8004B018_around(&unit->unk5C0[2].unk10, &unit->unk6C.unkBC, unit->unk5C0[2].unk28 + unit->unk6C.unkB4.vy,
+                         unit->unk5C0[2].unk2A);
+    func_8004B018_around(&unit->unk5C0[3].unk10, &unit->unk6C.unkBC, unit->unk5C0[3].unk28 + unit->unk6C.unkB4.vy,
+                         unit->unk5C0[3].unk2A);
+}
+
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8004B3CC);
 
