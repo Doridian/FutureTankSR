@@ -118,7 +118,33 @@ void func_8006D75C(void) {
     D_8008EBC8.unk4 = D_801F8AAC;
 }
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D814);
+/* The units against each other: each pair within 0x100 in x and z of the
+   list sorted by z, both ways round (func_8006D938). */
+void func_8006D814(UnkStruct_8006D75C *lists) {
+    s32 i;
+    s32 j;
+    UnkStruct_8006D534_Entry *a;
+    UnkStruct_8006D534_Entry *b;
+
+    a = lists->unkC;
+    i = 0;
+    while (1) {
+        if (i >= lists->unk8) {
+            break;
+        }
+        for (j = i + 1, b = a + 1; j < lists->unk8; j++, b++) {
+            if (b->unk4 - a->unk4 > 0x100) {
+                break;
+            }
+            if (b->unk6 - a->unk6 <= 0x100 && a->unk6 - b->unk6 <= 0x100) {
+                func_8006D938(&D_800D8DE8, a->unk0.unit, b->unk0.unit);
+                func_8006D938(&D_800D8DE8, b->unk0.unit, a->unk0.unit);
+            }
+        }
+        i++;
+        a++;
+    }
+}
 
 /* Whether p is inside the box of half sizes *half about c moved by *off
    (a vehicle kind's box, D_80091304's unkC and unk14 or unk1C and unk24, about
