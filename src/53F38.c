@@ -1655,14 +1655,13 @@ INCLUDE_ASM("asm/nonmatchings/53F38", func_80066D30);
 /* lights the 4 by 4 patches (both lists): a 5 by 5 grid of light from the
    four cells' unkC around it, halved between them, then each triangle's
    and quad's corners from it, their images and CLUT */
-#ifdef NON_MATCHING
-/* 30 differing words (us 30, eu 30): the quads' CLUT offset not taken out of their loop, and the pass and CLUT registers swapped */
 void func_80067708(UnkStruct_800D8DE8 *map, s16 y) {
     s32 top;
     s16 *light;
     s32 k;
     UnkStruct_80063E60 *p;
-    u8 clut;
+    s32 clut;
+    u16 *cl;
     s16 c;
     UnkStruct_80063790 *set;
     POLY_GT3 *tri;
@@ -1732,8 +1731,8 @@ void func_80067708(UnkStruct_800D8DE8 *map, s16 y) {
                 if (i >= 16) {
                     break;
                 }
-                im = &D_801F85A4[r->unk80[D_80102118[i].unk0]];
-                tri->clut = im->unk0[clut];
+                cl = D_801F85A4[r->unk80[D_80102118[i].unk0]].unk0; /* the image's CLUTs */
+                tri->clut = cl[clut];
                 tri->r0 = tri->g0 = tri->b0 = light[D_80102118[i].unk4[0].unk4];
                 tri->r1 = tri->g1 = tri->b1 = light[D_80102118[i].unk4[1].unk4];
                 tri->r2 = tri->g2 = tri->b2 = light[D_80102118[i].unk4[2].unk4];
@@ -1746,7 +1745,8 @@ void func_80067708(UnkStruct_800D8DE8 *map, s16 y) {
                 if (i >= 8) {
                     break;
                 }
-                quad->clut = D_801F85A4[r->unk80[D_801020BC[i].unk0]].unk0[clut];
+                im = &D_801F85A4[r->unk80[D_801020BC[i].unk0]];
+                quad->clut = im->unk0[clut];
                 quad->r0 = quad->g0 = quad->b0 = light[D_801020BC[i].unk2];
                 quad->r1 = quad->g1 = quad->b1 = light[D_801020BC[i].unk4];
                 quad->r2 = quad->g2 = quad->b2 = light[D_801020BC[i].unk8];
@@ -1760,9 +1760,6 @@ void func_80067708(UnkStruct_800D8DE8 *map, s16 y) {
     }
     D_8008EBC8.unk0 = top;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80067708);
-#endif
 
 /* lights the 2 by 2 patches (both lists): each triangle's corners from
    the four cells' unkC around it and their average, its image and CLUT */
@@ -2278,9 +2275,254 @@ INCLUDE_ASM("asm/nonmatchings/53F38", func_8006A688);
 
 INCLUDE_ASM("asm/nonmatchings/53F38", func_8006B0C0);
 
-INCLUDE_ASM("asm/nonmatchings/53F38", func_8006BF58);
+#ifdef NON_MATCHING
+/* 14 differing words (us 14, eu 14): z's offset in $a3 for the original's $a1, and the stack's top, map and y in $s6, $s5, $s4 for $s4, $s6, $s5 */
+void func_8006BF58(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s16 y) {
+    s32 top;
+    UnkStruct_80063F9C_8 *grid;
+    UnkStruct_80063F9C *p;
+    s32 i;
+    UnkStruct_801F85A4 *im;
+    UnkStruct_801F85D4 *r;
+    POLY_GT3 *tri;
+    POLY_GT3 *src;
+    POLY_GT4 *quad;
+    POLY_GT4 *qsrc;
+    UnkStruct_8003E0FC *on;
 
+    if ((cell->unk0 & 0x7000) == 0x1000) {
+        top = D_8008EBC8.unk0;
+        grid = (UnkStruct_80063F9C_8 *) &D_8008EBC4[D_8008EBC8.unk0 = top - sizeof(UnkStruct_80063F9C_8) / 4];
+        if (cell->unk0 & 0x8000) {
+            p = func_80063F9C(&map->unk285F8);
+            if (p != NULL) {
+                p->unk290 = cell;
+                for (i = 0; i < 81; i++) {
+                    grid->unk0[i].vx = D_80101730[i].vx + (x << 8);
+                    grid->unk0[i].vz = D_80101730[i].vz + (z << 8);
+                }
+                for (i = 0; i < 81; i++) {
+                    grid->unk0[i].vy = cell->unk10.unk1000->unk0;
+                }
+                on = cell->unk10.unk1000;
+                if (y < on->unk0) {
+                    r = &D_801F85D4[on->unk2];
+                } else {
+                    r = &D_801F85D4[on->unk6];
+                }
+                i = 0;
+                while (1) {
+                    if (i >= 32) {
+                        break;
+                    }
+                    im = &D_801F85A4[r->unk0[D_80101D20[i].unk0]];
+                    tri = &p->unk294[0]->unk4[i];
+                    tri->tpage = im->unk20;
+                    if (im->unk2C == 0) {
+                        tri->u0 = im->unk24[0] + ((im->unk30 * D_80101D20[i].unk4[0].unk2) >> 8);
+                        tri->u1 = im->unk24[0] + ((im->unk30 * D_80101D20[i].unk4[1].unk2) >> 8);
+                        tri->u2 = im->unk24[0] + ((im->unk30 * D_80101D20[i].unk4[2].unk2) >> 8);
+                    } else if (im->unk30 == 0) {
+                        tri->u0 = im->unk24[0] + ((im->unk2C * D_80101D20[i].unk4[0].unk0) >> 8);
+                        tri->u1 = im->unk24[0] + ((im->unk2C * D_80101D20[i].unk4[1].unk0) >> 8);
+                        tri->u2 = im->unk24[0] + ((im->unk2C * D_80101D20[i].unk4[2].unk0) >> 8);
+                    } else {
+                        tri->u0 = im->unk24[0] + ((im->unk2C * D_80101D20[i].unk4[0].unk0) >> 8) + ((im->unk30 * D_80101D20[i].unk4[0].unk2) >> 8);
+                        tri->u1 = im->unk24[0] + ((im->unk2C * D_80101D20[i].unk4[1].unk0) >> 8) + ((im->unk30 * D_80101D20[i].unk4[1].unk2) >> 8);
+                        tri->u2 = im->unk24[0] + ((im->unk2C * D_80101D20[i].unk4[2].unk0) >> 8) + ((im->unk30 * D_80101D20[i].unk4[2].unk2) >> 8);
+                    }
+                    if (im->unk2E == 0) {
+                        tri->v0 = im->unk24[1] + ((im->unk32 * D_80101D20[i].unk4[0].unk2) >> 8);
+                        tri->v1 = im->unk24[1] + ((im->unk32 * D_80101D20[i].unk4[1].unk2) >> 8);
+                        tri->v2 = im->unk24[1] + ((im->unk32 * D_80101D20[i].unk4[2].unk2) >> 8);
+                    } else if (im->unk32 == 0) {
+                        tri->v0 = im->unk24[1] + ((im->unk2E * D_80101D20[i].unk4[0].unk0) >> 8);
+                        tri->v1 = im->unk24[1] + ((im->unk2E * D_80101D20[i].unk4[1].unk0) >> 8);
+                        tri->v2 = im->unk24[1] + ((im->unk2E * D_80101D20[i].unk4[2].unk0) >> 8);
+                    } else {
+                        tri->v0 = im->unk24[1] + ((im->unk2E * D_80101D20[i].unk4[0].unk0) >> 8) + ((im->unk32 * D_80101D20[i].unk4[0].unk2) >> 8);
+                        tri->v1 = im->unk24[1] + ((im->unk2E * D_80101D20[i].unk4[1].unk0) >> 8) + ((im->unk32 * D_80101D20[i].unk4[1].unk2) >> 8);
+                        tri->v2 = im->unk24[1] + ((im->unk2E * D_80101D20[i].unk4[2].unk0) >> 8) + ((im->unk32 * D_80101D20[i].unk4[2].unk2) >> 8);
+                    }
+                    i++;
+                }
+                i = 0;
+                while (1) {
+                    if (i >= 48) {
+                        break;
+                    }
+                    quad = &p->unk294[0]->unk504[i];
+                    im = D_801F85A4;
+                    im += r->unk0[D_80101B34[i].unk0];
+                    quad->tpage = im->unk20;
+                    quad->u0 = im->unk24[0];
+                    quad->v0 = im->unk24[1];
+                    quad->u1 = im->unk24[2];
+                    quad->v1 = im->unk24[3];
+                    quad->u2 = im->unk24[4];
+                    quad->v2 = im->unk24[5];
+                    quad->u3 = im->unk24[6];
+                    quad->v3 = im->unk24[7];
+                    i++;
+                }
+                i = 0;
+                while (1) {
+                    if (i >= 32) {
+                        break;
+                    }
+                    src = &p->unk294[0]->unk4[i];
+                    tri = &p->unk294[1]->unk4[i];
+                    *tri = *src;
+                    i++;
+                }
+                i = 0;
+                while (1) {
+                    if (i >= 48) {
+                        break;
+                    }
+                    qsrc = &p->unk294[0]->unk504[i];
+                    quad = &p->unk294[1]->unk504[i];
+                    *quad = *qsrc;
+                    i++;
+                }
+                p->unk8 = *grid;
+                p->unk4 = y;
+                p->unk0 = map->unk28664[D_801F857C];
+                map->unk28664[D_801F857C] = p;
+            }
+        }
+        D_8008EBC8.unk0 = top;
+    }
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/53F38", func_8006BF58);
+#endif
+
+/* makes a cell's 4 by 4 patch of water (when it has one, 0x8000) at its
+   water's height and puts it on the water's list: the images are those of
+   the water's record below or above y, the triangles' texture coordinates
+   the image's corner plus its edges scaled by D_80102118's (0 or 0xFF) */
+#ifdef NON_MATCHING
+/* 15 differing words (us 15, eu 15): z's offset in $a3 for the original's $a1, and the stack's top, map and y in $s6, $s5, $s4 for $s4, $s6, $s5 */
+void func_8006C7B0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x, s16 z, s16 y) {
+    s32 top;
+    UnkStruct_80063E60_8 *grid;
+    UnkStruct_80063E60 *p;
+    s32 i;
+    UnkStruct_801F85A4 *im;
+    UnkStruct_801F85D4 *r;
+    POLY_GT3 *tri;
+    POLY_GT3 *src;
+    POLY_GT4 *quad;
+    POLY_GT4 *qsrc;
+    UnkStruct_8003E0FC *on;
+
+    top = D_8008EBC8.unk0;
+    grid = (UnkStruct_80063E60_8 *) &D_8008EBC4[D_8008EBC8.unk0 = top - sizeof(UnkStruct_80063E60_8) / 4];
+    if (cell->unk0 & 0x8000) {
+        p = func_80063E60(&map->unk285F8);
+        if (p != NULL) {
+            p->unkD0 = cell;
+            for (i = 0; i < 25; i++) {
+                grid->unk0[i].vx = D_801019B8[i].vx + (x << 8);
+                grid->unk0[i].vz = D_801019B8[i].vz + (z << 8);
+            }
+            for (i = 0; i < 25; i++) {
+                grid->unk0[i].vy = cell->unk10.unk1000->unk0;
+            }
+            on = cell->unk10.unk1000;
+            if (y < on->unk0) {
+                r = &D_801F85D4[on->unk2];
+            } else {
+                r = &D_801F85D4[on->unk6];
+            }
+            i = 0;
+            while (1) {
+                if (i >= 16) {
+                    break;
+                }
+                im = &D_801F85A4[r->unk80[D_80102118[i].unk0]];
+                tri = &p->unkD4[0]->unk4[i];
+                tri->tpage = im->unk20;
+                if (im->unk2C == 0) {
+                    tri->u0 = im->unk24[0] + ((im->unk30 * D_80102118[i].unk4[0].unk2) >> 8);
+                    tri->u1 = im->unk24[0] + ((im->unk30 * D_80102118[i].unk4[1].unk2) >> 8);
+                    tri->u2 = im->unk24[0] + ((im->unk30 * D_80102118[i].unk4[2].unk2) >> 8);
+                } else if (im->unk30 == 0) {
+                    tri->u0 = im->unk24[0] + ((im->unk2C * D_80102118[i].unk4[0].unk0) >> 8);
+                    tri->u1 = im->unk24[0] + ((im->unk2C * D_80102118[i].unk4[1].unk0) >> 8);
+                    tri->u2 = im->unk24[0] + ((im->unk2C * D_80102118[i].unk4[2].unk0) >> 8);
+                } else {
+                    tri->u0 = im->unk24[0] + ((im->unk2C * D_80102118[i].unk4[0].unk0) >> 8) + ((im->unk30 * D_80102118[i].unk4[0].unk2) >> 8);
+                    tri->u1 = im->unk24[0] + ((im->unk2C * D_80102118[i].unk4[1].unk0) >> 8) + ((im->unk30 * D_80102118[i].unk4[1].unk2) >> 8);
+                    tri->u2 = im->unk24[0] + ((im->unk2C * D_80102118[i].unk4[2].unk0) >> 8) + ((im->unk30 * D_80102118[i].unk4[2].unk2) >> 8);
+                }
+                if (im->unk2E == 0) {
+                    tri->v0 = im->unk24[1] + ((im->unk32 * D_80102118[i].unk4[0].unk2) >> 8);
+                    tri->v1 = im->unk24[1] + ((im->unk32 * D_80102118[i].unk4[1].unk2) >> 8);
+                    tri->v2 = im->unk24[1] + ((im->unk32 * D_80102118[i].unk4[2].unk2) >> 8);
+                } else if (im->unk32 == 0) {
+                    tri->v0 = im->unk24[1] + ((im->unk2E * D_80102118[i].unk4[0].unk0) >> 8);
+                    tri->v1 = im->unk24[1] + ((im->unk2E * D_80102118[i].unk4[1].unk0) >> 8);
+                    tri->v2 = im->unk24[1] + ((im->unk2E * D_80102118[i].unk4[2].unk0) >> 8);
+                } else {
+                    tri->v0 = im->unk24[1] + ((im->unk2E * D_80102118[i].unk4[0].unk0) >> 8) + ((im->unk32 * D_80102118[i].unk4[0].unk2) >> 8);
+                    tri->v1 = im->unk24[1] + ((im->unk2E * D_80102118[i].unk4[1].unk0) >> 8) + ((im->unk32 * D_80102118[i].unk4[1].unk2) >> 8);
+                    tri->v2 = im->unk24[1] + ((im->unk2E * D_80102118[i].unk4[2].unk0) >> 8) + ((im->unk32 * D_80102118[i].unk4[2].unk2) >> 8);
+                }
+                i++;
+            }
+            i = 0;
+            while (1) {
+                if (i >= 8) {
+                    break;
+                }
+                quad = &p->unkD4[0]->unk284[i];
+                im = D_801F85A4;
+                im += r->unk80[D_801020BC[i].unk0];
+                quad->tpage = im->unk20;
+                quad->u0 = im->unk24[0];
+                quad->v0 = im->unk24[1];
+                quad->u1 = im->unk24[2];
+                quad->v1 = im->unk24[3];
+                quad->u2 = im->unk24[4];
+                quad->v2 = im->unk24[5];
+                quad->u3 = im->unk24[6];
+                quad->v3 = im->unk24[7];
+                i++;
+            }
+            /* 25, not 16: the copy runs on over the quads, copied next */
+            i = 0;
+            while (1) {
+                if (i >= 25) {
+                    break;
+                }
+                src = &p->unkD4[0]->unk4[i];
+                tri = &p->unkD4[1]->unk4[i];
+                *tri = *src;
+                i++;
+            }
+            i = 0;
+            while (1) {
+                if (i >= 8) {
+                    break;
+                }
+                qsrc = &p->unkD4[0]->unk284[i];
+                quad = &p->unkD4[1]->unk284[i];
+                *quad = *qsrc;
+                i++;
+            }
+            p->unk8 = *grid;
+            p->unk4 = y;
+            p->unk0 = map->unk2865C[D_801F857C];
+            map->unk2865C[D_801F857C] = p;
+        }
+    }
+    D_8008EBC8.unk0 = top;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/53F38", func_8006C7B0);
+#endif
 
 /* makes a cell's 2 by 2 patch of water (when it has one, 0x8000) at its
    water's height and puts it on the water's list: the images are those of

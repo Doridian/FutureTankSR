@@ -115,10 +115,23 @@ typedef struct UnkStruct_80063D24 {
 } UnkStruct_80063D24;
 SIZE_CHECK(UnkStruct_80063D24, 0x3C);
 
+/* a 4 by 4 patch's vertices, a 5 by 5 grid (copied whole) */
+typedef struct UnkStruct_80063E60_8 {
+    /* 0x00 */ SVECTOR unk0[25];
+} UnkStruct_80063E60_8;
+SIZE_CHECK(UnkStruct_80063E60_8, 0xC8);
+
+/* an 8 by 8 patch's vertices, a 9 by 9 grid (copied whole) */
+typedef struct UnkStruct_80063F9C_8 {
+    /* 0x000 */ SVECTOR unk0[81];
+} UnkStruct_80063F9C_8;
+SIZE_CHECK(UnkStruct_80063F9C_8, 0x288);
+
 typedef struct UnkStruct_80063E60 {
     /* 0x00 */ struct UnkStruct_80063E60 *unk0;
     /* 0x04 */ s16 unk4;
-    /* 0x06 */ u8 unk6[0xCA];
+    /* 0x06 */ s16 unk6;
+    /* 0x08 */ UnkStruct_80063E60_8 unk8;
     /* 0xD0 */ struct UnkStruct_800D8DE8_5F8 *unkD0; /* the cell */
     /* 0xD4 */ UnkStruct_80063790 *unkD4[2];
 } UnkStruct_80063E60;
@@ -127,7 +140,8 @@ SIZE_CHECK(UnkStruct_80063E60, 0xDC);
 typedef struct UnkStruct_80063F9C {
     /* 0x000 */ struct UnkStruct_80063F9C *unk0;
     /* 0x004 */ s16 unk4;
-    /* 0x006 */ u8 unk6[0x28A];
+    /* 0x006 */ s16 unk6;
+    /* 0x008 */ UnkStruct_80063F9C_8 unk8;
     /* 0x290 */ struct UnkStruct_800D8DE8_5F8 *unk290; /* the cell */
     /* 0x294 */ UnkStruct_80063808 *unk294[2];
 } UnkStruct_80063F9C;
@@ -218,6 +232,8 @@ typedef struct UnkStruct_80069248 {
 SIZE_CHECK(UnkStruct_80069248, 0x20);
 
 /* .data, in 3370's piece (not C yet) */
+extern SVECTOR D_80101730[81]; /* an 8 by 8 patch's vertices, x and z in a cell */
+extern SVECTOR D_801019B8[25]; /* a 4 by 4 patch's */
 extern SVECTOR D_80101A80[5]; /* a 2 by 2 patch's corners and centre, x and z in a cell */
 
 /* .sdata, defined elsewhere (3370's piece) */
