@@ -13,6 +13,7 @@
    original's file did (tentative definitions, docs/DECOMPILING.md,
    "Globals and $gp"), defined by the asm. */
 char *D_801F8890; /* the tag every .LVL chunk starts with */
+char D_801F8894[8]; /* "SMPM": the tag of the vehicles' models (func_8003D178) */
 
 /* 28D28's .sbss, still defined by the asm (its users aren't all C yet):
    tentative definitions, for $gp. */
@@ -20,7 +21,7 @@ u16 *D_801F8A50; /* (func_8003B074) */
 u16 *D_801F8A54; /* (func_8003B074) */
 u16 *D_801F8A58; /* (func_8003B074) */
 u16 *D_801F8A5C; /* (func_8003B074) */
-s32 D_801F8A60; /* the kind of .LVL file: 2 and 0 parse differently */
+u32 D_801F8A60; /* the kind of .LVL file: 2 and 0 parse differently */
 s32 D_801F8A64; /* (func_8003B38C) */
 s32 D_801F8A68; /* (func_8003B38C) */
 s32 D_801F8A6C; /* the vehicle being loaded */
@@ -28,6 +29,11 @@ s32 D_801F8A6C; /* the vehicle being loaded */
 /* The next halfword of a chunk. */
 static inline u16 chunk_u16(UnkStruct_80038878 *chunk) {
     return *((u16 *) chunk->unk4)++;
+}
+
+/* The next byte of a chunk. */
+static inline u8 chunk_u8(UnkStruct_80038878 *chunk) {
+    return *chunk->unk4++;
 }
 
 /* The next signed halfword of a chunk. */
@@ -140,7 +146,7 @@ s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
     }
     if (D_801F8580 > 0) {
         for (D_801F857C = 0; D_801F857C < D_801F8578; D_801F857C++) {
-            if (D_8009130C[D_801F8514[D_801F857C]].unk0 == 0) {
+            if (D_80091304[D_801F8514[D_801F857C]].unk8 == NULL) {
                 func_80038528("\\STEEL\\VEHICLE\\V~~.LVL;1", name, D_801F8514[D_801F857C]);
                 D_801F8A6C = D_801F8514[D_801F857C];
                 if (func_80038878(name) == 0) {
@@ -751,4 +757,186 @@ s32 func_8003C588(s32 arg0) {
 
 INCLUDE_ASM("asm/nonmatchings/28D28", func_8003C5EC);
 
+#ifdef NON_MATCHING
+/* 854 differing words (us 854, eu 854): register allocation: the original spills less (a frame 0x18 smaller) and keeps the size in s3 */
+s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *size) {
+    UnkStruct_8003D178 *parents[32];
+    UnkStruct_8003D178 *node;
+    s32 i;
+    s32 n;
+    s32 kind;
+    s32 depth;
+    s32 k;
+    s32 m;
+    s32 first;
+    s16 count;
+
+    if (D_801F8A60 < 2) {
+        for (i = 0; i < 0x7A; i++) {
+            D_80091304[i].unk0 = 0x7A;
+            D_80091304[i].unk8 = NULL;
+            D_80091304[i].unk4 = NULL;
+        }
+        D_801F8620 = heap_bottom(&D_8010304C);
+    }
+    n = chunk_s32(chunk);
+    i = 0;
+    if (n == *(s32 *) D_801F8894) {
+        n = chunk_s32(chunk);
+        while (1) {
+            if (i >= n) {
+                break;
+            }
+            kind = chunk_s32(chunk);
+            if (D_801F8A60 == 2 && kind != D_801F8A6C) {
+                kind = D_801F8A6C;
+            }
+            D_80091304[kind].unk0 = kind;
+            D_80091304[kind].unk4 = D_801F8A60 < 2 ? D_801F85A4 : D_801F85A8[D_801F857C];
+            D_80091304[kind].unk24 = chunk_u16(chunk);
+            D_80091304[kind].unk26 = chunk_u16(chunk);
+            D_80091304[kind].unk28 = chunk_u16(chunk);
+            D_80091304[kind].unk1C = chunk_u16(chunk);
+            D_80091304[kind].unk1E = chunk_u16(chunk);
+            D_80091304[kind].unk20 = chunk_u16(chunk);
+            D_80091304[kind].unk14 = chunk_u16(chunk);
+            D_80091304[kind].unk16 = chunk_u16(chunk);
+            D_80091304[kind].unk18 = chunk_u16(chunk);
+            D_80091304[kind].unkC = chunk_u16(chunk);
+            D_80091304[kind].unkE = chunk_u16(chunk);
+            D_80091304[kind].unk10 = chunk_u16(chunk);
+            for (depth = 31; depth >= 0; depth--) {
+                parents[depth] = NULL;
+            }
+            depth = chunk_s32(chunk);
+            while (depth >= 0) {
+                node = heap_alloc_bottom_words(&D_8010304C, sizeof(UnkStruct_8003D178) / 4);
+                if (node == NULL) {
+                    return 0;
+                }
+                if (D_80091304[kind].unk8 == NULL) {
+                    D_80091304[kind].unk8 = node;
+                }
+                node->unk0 = NULL;
+                node->unk4 = NULL;
+                node->unk8 = chunk_u16(chunk);
+                node->unkA = chunk_u16(chunk);
+                node->unkC = chunk_u16(chunk);
+                chunk_u16(chunk);
+                node->unk16 = chunk_u16(chunk);
+                node->unk10 = chunk_s16(chunk);
+                node->unk18 = heap_alloc_bottom_words(&D_8010304C, node->unk10 * sizeof(UnkStruct_8003D178_18) / 4);
+                if (node->unk18 == NULL) {
+                    return 0;
+                }
+                for (k = 0; k < node->unk10; k++) {
+                    node->unk18[k].unk0 = chunk_u16(chunk);
+                    node->unk18[k].unk2 = chunk_u16(chunk);
+                    node->unk18[k].unk4 = chunk_u16(chunk);
+                    chunk_u16(chunk);
+                }
+                node->unk12 = chunk_u16(chunk);
+                chunk_u16(chunk);
+                node->unk1C = heap_alloc_bottom_words(&D_8010304C, node->unk12 * sizeof(UnkStruct_8003D178_1C) / 4);
+                if (node->unk1C == NULL) {
+                    return 0;
+                }
+                for (k = 0; k < node->unk12; k++) {
+                    node->unk1C[k].unk0 = chunk_u16(chunk);
+                    chunk_u16(chunk);
+                    for (m = 0; m < 4; m++) {
+                        node->unk1C[k].unk2[m] = chunk_u16(chunk);
+                    }
+                    for (m = 0; m < 4; m++) {
+                        node->unk1C[k].unkA[m] = chunk_u8(chunk);
+                        node->unk1C[k].unkE[m] = chunk_u8(chunk);
+                    }
+                }
+                node->unk14 = chunk_u16(chunk);
+                chunk_u16(chunk);
+                node->unk20 = heap_alloc_bottom_words(&D_8010304C, node->unk14 * sizeof(UnkStruct_8003D178_20) / 4);
+                if (node->unk20 == NULL) {
+                    return 0;
+                }
+                for (k = 0; k < node->unk14; k++) {
+                    node->unk20[k].unk0 = chunk_u16(chunk);
+                    for (m = 0; m < 3; m++) {
+                        node->unk20[k].unk2[m] = chunk_u16(chunk);
+                    }
+                    for (m = 0; m < 3; m++) {
+                        node->unk20[k].unk8[m] = chunk_u8(chunk);
+                        node->unk20[k].unkB[m] = chunk_u8(chunk);
+                    }
+                    chunk_u16(chunk);
+                }
+                if (parents[depth] != NULL) {
+                    parents[depth]->unk0 = node;
+                    parents[depth] = node;
+                } else if (depth == 0) {
+                    parents[0] = node;
+                } else {
+                    parents[depth - 1]->unk4 = node;
+                    parents[depth] = node;
+                }
+                depth = chunk_s32(chunk);
+                for (k = depth + 1; k < 32; k++) {
+                    parents[k] = NULL;
+                }
+            }
+            i++;
+        }
+    }
+    first = D_801F8A60 < 2;
+    if (first) {
+        D_801F8620 = heap_bottom(&D_8010304C) - D_801F8620;
+    }
+    n = chunk_s32(chunk);
+    if (first) {
+        for (i = 0; i < 0x48; i++) {
+            D_800927FC[i].unk0 = 0x48;
+            D_800927FC[i].unk2 = 0;
+            D_800927FC[i].unk28 = NULL;
+            D_800927FC[i].unk4 = 0x11;
+        }
+        D_801F8624 = heap_bottom(&D_8010304C);
+    }
+    while (n-- != 0) {
+        i = chunk_s32(chunk);
+        D_800927FC[i].unk4 = func_8003C588(chunk_s16(chunk));
+        D_800927FC[i].unk8 = chunk_u16(chunk);
+        D_800927FC[i].unkA = chunk_u16(chunk);
+        D_800927FC[i].unkC = chunk_u16(chunk);
+        D_800927FC[i].unk18 = chunk_u16(chunk);
+        D_800927FC[i].unk1A = chunk_u16(chunk);
+        D_800927FC[i].unk1C = chunk_u16(chunk);
+        D_800927FC[i].unk10 = chunk_u16(chunk);
+        D_800927FC[i].unk12 = chunk_u16(chunk);
+        D_800927FC[i].unk14 = chunk_u16(chunk);
+        D_800927FC[i].unk20 = chunk_u16(chunk);
+        D_800927FC[i].unk22 = chunk_u16(chunk);
+        D_800927FC[i].unk24 = chunk_u16(chunk);
+        count = chunk_s16(chunk);
+        D_800927FC[i].unk0 = i;
+        D_800927FC[i].unk2 = count;
+        D_800927FC[i].unk28 = heap_alloc_bottom_words(&D_8010304C, count * sizeof(UnkStruct_800927FC_28) / 4);
+        if (D_800927FC[i].unk28 == NULL) {
+            return 0;
+        }
+        for (k = 0; k < count; k++) {
+            D_800927FC[i].unk28[k].unkC = chunk_u16(chunk);
+            D_800927FC[i].unk28[k].unk0 = chunk_u16(chunk);
+            D_800927FC[i].unk28[k].unk2 = chunk_u16(chunk);
+            D_800927FC[i].unk28[k].unk4 = chunk_u16(chunk);
+            D_800927FC[i].unk28[k].unk8 = chunk_u16(chunk);
+            D_800927FC[i].unk28[k].unkA = chunk_u16(chunk);
+        }
+    }
+    if (D_801F8A60 < 2) {
+        D_801F8624 = heap_bottom(&D_8010304C) - D_801F8624;
+    }
+    *size = chunk_s32(chunk);
+    return 1;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/28D28", func_8003D178);
+#endif
