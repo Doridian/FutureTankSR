@@ -106,13 +106,37 @@ static inline s32 pressed(UnkStruct_8008E6AC *pads, s32 i, s32 button) {
     return 0;
 }
 
-#ifdef NON_MATCHING
-/* 461 differing words (us 461, eu 461): the sines' registers differ (the original computes each into a0, then moves the first to a1) and so does what follows */
+/* The debug camera's view->unk1C up or down by a step, times unk1C / 256
+   above 0x100 (the step a parameter: its register is the original's). */
+static inline void view_up(UnkStruct_8002C4E8 *view, s32 step) {
+    view->unk1C = view->unk1C > 0x100 ? view->unk1C + step * (view->unk1C / 256) : view->unk1C + step;
+}
+
+static inline void view_down(UnkStruct_8002C4E8 *view, s32 step) {
+    view->unk1C = view->unk1C > 0x100 ? view->unk1C - step * (view->unk1C / 256) : view->unk1C - step;
+}
+
+/* The debug camera moved by its step along a direction across the ground
+   (its sine and cosine, parameters: both are computed before either is
+   used), and back. */
+static inline void ahead(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera, s16 s, s16 c) {
+    camera->unk8.vx -= view->unk0 * s / 4096;
+    camera->unk8.vz += view->unk0 * c / 4096;
+}
+
+static inline void back(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera, s16 s, s16 c) {
+    camera->unk8.vx += view->unk0 * s / 4096;
+    camera->unk8.vz -= view->unk0 * c / 4096;
+}
+
+/* The debug camera, on pad 1: up and down move it along its heading, left
+   and right turn it, circle and square move it sideways, triangle and cross
+   turn unk20, L1 and L2 change unk1C (with unk28, the camera's height
+   with it), R1 and R2 its screen distance (both: faster); start pauses,
+   select sets D_80101484's first unkC to 2. */
 void func_8002C59C(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     s32 fast;
     SVECTOR ang;
-    s16 s;
-    s16 c;
 
     func_80017EEC(&D_8008E6AC);
     if (pressed(&D_8008E6AC, 0, 0x800)) {
@@ -139,16 +163,10 @@ void func_8002C59C(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     view->unk0 *= D_801F8540;
     view->unk4 *= D_801F8540;
     if (held(&D_8008E6AC, 0, 0x1000)) {
-        s = trig_sin(camera->unk0.vy);
-        c = trig_cos(camera->unk0.vy);
-        camera->unk8.vx -= view->unk0 * s / 4096;
-        camera->unk8.vz += view->unk0 * c / 4096;
+        ahead(view, camera, trig_sin(camera->unk0.vy), trig_cos(camera->unk0.vy));
     }
     if (held(&D_8008E6AC, 0, 0x4000)) {
-        s = trig_sin(camera->unk0.vy);
-        c = trig_cos(camera->unk0.vy);
-        camera->unk8.vx += view->unk0 * s / 4096;
-        camera->unk8.vz -= view->unk0 * c / 4096;
+        back(view, camera, trig_sin(camera->unk0.vy), trig_cos(camera->unk0.vy));
     }
     if (held(&D_8008E6AC, 0, 0x8000)) {
         camera->unk0.vy = (camera->unk0.vy + view->unk4) & 0xFFF;
@@ -158,17 +176,11 @@ void func_8002C59C(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     }
     if (held(&D_8008E6AC, 0, 0x20)) {
         ang.vx = (camera->unk0.vy + 0x400) & 0xFFF;
-        s = trig_sin(ang.vx);
-        c = trig_cos(ang.vx);
-        camera->unk8.vx += view->unk0 * s / 4096;
-        camera->unk8.vz -= view->unk0 * c / 4096;
+        back(view, camera, trig_sin(ang.vx), trig_cos(ang.vx));
     }
     if (held(&D_8008E6AC, 0, 0x80)) {
         ang.vy = (camera->unk0.vy + 0x400) & 0xFFF;
-        s = trig_sin(ang.vy);
-        c = trig_cos(ang.vy);
-        camera->unk8.vx -= view->unk0 * s / 4096;
-        camera->unk8.vz += view->unk0 * c / 4096;
+        ahead(view, camera, trig_sin(ang.vy), trig_cos(ang.vy));
     }
     if (held(&D_8008E6AC, 0, 0x10)) {
         view->unk20 = (view->unk20 + view->unk10 * D_801F8540) & 0xFFF;
@@ -179,23 +191,19 @@ void func_8002C59C(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     if (held(&D_8008E6AC, 0, 4)) {
         if (view->unk28 != 0) {
             camera->unk8.vy += view->unk1C;
-            view->unk1C = view->unk1C > 0x100 ? view->unk1C + D_801F8540 * view->unk18 * (view->unk1C / 256)
-                                               : view->unk1C + D_801F8540 * view->unk18;
+            view_up(view, D_801F8540 * view->unk18);
             camera->unk8.vy -= view->unk1C;
         } else {
-            view->unk1C = view->unk1C > 0x100 ? view->unk1C + D_801F8540 * view->unk18 * (view->unk1C / 256)
-                                               : view->unk1C + D_801F8540 * view->unk18;
+            view_up(view, D_801F8540 * view->unk18);
         }
     }
     if (held(&D_8008E6AC, 0, 1)) {
         if (view->unk28 != 0) {
             camera->unk8.vy += view->unk1C;
-            view->unk1C = view->unk1C > 0x100 ? view->unk1C - D_801F8540 * view->unk18 * (view->unk1C / 256)
-                                               : view->unk1C - D_801F8540 * view->unk18;
+            view_down(view, D_801F8540 * view->unk18);
             camera->unk8.vy -= view->unk1C;
         } else {
-            view->unk1C = view->unk1C > 0x100 ? view->unk1C - D_801F8540 * view->unk18 * (view->unk1C / 256)
-                                               : view->unk1C - D_801F8540 * view->unk18;
+            view_down(view, D_801F8540 * view->unk18);
         }
     }
     if (held(&D_8008E6AC, 0, 8)) {
@@ -216,9 +224,6 @@ void func_8002C59C(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     }
     D_801F8638 = camera->unk38;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002C59C);
-#endif
 
 void func_8002CF00(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     view->unk8 = 8;
@@ -721,83 +726,103 @@ void func_8002EC98(UnkStruct_8002D324 *ctl) {
     stop(&ctl->unk18->unk6C.unk34);
 }
 
-#ifdef NON_MATCHING
-/* 196 differing words (us 196, eu 196): its jump table is 1CCE8's .rdata, still asm; the unit is kept in a0, the original's in a1 (with the pads' address loaded early in a0), and the frame is 8 bytes larger (here an unused SVECTOR) */
+/* 1 when pad 1's buttons down are exactly these (3370's func_80017EEC_only). */
+static inline s32 only(UnkStruct_8008E6AC *pads, s32 buttons) {
+    return (pads->unk0 & 0xFFFF) == buttons;
+}
+
+/* start and select held for more than two seconds (pads->unkC: when they
+   last weren't, func_80017EEC) */
+static inline s32 since(UnkStruct_8008E6AC *pads) {
+    return D_801F853C - pads->unkC > 120;
+}
+
+/* A frame of a player's controls: the unit stopped while its unk584 bit 5
+   is set; else the buttons for the pad's kind, start and select held (the
+   CD stopped, the game left), pause, the camera (or, one player, with
+   unk40, state 0x18), and the unit driven. */
 void func_8002ED00(UnkStruct_8002D324 *ctl, UnkStruct_80043310 *camera) {
     s32 both;
     s32 kind;
     UnkStruct_800219C4 *unit;
-    SVECTOR unused;
-    UnkStruct_8008E6AC *pads = &D_8008E6AC;
+    UnkStruct_8008E6AC *pads;
 
     unit = ctl->unk18;
-    if (unit != NULL && D_8008E6AC.unk68[ctl->unk0].unk0[0] == 0) {
-        if (unit->unk584 & 0x20) {
-            stop(&unit->unk6C.unk8);
-            stop(&unit->unk6C.unk34);
-            stop(&unit->unk6C.unk60.unk0.unk0);
-            stop(&ctl->unk18->unk20C.unk0.unk0);
-            stop(&ctl->unk18->unk248.unk0.unk0);
-        } else {
-            ctl->unk28 = camera;
-            ctl->unk2C = ctl->unk18->unk55C;
-            switch (func_80017D0C(pads, ctl->unk0)) {
-            case 0:
-                ctl->unk4 = ctl->unk8;
-                break;
-            case 1:
-                ctl->unk4 = ctl->unk10;
-                break;
-            case 2:
-                ctl->unk4 = ctl->unkC;
-                break;
-            }
-            if ((D_8008E6AC.unk0 & 0xFFFF) == 0x900) {
-                if (D_801F853C - D_8008E6AC.unkC > 120) {
-                    func_80059F64(&D_8008EBD0);
-                    func_80059E24(&D_8008EBD0);
-                    D_801F8544 = 0;
-                }
-            } else if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk0)) {
-                D_801F8544 = 0x16;
-                D_801F8590[0] = ctl->unk0;
+    if (unit != NULL) {
+        pads = &D_8008E6AC;
+        if (pads->unk68[ctl->unk0].unk0[0] == 0) {
+            if (unit->unk584 & 0x20) {
+                stop(&unit->unk6C.unk8);
+                stop(&unit->unk6C.unk34);
+                stop(&unit->unk6C.unk60.unk0.unk0);
+                stop(&ctl->unk18->unk20C.unk0.unk0);
+                stop(&ctl->unk18->unk248.unk0.unk0);
             } else {
-                both = 0;
-                if (D_801F8578 == 1 && held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk4)) {
-                    both = held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk40) != 0;
+                ctl->unk28 = camera;
+                ctl->unk2C = ctl->unk18->unk55C;
+                switch (func_80017D0C(pads, ctl->unk0)) {
+                case 0:
+                    ctl->unk4 = ctl->unk8;
+                    break;
+                case 1:
+                    ctl->unk4 = ctl->unk10;
+                    break;
+                case 2:
+                    ctl->unk4 = ctl->unkC;
+                    break;
+                default:
+                    return; /* (and D_801F8638 isn't set) */
                 }
-                if (both) {
-                    D_801F8544 = 0x18;
-                } else if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk4)) {
-                    switch (ctl->unk18->unkC) {
-                    case 0:
-                        ctl->unk18->unkC = 1;
-                        break;
-                    case 1:
-                        ctl->unk18->unkC = 2;
-                        break;
-                    case 2:
-                    case 3:
-                    case 4:
-                        ctl->unk18->unkC = 0;
-                        break;
+                if (only(&D_8008E6AC, 0x900)) {
+                    if (since(&D_8008E6AC)) {
+                        func_80059F64(&D_8008EBD0);
+                        func_80059E24(&D_8008EBD0);
+                        D_801F8544 = 0;
                     }
-                }
-                kind = func_80021330(ctl->unk18);
-                ctl->unk20 = kind != 0;
-                ctl->unk24 = kind == 2 || kind == 3;
-                if (ctl->unk18->unk2B6 != 0) {
-                    func_800232E0(ctl->unk18);
-                } else if (ctl->unk18->unk580 != NULL) {
-                    func_8002D4C8(ctl);
+                } else if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk0)) {
+                    D_801F8544 = 0x16;
+                    D_801F8590[0] = ctl->unk0;
                 } else {
-                    func_8002EAF8(ctl);
+                    both = 0;
+                    if (D_801F8578 == 1 && held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk4)) {
+                        both = held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk40) != 0;
+                    }
+                    if (both) {
+                        D_801F8544 = 0x18;
+                    } else if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk4)) {
+                        /* the camera's view: 0, 1, 2, and back (cases of their
+                           own: one label for 2 to 4 makes no jump table) */
+                        switch (ctl->unk18->unkC) {
+                        case 0:
+                            ctl->unk18->unkC = 1;
+                            break;
+                        case 1:
+                            ctl->unk18->unkC = 2;
+                            break;
+                        case 2:
+                            ctl->unk18->unkC = 0;
+                            break;
+                        case 3:
+                            ctl->unk18->unkC = 0;
+                            break;
+                        case 4:
+                            ctl->unk18->unkC = 0;
+                            break;
+                        }
+                    }
+                    kind = func_80021330(ctl->unk18);
+                    ctl->unk20 = kind != 0;
+                    ctl->unk24 = kind == 2 || kind == 3;
+                    if (ctl->unk18->unk2B6 != 0) {
+                        func_800232E0(ctl->unk18);
+                    } else if (ctl->unk18->unk580 != NULL) {
+                        func_8002D4C8(ctl);
+                    } else {
+                        func_8002EAF8(ctl);
+                    }
                 }
             }
         }
     }
     D_801F8638 = camera->unk38;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002ED00);
-#endif
