@@ -42,8 +42,9 @@ SIZE_CHECK(UnkStruct_800D1F5C, 0x18C);
 /* one of UnkStruct_800D20E8's: 2E710's func_8003F7B0 takes its unk6 off a
    count of the level's (D_800D8DE8.unk5C8) */
 typedef struct UnkStruct_800D20E8_0 {
-    /* 0x0 */ u8 unk0[6];
-    /* 0x6 */ s16 unk6;
+    /* 0x0 */ s32 unk0; /* nonzero: shields don't stop it (D924's func_80029944) */
+    /* 0x4 */ s16 unk4; /* what it takes off a shield */
+    /* 0x6 */ s16 unk6; /* what it takes off the armour */
 } UnkStruct_800D20E8_0;
 SIZE_CHECK(UnkStruct_800D20E8_0, 0x8);
 typedef struct UnkStruct_800D20E8 {
@@ -102,8 +103,9 @@ typedef struct UnkStruct_800D475C {
     /* 0x000 */ u8 unk0[0x180];
 } UnkStruct_800D475C;
 SIZE_CHECK(UnkStruct_800D475C, 0x180);
+/* D924's func_80029944: a player's unit's hits, by its kind (D_800D20E8's are by how) */
 typedef struct UnkStruct_800D48DC {
-    /* 0x000 */ u8 unk0[0x80];
+    /* 0x000 */ UnkStruct_800D20E8_0 unk0[16];
 } UnkStruct_800D48DC;
 SIZE_CHECK(UnkStruct_800D48DC, 0x80);
 typedef struct UnkStruct_800D495C {

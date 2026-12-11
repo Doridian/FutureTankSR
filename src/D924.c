@@ -8,6 +8,7 @@
 #include "33060.h"
 #include "4B16C.h"
 #include "49BA0.h"
+#include "1C4B8.h"
 
 s32 D_801F885C = 0;
 UnkStruct_8001F670 *D_801F8860 = NULL;
@@ -1626,7 +1627,102 @@ void func_800296AC(UnkStruct_800219C4 *unit) {
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_800296F0);
 
+static inline void func_80029944_flash(UnkStruct_800219C4 *unit, s32 side) {
+    UnkStruct_80057A54 *a = &unit->unk6EC[side];
+
+    a->unk28 = (s16) D_800D45C8[4] << 12;
+    unit->unk6D4[side] = D_801F8538 + 6;
+}
+
+static inline s32 func_80029944_side(s16 *dir, UnkStruct_800219C4 *unit, s16 heading) {
+    u16 d = (unit->unk6C.unkB4.vy - heading + 0xA00) & 0xFFF;
+
+    s32 s = d >> 10;
+
+    *dir = d;
+    if (s < 0) {
+        return 0;
+    } else if (s >= 4) {
+        return 3;
+    }
+    return s;
+}
+
+#ifdef NON_MATCHING
+/* 19 differing words (us 19, eu 19): the side's clamp tests a copy and the angle's store is scheduled after it; the shield flash indexes through a copy of side */
+void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s16 heading) {
+    UnkStruct_800D20E8_0 *hit;
+    s16 dir;
+    s32 side;
+    s32 i;
+    s16 left;
+
+    unit->unk584 &= ~0x40;
+    if (unit->unk2B6 != 0) {
+        func_80025410(unit);
+        return;
+    }
+    if (unit->unk568 != 0 && (D_801F854C == 3 || D_801F8554 != 0)) {
+        return;
+    }
+    if (by != NULL) {
+        if ((unit->unk540 & 0x400) && (by->unk540 & 0x400)) {
+            return;
+        }
+        if (unit->unk568 == 0 && by->unk568 == 0 && (u32) kind < 2) {
+            return;
+        }
+        unit->unk56C = by;
+        unit->unk570 = D_801F8538;
+    } else {
+        func_80025410(unit);
+    }
+    side = func_80029944_side(&dir, unit, heading);
+    if (kind == 7 && by != NULL && by->unk568 != 0) {
+        hit = &D_800D48DC.unk0[by->unk8];
+    } else {
+        hit = &D_800D20E8.unk0[kind];
+    }
+    if (unit->unk6C4[side] > 0 && hit->unk0 == 0) {
+        unit->unk584 |= 0x40;
+        left = unit->unk6C4[side] -= hit->unk4;
+        if (left <= 0) {
+            unit->unk6C4[side] = 0;
+            unit->unk6B4[side] += left;
+            if (unit->unk568 != 0) {
+                func_8005A644(&D_8008EBD0, 1, unit->unk568, 0);
+            }
+            if (unit->unk540 & 2) {
+                for (i = 0; i < 4; i++) {
+                    unit->unk6E4[i] >>= 1;
+                }
+            } else {
+                unit->unk6E4[side] >>= 1;
+            }
+        }
+        if (unit->unk540 & 2) {
+            for (i = 0; i < 4; i++) {
+                unit->unk6C4[i] = unit->unk6C4[side];
+            }
+        }
+        func_80029944_flash(unit, side);
+    } else {
+        unit->unk6B4[side] -= hit->unk6;
+    }
+    if (unit->unk6B4[side] <= 0) {
+        unit->unk6B4[side] = 0;
+        if (unit->unk568 != 0) {
+            func_8005A644(&D_8008EBD0, 8, unit->unk568, 0);
+        }
+        func_800292A8(unit, kind, dir);
+    }
+    if (unit->unk2B6 == 0) {
+        func_8002911C(unit, kind, by, dir);
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_80029944);
+#endif
 
 static inline s32 func_80029CC0_dist(s16 dx, s16 dz) {
     return SquareRoot0(dx * dx + dz * dz);
