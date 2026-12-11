@@ -172,7 +172,7 @@ void func_8004CD4C(UnkStruct_800D8DE8 *map, struct UnkStruct_800B8C3C *p, UnkStr
 void func_8004D5AC(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view);
 void func_8004E47C(UnkStruct_800D8DE8 *map);
 void func_8004EAAC(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view);
-void func_8004F540(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam);
+void func_8004F540(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view);
 void func_80050BA8(UnkStruct_80050BA8 *model, s32 colour, s32 one);
 void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view);
 void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);

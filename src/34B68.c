@@ -17,6 +17,40 @@ static s32 D_801F8A84;
 static s32 D_801F8A88; /* the gauge's height */
 static u32 D_801F8A8C; /* blinks: bit 4 of D_801F8538 */
 
+/* 53F38's light_fade and cell_light (the same code there): a light faded
+   with a distance f (0-127), towards 0 when the level's unk40 says so,
+   else towards 128 */
+static inline void light_fade(UnkStruct_800D8DE8 *map, u16 *v, s16 f) {
+    if (map->unk40 != 0) {
+        *v -= (*v * f) >> 7;
+    } else {
+        *v += (f * (0x80 - *v)) >> 7;
+    }
+}
+
+/* the light of the level's cell at (x, z): its unkA, scrolled along z with
+   the frame count when the level's unk50 says so, then faded with its
+   distance (unkF) */
+static inline void cell_light(UnkStruct_800D8DE8 *map, u16 *v, s32 x, s32 z) {
+    UnkStruct_800D8DE8_5F8 *src;
+    u32 t;
+    s32 xm;
+    s32 zm;
+
+    if (map->unk50 != 0) {
+        t = D_801F8538;
+        xm = x & map->unk5F2;
+        zm = (z + (t >> 4)) & map->unk5F6;
+        src = &map->unk5F8[xm][zm];
+        *v = (((map->unk5F8[xm][(zm + 1) & map->unk5F6].unkA - src->unkA) * (t & 0xF)) >> 4) + src->unkA;
+        src = &map->unk5F8[xm & map->unk5F2][z & map->unk5F6];
+    } else {
+        src = &map->unk5F8[x & map->unk5F2][z & map->unk5F6];
+        *v = src->unkA;
+    }
+    light_fade(map, v, src->unkF);
+}
+
 void func_80044368(UnkStruct_800D8DE8 *map, s32 y) {
     SVECTOR v[4];
     s32 opz;
@@ -197,37 +231,28 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_8004E47C);
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8004EAAC);
 
-#ifdef NON_MATCHING
-/* 1 differing word (us 1, eu 1): the darkening multiply takes its operands in the other order */
 /* The things on the cells in view (kinds 0x4000 and 0x5000): their
    sprites, as bright as their cell. */
-void func_8004F540(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam) {
+void func_8004F540(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view) {
     SVECTOR v;
     DVECTOR size;
     DVECTOR sxy;
     u16 bright;
     s32 sz;
     UnkStruct_800D8DE8_5F8 *cell;
-    UnkStruct_800D8DE8_5F8 *c;
     UnkStruct_8003F498 *th;
     UnkStruct_800927FC *kind;
     UnkStruct_800927FC_28 *spr;
     UnkStruct_801F85A4 *img;
     POLY_FT4 *p;
     u32 *ot;
-    u32 t;
     u8 clut;
     s32 i;
     s32 x;
     s32 z;
     s32 k;
     s32 otz;
-    s32 az;
-    s32 ax;
-    s32 f;
-    s32 g;
 
-    (void) &bright; /* bright lives on the stack: its address was taken */
     i = 0;
     while (1) {
         if (i >= map->unk28698->unk0) {
@@ -243,24 +268,7 @@ void func_8004F540(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam) {
             if ((cell->unk0 & 0x7000) != 0x4000) {
                 goto next;
             }
-            if (map->unk50 != 0) {
-                ax = x & map->unk5F2;
-                t = D_801F8538;
-                az = (z + (t >> 4)) & map->unk5F6;
-                c = &map->unk5F8[ax][az];
-                bright = (((map->unk5F8[ax][(az + 1) & map->unk5F6].unkA - c->unkA) * (t & 0xF)) >> 4) + c->unkA;
-                c = &map->unk5F8[ax & map->unk5F2][z & map->unk5F6];
-            } else {
-                c = &map->unk5F8[x & map->unk5F2][z & map->unk5F6];
-                bright = c->unkA;
-            }
-            f = c->unkF;
-            g = f;
-            if (map->unk40 != 0) {
-                bright -= (bright * f) >> 7;
-            } else {
-                bright += (g * (0x80 - bright)) >> 7;
-            }
+            cell_light(map, &bright, x, z);
             th = cell->unk10.unk4000;
             kind = &D_800927FC[th->unk8];
             clut = cell->unkE;
@@ -315,9 +323,6 @@ void func_8004F540(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam) {
         i++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/34B68", func_8004F540);
-#endif
 
 void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam) {
     UnkStruct_800BCA4C *n;
