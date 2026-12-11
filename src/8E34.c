@@ -41,6 +41,10 @@ extern volatile s32 D_8008E65C; /* POLY_F4 */
 /* D_800D8DE8.unkC (the heap's bottom when the level started loading), the
    same way; the heap's bottom, D_80103050, is include/1F950.h's */
 extern s32 D_800D8DF4;
+/* the Memory Usage and Level Breakdown menus' first values (D_800906C0[0].unk14,
+   D_80090870[0].unk14), which func_8001A0E4 reaches as symbols of their own */
+extern s32 D_800906D4;
+extern s32 D_80090884;
 
 /* 8E34's .bss (still asm): the Polygon Statistics menu */
 extern UnkStruct_8001AED4 D_801F8AF8;
@@ -332,12 +336,11 @@ void func_800194E0(s32 missing, s32 arg1, char *title, s32 level, s32 arg4, s32 
    volumes, "Silence", "Reset", "Quit"); and "Build All": every level's
    menus and files in turn (func_800194E0). */
 #ifdef NON_MATCHING
-/* 8 differing words (us 8, eu 8): movie's 0 is stored before *level is read, the original after */
+/* 0 differing words (us 0, eu 0): its jump tables are 8E34's .rdata, still asm */
 void func_800194E8(s32 *level) {
     UnkStruct_8001AED4 menu;
     UnkStruct_8001AED4 sounds;
     s32 movie = 0;
-    UnkStruct_8001A460 *items = D_8008FF44;
     s32 i;
     s32 j;
     s32 missing;
@@ -349,6 +352,8 @@ void func_800194E8(s32 *level) {
     }
     D_801F8A4C = 1;
     while (1) {
+        UnkStruct_8001A460 *items = D_8008FF44;
+
         if (D_801F8544 == 7 || D_801F8544 == 8 || D_801F8544 == 9) {
             break;
         }
@@ -685,7 +690,7 @@ INCLUDE_ASM("asm/nonmatchings/8E34", func_80019D30);
 #endif
 
 #ifdef NON_MATCHING
-/* 124 differing words (us 124, eu 124): the loop keeps &D_801F8AF8 in a register the original doesn't use, and each list's first value is stored through the list's address in a register, the original's by its symbol */
+/* 30 differing words (us 30, eu 30): the Memory Usage menu's loads and stores are scheduled in another order */
 void func_8001A0E4(s32 *level) {
     while (1) {
         if (D_801F8544 == 13 || D_801F8544 == 14 || D_801F8544 == 8 || D_801F8544 == 9) {
@@ -708,14 +713,14 @@ void func_8001A0E4(s32 *level) {
         case 32: {
             UnkStruct_8001AED4 menu;
 
-            D_800906C0[0].unk14 = 0x36DB8 * 4;
-            menu.unk8 = "Memory Usage";
-            menu.unk4 = D_800906C0;
             menu.unk0 = 0;
+            menu.unk4 = D_800906C0;
+            menu.unk8 = "Memory Usage";
             menu.unkC = 1;
+            D_800906D4 = 0x36DB8 * 4;
             D_800906C0[1].unk14 = (0x36DB8 - D_8010304C.unk0) * 4;
             D_800906C0[4].unk14 = D_801F85E8 * 4;
-            D_800906C0[2].unk14 = D_8010304C.unk4 * 4;
+            D_800906C0[2].unk14 = D_80103050 * 4;
             D_800906C0[6].unk14 = D_801F8618 * 4;
             D_800906C0[5].unk14 = D_801F85EC * 4;
             D_800906C0[7].unk14 = D_801F8630 * 4;
@@ -728,11 +733,11 @@ void func_8001A0E4(s32 *level) {
         case 33: {
             UnkStruct_8001AED4 menu;
 
+            D_80090884 = D_801F8618 * 4;
+            menu.unk0 = 0;
             menu.unk8 = "Level Breakdown";
             menu.unkC = 1;
             menu.unk4 = D_80090870;
-            menu.unk0 = 0;
-            D_80090870[0].unk14 = D_801F8618 * 4;
             D_80090870[1].unk14 = D_801F85F0 * 4;
             D_80090870[2].unk14 = D_801F85F4 * 4;
             D_80090870[3].unk14 = D_801F85F8 * 4;
