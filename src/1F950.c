@@ -30,13 +30,16 @@ static inline s32 dist_(s16 dx, s16 dz) {
     return dz + (dx >> 2);
 }
 
-/* out = pos moved dist along angles ang (vx up and down, vy around); pos
-   is read anew for each */
-#define FUNC_8002FAF8_AT(out, pos, ang, dist)                                                 \
-    {                                                                                         \
-        (out).vx = (pos).vx + ((((dist * trig_cos((ang).vy)) >> 12) * trig_cos((ang).vx)) >> 12); \
-        (out).vy = (pos).vy - ((dist * trig_sin((ang).vx)) >> 12);                            \
-        (out).vz = (pos).vz + ((((dist * trig_sin((ang).vy)) >> 12) * trig_cos((ang).vx)) >> 12); \
+/* out = pos moved dist along the angles *pax (up and down) and *pay
+   (around); pos is read anew for each.  The angles are s16 locals the
+   original keeps on the stack, ax at the lower address: their addresses
+   taken, ax's first (the bare (pax)). */
+#define FUNC_8002FAF8_AT(out, pos, pax, pay, dist)                                                 \
+    {                                                                                              \
+        (pax);                                                                                     \
+        (out).vx = (pos).vx + ((((dist * trig_cos(*(pay))) >> 12) * trig_cos(*(pax))) >> 12);     \
+        (out).vy = (pos).vy - ((dist * trig_sin(*(pax))) >> 12);                                   \
+        (out).vz = (pos).vz + ((((dist * trig_sin(*(pay))) >> 12) * trig_cos(*(pax))) >> 12);     \
     }
 
 void func_8002F150(UnkStruct_8002F184 *ctx) {
@@ -404,7 +407,7 @@ void func_8002F978(UnkStruct_8002F184 *ctx, s32 delay, s32 kind, s32 unused, s32
 }
 
 #ifdef NON_MATCHING
-/* 337 differing words (us 337, eu 337): the angles spill to the stack in the original, and its loads and stores are scheduled otherwise */
+/* 75 differing words (us 75, eu 75): dist in a1, loaded late, in the original (ours a2 or a3, loaded early); point moved to a2 (ours a3) */
 /* Sets up one of D924's D_800BCA54 objects from the camera's parameters
    (D_800D6368, game/tun.h) at the event's place, or the unit's (its point
    unk490[point] when point is below 16), turned its way. */
@@ -418,37 +421,39 @@ void func_8002FAF8(UnkStruct_8002F184 *ctx, u32 point) {
         return;
     }
     if (ctx->unk78 != NULL) {
-        SVECTOR ang;
+        s16 ay;
+        s16 ax;
 
         if (ctx->unk78->unk4 == 1 || ctx->unk78->unk4 == 2 || ctx->unk78->unk4 == 3 || ctx->unk78->unk4 == 4
             || ctx->unk78->unk4 == 5 || ctx->unk78->unk4 == 6) {
             D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk78->unk1C.vx) & 0xFFF;
             D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk78->unk1C.vy) & 0xFFF;
-            ang.vx = ctx->unk78->unk1C.vx + D_800D6368.unk60;
-            ang.vy = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
-            ang.vx &= 0xFFF;
-            ang.vy &= 0xFFF;
+            ax = ctx->unk78->unk1C.vx + D_800D6368.unk60;
+            ay = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
+            ax &= 0xFFF;
+            ay &= 0xFFF;
             dist = D_800D6368.unk64;
-            FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, &ax, &ay, dist);
             func_8001ECC4(obj, &pos, &D_800D6368);
             D_800D6368.unk10 = (D_800D6368.unk10 - ctx->unk78->unk1C.vx) & 0xFFF;
             D_800D6368.unk14 = (D_800D6368.unk14 - ctx->unk78->unk1C.vy) & 0xFFF;
             func_8002B760(&D_800BCA54, obj);
         }
     } else if (ctx->unk8 != NULL) {
-        SVECTOR ang;
+        s16 ay;
+        s16 ax;
 
         D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk8->unk6C.unkB4.vy) & 0xFFF;
-        ang.vx = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
-        ang.vy = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
-        ang.vx &= 0xFFF;
-        ang.vy &= 0xFFF;
+        ax = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
+        ay = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
+        ax &= 0xFFF;
+        ay &= 0xFFF;
         dist = D_800D6368.unk64;
         if (point >= 16) {
-            FUNC_8002FAF8_AT(pos, ctx->unk8->unk6C.unkBC, ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk8->unk6C.unkBC, &ax, &ay, dist);
         } else {
-            FUNC_8002FAF8_AT(pos, ctx->unk8->unk490[point], ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk8->unk490[point], &ax, &ay, dist);
         }
         func_8001ECC4(obj, &pos, &D_800D6368);
         D_800D6368.unk10 = (D_800D6368.unk10 - ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
@@ -461,7 +466,7 @@ INCLUDE_ASM("asm/nonmatchings/1F950", func_8002FAF8);
 #endif
 
 #ifdef NON_MATCHING
-/* 337 differing words (us 337, eu 337): as func_8002FAF8's */
+/* 75 differing words (us 75, eu 75): as func_8002FAF8's */
 /* Sets up one of D924's D_800C3D5C objects from the camera's parameters
    (D_800D6368, game/tun.h) at the event's place, or the unit's (its point
    unk490[point] when point is below 16), turned its way. */
@@ -475,37 +480,39 @@ void func_80030274(UnkStruct_8002F184 *ctx, u32 point) {
         return;
     }
     if (ctx->unk78 != NULL) {
-        SVECTOR ang;
+        s16 ay;
+        s16 ax;
 
         if (ctx->unk78->unk4 == 1 || ctx->unk78->unk4 == 2 || ctx->unk78->unk4 == 3 || ctx->unk78->unk4 == 4
             || ctx->unk78->unk4 == 5 || ctx->unk78->unk4 == 6) {
             D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk78->unk1C.vx) & 0xFFF;
             D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk78->unk1C.vy) & 0xFFF;
-            ang.vx = ctx->unk78->unk1C.vx + D_800D6368.unk60;
-            ang.vy = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
-            ang.vx &= 0xFFF;
-            ang.vy &= 0xFFF;
+            ax = ctx->unk78->unk1C.vx + D_800D6368.unk60;
+            ay = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
+            ax &= 0xFFF;
+            ay &= 0xFFF;
             dist = D_800D6368.unk64;
-            FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, &ax, &ay, dist);
             func_8001F04C(obj, &pos, &D_800D6368);
             D_800D6368.unk10 = (D_800D6368.unk10 - ctx->unk78->unk1C.vx) & 0xFFF;
             D_800D6368.unk14 = (D_800D6368.unk14 - ctx->unk78->unk1C.vy) & 0xFFF;
             func_8002B9C8(&D_800C3D5C, obj);
         }
     } else if (ctx->unk8 != NULL) {
-        SVECTOR ang;
+        s16 ay;
+        s16 ax;
 
         D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk8->unk6C.unkB4.vy) & 0xFFF;
-        ang.vx = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
-        ang.vy = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
-        ang.vx &= 0xFFF;
-        ang.vy &= 0xFFF;
+        ax = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
+        ay = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
+        ax &= 0xFFF;
+        ay &= 0xFFF;
         dist = D_800D6368.unk64;
         if (point >= 16) {
-            FUNC_8002FAF8_AT(pos, ctx->unk8->unk6C.unkBC, ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk8->unk6C.unkBC, &ax, &ay, dist);
         } else {
-            FUNC_8002FAF8_AT(pos, ctx->unk8->unk490[point], ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk8->unk490[point], &ax, &ay, dist);
         }
         func_8001F04C(obj, &pos, &D_800D6368);
         D_800D6368.unk10 = (D_800D6368.unk10 - ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
@@ -517,7 +524,36 @@ void func_80030274(UnkStruct_8002F184 *ctx, u32 point) {
 INCLUDE_ASM("asm/nonmatchings/1F950", func_80030274);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/1F950", func_800309F0);
+/* The thing the event is about (on its cell, events 2 and 3: 2E710's
+   func_8003F64C and func_8003F4C0), or else the unit, becomes the kind it
+   becomes when it goes. */
+void func_800309F0(UnkStruct_8002F184 *ctx) {
+    UnkStruct_8002BB90 *event = ctx->unk78;
+    UnkStruct_800219C4 *unit;
+    u32 kind;
+
+    if (event != NULL) {
+        if (event->unk4 == 2) {
+            kind = D_800D2190.unk0[event->unk6].unk4;
+            if (kind < 0x7A) {
+                ((UnkStruct_800D8DE8_5F8 *) event->unk8)->unk10.unk5000->unk10 = kind;
+            }
+        } else if (event->unk4 == 3) {
+            kind = D_800D2D18.unk0[event->unk6].unk0;
+            if (kind < 0x48) {
+                ((UnkStruct_800D8DE8_5F8 *) event->unk8)->unk10.unk4000->unk8 = kind;
+            }
+        }
+    } else {
+        unit = ctx->unk8;
+        if (unit != NULL) {
+            kind = D_800D2190.unk0[unit->unk8].unk4;
+            if (kind < 0x7A) {
+                unit->unk8 = kind;
+            }
+        }
+    }
+}
 
 /* Clears what stands on cell [cx][cz], kinds 0x1000 and 0x5000 back to
    the level's free list, and removes D924's D_800B77B4 objects there. */
@@ -632,8 +668,6 @@ s32 func_80030E98(UnkStruct_8002F184 *ctx) {
     return 0;
 }
 
-#ifdef NON_MATCHING
-/* 13 differing words (us 13, eu 13): the halves' tests and the cell's indices in other registers */
 s32 func_80030F04(UnkStruct_8002F184 *ctx, s32 x, s32 z) {
     u32 cx;
     u32 cz;
@@ -642,9 +676,11 @@ s32 func_80030F04(UnkStruct_8002F184 *ctx, s32 x, s32 z) {
     UnkStruct_800D8DE8_5F8 *cell;
     u16 v;
 
-    hx = (x >> 7) != 0;
+    cx = x >> 7;
+    cz = z >> 7;
+    hx = cx != 0;
     cx = x >> 8;
-    hz = (z >> 7) != 0;
+    hz = cz != 0;
     cz = z >> 8;
     if (cx >= 63 || cz >= 127) {
         return 0;
@@ -659,9 +695,6 @@ s32 func_80030F04(UnkStruct_8002F184 *ctx, s32 x, s32 z) {
     }
     return v & 0xF;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80030F04);
-#endif
 
 s32 func_80030F84(UnkStruct_8002F184 *ctx) {
     if (ctx->unk78 != NULL) {
@@ -709,8 +742,13 @@ s32 func_80031094(UnkStruct_8002F184 *ctx) {
     return speed;
 }
 
-#ifdef NON_MATCHING
-/* 13 differing words (us 13, eu 13): the nibbles' shifts in other registers */
+/* n with its nibble at bit s set to v */
+static inline u16 nibble_(u16 n, s32 v, s32 s) {
+    s32 bits = v << s;
+
+    return (n & ~(0xF << s)) | bits;
+}
+
 void func_800310B0(UnkStruct_8002F184 *ctx, s32 x, s32 z, s32 v) {
     u32 cx = x >> 8;
     u32 cz = z >> 8;
@@ -720,11 +758,8 @@ void func_800310B0(UnkStruct_8002F184 *ctx, s32 x, s32 z, s32 v) {
         return;
     }
     cell = &D_800D8DE8.unk5F8[cx][cz];
-    cell->unk2 = (((((cell->unk2 & 0xFFF0) | v) & ~0xF0 | (v << 4)) & ~0xF00 | (v << 8)) & 0xFFF) | (v << 12);
+    cell->unk2 = nibble_(nibble_(nibble_(nibble_(cell->unk2, v, 0), v, 4), v, 8), v, 12);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_800310B0);
-#endif
 
 void func_80031134(UnkStruct_8002F184 *ctx, s32 v) {
     if (ctx->unk78 != NULL) {
@@ -850,14 +885,12 @@ void func_8003138C(UnkStruct_8002F184 *ctx, s32 bit, s32 set) {
 }
 
 #ifdef NON_MATCHING
-/* 464 differing words (us 464, eu 464): as func_8002FAF8's; the frame is 8 bytes larger */
+/* 70 differing words (us 70, eu 70): as func_8002FAF8's */
 /* As func_80030274, with the camera's parameters' unk4C set to arg1 and
    unk48 to the event's unk6 or the unit's kind for the while; an event
    only of kind 2, turned by what it points at. */
 void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
     UnkStruct_8001EFC4 *obj;
-    s32 saved4C;
-    s32 saved48;
     s16 dist;
 
     obj = D_800C3D5C.unk3E04;
@@ -867,7 +900,10 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
     if (ctx->unk78 != NULL && ctx->unk78->unk4 == 2) {
         UnkStruct_800D8DE8_5F8 *what; /* the cell of the thing that went (2E710's func_8003F64C) */
         SVECTOR pos;
-        SVECTOR ang;
+        s16 ay;
+        s16 ax;
+        s32 saved4C;
+        s32 saved48;
 
         saved4C = D_800D6368.unk4C;
         D_800D6368.unk4C = arg1;
@@ -876,12 +912,12 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         what = (UnkStruct_800D8DE8_5F8 *) ctx->unk78->unk8;
         D_800D6368.unk10 = (D_800D6368.unk10 + what->unk10.unk5000->unk8.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + what->unk10.unk5000->unk8.vy) & 0xFFF;
-        ang.vx = ctx->unk78->unk1C.vx + D_800D6368.unk60;
-        ang.vy = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
-        ang.vx &= 0xFFF;
-        ang.vy &= 0xFFF;
+        ax = ctx->unk78->unk1C.vx + D_800D6368.unk60;
+        ay = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
+        ax &= 0xFFF;
+        ay &= 0xFFF;
         dist = D_800D6368.unk64;
-        FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, ang, dist);
+        FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, &ax, &ay, dist);
         func_8001F04C(obj, &pos, &D_800D6368);
         D_800D6368.unk10 = (D_800D6368.unk10 - what->unk10.unk5000->unk8.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 - what->unk10.unk5000->unk8.vy) & 0xFFF;
@@ -890,7 +926,10 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         D_800D6368.unk48 = saved48;
     } else if (ctx->unk8 != NULL) {
         SVECTOR pos;
-        SVECTOR ang;
+        s16 ay;
+        s16 ax;
+        s32 saved4C;
+        s32 saved48;
 
         saved4C = D_800D6368.unk4C;
         D_800D6368.unk4C = arg1;
@@ -898,15 +937,15 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         D_800D6368.unk48 = ctx->unk8->unk8;
         D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk8->unk6C.unkB4.vy) & 0xFFF;
-        ang.vx = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
-        ang.vy = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
-        ang.vx &= 0xFFF;
-        ang.vy &= 0xFFF;
+        ax = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
+        ay = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
+        ax &= 0xFFF;
+        ay &= 0xFFF;
         dist = D_800D6368.unk64;
         if (point >= 16) {
-            FUNC_8002FAF8_AT(pos, ctx->unk8->unk6C.unkBC, ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk8->unk6C.unkBC, &ax, &ay, dist);
         } else {
-            FUNC_8002FAF8_AT(pos, ctx->unk8->unk490[point], ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk8->unk490[point], &ax, &ay, dist);
         }
         func_8001F04C(obj, &pos, &D_800D6368);
         D_800D6368.unk10 = (D_800D6368.unk10 - ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
@@ -1168,27 +1207,24 @@ void func_80032534(UnkStruct_8002F184 *ctx, s32 id) {
 }
 
 #ifdef NON_MATCHING
-/* 35 differing words (us 35, eu 35): the found spawn point's code goes after the step to the next, not before; D_80101484.unk8's address in a register */
+/* 7 differing words (us 7, eu 7): the original's loop has no test at its end (ours tests unit again), and unit is v0, D_80101484.unk8's address a2 (ours a2, a3) */
 void func_800325CC(UnkStruct_8002F184 *ctx, s32 id) {
     s32 i = 0;
-    UnkStruct_800219C4 *unit;
+    UnkStruct_800219C4 *spawned;
+    UnkStruct_800219C4 *unit = ctx->unk8;
 
-    if (ctx->unk8 == NULL) {
-        return;
-    }
-    while (1) {
+    while (unit != NULL) {
         if (i >= D_80101484.unk8) {
             break;
         }
-        if (D_80101484.unk14[i].unk0.unk0 != id) {
-            i++;
-            continue;
+        if (D_80101484.unk14[i].unk0.unk0 == id) {
+            spawned = func_8001D8D4(&D_80101484.unk14[i], ctx->unkC, &ctx->unk8->unk6C.unkBC);
+            if (spawned != NULL) {
+                spawned->unk6C.unk60.unk0.unk2C = ((ctx->unk8->unk6C.unk60.unk0.unk2C << 4) >> 16) << 12;
+            }
+            break;
         }
-        unit = func_8001D8D4(&D_80101484.unk14[i], ctx->unkC, &ctx->unk8->unk6C.unkBC);
-        if (unit != NULL) {
-            unit->unk6C.unk60.unk0.unk2C = ((ctx->unk8->unk6C.unk60.unk0.unk2C << 4) >> 16) << 12;
-        }
-        break;
+        i++;
     }
 }
 #else
@@ -1303,8 +1339,6 @@ void func_80032A60(UnkStruct_8002F184 *ctx) {
     func_8002A6E4(&D_800934AC, ctx->unk8);
 }
 
-#ifdef NON_MATCHING
-/* 7 differing words (us 7, eu 7): the target's heading's 0x800 folded into the subtraction */
 /* Where the target and the path's point are from the unit (unk58..unk62,
    unk68..unk72), each frame before the scripts run. */
 void func_80032AA8(UnkStruct_8002F184 *ctx) {
@@ -1325,7 +1359,7 @@ void func_80032AA8(UnkStruct_8002F184 *ctx) {
         }
         ctx->unk60 = ratan2(-ctx->unk5A, ctx->unk48);
         ctx->unk4E = ctx->unk8->unk6C.unkB4.vy;
-        ctx->unk4C = (ctx->unk62 - ((ctx->unkC->unk6C.unk60.unk0.unk2C >> 12) - 0x800)) & 0xFFF;
+        ctx->unk4C = (ctx->unk62 + (0x800 - (ctx->unkC->unk6C.unk60.unk0.unk2C >> 12))) & 0xFFF;
     }
     ctx->unk72 = 0;
     ctx->unk70 = 0;
@@ -1345,9 +1379,6 @@ void func_80032AA8(UnkStruct_8002F184 *ctx) {
         ctx->unk70 = ratan2(-ctx->unk6A, ctx->unk50);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80032AA8);
-#endif
 
 void func_80032D00(UnkStruct_8002F184 *ctx, s32 path) {
     UnkStruct_800219C4 *unit;
@@ -1547,14 +1578,11 @@ void func_800331D0(UnkStruct_800D82D8 *scripts) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 624 differing words (us 624, eu 624): the third argument of the 3-, 6- and 7-argument commands in a3 (the original: t2, and the later ones in a0, a3, t0, t1), so the original's nop and move a1 fall elsewhere; 0xE's 2-argument commands load the context late; 0x3 1 and 2 swap a0 and v1 */
 /* The scripts' stack: a ring of 32 words. */
-#define PUSH(s, v)                       \
-    do {                                 \
-        s32 v_ = (v);                    \
-        stack[(s)->unkAE8++ & 0x1F] = v_; \
-    } while (0)
+static inline void push_(UnkStruct_800D82D8 *scripts, s32 *stack, s32 v) {
+    stack[scripts->unkAE8++ & 0x1F] = v;
+}
+#define PUSH(s, v) push_(s, stack, v)
 #define POP(s) (stack[--(s)->unkAE8 & 0x1F])
 static inline s32 pop_(UnkStruct_800D82D8 *scripts, s32 *stack) {
     return POP(scripts);
@@ -1575,10 +1603,6 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
     s32 arg;
     s32 a;
     s32 b;
-    s32 d;
-    s32 e;
-    s32 f;
-    s32 g;
     s32 c;
     s32 range;
     s32 i;
@@ -1980,14 +2004,21 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
                         func_80032A60(scripts->unkAFC);
                         break;
                     case 0x49:
-                        g = POP(scripts);
-                        f = POP(scripts);
-                        e = POP(scripts);
-                        d = POP(scripts);
-                        c = POP(scripts);
-                        b = POP(scripts);
-                        a = POP(scripts);
-                        func_8002F978(scripts->unkAFC, a, b, c, d, e, f, g);
+                        {
+                            s32 d;
+                            s32 e;
+                            s32 f;
+                            s32 g;
+
+                            g = POP(scripts);
+                            f = POP(scripts);
+                            e = POP(scripts);
+                            d = POP(scripts);
+                            c = POP(scripts);
+                            b = POP(scripts);
+                            a = POP(scripts);
+                            func_8002F978(scripts->unkAFC, a, b, c, d, e, f, g);
+                        }
                         break;
                     case 0x4E:
                         c = POP(scripts);
@@ -2007,22 +2038,34 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
                         func_80030AE4(scripts->unkAFC, a, b);
                         break;
                     case 0x4C:
-                        f = POP(scripts);
-                        e = POP(scripts);
-                        d = POP(scripts);
-                        c = POP(scripts);
-                        b = POP(scripts);
-                        a = POP(scripts);
-                        func_80030C94(scripts->unkAFC, a, b, c, d, e, f);
+                        {
+                            s32 d;
+                            s32 e;
+                            s32 f;
+
+                            f = POP(scripts);
+                            e = POP(scripts);
+                            d = POP(scripts);
+                            c = POP(scripts);
+                            b = POP(scripts);
+                            a = POP(scripts);
+                            func_80030C94(scripts->unkAFC, a, b, c, d, e, f);
+                        }
                         break;
                     case 0x4D:
-                        f = POP(scripts);
-                        e = POP(scripts);
-                        d = POP(scripts);
-                        c = POP(scripts);
-                        b = POP(scripts);
-                        a = POP(scripts);
-                        func_80030D94(scripts->unkAFC, a, b, c, d, e, f);
+                        {
+                            s32 d;
+                            s32 e;
+                            s32 f;
+
+                            f = POP(scripts);
+                            e = POP(scripts);
+                            d = POP(scripts);
+                            c = POP(scripts);
+                            b = POP(scripts);
+                            a = POP(scripts);
+                            func_80030D94(scripts->unkAFC, a, b, c, d, e, f);
+                        }
                         break;
                 }
                 break;
@@ -2058,7 +2101,8 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
                     case 20:
                         b = POP(scripts);
                         a = POP(scripts);
-                        PUSH(scripts, func_800321AC(scripts->unkAFC, a, b));
+                        a = func_800321AC(scripts->unkAFC, a, b);
+                        PUSH(scripts, a);
                         break;
                     case 23:
                         PUSH(scripts, func_80032214(scripts->unkAFC, POP(scripts)));
@@ -2102,7 +2146,8 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
                     case 13:
                         b = POP(scripts);
                         a = POP(scripts);
-                        PUSH(scripts, func_80030E44(scripts->unkAFC, a, b));
+                        a = func_80030E44(scripts->unkAFC, a, b);
+                        PUSH(scripts, a);
                         break;
                     case 14:
                         PUSH(scripts, func_80030E98(scripts->unkAFC));
@@ -2110,7 +2155,8 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
                     case 15:
                         b = POP(scripts);
                         a = POP(scripts);
-                        PUSH(scripts, func_80030F04(scripts->unkAFC, a, b));
+                        a = func_80030F04(scripts->unkAFC, a, b);
+                        PUSH(scripts, a);
                         break;
                     case 16:
                         PUSH(scripts, func_80030F84(scripts->unkAFC));
@@ -2193,6 +2239,3 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
 #undef TOP2
 #undef TOP1
 #undef DEG
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80033388);
-#endif
