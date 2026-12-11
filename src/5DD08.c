@@ -203,8 +203,20 @@ void func_8006E590(UnkStruct_8006D75C *lists) {
     }
 }
 
+/* Whether p is inside the box of half sizes *half about c moved by *off
+   (a vehicle kind's box, D_80091304's unkC and unk14 or unk1C and unk24, about
+   the unit's position). */
+static inline s32 in_box(SVECTOR *half, SVECTOR c, SVECTOR *off, SVECTOR *p) {
+    c.vx += off->vx;
+    c.vy += off->vy;
+    c.vz += off->vz;
+    return p->vx > c.vx - half->vx && p->vx < c.vx + half->vx
+        && p->vz > c.vz - half->vz && p->vz < c.vz + half->vz
+        && p->vy > c.vy - half->vy && p->vy < c.vy + half->vy;
+}
+
 /* Whether p is inside the box of half sizes *half about c, seen from above. */
-static inline s32 func_8006E708_inside(SVECTOR *c, SVECTOR *half, SVECTOR *p) {
+static inline s32 in_box_xz(SVECTOR *c, SVECTOR *half, SVECTOR *p) {
     return p->vx > c->vx - half->vx && p->vx < c->vx + half->vx
         && p->vz > c->vz - half->vz && p->vz < c->vz + half->vz;
 }
@@ -238,12 +250,12 @@ void func_8006E708(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 c.vy += okind->unk24.vy;
                 c.vz += okind->unk24.vz;
             }
-            w0 = func_8006E708_inside(&c, &half, &unit->unk5C0[0].unk10);
-            w1 = func_8006E708_inside(&c, &half, &unit->unk5C0[1].unk10);
-            w3 = func_8006E708_inside(&c, &half, &unit->unk5C0[3].unk10);
-            w2 = func_8006E708_inside(&c, &half, &unit->unk5C0[2].unk10);
+            w0 = in_box_xz(&c, &half, &unit->unk5C0[0].unk10);
+            w1 = in_box_xz(&c, &half, &unit->unk5C0[1].unk10);
+            w3 = in_box_xz(&c, &half, &unit->unk5C0[3].unk10);
+            w2 = in_box_xz(&c, &half, &unit->unk5C0[2].unk10);
             if (!w0 && !w1 && !w3 && !w2) {
-                if (func_8006E708_inside(&unit->unk6C.unkBC, &kind->unk1C, &c)) {
+                if (in_box_xz(&unit->unk6C.unkBC, &kind->unk1C, &c)) {
                     w1 = 1;
                     w0 = 1;
                 }
@@ -396,7 +408,113 @@ void func_8006EAD8(UnkStruct_8006D75C *lists) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006EE34);
+/* Whether one of D_800B8C44's objects hit the unit (not its owner): kind
+   4 is tested at both its bodies' places (unk8, unk60), the others at
+   five points along their move (unk8's unk48 to unk50), against both of
+   the unit's kind's boxes.  A hit goes to func_80029944 and becomes a
+   message; the object goes. */
+s32 func_8006EE34(UnkStruct_8001E154 *obj, UnkStruct_800219C4 *unit) {
+    UnkStruct_80091304 *kind;
+    s32 hit;
+    s32 hit2;
+    UnkStruct_8002BB90 *e;
+
+    if (unit != obj->unkB8 && obj->unkB8 != NULL) {
+        kind = &D_80091304[unit->unk8];
+        hit = 0;
+        if (obj->unkBC == 4) {
+            if (in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &obj->unk8.unk48)
+                || in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &obj->unk8.unk48)) {
+                hit = 1;
+            }
+            if (hit) {
+                unit->unk574 = obj->unk8.unk48;
+                func_80029944(unit, obj->unkB8, obj->unkBC, obj->unk8.unk44);
+                func_8002AD20(&D_800B8C44, obj);
+                e = func_8002BB90_new();
+                if (e != NULL) {
+                    e->unk4 = 1;
+                    e->unk14 = obj->unk8.unk48;
+                    e->unk1C.vx = 0;
+                    e->unk1C.vy = obj->unk8.unk44;
+                    e->unk1C.vz = 0;
+                    e->unk6 = obj->unkBC;
+                    e->unk5 = 5;
+                    e->unk8 = unit->unk568;
+                    e->unkC = (unit->unk584 & 0x40) != 0;
+                }
+                return 1;
+            }
+            hit2 = 0;
+            if (in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &obj->unk60.unk48)
+                || in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &obj->unk60.unk48)) {
+                hit2 = 1;
+            }
+            if (hit2) {
+                unit->unk574 = obj->unk60.unk48;
+                func_80029944(unit, obj->unkB8, obj->unkBC, obj->unk8.unk44);
+                func_8002AD20(&D_800B8C44, obj);
+                e = func_8002BB90_new();
+                if (e != NULL) {
+                    e->unk4 = 1;
+                    e->unk14 = obj->unk60.unk48;
+                    e->unk1C.vx = 0;
+                    e->unk1C.vy = obj->unk60.unk44;
+                    e->unk1C.vz = 0;
+                    e->unk6 = obj->unkBC;
+                    e->unk5 = 5;
+                    e->unk8 = unit->unk568;
+                    e->unkC = (unit->unk584 & 0x40) != 0;
+                }
+                return 1;
+            }
+        } else {
+            SVECTOR q1;
+            SVECTOR mid;
+            SVECTOR q3;
+
+            mid.vx = (obj->unk8.unk48.vx + obj->unk8.unk50.vx) >> 1;
+            mid.vy = (obj->unk8.unk48.vy + obj->unk8.unk50.vy) >> 1;
+            mid.vz = (obj->unk8.unk48.vz + obj->unk8.unk50.vz) >> 1;
+            q1.vx = (obj->unk8.unk48.vx + mid.vx) >> 1;
+            q1.vy = (obj->unk8.unk48.vy + mid.vy) >> 1;
+            q1.vz = (obj->unk8.unk48.vz + mid.vz) >> 1;
+            q3.vx = (mid.vx + obj->unk8.unk50.vx) >> 1;
+            q3.vy = (mid.vy + obj->unk8.unk50.vy) >> 1;
+            q3.vz = (mid.vz + obj->unk8.unk50.vz) >> 1;
+            if (in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &obj->unk8.unk48)
+                || in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &obj->unk8.unk50)
+                || in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &q1)
+                || in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &mid)
+                || in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &q3)
+                || in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &obj->unk8.unk48)
+                || in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &obj->unk8.unk50)
+                || in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &q1)
+                || in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &mid)
+                || in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &q3)) {
+                hit = 1;
+            }
+            if (hit) {
+                unit->unk574 = obj->unk8.unk48;
+                func_80029944(unit, obj->unkB8, obj->unkBC, obj->unk8.unk44);
+                func_8002AD20(&D_800B8C44, obj);
+                e = func_8002BB90_new();
+                if (e != NULL) {
+                    e->unk4 = 1;
+                    e->unk14 = obj->unk8.unk48;
+                    e->unk1C.vx = 0;
+                    e->unk1C.vy = obj->unk8.unk44;
+                    e->unk1C.vz = 0;
+                    e->unk6 = obj->unkBC;
+                    e->unk5 = 5;
+                    e->unk8 = unit->unk568;
+                    e->unkC = (unit->unk584 & 0x40) != 0;
+                }
+                return 1;
+            }
+        }
+    }
+}
 
 void func_8006FDB4(UnkStruct_800D8DE8 *map) {
     UnkStruct_8001E154 *obj;
@@ -511,16 +629,8 @@ void func_8006FE2C(UnkStruct_8006D75C *lists) {
     }
 }
 
-/* Whether p is inside the box of half sizes *half about c moved by *off. */
-static inline s32 func_800700F0_inside(SVECTOR *half, SVECTOR c, SVECTOR *off, SVECTOR *p) {
-    c.vx += off->vx;
-    c.vy += off->vy;
-    c.vz += off->vz;
-    return p->vx > c.vx - half->vx && p->vx < c.vx + half->vx
-        && p->vz > c.vz - half->vz && p->vz < c.vz + half->vz
-        && p->vy > c.vy - half->vy && p->vy < c.vy + half->vy;
-}
-
+/* The same for D_800BA84C's objects, at their place and the middle of
+   their move. */
 s32 func_800700F0(UnkStruct_8001E62C *obj, UnkStruct_800219C4 *unit) {
     SVECTOR mid;
     UnkStruct_80091304 *kind;
@@ -533,16 +643,16 @@ s32 func_800700F0(UnkStruct_8001E62C *obj, UnkStruct_800219C4 *unit) {
         mid.vy = (obj->unk8.unk48.vy + obj->unk8.unk50.vy) >> 1;
         mid.vz = (obj->unk8.unk48.vz + obj->unk8.unk50.vz) >> 1;
         kind = &D_80091304[unit->unk8];
-        if (func_800700F0_inside(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &obj->unk8.unk48)) {
+        if (in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &obj->unk8.unk48)) {
             hit = 1;
         } else {
-            if (func_800700F0_inside(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &obj->unk8.unk48)) {
+            if (in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &obj->unk8.unk48)) {
                 hit = 1;
             } else {
-                if (func_800700F0_inside(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &mid)) {
+                if (in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &mid)) {
                     hit = 1;
                 } else {
-                    if (func_800700F0_inside(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &mid)) {
+                    if (in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &mid)) {
                         hit = 1;
                     }
                 }
