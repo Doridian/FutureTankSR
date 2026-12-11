@@ -1070,10 +1070,11 @@ void func_800657E4(UnkStruct_80063C64 *pools, UnkStruct_80063880 *p) {
 }
 
 #ifdef NON_MATCHING
-/* 54 differing words (us 54, eu 54): the loops aren't laid out the original's way (its inner loop compares the pointers signed, an index GCC turned into a pointer) */
+/* 12 differing words (us 12, eu 12): the original keeps &p->unk21C[i] less 0x21C in a register (p + 20i, the row and its end 0x21C and 0x230 from it) where this keeps 0x21C + 20i, and compares the pointers signed (an index GCC turned into a pointer); the pools in $s2, not $s1 */
 void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p) {
     UnkStruct_80065804 **q;
     s32 i;
+    s32 j;
 
     if (p != NULL) {
         i = 0;
@@ -1081,7 +1082,11 @@ void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p) {
             if (i >= 2) {
                 break;
             }
-            for (q = p->unk21C[i]; q < &p->unk21C[i][5]; q++) {
+            q = p->unk21C[i];
+            while (1) {
+                if (q >= &p->unk21C[i][5]) {
+                    break;
+                }
                 if (*q != NULL) {
                     if ((*q)->unk4 == 1) {
                         func_800657E4(pools, (UnkStruct_80063880 *) *q);
@@ -1091,6 +1096,7 @@ void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p) {
                         *q = NULL;
                     }
                 }
+                q++;
             }
             i++;
         }
