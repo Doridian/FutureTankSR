@@ -25,6 +25,7 @@ extern u32 D_801F8538; /* the frame count, stepped by 3370's VSync callback (fun
 extern u32 D_801F853C; /* a frame counter, stepped with it: the CD track's time (49BA0) */
 extern u16 D_801F8540; /* (33060 scales the cameras' steps by it; D924) */
 extern s32 D_801F8550; /* (4B16C, D924) */
+extern s32 D_801F8570; /* non-zero: func_80057C70 sets an axis's value to its target once it is within its limits (46130; D924, 34B68) */
 extern s32 D_801F8578; /* the number of players, 1 or 2 ('%' in 1C4B8's file names' patterns, 33060, D924) */
 extern s32 D_801F857C; /* the player whose messages are shown; the vehicle being loaded (49BA0, 28D28, 34B68) */
 extern s32 D_801F8580; /* selects B9E8's func_8001C3DC's pool sizes ('@' in 1C4B8's file names' patterns) */

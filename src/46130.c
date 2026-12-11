@@ -6,6 +6,8 @@
 #include "psyq/libgpu.h"
 #include "psyq/libsnd.h"
 #include "46130.h"
+#include "game/globals.h"
+#include "game/trig.h"
 
 s32 D_801F88B4 = 0;
 s32 D_801F88B8 = 0;
@@ -959,9 +961,58 @@ void func_80057C3C(UnkStruct_80057C00 *p) {
     func_80055AF8(&p->unk0.unk0);
 }
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057C70);
+/* Sets axis's rate for its target: the rate backwards below the low limit,
+   forwards above the high one, none between (and then the value is the
+   target when D_801F8570 says so); the difference is 24 bits, signed. */
+void func_80057C70(UnkStruct_80057DE8 *axis, s32 target) {
+    s32 d;
+    s32 *pd = &d; /* d lives on the stack in the original */
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057D74);
+    *pd = (target - axis->unk38) & 0xFFFFFF;
+    if (d > 0x800000) {
+        d += 0xFF000000;
+    }
+    if (d < axis->unk0.unk0.unk1C) {
+        if (axis->unk0.unk0.unk2A == 0) {
+            axis->unk0.unk0.unk20 = axis->unk0.unk0.unk10;
+        }
+        if (axis->unk0.unk0.unk24 > 0) {
+            axis->unk0.unk0.unk24 = 0;
+        }
+    } else if (axis->unk0.unk0.unk18 < d) {
+        if (axis->unk0.unk0.unk2A == 0) {
+            axis->unk0.unk0.unk20 = axis->unk0.unk0.unkC;
+        }
+        if (axis->unk0.unk0.unk24 < 0) {
+            axis->unk0.unk0.unk24 = 0;
+        }
+    } else {
+        if (axis->unk0.unk0.unk2A == 0) {
+            axis->unk0.unk0.unk24 = 0;
+            axis->unk0.unk0.unk20 = 0;
+        }
+        if (D_801F8570 != 0) {
+            axis->unk0.unk2C = target;
+        }
+    }
+}
+
+/* Wraps *angle to -0x7FF..0x800, holds it within p's limits (unk30..unk34,
+   << 12) when they differ, and wraps it back to 0..0xFFF. */
+void func_80057D74(UnkStruct_80057C00 *p, s16 *angle) {
+    *angle &= 0xFFF;
+    if (*angle > 0x800) {
+        *angle -= 0x1000;
+    }
+    if (p->unk30 != p->unk34) {
+        if (*angle < (p->unk30 >> 12)) {
+            *angle = p->unk30 >> 12;
+        } else if ((p->unk34 >> 12) < *angle) {
+            *angle = p->unk34 >> 12;
+        }
+    }
+    *angle &= 0xFFF;
+}
 
 /* Puts l at the head of D_801F88DC's list. */
 void func_80057DE8(UnkStruct_80057DE8 *p) {
@@ -997,9 +1048,24 @@ void func_80057E9C(UnkStruct_80057E58 *n) {
     func_80057C3C(&n->unk8);
 }
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057EE4);
+void func_80057EE4(UnkStruct_80057E58 *p, SVECTOR *pos, s16 a, s16 b, s16 c) {
+    p->unk48 = *pos;
+    p->unk50 = p->unk48;
+    p->unk46 = b;
+    p->unk8.unk0.unk20 = 0x100;
+    p->unk40 = a;
+    p->unk8.unk2C = p->unk48.vy << 12;
+    p->unk44 = c;
+    p->unk8.unk0.unk24 = -a * trig_sin(p->unk46);
+    p->unk8.unk0.unk18 = 0x40000000;
+    p->unk8.unk0.unk1C = 0xC0000000;
+    p->unk42 = (a * trig_cos(p->unk46)) >> 12;
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80058004);
+void func_80058004(UnkStruct_80057E58 *p, s32 angle) {
+    p->unk46 = angle & 0xFFF;
+    p->unk8.unk0.unk24 = -p->unk40 * trig_sin(p->unk46);
+}
 
 /* Puts n at the head of D_801F88E4's list, its unk8 and unk34 in
    D_801F88D4's and its unk60 in D_801F88DC's. */
@@ -1024,7 +1090,11 @@ void func_800580AC(UnkStruct_80058058 *n) {
     func_80057E24(&n->unk60);
 }
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80058104);
+void func_80058104(UnkStruct_80058058 *p, SVECTOR pos) {
+    p->unkBC = pos;
+    p->unk9C = p->unkBC.vx << 12;
+    p->unkA0 = p->unkBC.vz << 12;
+}
 
 void func_80058148(UnkStruct_80058058 *n) {
     func_80055930(&n->unk0);
@@ -1036,4 +1106,14 @@ void func_80058148(UnkStruct_80058058 *n) {
     n->unk60.unk0.unk30 = 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80058194);
+void func_80058194(UnkStruct_80058058 *p, SVECTOR pos, s32 a, s32 b, s32 c, s32 d) {
+    p->unkA4 = a << 12;
+    p->unkA8 = b << 12;
+    p->unkAC = c << 12;
+    p->unkB0 = d << 12;
+    func_80058104(p, pos);
+    p->unkB4.vx = 0;
+    p->unkB4.vy = 0;
+    p->unkB4.vz = 0;
+    p->unkCC = 1;
+}
