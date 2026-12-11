@@ -4,6 +4,8 @@
 #include "psyq/libgte.h"
 #include "33060.h"
 
+const s16 D_800114CC[8] = { 0, 1, 0, 0, 0, 0, 8, 0 };
+
 /* out = pos moved dist backwards along heading angle (in x and z).  The
    distance first: the order of the parameters is the order of their
    pseudos, which decides func_80043310's registers. */
