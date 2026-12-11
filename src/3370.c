@@ -24,7 +24,6 @@ s32 D_801F8AF0;
 
 /* .sdata, defined elsewhere (reached with lui); 3370's own (0x801F8510-
    0x801F8533) is still asm: what reaches it is too */
-extern s32 D_801F8534; /* 1: the frame was drawn already */
 extern char D_801F8528[]; /* "bu00:" */
 
 /* the BIOS's format() (libapi; not named yet, after LIBCARD's FORMAT.OBJ) */

@@ -113,7 +113,9 @@ s32 func_8002BDC8(void);
 s32 func_8002BE10(UnkStruct_800D62E0 *slots);
 s32 func_8002BEA0(s32 at, s32 percent);
 void func_8002C31C(void);
-void func_8002C330(void);
+/* empty; 8E34 passes it the level (game/level.h) */
+struct UnkStruct_800D8DE8;
+void func_8002C330(struct UnkStruct_800D8DE8 *level);
 void func_8002C338(void);
 void func_8002C340(void);
 void func_8002C348(char *pattern, char *dst);

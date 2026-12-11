@@ -28,9 +28,27 @@ typedef struct UnkStruct_8009130C {
 } UnkStruct_8009130C;
 SIZE_CHECK(UnkStruct_8009130C, 0x2C);
 extern UnkStruct_8009130C D_8009130C[]; /* the vehicles (.data) */
-extern s32 D_801F85EC;                  /* heap words: the time spent... measured as heap use (.sdata) */
-extern s32 D_801F8618;
+/* The level's use of the heap, in words, by what it holds (.sdata, the
+   3370 piece; 8E34's "Memory Usage" and "Level Breakdown" menus show them
+   in bytes) */
+extern s32 D_801F85E8;
+extern s32 D_801F85EC;
+extern s32 D_801F85F0;
+extern s32 D_801F85F4;
+extern s32 D_801F85F8;
+extern s32 D_801F85FC;
+extern s32 D_801F8600;
+extern s32 D_801F8604;
+extern s32 D_801F8608;
+extern s32 D_801F860C;
+extern s32 D_801F8610;
+extern s32 D_801F8614;
+extern s32 D_801F8618; /* the whole level */
 extern s32 D_801F861C;
+extern s32 D_801F8620;
+extern s32 D_801F8624;
+extern s32 D_801F862C;
+extern s32 D_801F8630;
 extern s32 D_801F8634;
 extern struct UnkStruct_801DF20C D_801DF20C; /* (.data) given to func_80062424 */
 s32 func_80062424(struct UnkStruct_801DF20C *arg0);                /* 4B16C */

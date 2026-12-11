@@ -11,11 +11,19 @@
 #include "game/globals.h"
 #include "game/pad.h"
 
+void func_80012B70(void);
 void func_800141DC(void);
 /* polled while a CD read is waiting (48A24): non-zero gives up on it */
 s32 func_800144E8(void);
 void func_80017C34(UnkStruct_80018284 *pad);
 void func_80017C84(UnkStruct_8008E6AC *pads);
+/* the pad's kind: 0 digital, 1 and 2 analog, 3 none */
+s32 func_80017D0C(UnkStruct_8008E6AC *pads, s32 i);
 void func_800181AC(UnkStruct_8008E6AC *pads);
+/* Looks the last buttons pressed up in a list of sequences (each its
+   buttons, 0 and what it gives; a 0 ends the list): what it gives, or -1. */
+s32 func_800181CC(UnkStruct_8008E6AC *pads, s32 *seq);
+/* an analog axis (a byte of the pad's buffer), -0x1000..0x1000 */
+s32 func_800182AC(UnkStruct_8008E6AC *pads, s32 i, s32 byte);
 
 #endif /* OBJ_3370_H */

@@ -192,7 +192,7 @@ void func_8002C31C(void) {
     D_801F8544 = 7;
 }
 
-void func_8002C330(void) {
+void func_8002C330(struct UnkStruct_800D8DE8 *level) {
 }
 
 void func_8002C338(void) {

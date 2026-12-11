@@ -100,7 +100,8 @@ def differing(v, obj_path, fn, names, image, t_addr):
     at = {n: a for a, n in syms}
     if fn not in at:
         return None, f"{fn} isn't in build/{v}/sr.{v}.map: make VERSION={v}"
-    later = [a for a, _ in syms if a > at[fn]]
+    # (not the .L labels an INCLUDE_ASM'd function's jump table points at)
+    later = [a for a, n in syms if a > at[fn] and not n.startswith(".L")]
     o_size = (later[0] - at[fn]) if later else size
     start = o - t_addr + 0x800
     orig = image[start:start + o_size]

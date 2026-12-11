@@ -52,8 +52,9 @@ typedef struct UnkStruct_800219C4_580 {
     /* 0x56 */ u8 unk56[2];
     /* 0x58 */ SVECTOR unk58; /* position */
     /* 0x60 */ SVECTOR unk60;
+    /* 0x68 */ UnkStruct_80057B58 unk68; /* its speed (1CCE8's func_8002D4C8 drives it) */
 } UnkStruct_800219C4_580;
-SIZE_CHECK(UnkStruct_800219C4_580, 0x68);
+SIZE_CHECK(UnkStruct_800219C4_580, 0x94);
 
 /* what a spawn point (UnkStruct_8001D7C4) and a UnkStruct_8001DB40
    start with: func_8001D42C says when it goes off */
