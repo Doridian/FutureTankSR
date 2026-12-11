@@ -39,7 +39,7 @@ s32 func_8003F498(struct UnkStruct_8003F498 *arg0);
 s32 func_8003F61C(struct UnkStruct_8003F498 *arg0);
 void func_8003F958(UnkStruct_800D8DE8 *map, SVECTOR *pos);
 void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *unit);
-s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, s32 b8);
+s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, UnkStruct_800219C4 *owner);
 void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_800219C4_5C0 *wheel);
 void func_800415E4(UnkStruct_800219C4 *unit, s32 lo, s32 target, s32 hi);
 void func_8004173C(UnkStruct_800219C4 *unit, s16 cx, s16 cz);

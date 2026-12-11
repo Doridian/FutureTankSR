@@ -21,6 +21,14 @@ SIZE_CHECK(UnkStruct_8008EBC8, 0x8);
 extern s32 *D_8008EBC4;
 extern UnkStruct_8008EBC8 D_8008EBC8;
 
+/* A second such stack, of 0x200 words (3370's D_80085448; main sets it
+   up), in .data (3370's): 5DD08 takes its lists from it when D_8008EBC4's
+   is short of room.  Three words, each its own symbol: the original's
+   code reaches each with its own lui, as GCC -G8 does a small one. */
+extern s32 D_80085C48;  /* the top: index into D_80085C50 */
+extern s32 D_80085C4C;  /* the bottom: index into D_80085C50 */
+extern s32 *D_80085C50; /* its words */
+
 /* 53BF0's (handwritten): fn(arg), with $sp at sp + 4 */
 void func_800633F0(s32 *sp, void (*fn)(void *), void *arg);
 

@@ -214,8 +214,8 @@ s32 func_8003E920(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *a, UnkStruct_8002
 
     pa = a->unk6C.unkBC;
     pb = b->unk6C.unkBC;
-    pa.vy += D_80091304[a->unk8].unk16;
-    pb.vy += D_80091304[b->unk8].unk16;
+    pa.vy += D_80091304[a->unk8].unk14.vy;
+    pb.vy += D_80091304[b->unk8].unk14.vy;
     return func_8003E9EC(map, &pa, &pb);
 }
 
@@ -389,10 +389,10 @@ static inline UnkStruct_800D8DE8_5F8 *cell_clamped(UnkStruct_800D8DE8 *map, s32 
 void func_8003F17C(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit) {
     UnkStruct_80091304 *kind = &D_80091304[unit->unk8];
 
-    func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx - kind->unkC) >> 8, (unit->unk6C.unkBC.vz + kind->unk10) >> 8), 1, 2, 5);
-    func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx + kind->unkC) >> 8, (unit->unk6C.unkBC.vz + kind->unk10) >> 8), 1, 3, 4);
-    func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx - kind->unkC) >> 8, (unit->unk6C.unkBC.vz - kind->unk10) >> 8), 0, 2, 4);
-    func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx + kind->unkC) >> 8, (unit->unk6C.unkBC.vz - kind->unk10) >> 8), 0, 3, 5);
+    func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx - kind->unkC.vx) >> 8, (unit->unk6C.unkBC.vz + kind->unkC.vz) >> 8), 1, 2, 5);
+    func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx + kind->unkC.vx) >> 8, (unit->unk6C.unkBC.vz + kind->unkC.vz) >> 8), 1, 3, 4);
+    func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx - kind->unkC.vx) >> 8, (unit->unk6C.unkBC.vz - kind->unkC.vz) >> 8), 0, 2, 4);
+    func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx + kind->unkC.vx) >> 8, (unit->unk6C.unkBC.vz - kind->unkC.vz) >> 8), 0, 3, 5);
 }
 
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8003F498);

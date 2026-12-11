@@ -1053,18 +1053,18 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
             } else {
                 D_80091304[kind].unk4 = D_801F85A8[D_801F857C];
             }
-            D_80091304[kind].unk24 = chunk_u16(chunk);
-            D_80091304[kind].unk26 = chunk_u16(chunk);
-            D_80091304[kind].unk28 = chunk_u16(chunk);
-            D_80091304[kind].unk1C = chunk_u16(chunk);
-            D_80091304[kind].unk1E = chunk_u16(chunk);
-            D_80091304[kind].unk20 = chunk_u16(chunk);
-            D_80091304[kind].unk14 = chunk_u16(chunk);
-            D_80091304[kind].unk16 = chunk_u16(chunk);
-            D_80091304[kind].unk18 = chunk_u16(chunk);
-            D_80091304[kind].unkC = chunk_u16(chunk);
-            D_80091304[kind].unkE = chunk_u16(chunk);
-            D_80091304[kind].unk10 = chunk_u16(chunk);
+            D_80091304[kind].unk24.vx = chunk_u16(chunk);
+            D_80091304[kind].unk24.vy = chunk_u16(chunk);
+            D_80091304[kind].unk24.vz = chunk_u16(chunk);
+            D_80091304[kind].unk1C.vx = chunk_u16(chunk);
+            D_80091304[kind].unk1C.vy = chunk_u16(chunk);
+            D_80091304[kind].unk1C.vz = chunk_u16(chunk);
+            D_80091304[kind].unk14.vx = chunk_u16(chunk);
+            D_80091304[kind].unk14.vy = chunk_u16(chunk);
+            D_80091304[kind].unk14.vz = chunk_u16(chunk);
+            D_80091304[kind].unkC.vx = chunk_u16(chunk);
+            D_80091304[kind].unkC.vy = chunk_u16(chunk);
+            D_80091304[kind].unkC.vz = chunk_u16(chunk);
             for (depth = 31; depth >= 0; depth--) {
                 parents[depth] = NULL;
             }

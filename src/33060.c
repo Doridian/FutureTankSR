@@ -310,7 +310,7 @@ void func_80043310(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkS
             break;
         case 1:
             heading_(vehicle, &ang);
-            dist = kind->unk10 + kind->unk10;
+            dist = kind->unkC.vz + kind->unkC.vz;
             ang = (ang + 0x800) & 0xFFF;
             if (dist < 0x100) {
                 dist = 0x100;
@@ -332,10 +332,10 @@ void func_80043310(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkS
             SVECTOR pos;
 
             heading_(vehicle, &ang);
-            dist = kind->unk10 + kind->unk10 + 0x20;
+            dist = kind->unkC.vz + kind->unkC.vz + 0x20;
             ang = (ang + 0x800) & 0xFFF;
             place_(dist, &camera->unk8, &vehicle->unk6C.unkBC, ang);
-            h = kind->unk16 - kind->unkE * 2;
+            h = kind->unk14.vy - (u16) kind->unkC.vy * 2;
             if (vehicle->unk8 == 9) {
                 h -= 0x20;
             }

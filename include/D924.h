@@ -68,9 +68,12 @@ extern s32 D_8010148C;
 typedef struct UnkStruct_8002A88C {
     /* 0x00 */ struct UnkStruct_8002A88C *next;
     /* 0x04 */ struct UnkStruct_8002A88C *prev;
-    /* 0x08 */ u8 unk8[0x20];
+    /* 0x08 */ s32 unk8; /* its kind: index into D_80091304 (33060; 5DD08's func_8006E708) */
+    /* 0x0C */ u8 unkC[0x1C];
     /* 0x28 */ SVECTOR unk28; /* where it is (5DD08's func_8006D6AC) */
-    /* 0x30 */ u8 unk30[0x14];
+    /* 0x30 */ u8 unk30[0xC];
+    /* 0x3C */ s32 unk3C; /* non-zero: its kind's first box, else its second (5DD08's func_8006E708) */
+    /* 0x40 */ u8 unk40[0x4];
 } UnkStruct_8002A88C;
 SIZE_CHECK(UnkStruct_8002A88C, 0x44);
 
@@ -95,7 +98,7 @@ typedef struct UnkStruct_8001E154 {
     /* 0x04 */ struct UnkStruct_8001E154 *prev;
     /* 0x08 */ UnkStruct_80057E58 unk8;
     /* 0x60 */ UnkStruct_80057E58 unk60;
-    /* 0xB8 */ s32 unkB8;
+    /* 0xB8 */ struct UnkStruct_800219C4 *unkB8; /* whose it is (2E710's func_8003FCDC) */
     /* 0xBC */ s32 unkBC; /* 7 and 15 have unkCC */
     /* 0xC0 */ u8 unkC0[0x8];
     /* 0xC8 */ u32 unkC8; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
@@ -109,11 +112,11 @@ typedef struct UnkStruct_8001E62C {
     /* 0x04 */ struct UnkStruct_8001E62C *prev;
     /* 0x08 */ UnkStruct_80057E58 unk8;
     /* 0x60 */ UnkStruct_8005779C unk60;
-    /* 0x74 */ u8 unk74[0x4];
+    /* 0x74 */ s32 unk74; /* what it is: 2E710's func_8003FCDC's kind */
     /* 0x78 */ s16 unk78;
     /* 0x7A */ s16 unk7A;
     /* 0x7C */ u8 unk7C[0x4];
-    /* 0x80 */ s32 unk80;
+    /* 0x80 */ struct UnkStruct_800219C4 *unk80; /* whose it is (2E710's func_8003FCDC) */
     /* 0x84 */ u32 unk84; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
 } UnkStruct_8001E62C;
 SIZE_CHECK(UnkStruct_8001E62C, 0x88);
@@ -407,6 +410,7 @@ void func_80028E4C(UnkStruct_800219C4 *unit);
 void func_800292A8(UnkStruct_800219C4 *unit, s32 how, s16 angle);
 void func_80029660(UnkStruct_800219C4 *unit);
 void func_800296AC(UnkStruct_800219C4 *unit);
+void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s16 arg3);
 void func_80029CC0(UnkStruct_80043310 *views);
 void func_80029E2C(s16 range);
 void func_80029FA0(void);
