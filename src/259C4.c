@@ -347,9 +347,113 @@ void func_80036720(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 r) {
 
 INCLUDE_ASM("asm/nonmatchings/259C4", func_800367C0);
 
-INCLUDE_ASM("asm/nonmatchings/259C4", func_80036E20);
+/* takes the level's list field[i] and gives its blocks back to the pools */
+#define GIVE_ALL(field, type, give)                 \
+    {                                               \
+        type *p = map->field[i];                    \
+        type *q;                                    \
+                                                    \
+        while (1) {                                 \
+            if (p == NULL) {                        \
+                break;                              \
+            }                                       \
+            q = p;                                  \
+            p = p->unk0;                            \
+            give(&map->unk285F8, q);                \
+        }                                           \
+        map->field[i] = NULL;                       \
+    }
 
-INCLUDE_ASM("asm/nonmatchings/259C4", func_800370A4);
+#ifdef NON_MATCHING
+/* 142 differing words (us 142, eu 142): D_8008EBC4 isn't reloaded after its store, the bottom's first store is dropped (and the rest shifts) */
+/* Starts a level's frame: D_8008EBC4's stack on the scratchpad, the rows of
+   cells in view at its bottom (none yet), every patch given back. */
+void func_80036E20(UnkStruct_800D8DE8 *map) {
+    s32 i;
+    UnkStruct_80036344 *rows;
+
+    map->unk10 = D_80103050;
+    D_8008EBC8.unk0 = 0x100;
+    D_8008EBC4 = (s32 *) 0x1F800000;
+    D_8008EBC8.unk4 = 0;
+    map->unk28698 = (UnkStruct_80036344 *) &D_8008EBC4[D_8008EBC8.unk4];
+    D_8008EBC8.unk4 += 0xE;
+    map->unk28698->unk0 = 0;
+    map->unk28698->unk1 = 0x80;
+    map->unk28698->unk2 = 0;
+    i = 0;
+    while (1) {
+        if (i >= 2) {
+            break;
+        }
+        GIVE_ALL(unk2863C, UnkStruct_80063D24, func_800640D8);
+        GIVE_ALL(unk28644, UnkStruct_80063E60, func_80064160);
+        GIVE_ALL(unk2864C, UnkStruct_80063F9C, func_800641E8);
+        GIVE_ALL(unk28654, UnkStruct_80063D24, func_800640D8);
+        GIVE_ALL(unk2865C, UnkStruct_80063E60, func_80064160);
+        GIVE_ALL(unk28664, UnkStruct_80063F9C, func_800641E8);
+        GIVE_ALL(unk28674, UnkStruct_800639DC, func_8006431C);
+        GIVE_ALL(unk2866C, UnkStruct_80063938, func_80065804);
+        i++;
+    }
+    func_8006433C(&map->unk285F8);
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/259C4", func_80036E20);
+#endif
+
+/* Walks this frame's ordering table: 0 when it ends well, -1 on a
+   primitive the GPU wouldn't know or after 20000 of them. */
+s32 func_800370A4(void) {
+    u32 p;
+    s32 n;
+
+    n = 0;
+    p = D_8008E5C0.unk0[0x7FF];
+    while (1) {
+        if (p == 0x04FFFFFF) {
+            break;
+        }
+        if (n++ > 20000) {
+            return -1;
+        }
+        p &= 0xFFFFFF;
+        p |= 0x80000000;
+        if (getlen(p) != 0) {
+            if (isendprim(p)) {
+                return 0;
+            }
+            switch (getcode(p) & 0xFC) {
+                case 0x20:
+                case 0x24:
+                case 0x28:
+                case 0x2C:
+                case 0x30:
+                case 0x34:
+                case 0x38:
+                case 0x3C:
+                case 0x40:
+                case 0x48:
+                case 0x4C:
+                case 0x50:
+                case 0x58:
+                case 0x5C:
+                case 0x60:
+                case 0x64:
+                case 0x68:
+                case 0x70:
+                case 0x74:
+                case 0x78:
+                case 0x7C:
+                    break;
+                default:
+                    return -1;
+            }
+        }
+        p = *(u32 *) p;
+    }
+    return 0;
+}
 
 INCLUDE_ASM("asm/nonmatchings/259C4", func_80037164);
 

@@ -78,6 +78,8 @@ void func_80036720(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 r);
 struct UnkStruct_800219C4;
 struct UnkStruct_80043310;
 void func_800367C0(UnkStruct_800D8DE8 *level, struct UnkStruct_800219C4 *unit, struct UnkStruct_80043310 *camera);
+void func_80036E20(UnkStruct_800D8DE8 *map);
+s32 func_800370A4(void);
 void func_80037D5C(UnkStruct_800D8DE8 *map);
 void func_80037F38(UnkStruct_800D8DE8 *map);
 void func_80038014(UnkStruct_80036720 *f);
