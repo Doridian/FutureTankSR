@@ -1225,11 +1225,263 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_800296F0);
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80029944);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80029CC0);
+static inline s32 func_80029CC0_dist(s16 dx, s16 dz) {
+    return SquareRoot0(dx * dx + dz * dz);
+}
 
+void func_80029CC0(UnkStruct_80043310 *views) {
+    UnkStruct_800219C4 *unit;
+    UnkStruct_800219C4 *player;
+    s32 i;
+    s32 dx;
+    s32 dz;
+
+    unit = D_800934AC.unk24300;
+    while (1) {
+        if (unit == NULL) {
+            break;
+        }
+        i = 0;
+        while (1) {
+            if (i >= D_801F8578) {
+                break;
+            }
+            player = D_80101484.unk0[i];
+            if (player != NULL) {
+                dx = unit->unk6C.unkBC.vx - player->unk6C.unkBC.vx;
+                dz = unit->unk6C.unkBC.vz - player->unk6C.unkBC.vz;
+                unit->unk29C[i] = func_80029CC0_dist(dx, dz);
+                unit->unk294[i] = ratan2(-dx, dz);
+                dx = views[i].unk8.vx - player->unk6C.unkBC.vx;
+                dz = views[i].unk8.vz - player->unk6C.unkBC.vz;
+                unit->unk2A4[i] = func_80029CC0_dist(dx, dz);
+            }
+            i++;
+        }
+        unit = unit->next;
+    }
+}
+
+#ifdef NON_MATCHING
+/* 28 differing words (us 28): the two-player tail; the original loads D_80101484.unk0[0] and [1] before storing through them, as if they were scalars (and doesn't share their address) */
+void func_80029E2C(s16 range) {
+    UnkStruct_800219C4 *unit;
+    s32 i;
+    s16 seen;
+    UnkStruct_800219C4 *a;
+    UnkStruct_800219C4 *b;
+    UnkStruct_800219C4 *player;
+
+    unit = D_800934AC.unk24300;
+    while (1) {
+        if (unit == NULL) {
+            break;
+        }
+        if (unit->unk568 == 0) {
+            i = 0;
+            while (1) {
+                if (i >= D_801F8578) {
+                    break;
+                }
+                player = D_80101484.unk0[i];
+                if (range < unit->unk29C[i]) {
+                    unit->unk298[i] = 0;
+                } else {
+                    unit->unk298[i] = func_8003E920(&D_800D8DE8, player + i, unit) == 0;
+                }
+                i++;
+            }
+        }
+        unit = unit->next;
+    }
+    if (D_801F8578 == 2) {
+        b = D_80101484.unk0[1];
+        a = D_80101484.unk0[0];
+        b->unk298[1] = 0;
+        a->unk298[0] = 0;
+        seen = func_8003E920(&D_800D8DE8, D_80101484.unk0[0], D_80101484.unk0[1]) == 0;
+        a = D_80101484.unk0[0];
+        b = D_80101484.unk0[1];
+        b->unk298[0] = seen;
+        a->unk298[1] = seen;
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_80029E2C);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80029FA0);
+/* Frees the pools' objects whose time is up (and D_801F8860's).  An object
+   without a time goes when its animation is over: the original waits for
+   that in a loop that never reloads unkE. */
+void func_80029FA0(void) {
+    UnkStruct_8001F670 *a;
+    UnkStruct_8001F670 *a2;
+    UnkStruct_8001FADC *b;
+    UnkStruct_8001FADC *b2;
+    UnkStruct_8001E154 *c;
+    UnkStruct_8001E154 *c2;
+    UnkStruct_8001E62C *d;
+    UnkStruct_8001E62C *d2;
+    UnkStruct_8001EC14 *e;
+    UnkStruct_8001EC14 *e2;
+    UnkStruct_8001F240 *f;
+    UnkStruct_8001F240 *f2;
+    UnkStruct_8001F550 *g;
+    UnkStruct_8001F550 *g2;
+    UnkStruct_8001F84C *h;
+    UnkStruct_8001F84C *h2;
+    UnkStruct_8001EFC4 *k;
+    UnkStruct_8001EFC4 *k2;
+
+    a = D_801F8860;
+    while (1) {
+        if (a == NULL) {
+            break;
+        }
+        if (a->unk18 != 0 && a->unk18 < D_801F8538) {
+            a2 = a;
+            a = (UnkStruct_8001F670 *) a->unk0.unk0;
+            func_8001F818(a2);
+        } else {
+            a = (UnkStruct_8001F670 *) a->unk0.unk0;
+        }
+    }
+    b = D_800B803C.unkC00;
+    while (1) {
+        if (b == NULL) {
+            break;
+        }
+        if (D_801F8538 > b->unkAC) {
+            b2 = b;
+            b = b->next;
+            func_8002AAF8(&D_800B803C, b2);
+        } else {
+            b = b->next;
+        }
+    }
+    c = D_800B8C44.unk1C00;
+    while (1) {
+        if (c == NULL) {
+            break;
+        }
+        if (D_801F8538 > c->unkC8) {
+            c2 = c;
+            c = c->next;
+            func_8002AD20(&D_800B8C44, c2);
+        } else {
+            c = c->next;
+        }
+    }
+    d = D_800BA84C.unk2200;
+    while (1) {
+        if (d == NULL) {
+            break;
+        }
+        if (D_801F8538 > d->unk84) {
+            d2 = d;
+            d = d->next;
+            func_8002AF48(&D_800BA84C, d2);
+        } else {
+            d = d->next;
+        }
+    }
+    e = D_800BCA54.unk7300;
+    while (1) {
+        if (e == NULL) {
+            break;
+        }
+        if (e->unk18C == 0) {
+            do {
+            } while (e->unk60.unkE == 0);
+            e2 = e;
+            e = e->next;
+            func_8002B814(&D_800BCA54, e2);
+        } else if (e->unk18C < D_801F8538) {
+            e2 = e;
+            e = e->next;
+            func_8002B814(&D_800BCA54, e2);
+        } else {
+            e = e->next;
+        }
+    }
+    f = D_800C7B64.unk9000;
+    while (1) {
+        if (f == NULL) {
+            break;
+        }
+        if (f->unk11C == 0) {
+            do {
+            } while (f->unk60.unkE == 0);
+            f2 = f;
+            f = f->next;
+            func_8002B1A8(&D_800C7B64, f2);
+        } else if (f->unk11C < D_801F8538) {
+            f2 = f;
+            f = f->next;
+            func_8002B1A8(&D_800C7B64, f2);
+        } else {
+            f = f->next;
+        }
+    }
+    g = D_800D0B6C.unk500;
+    while (1) {
+        if (g == NULL) {
+            break;
+        }
+        if (g->unk24 == 0) {
+            do {
+            } while (g->unkC.unkE == 0);
+            g2 = g;
+            g = g->next;
+            func_8002B3EC(&D_800D0B6C, g2);
+        } else if (g->unk24 < D_801F8538) {
+            g2 = g;
+            g = g->next;
+            func_8002B3EC(&D_800D0B6C, g2);
+        } else {
+            g = g->next;
+        }
+    }
+    h = D_800D1074.unkE80;
+    while (1) {
+        if (h == NULL) {
+            break;
+        }
+        if (D_801F8538 > h->unk6C) {
+            h2 = h;
+            h = h->next;
+            func_8002B5E4(&D_800D1074, h2);
+        } else {
+            h = h->next;
+        }
+    }
+    k = D_800C3D5C.unk3E00;
+    while (1) {
+        if (k == NULL) {
+            break;
+        }
+        if (D_801F8538 > k->unk6C) {
+            k2 = k;
+            k = k->next;
+            func_8002BA54(&D_800C3D5C, k2);
+        } else {
+            k = k->next;
+        }
+    }
+    a = D_801F8860;
+    while (1) {
+        if (a == NULL) {
+            break;
+        }
+        if (a->unk18 != 0 && a->unk18 < D_801F8538) {
+            a2 = a;
+            a = (UnkStruct_8001F670 *) a->unk0.unk0;
+            func_8001F818(a2);
+        } else {
+            a = (UnkStruct_8001F670 *) a->unk0.unk0;
+        }
+    }
+}
 
 void func_8002A398(void) {
     UnkStruct_800219C4 *unit;

@@ -77,7 +77,9 @@ typedef struct UnkStruct_8001FADC {
     /* 0x68 */ UnkStruct_80057DE8 unk68;
     /* 0xA4 */ s16 unkA4;
     /* 0xA6 */ s16 unkA6;
-    /* 0xA8 */ u8 unkA8[0x18];
+    /* 0xA8 */ u8 unkA8[0x4];
+    /* 0xAC */ u32 unkAC; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
+    /* 0xB0 */ u8 unkB0[0x10];
 } UnkStruct_8001FADC;
 SIZE_CHECK(UnkStruct_8001FADC, 0xC0);
 
@@ -89,7 +91,8 @@ typedef struct UnkStruct_8001E154 {
     /* 0x60 */ UnkStruct_80057E58 unk60;
     /* 0xB8 */ s32 unkB8;
     /* 0xBC */ s32 unkBC; /* 7 and 15 have unkCC */
-    /* 0xC0 */ u8 unkC0[0xC];
+    /* 0xC0 */ u8 unkC0[0x8];
+    /* 0xC8 */ u32 unkC8; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
     /* 0xCC */ UnkStruct_8005779C unkCC;
 } UnkStruct_8001E154;
 SIZE_CHECK(UnkStruct_8001E154, 0xE0);
@@ -105,7 +108,7 @@ typedef struct UnkStruct_8001E62C {
     /* 0x7A */ s16 unk7A;
     /* 0x7C */ u8 unk7C[0x4];
     /* 0x80 */ s32 unk80;
-    /* 0x84 */ u8 unk84[0x4];
+    /* 0x84 */ u32 unk84; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
 } UnkStruct_8001E62C;
 SIZE_CHECK(UnkStruct_8001E62C, 0x88);
 
@@ -116,7 +119,7 @@ typedef struct UnkStruct_8001EC14 {
     /* 0x008 */ UnkStruct_80057E58 unk8;
     /* 0x060 */ UnkStruct_8005779C unk60;
     /* 0x074 */ UnkStruct_80057C00 unk74[5];
-    /* 0x18C */ u8 unk18C[0x4];
+    /* 0x18C */ u32 unk18C; /* a frame count (D_801F8538): when it goes; 0: when unk60 is over (func_80029FA0) */
     /* 0x190 */ UnkStruct_80057DE8 unk190;
 } UnkStruct_8001EC14;
 SIZE_CHECK(UnkStruct_8001EC14, 0x1CC);
@@ -129,7 +132,7 @@ typedef struct UnkStruct_8001EFC4 {
     /* 0x60 */ s32 unk60;
     /* 0x64 */ s32 unk64;
     /* 0x68 */ s32 unk68;
-    /* 0x6C */ s32 unk6C;
+    /* 0x6C */ u32 unk6C; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
     /* 0x70 */ UnkStruct_80057DE8 unk70;
     /* 0xAC */ UnkStruct_80057DE8 unkAC;
     /* 0xE8 */ s32 unkE8;
@@ -393,6 +396,9 @@ void func_80028C44(UnkStruct_800219C4 *unit);
 void func_80028D28(UnkStruct_800219C4 *unit, s32 dy);
 void func_80029660(UnkStruct_800219C4 *unit);
 void func_800296AC(UnkStruct_800219C4 *unit);
+void func_80029CC0(UnkStruct_80043310 *views);
+void func_80029E2C(s16 range);
+void func_80029FA0(void);
 void func_8002A398(void);
 void func_8002A4A8(void);
 void func_8002A594(UnkStruct_800934AC *pool);
