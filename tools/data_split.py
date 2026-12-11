@@ -142,6 +142,10 @@ def prelink(v, out, paths):
         keep.append(line)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w") as f:
+        # without it ld makes "sym + 0x13" outside an output section an
+        # absolute symbol (its value still moves, but find_abs can't tell);
+        # with it the result keeps sym's section
+        f.write('LD_FEATURE("SANE_EXPR")\n')
         f.writelines(keep)
 
 
