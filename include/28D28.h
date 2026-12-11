@@ -12,6 +12,7 @@
 #include "B9E8.h"
 #include "1F950.h"
 #include "game/level.h"
+#include "33060.h"
 
 
 /* A chunk of a .LVL file being parsed: where it starts and the next word. */
@@ -21,13 +22,87 @@ typedef struct UnkStruct_80038878 {
 } UnkStruct_80038878;
 SIZE_CHECK(UnkStruct_80038878, 0x8);
 
+/* A part of a model (a vehicle's, 28D28's func_8003D178): its vertices
+   and faces, its next sibling and its first child. */
+typedef struct UnkStruct_8003D178_1C { /* a face of four vertices */
+    /* 0x00 */ u16 unk0;
+    /* 0x02 */ u16 unk2[4]; /* its vertices, indices into unk18 */
+    /* 0x0A */ u8 unkA[4];  /* their u */
+    /* 0x0E */ u8 unkE[4];  /* their v */
+    /* 0x12 */ u8 unk12[2];
+} UnkStruct_8003D178_1C;
+SIZE_CHECK(UnkStruct_8003D178_1C, 0x14);
+
+typedef struct UnkStruct_8003D178_20 { /* a face of three vertices */
+    /* 0x00 */ u16 unk0;
+    /* 0x02 */ u16 unk2[3]; /* its vertices, indices into unk18 */
+    /* 0x08 */ u8 unk8[3];  /* their u */
+    /* 0x0B */ u8 unkB[3];  /* their v */
+    /* 0x0E */ u8 unkE[2];
+} UnkStruct_8003D178_20;
+SIZE_CHECK(UnkStruct_8003D178_20, 0x10);
+
+typedef struct UnkStruct_8003D178_18 { /* a vertex */
+    /* 0x0 */ s16 unk0;
+    /* 0x2 */ s16 unk2;
+    /* 0x4 */ s16 unk4;
+    /* 0x6 */ u8 unk6[2];
+} UnkStruct_8003D178_18;
+SIZE_CHECK(UnkStruct_8003D178_18, 0x8);
+
+typedef struct UnkStruct_8003D178 {
+    /* 0x00 */ struct UnkStruct_8003D178 *unk0; /* the next part at its depth */
+    /* 0x04 */ struct UnkStruct_8003D178 *unk4; /* its first child */
+    /* 0x08 */ s16 unk8;
+    /* 0x0A */ s16 unkA;
+    /* 0x0C */ s16 unkC;
+    /* 0x0E */ u8 unkE[2];
+    /* 0x10 */ s16 unk10; /* how many unk18 */
+    /* 0x12 */ s16 unk12; /* how many unk1C */
+    /* 0x14 */ s16 unk14; /* how many unk20 */
+    /* 0x16 */ s16 unk16;
+    /* 0x18 */ UnkStruct_8003D178_18 *unk18;
+    /* 0x1C */ UnkStruct_8003D178_1C *unk1C;
+    /* 0x20 */ UnkStruct_8003D178_20 *unk20;
+} UnkStruct_8003D178;
+SIZE_CHECK(UnkStruct_8003D178, 0x24);
+
+/* What a .LVL file's cells point at (UnkStruct_800D8DE8_5F8's unk10),
+   by the kind 28D28's func_8003C5EC reads for each */
+typedef struct UnkStruct_8003C5EC_2 {
+    /* 0x00 */ s16 unk0;
+    /* 0x02 */ s16 unk2;
+    /* 0x04 */ s16 unk4;
+    /* 0x06 */ s16 unk6;
+    /* 0x08 */ s16 unk8;
+    /* 0x0A */ s16 unkA;
+    /* 0x0C */ u8 unkC[8];
+} UnkStruct_8003C5EC_2;
+SIZE_CHECK(UnkStruct_8003C5EC_2, 0x14);
+
+typedef struct UnkStruct_8003C5EC_4 {
+    /* 0x0 */ s16 unk0; /* x */
+    /* 0x2 */ s16 unk2; /* y, over the ground's height there */
+    /* 0x4 */ s16 unk4; /* z */
+    /* 0x6 */ u8 unk6[2];
+    /* 0x8 */ s32 unk8;
+} UnkStruct_8003C5EC_4;
+SIZE_CHECK(UnkStruct_8003C5EC_4, 0xC);
+
+typedef struct UnkStruct_8003C5EC_5 {
+    /* 0x00 */ s16 unk0; /* x */
+    /* 0x02 */ s16 unk2; /* y, over the ground's height there */
+    /* 0x04 */ s16 unk4; /* z */
+    /* 0x06 */ u8 unk6[2];
+    /* 0x08 */ s16 unk8;
+    /* 0x0A */ s16 unkA;
+    /* 0x0C */ s16 unkC;
+    /* 0x0E */ u8 unkE[2];
+    /* 0x10 */ s32 unk10;
+} UnkStruct_8003C5EC_5;
+SIZE_CHECK(UnkStruct_8003C5EC_5, 0x14);
+
 /* What 28D28 uses of other objects (not C yet). */
-typedef struct UnkStruct_8009130C {
-    /* 0x00 */ s32 unk0; /* non-zero: the vehicle is loaded already */
-    /* 0x04 */ u8 unk4[0x28];
-} UnkStruct_8009130C;
-SIZE_CHECK(UnkStruct_8009130C, 0x2C);
-extern UnkStruct_8009130C D_8009130C[]; /* the vehicles (.data) */
 /* The level's use of the heap, in words, by what it holds (.sdata, the
    3370 piece; 8E34's "Memory Usage" and "Level Breakdown" menus show them
    in bytes) */
@@ -38,6 +113,8 @@ extern s32 D_801F85F4;
 extern s32 D_801F85F8;
 extern s32 D_801F85FC;
 extern s32 D_801F8600;
+extern s32 D_801F85E0; /* the cells along x and z (3370's .sdata) */
+extern s32 D_801F85E4;
 extern s32 D_801F8604;
 extern s32 D_801F8608;
 extern s32 D_801F860C;
@@ -50,6 +127,9 @@ extern s32 D_801F8624;
 extern s32 D_801F862C;
 extern s32 D_801F8630;
 extern s32 D_801F8634;
+extern s32 D_801F85B0; /* how many images D_801F85A4 has (.sdata, the 3370 piece) */
+extern s32 D_801F85D0; /* how many records D_801F85D4 has (.sdata, the 3370 piece) */
+extern UnkStruct_801F85A4 *D_801F85A8[2]; /* each player's images (.sdata, the 3370 piece) */
 extern struct UnkStruct_801DF20C D_801DF20C; /* (.data) given to func_80062424 */
 s32 func_80062424(struct UnkStruct_801DF20C *forms, s32 which);   /* 4B16C */
 

@@ -430,7 +430,7 @@ static inline void func_8001F04C_axis(UnkStruct_80057C00 *a, s16 v, s16 lim) {
 }
 
 void func_8001F04C(UnkStruct_8001EFC4 *p, SVECTOR *pos, UnkStruct_800D6368 *def) {
-    if ((u32) def->unk48 < 0x7A && D_8009130C[def->unk48].unk0 != 0) {
+    if ((u32) def->unk48 < 0x7A && D_80091304[def->unk48].unk8 != NULL) {
         p->unk6C = D_801F8538 + def->unk4;
         func_80057EE4(&p->unk8, pos, def->unkC, def->unk10, def->unk14);
         p->unk8.unk8.unk0.unk20 = def->unk8;

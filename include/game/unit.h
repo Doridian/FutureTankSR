@@ -170,7 +170,7 @@ typedef struct UnkStruct_800219C4 {
     /* 0x56C */ struct UnkStruct_800219C4 *unk56C;
     /* 0x570 */ u8 unk570[0x4];
     /* 0x574 */ SVECTOR unk574;        /* where it was hit (D924's func_800292A8) */
-    /* 0x57C */ u8 unk57C[0x4];
+    /* 0x57C */ s32 unk57C;            /* the scripts read the first player's (1F950) */
     /* 0x580 */ UnkStruct_800219C4_580 *unk580;
     /* 0x584 */ s32 unk584;
     /* 0x588 */ u8 unk588[0x1C];

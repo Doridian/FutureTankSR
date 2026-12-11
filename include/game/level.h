@@ -11,6 +11,7 @@
 #define GAME_LEVEL_H
 
 #include "common.h"
+#include "psyq/libgpu.h"
 #include "53F38.h" /* the ground's patches and their pools, which the level holds */
 
 /* What stands on a cell of kind 0x1000 (2E710) */
@@ -57,12 +58,30 @@ typedef struct UnkStruct_800927FC_28 {
 } UnkStruct_800927FC_28;
 SIZE_CHECK(UnkStruct_800927FC_28, 0x10);
 
-/* A kind of thing (D_800927FC, .data, the 3370 piece; 28D28 loads them) */
+/* A kind of thing a .LVL file describes after the vehicles (D_800927FC,
+   .data, the 3370 piece; 28D28's func_8003D178 fills it, 34B68 draws its sprites) */
 typedef struct UnkStruct_800927FC {
-    /* 0x00 */ s16 unk0;
-    /* 0x02 */ s16 unk2;     /* how many sprites */
-    /* 0x04 */ u8 unk4[0x24];
-    /* 0x28 */ UnkStruct_800927FC_28 *unk28; /* its sprites */
+    /* 0x00 */ s16 unk0; /* its own index once loaded, 0x48 before */
+    /* 0x02 */ s16 unk2; /* how many unk28 */
+    /* 0x04 */ s32 unk4; /* a sound (func_8003C588's), 0x11 before */
+    /* four points of three halfwords each, read first, third, second, fourth */
+    /* 0x08 */ s16 unk8;
+    /* 0x0A */ s16 unkA;
+    /* 0x0C */ s16 unkC;
+    /* 0x0E */ u8 unkE[2];
+    /* 0x10 */ s16 unk10;
+    /* 0x12 */ s16 unk12;
+    /* 0x14 */ s16 unk14;
+    /* 0x16 */ u8 unk16[2];
+    /* 0x18 */ s16 unk18;
+    /* 0x1A */ s16 unk1A;
+    /* 0x1C */ s16 unk1C;
+    /* 0x1E */ u8 unk1E[2];
+    /* 0x20 */ s16 unk20;
+    /* 0x22 */ s16 unk22;
+    /* 0x24 */ s16 unk24;
+    /* 0x26 */ u8 unk26[2];
+    /* 0x28 */ UnkStruct_800927FC_28 *unk28;
 } UnkStruct_800927FC;
 SIZE_CHECK(UnkStruct_800927FC, 0x2C);
 
@@ -97,10 +116,25 @@ typedef struct UnkStruct_800D8DE8_5F8 {
         UnkStruct_8003E4F8 *unk3000;
         struct UnkStruct_8003F498 *unk4000; /* kinds 0x4000 and 0x5000: what 2E710's func_8003F498 and
                                                func_8003F61C take, 34B68 draws */
+        struct UnkStruct_80030C94 *unk5000; /* kind 0x5000 (1F950's func_80030C94); 0x1000's too, freed */
         UnkStruct_80064E7C *unk53F38; /* its layers (53F38) */
+        /* what 28D28's func_8003C5EC reads for its kinds 2, 4 and 5 (28D28.h) */
+        struct UnkStruct_8003C5EC_2 *unkC5EC_2;
+        struct UnkStruct_8003C5EC_4 *unkC5EC_4; /* kinds 0x4000 and 0x5000 start the same */
+        struct UnkStruct_8003C5EC_5 *unkC5EC_5;
     } unk10;
 } UnkStruct_800D8DE8_5F8;
 SIZE_CHECK(UnkStruct_800D8DE8_5F8, 0x14);
+
+/* A CLUT kept in RAM: its colours and where it is in VRAM (28D28's
+   func_8003BB30 reads them back with StoreImage) */
+typedef struct UnkStruct_800D8DE8_158 {
+    /* 0x000 */ u16 unk0[256];
+    /* 0x200 */ u16 unk200; /* x */
+    /* 0x202 */ u16 unk202; /* y */
+    /* 0x204 */ s32 unk204; /* how many colours */
+} UnkStruct_800D8DE8_158;
+SIZE_CHECK(UnkStruct_800D8DE8_158, 0x208);
 
 /* One of D_80101484.unk1C: a place (1F950). */
 typedef struct UnkStruct_801014A0 {
@@ -129,7 +163,9 @@ typedef struct UnkStruct_80101484 {
 SIZE_CHECK(UnkStruct_80101484, 0x20);
 
 typedef struct UnkStruct_800D8DE8 {
-    /* 0x00000 */ u8 unk0[0xC];
+    /* 0x00000 */ u8 unk0[4];
+    /* 0x00004 */ s16 unk4[2];    /* a player's texture page, an index into 28D28's tables (func_8003AF58) */
+    /* 0x00008 */ s16 unk8[2];    /* non-zero: ... (func_8003AF58) */
     /* 0x0000C */ s32 unkC;       /* the heap's bottom when the level started loading (28D28) */
     /* 0x00010 */ u8 unk10[4];
     /* 0x00014 */ char unk14[4];  /* the last chunk's tag (28D28's func_80038CA8) */
@@ -137,14 +173,27 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00019 */ u8 unk19[3];
     /* 0x0001C */ u16 unk1C;      /* the largest x (33060) */
     /* 0x0001E */ u16 unk1E;      /* the largest z */
-    /* 0x00020 */ u8 unk20[0x1C];
-    /* 0x0003C */ CVECTOR unk3C;   /* the sky's colour above its images (34B68) */
-    /* 0x00040 */ s32 unk40;       /* non-zero: the things' brightness goes toward 0, else 0x80 (34B68) */
+    /* 0x00020 */ s16 unk20;      /* the highest of the cells' heights (28D28's func_8003C5EC) */
+    /* 0x00022 */ s16 unk22;      /* the lowest */
+    /* 0x00024 */ s16 unk24;      /* an image (D_801F85A4), or negative: unk26 and unk2C say where it is in VRAM */
+    /* 0x00026 */ s16 unk26;      /* its CLUT's x and y */
+    /* 0x00028 */ s16 unk28;
+    /* 0x0002A */ u8 unk2A[2];
+    /* 0x0002C */ RECT unk2C;     /* its pixels (28D28's func_8003BB30) */
+    /* 0x00034 */ u8 unk34[8];
+    /* 0x0003C */ CVECTOR unk3C;   /* the sky's colour above its images (34B68); the colour the
+                                      CLUTs fade to (28D28's func_8003B38C) */
+    /* 0x00040 */ s32 unk40;       /* non-zero: the things' brightness goes toward 0, else 0x80
+                                      (34B68); unk3C is black, the CLUTs don't fade (28D28) */
     /* 0x00044 */ u8 unk44[0xC];
     /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
     /* 0x00054 */ u8 unk54[4];
     /* 0x00058 */ s16 unk58[4];   /* a brightness per layer of a cell (53F38) */
-    /* 0x00060 */ u8 unk60[0xC0 - 0x60];
+    /* 0x00060 */ u8 unk60[0x90 - 0x60];
+    /* 0x00090 */ s16 unk90[3];   /* images (D_801F85A4), or negative; unk5AC says where they are in VRAM */
+    /* 0x00096 */ u8 unk96[0xBA - 0x96];
+    /* 0x000BA */ s16 unkBA;      /* an image (D_801F85A4), or negative; unk5A4 says where it is in VRAM */
+    /* 0x000BC */ u8 unkBC[4];
     /* 0x000C0 */ s16 unkC0;
     /* 0x000C2 */ u8 unkC2[4];
     /* 0x000C6 */ s16 unkC6;       /* an image of D_801F85A4, centred on the screen (34B68) */
@@ -153,7 +202,17 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x000DA */ s16 unkDA[18][3]; /* images of D_801F85A4, one row per 1C4B8's D_800D1F5C.unk0
                                       (34B68) */
     /* 0x00146 */ s16 unk146[8];   /* the radar's arrow, an image per eighth of a turn (34B68) */
-    /* 0x00156 */ u8 unk156[0x5F0 - 0x156];
+    /* 0x00156 */ u8 unk156[2];
+    /* 0x00158 */ UnkStruct_800D8DE8_158 unk158[2]; /* two CLUTs, kept (28D28's func_8003BB30) */
+    /* 0x00568 */ s16 unk568[15][2]; /* places in VRAM (x, y), when unkBA isn't negative */
+    /* 0x005A4 */ s16 unk5A4[2];  /* where unkBA's image is in VRAM (x, y) */
+    /* 0x005A8 */ s16 unk5A8[2];  /* a place in VRAM (x, y), when unk90[0] isn't negative */
+    /* 0x005AC */ s16 unk5AC[3][2]; /* where unk90's images are in VRAM (x, y) */
+    /* 0x005B8 */ u8 unk5B8[0x5CC - 0x5B8];
+    /* 0x005CC */ s32 unk5CC;
+    /* 0x005D0 */ u8 unk5D0[0x5EC - 0x5D0];
+    /* 0x005EC */ struct UnkStruct_80030C94 *unk5EC; /* the free list of what stands on cells, 32
+                                                       of them, linked (28D28's func_8003C5EC; 1F950) */
     /* 0x005F0 */ u16 unk5F0;     /* cells along x (2E710) */
     /* 0x005F2 */ u16 unk5F2;     /* a mask of x (34B68) */
     /* 0x005F4 */ u16 unk5F4;     /* cells along z */
