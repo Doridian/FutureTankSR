@@ -36,10 +36,8 @@ UnkStruct_800D50E0 D_800D50E0 = { 0 };
 UnkStruct_800D62E0 D_800D62E0 = { 0 };
 UnkStruct_800D62E0 D_800D6324 = { 0 };
 
-#ifndef NON_MATCHING
-/* func_8002BEA0's literal (it is still asm) */
+/* .rodata: func_8002BEA0's file name's pattern */
 const char D_80010C18[] = "\\STEEL\\L#\\L-_%.TUN;1";
-#endif
 
 s32 func_8002BCB8(UnkStruct_800D62E0 *slots) {
     s32 ret = 0;
@@ -119,9 +117,23 @@ s32 func_8002BE10(UnkStruct_800D62E0 *slots) {
     return 0;
 }
 
-#ifdef NON_MATCHING
-/* 63 differing words (us 63, eu 63): the second loop's allocation has its words in
-   another register and one move fewer */
+/* heap_alloc_bottom (game/heap.h) as two inlines, the bytes rounded to
+   words by one and handed to the other: func_8002BEA0's second loop has
+   it so (its words copied to a register of their own); its other
+   allocations are heap_alloc_bottom's. */
+static inline void *heap_alloc_bottom_w(UnkStruct_8010304C *heap, u32 words) {
+    if ((u32) (heap->unk0 - heap->unk4) < words) {
+        D_801DE738 = 1;
+        return NULL;
+    }
+    heap->unk4 += words;
+    return &heap->unk8[heap->unk4] - words;
+}
+
+static inline void *heap_alloc_bottom_b(UnkStruct_8010304C *heap, s32 size) {
+    return heap_alloc_bottom_w(heap, (u32) (size + 3) >> 2);
+}
+
 /* Reads the level's .TUN file into its tables; 0 if it isn't there or
    isn't version 0x1012. */
 s32 func_8002BEA0(s32 at, s32 percent) {
@@ -131,7 +143,7 @@ s32 func_8002BEA0(s32 at, s32 percent) {
     s32 version;
     s32 i;
 
-    func_8002C43C("\\STEEL\\L#\\L-_%.TUN;1", name, at, D_801F8584, percent);
+    func_8002C43C(D_80010C18, name, at, D_801F8584, percent);
     if (func_800584B8(&file, name) != 0) {
         func_800585B4(&file, &version, 4);
         if (version == 0x1012) {
@@ -172,7 +184,7 @@ s32 func_8002BEA0(s32 at, s32 percent) {
                 if (i >= D_801F8874) {
                     break;
                 }
-                D_801F887C[i] = heap_alloc_bottom(&D_8010304C, D_801F8878 * 2);
+                D_801F887C[i] = heap_alloc_bottom_b(&D_8010304C, D_801F8878 * 2);
                 func_800585B4(&file, D_801F887C[i], D_801F8878 * 2);
                 i++;
             }
@@ -184,9 +196,6 @@ s32 func_8002BEA0(s32 at, s32 percent) {
     }
     return 0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1C4B8", func_8002BEA0);
-#endif
 
 void func_8002C31C(void) {
     D_801F8544 = 7;
@@ -230,7 +239,7 @@ void func_8002C348(char *pattern, char *dst) {
 
 /* The same, with #@ (the same field), $ and % given; - is # when
    percent is 1, _ otherwise. */
-void func_8002C43C(char *pattern, char *dst, s32 at, s32 dollar, s32 percent) {
+void func_8002C43C(const char *pattern, char *dst, s32 at, s32 dollar, s32 percent) {
     char c;
     char a = at != 0 ? at + '@' : '0';
 

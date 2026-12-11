@@ -196,6 +196,6 @@ void func_8002C330(struct UnkStruct_800D8DE8 *level);
 void func_8002C338(void);
 void func_8002C340(void);
 void func_8002C348(char *pattern, char *dst);
-void func_8002C43C(char *pattern, char *dst, s32 at, s32 dollar, s32 percent);
+void func_8002C43C(const char *pattern, char *dst, s32 at, s32 dollar, s32 percent);
 
 #endif /* OBJ_1C4B8_H */
