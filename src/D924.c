@@ -1625,7 +1625,49 @@ void func_800296AC(UnkStruct_800219C4 *unit) {
     func_80057E24(&unit->unk310[2]);
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_800296F0);
+void func_800296F0(UnkStruct_800219C4 *unit) {
+    UnkStruct_8002A88C *item;
+    UnkStruct_8002A88C *old;
+    s32 d;
+
+    func_8002A6E4(&D_800934AC, unit);
+    func_80029660(unit);
+    if (unit->unk64 != NULL) {
+        func_80032F44(&D_800D63D0, unit->unk64);
+    }
+    item = D_800B77B4.unk884;
+    if (item == NULL) {
+        old = D_800B77B4.unk880;
+        if (old != NULL) {
+            old = (UnkStruct_8002A88C *) func_80055BB0((UnkStruct_80055930 *) old);
+            d = func_8001DA78_dist(old->unk28.vx - unit->unk2B8.unk48.vx, old->unk28.vz - unit->unk2B8.unk48.vz);
+            if (d > 0x9C4) {
+                if (old->unk38 != 0) {
+                    func_800579E0(&old->unkC.unk0);
+                }
+                func_8002A900(&D_800B77B4, old);
+                item = D_800B77B4.unk884;
+            }
+        }
+        if (item == NULL) {
+            return;
+        }
+    }
+    func_8002A88C(&D_800B77B4, item);
+    item->unk8 = unit->unk8;
+    item->unkC = unit->unk48;
+    item->unk38 = ((u32) unit->unk540 >> 10) & 1;
+    if (unit->unk540 & 0x400) {
+        func_8005789C(&item->unkC, &D_80102C9C[21]);
+        func_80057990(&item->unkC);
+        item->unk8 = 0x79;
+    }
+    item->unk3C = ((u32) unit->unk540 >> 4) & 1;
+    item->unk28 = unit->unk6C.unkBC;
+    item->unk30 = unit->unk310[0].unk0.unk2C >> 12;
+    item->unk32 = unit->unk310[1].unk0.unk2C >> 12;
+    item->unk34 = unit->unk310[2].unk0.unk2C >> 12;
+}
 
 static inline void func_80029944_flash(UnkStruct_800219C4 *unit, s32 side) {
     UnkStruct_80057A54 *a = &unit->unk6EC[side];

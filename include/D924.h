@@ -69,9 +69,13 @@ typedef struct UnkStruct_8002A88C {
     /* 0x00 */ struct UnkStruct_8002A88C *next;
     /* 0x04 */ struct UnkStruct_8002A88C *prev;
     /* 0x08 */ s32 unk8; /* its kind: index into D_80091304 (33060; 5DD08's func_8006E708) */
-    /* 0x0C */ u8 unkC[0x1C];
+    /* 0x0C */ UnkStruct_80057860 unkC; /* the unit's unk48 (func_800296F0) */
     /* 0x28 */ SVECTOR unk28; /* where it is (5DD08's func_8006D6AC) */
-    /* 0x30 */ u8 unk30[0xC];
+    /* 0x30 */ s16 unk30; /* the unit's turns about x, y, z (func_800296F0) */
+    /* 0x32 */ s16 unk32;
+    /* 0x34 */ s16 unk34;
+    /* 0x36 */ u8 unk36[0x2];
+    /* 0x38 */ s32 unk38; /* the unit's unk540 & 0x400 */
     /* 0x3C */ s32 unk3C; /* non-zero: its kind's first box, else its second (5DD08's func_8006E708) */
     /* 0x40 */ u8 unk40[0x4];
 } UnkStruct_8002A88C;
