@@ -1578,14 +1578,11 @@ void func_800331D0(UnkStruct_800D82D8 *scripts) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 15 differing words (us 15, eu 15): 0x3's commands 1 and 2 have the stack's count in v1 and the angle in a0 in the original (ours a0 and v1) */
 /* The scripts' stack: a ring of 32 words. */
-#define PUSH(s, v)                       \
-    do {                                 \
-        s32 v_ = (v);                    \
-        stack[(s)->unkAE8++ & 0x1F] = v_; \
-    } while (0)
+static inline void push_(UnkStruct_800D82D8 *scripts, s32 *stack, s32 v) {
+    stack[scripts->unkAE8++ & 0x1F] = v;
+}
+#define PUSH(s, v) push_(s, stack, v)
 #define POP(s) (stack[--(s)->unkAE8 & 0x1F])
 static inline s32 pop_(UnkStruct_800D82D8 *scripts, s32 *stack) {
     return POP(scripts);
@@ -2242,6 +2239,3 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
 #undef TOP2
 #undef TOP1
 #undef DEG
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80033388);
-#endif
