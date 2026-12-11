@@ -177,7 +177,90 @@ s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
     return h;
 }
 
+/* The height of what is under (x, z) for something at height y: what
+   stands on the cell, if any (*on: 1 on it, -1 under it, 0 none), less
+   at its sides. */
+#ifdef NON_MATCHING
+/* 13 differing words (us 13, eu 13): the cell and `stop` in each other's saved registers */
+s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on) {
+    s32 stop;
+    s32 cx;
+    s32 cz;
+    s16 h;
+    s32 m;
+    s32 m2;
+    UnkStruct_8003E0FC *top;
+    s32 fl;
+    s32 idx;
+    UnkStruct_800D8DE8_5F8 *cell;
+
+    cx = x >> 8;
+    cz = z >> 8;
+    if (cx < 0) {
+        cx = 0;
+    } else if (cx > map->unk5F0 - 2) {
+        cx = map->unk5F0 - 2;
+    }
+    if (cz < 0) {
+        cz = 0;
+    } else if (cz > map->unk5F4 - 2) {
+        cz = map->unk5F4 - 2;
+    }
+    cell = &map->unk5F8[cx][cz];
+    *on = 0;
+    switch (cell->unk0 & 0x7000) {
+    case 0x2000:
+        m = map->unk5F8[cx + 1][cz].unk6;
+        if (map->unk5F8[cx + 1][cz + 1].unk6 < m) {
+            m = map->unk5F8[cx + 1][cz + 1].unk6;
+        }
+        m2 = m;
+        if (map->unk5F8[cx][cz + 1].unk6 < m2) {
+            m2 = map->unk5F8[cx][cz + 1].unk6;
+        }
+        if (cell->unk6 < m2) {
+            m2 = cell->unk6;
+        }
+        if (cell->unk8 < m2) {
+            m2 = cell->unk8;
+        }
+        h = m2 - (cell->unk10.unk2000->unk0 << 8);
+        break;
+    case 0x1000:
+        top = cell->unk10.unk1000;
+        h = top->unk0;
+        if (h < y) {
+            *on = -1;
+            h = func_8003DF10(map, x, z);
+        } else {
+            *on = 1;
+            if (top->unk4 >= 0 && func_8003EC44(top->unk8, x & 0xFF, z & 0xFF, NULL, 0x40)) {
+                h -= 0x40;
+            }
+        }
+        break;
+    case 0x3000:
+        stop = 0;
+        h = func_8003DF10(map, x, z);
+        fl = cell->unk10.unk3000->unk3;
+        idx = cell->unk10.unk3000->unk0;
+        if ((fl & 2) && idx >= 0) {
+            stop = D_801F85D4[idx].unkA2 < 0;
+        }
+        if (!stop && !(cell->unk10.unk3000->unk3 & 4) &&
+            func_8003EC44(cell->unk10.unk3000->unk2, x & 0xFF, z & 0xFF, NULL, 0x40)) {
+            h -= 0x80;
+        }
+        break;
+    default:
+        h = func_8003DF10(map, x, z);
+        break;
+    }
+    return h;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8003E4F8);
+#endif
 
 s16 func_8003E80C(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s16 *on) {
     s32 cx;

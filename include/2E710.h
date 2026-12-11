@@ -28,6 +28,7 @@ s16 func_8003DF10(UnkStruct_800D8DE8 *map, s16 x, s16 z);
 s16 func_8003E0FC(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y);
 s16 func_8003E214(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, UnkStruct_800219C4 *unit);
 s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y);
+s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on);
 s16 func_8003E80C(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s16 *on);
 s32 func_8003E920(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *a, UnkStruct_800219C4 *b); /* whether a sees b */
 s32 func_8003E9EC(UnkStruct_800D8DE8 *map, SVECTOR *a, SVECTOR *b);
