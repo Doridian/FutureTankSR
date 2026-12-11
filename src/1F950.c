@@ -1579,7 +1579,7 @@ void func_800331D0(UnkStruct_800D82D8 *scripts) {
 }
 
 #ifdef NON_MATCHING
-/* 624 differing words (us 624, eu 624): the third argument of the 3-, 6- and 7-argument commands in a3 (the original: t2, and the later ones in a0, a3, t0, t1), so the original's nop and move a1 fall elsewhere; 0xE's 2-argument commands load the context late; 0x3 1 and 2 swap a0 and v1 */
+/* 15 differing words (us 15, eu 15): 0x3's commands 1 and 2 have the stack's count in v1 and the angle in a0 in the original (ours a0 and v1) */
 /* The scripts' stack: a ring of 32 words. */
 #define PUSH(s, v)                       \
     do {                                 \
@@ -1606,10 +1606,6 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
     s32 arg;
     s32 a;
     s32 b;
-    s32 d;
-    s32 e;
-    s32 f;
-    s32 g;
     s32 c;
     s32 range;
     s32 i;
@@ -2011,14 +2007,21 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
                         func_80032A60(scripts->unkAFC);
                         break;
                     case 0x49:
-                        g = POP(scripts);
-                        f = POP(scripts);
-                        e = POP(scripts);
-                        d = POP(scripts);
-                        c = POP(scripts);
-                        b = POP(scripts);
-                        a = POP(scripts);
-                        func_8002F978(scripts->unkAFC, a, b, c, d, e, f, g);
+                        {
+                            s32 d;
+                            s32 e;
+                            s32 f;
+                            s32 g;
+
+                            g = POP(scripts);
+                            f = POP(scripts);
+                            e = POP(scripts);
+                            d = POP(scripts);
+                            c = POP(scripts);
+                            b = POP(scripts);
+                            a = POP(scripts);
+                            func_8002F978(scripts->unkAFC, a, b, c, d, e, f, g);
+                        }
                         break;
                     case 0x4E:
                         c = POP(scripts);
@@ -2038,22 +2041,34 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
                         func_80030AE4(scripts->unkAFC, a, b);
                         break;
                     case 0x4C:
-                        f = POP(scripts);
-                        e = POP(scripts);
-                        d = POP(scripts);
-                        c = POP(scripts);
-                        b = POP(scripts);
-                        a = POP(scripts);
-                        func_80030C94(scripts->unkAFC, a, b, c, d, e, f);
+                        {
+                            s32 d;
+                            s32 e;
+                            s32 f;
+
+                            f = POP(scripts);
+                            e = POP(scripts);
+                            d = POP(scripts);
+                            c = POP(scripts);
+                            b = POP(scripts);
+                            a = POP(scripts);
+                            func_80030C94(scripts->unkAFC, a, b, c, d, e, f);
+                        }
                         break;
                     case 0x4D:
-                        f = POP(scripts);
-                        e = POP(scripts);
-                        d = POP(scripts);
-                        c = POP(scripts);
-                        b = POP(scripts);
-                        a = POP(scripts);
-                        func_80030D94(scripts->unkAFC, a, b, c, d, e, f);
+                        {
+                            s32 d;
+                            s32 e;
+                            s32 f;
+
+                            f = POP(scripts);
+                            e = POP(scripts);
+                            d = POP(scripts);
+                            c = POP(scripts);
+                            b = POP(scripts);
+                            a = POP(scripts);
+                            func_80030D94(scripts->unkAFC, a, b, c, d, e, f);
+                        }
                         break;
                 }
                 break;
@@ -2089,7 +2104,8 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
                     case 20:
                         b = POP(scripts);
                         a = POP(scripts);
-                        PUSH(scripts, func_800321AC(scripts->unkAFC, a, b));
+                        a = func_800321AC(scripts->unkAFC, a, b);
+                        PUSH(scripts, a);
                         break;
                     case 23:
                         PUSH(scripts, func_80032214(scripts->unkAFC, POP(scripts)));
@@ -2133,7 +2149,8 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
                     case 13:
                         b = POP(scripts);
                         a = POP(scripts);
-                        PUSH(scripts, func_80030E44(scripts->unkAFC, a, b));
+                        a = func_80030E44(scripts->unkAFC, a, b);
+                        PUSH(scripts, a);
                         break;
                     case 14:
                         PUSH(scripts, func_80030E98(scripts->unkAFC));
@@ -2141,7 +2158,8 @@ void func_80033388(UnkStruct_800D82D8 *scripts, s32 pc) {
                     case 15:
                         b = POP(scripts);
                         a = POP(scripts);
-                        PUSH(scripts, func_80030F04(scripts->unkAFC, a, b));
+                        a = func_80030F04(scripts->unkAFC, a, b);
+                        PUSH(scripts, a);
                         break;
                     case 16:
                         PUSH(scripts, func_80030F84(scripts->unkAFC));
