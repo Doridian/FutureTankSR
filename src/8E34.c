@@ -188,7 +188,7 @@ s32 func_8001906C(UnkStruct_8008E6AC *pads, s32 i) {
 
 /* Polygon Statistics: the primitives drawn last frame, by kind */
 #ifdef NON_MATCHING
-/* 8 differing words (us 8): each count is loaded after the items' pointer, the original the other way round (v0 and v1 swap) */
+/* 8 differing words (us 8, eu 8): each count is loaded after the items' pointer, the original the other way round (v0 and v1 swap) */
 typedef struct UnkStruct_8008E640_8E34 {
     /* 0x0 */ s32 unk0;
 } UnkStruct_8008E640_8E34;
@@ -217,7 +217,7 @@ INCLUDE_ASM("asm/nonmatchings/8E34", func_800190FC);
 #endif
 
 #ifdef NON_MATCHING
-/* 0 differing words (us 0): its jump table is 8E34's .rdata, still asm */
+/* 0 differing words (us 0, eu 0): its jump table is 8E34's .rdata, still asm */
 s32 func_80019228(s32 *seq, s32 *level) {
     s32 state;
     s32 code;
@@ -313,7 +313,7 @@ INCLUDE_ASM("asm/nonmatchings/8E34", func_800194E8);
 INCLUDE_ASM("asm/nonmatchings/8E34", func_80019D30);
 
 #ifdef NON_MATCHING
-/* 124 differing words (us 124): the loop keeps &D_801F8AF8 in a register the original doesn't use, and each list's first value is stored through the list's address in a register, the original's by its symbol */
+/* 124 differing words (us 124, eu 124): the loop keeps &D_801F8AF8 in a register the original doesn't use, and each list's first value is stored through the list's address in a register, the original's by its symbol */
 void func_8001A0E4(s32 *level) {
     while (1) {
         if (D_801F8544 == 13 || D_801F8544 == 14 || D_801F8544 == 8 || D_801F8544 == 9) {
@@ -581,7 +581,7 @@ s32 func_8001A68C(UnkStruct_8001AED4 *menu, s32 i) {
 /* Draws a menu: its title at y (unless y has bit 15), then its items, the
    one at the cursor in red. */
 #ifdef NON_MATCHING
-/* 120 differing words (us 120): the original keeps the colours 0xFF, 0x40 and 0x80 in registers through the loop, and recomputes the text's address */
+/* 120 differing words (us 120, eu 120): the original keeps the colours 0xFF, 0x40 and 0x80 in registers through the loop, and recomputes the text's address */
 void func_8001AED4(UnkStruct_8001AED4 *menu, s16 y) {
     char buf[16];
     s32 i;

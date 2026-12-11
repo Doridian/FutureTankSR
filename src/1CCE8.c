@@ -12,20 +12,30 @@
 #include "D924.h"
 #include "1CCE8.h"
 
+/* The screen's centre down (eu's PAL screen is 256 lines, us's 240), and
+   a view's unk1C. */
+#if VERSION_EU
+#define SCREEN_CY 128
+#define VIEW_1C 0x33
+#else
+#define SCREEN_CY 0x78
+#define VIEW_1C 0x30
+#endif
+
 void func_8002C4E8(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     view->unk8 = 8;
     view->unkC = 4;
     view->unk10 = 8;
     view->unk14 = 2;
     view->unk18 = 4;
-    view->unk1C = 0x30;
+    view->unk1C = VIEW_1C;
     view->unk20 = 0;
     view->unk24 = 1;
     view->unk28 = 0;
     camera->unk38 = 0x40;
     camera->unk3C = 0x180;
     camera->unk40 = camera->unk38 * 3;
-    SetGeomOffset(0x100, 0x78);
+    SetGeomOffset(0x100, SCREEN_CY);
     SetGeomScreen(camera->unk38);
     camera->unk2C = 0;
     camera->unk30 = 0;
@@ -97,7 +107,7 @@ static inline s32 pressed(UnkStruct_8008E6AC *pads, s32 i, s32 button) {
 }
 
 #ifdef NON_MATCHING
-/* 461 differing words (us 461): the sines' registers differ (the original computes each into a0, then moves the first to a1) and so does what follows */
+/* 461 differing words (us 461, eu 461): the sines' registers differ (the original computes each into a0, then moves the first to a1) and so does what follows */
 void func_8002C59C(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     s32 fast;
     SVECTOR ang;
@@ -216,11 +226,11 @@ void func_8002CF00(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     view->unk10 = 8;
     view->unk14 = 2;
     view->unk18 = 4;
-    view->unk1C = 0x30;
+    view->unk1C = VIEW_1C;
     view->unk20 = 0;
     view->unk24 = 1;
     view->unk28 = 0;
-    camera->unk8.vy = 0x78;
+    camera->unk8.vy = SCREEN_CY;
     camera->unk8.vz = 0x100;
     camera->unk38 = 0x40;
     camera->unk8.vx = 0;
@@ -229,7 +239,7 @@ void func_8002CF00(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     camera->unk0.vz = 0;
     camera->unk3C = 0x180;
     camera->unk40 = camera->unk38 * 3;
-    SetGeomOffset(0x100, 0x78);
+    SetGeomOffset(0x100, SCREEN_CY);
     SetGeomScreen(camera->unk38);
     camera->unk2C = 0;
     camera->unk30 = 0;
@@ -620,7 +630,7 @@ void func_8002E240(UnkStruct_8002D324 *ctl) {
 }
 
 #ifdef NON_MATCHING
-/* 0 differing words (us 0): it matches, but D924.h's func_80024FCC, func_80025034, func_800250C4 and func_800250EC (and func_8002411C) take the camera as an s32 (D924's to retype), hence the casts */
+/* 0 differing words (us 0, eu 0): it matches, but D924.h's func_80024FCC, func_80025034, func_800250C4 and func_800250EC (and func_8002411C) take the camera as an s32 (D924's to retype), hence the casts */
 void func_8002E5E0(UnkStruct_8002D324 *ctl) {
     if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk3C)) {
         func_800252E0(ctl->unk18, held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk38) ? -1 : 1, 1);
@@ -712,7 +722,7 @@ void func_8002EC98(UnkStruct_8002D324 *ctl) {
 }
 
 #ifdef NON_MATCHING
-/* 196 differing words (us 196): its jump table is 1CCE8's .rdata, still asm; the unit is kept in a0, the original's in a1 (with the pads' address loaded early in a0), and the frame is 8 bytes larger (here an unused SVECTOR) */
+/* 196 differing words (us 196, eu 196): its jump table is 1CCE8's .rdata, still asm; the unit is kept in a0, the original's in a1 (with the pads' address loaded early in a0), and the frame is 8 bytes larger (here an unused SVECTOR) */
 void func_8002ED00(UnkStruct_8002D324 *ctl, UnkStruct_80043310 *camera) {
     s32 both;
     s32 kind;
