@@ -1026,43 +1026,49 @@ void func_80025424(UnkStruct_800219C4 *unit) {
     unit->unk3C4.unk14 -= 16;
 }
 
-static inline void func_80025A70_move(UnkStruct_80058058 *p) {
+static inline void func_80025A70_move(UnkStruct_80058058 *f) {
     s32 v;
-    s32 s;
-    s32 c;
-    s16 side;
+    s16 angle;
+    s16 *pa;
 
-    v = (p->unkCC * p->unk8.unk24 * trig_cos(p->unkB4.vx)) >> 12;
+    v = (f->unkCC * f->unk8.unk24 * trig_cos(f->unkB4.vx)) >> 12;
     if (v != 0) {
-        s = trig_sin(p->unkB4.vy);
-        c = trig_cos(p->unkB4.vy);
-        p->unk9C -= D_801F8540 * ((v * s) >> 12);
-        p->unkA0 += D_801F8540 * ((v * c) >> 12);
+        s32 sn = trig_sin(f->unkB4.vy);
+        s32 cs = trig_cos(f->unkB4.vy);
+
+        f->unk9C -= D_801F8540 * ((v * sn) >> 12);
+        f->unkA0 += D_801F8540 * ((v * cs) >> 12);
     }
-    side = (p->unkB4.vy + 0x400) & 0xFFF;
-    v = (p->unkCC * p->unk34.unk24 * trig_cos(p->unkB4.vz)) >> 12;
+    pa = &angle; /* angle lives on the stack, as in 46130 */
+    *pa = (f->unkB4.vy + 0x400) & 0xFFF;
+    v = (f->unkCC * f->unk34.unk24 * trig_cos(f->unkB4.vz)) >> 12;
     if (v != 0) {
-        s = trig_sin(*&side);
-        c = trig_cos(*&side);
-        p->unk9C -= D_801F8540 * ((v * s) >> 12);
-        p->unkA0 += D_801F8540 * ((v * c) >> 12);
+        s32 sn = trig_sin(angle);
+        s32 cs = trig_cos(angle);
+
+        f->unk9C -= D_801F8540 * ((v * sn) >> 12);
+        f->unkA0 += D_801F8540 * ((v * cs) >> 12);
     }
-    if (p->unk9C < p->unkA4) {
-        p->unk9C = p->unkA4;
-    } else if (p->unk9C > p->unkA8) {
-        p->unk9C = p->unkA8;
+    if (f->unk9C < f->unkA4) {
+        f->unk9C = f->unkA4;
+    } else if (f->unkA8 < f->unk9C) {
+        f->unk9C = f->unkA8;
     }
-    if (p->unkA0 < p->unkAC) {
-        p->unkA0 = p->unkAC;
-    } else if (p->unkA0 > p->unkB0) {
-        p->unkA0 = p->unkB0;
+    if (f->unkA0 < f->unkAC) {
+        f->unkA0 = f->unkAC;
+    } else if (f->unkB0 < f->unkA0) {
+        f->unkA0 = f->unkB0;
     }
-    p->unkBC.vx = p->unk9C >> 12;
-    p->unkB4.vy = p->unk60.unk0.unk2C >> 12;
-    p->unkBC.vz = p->unkA0 >> 12;
+    f->unkBC.vx = f->unk9C >> 12;
+    f->unkBC.vz = f->unkA0 >> 12;
+    f->unkB4.vy = f->unk60.unk0.unk2C >> 12;
 }
 
-static inline s32 func_80025470_blocked(UnkStruct_800D8DE8_5F8 *cell, s16 y) {
+static inline s32 func_80025470_blocked(SVECTOR *pos) {
+    s32 cx = pos->vx >> 8;
+    s32 cz = pos->vz >> 8;
+    UnkStruct_800D8DE8_5F8 *cell = &D_800D8DE8.unk5F8[cx][cz];
+    s16 y = pos->vy;
     s16 h;
 
     if ((cell->unk0 & 0x7000) == 0x2000) {
@@ -1084,8 +1090,6 @@ static inline s32 func_80025470_blocked(UnkStruct_800D8DE8_5F8 *cell, s16 y) {
     return 0;
 }
 
-#ifdef NON_MATCHING
-/* 174 differing words (us 174, eu 174): func_80025A70_move's (func_80025A70's near miss) and one word fewer; the cell's address adds the row last */
 void func_80025470(UnkStruct_800219C4 *unit) {
     s32 i;
 
@@ -1115,15 +1119,12 @@ void func_80025470(UnkStruct_800219C4 *unit) {
         }
         unit->unk6C.unkC4 = unit->unk6C.unkBC;
         func_80025A70_move(&unit->unk6C);
-        if (!func_80025470_blocked(&D_800D8DE8.unk5F8[unit->unk6C.unkBC.vx >> 8][unit->unk6C.unkBC.vz >> 8], unit->unk6C.unkBC.vy)) {
+        if (!func_80025470_blocked(&unit->unk6C.unkBC)) {
             break;
         }
         i++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_80025470);
-#endif
 
 void func_800259C8(UnkStruct_800219C4 *unit) {
     if (unit->unk5C0[0].unk24 != 0) {
@@ -1140,8 +1141,6 @@ void func_800259C8(UnkStruct_800219C4 *unit) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 111 differing words (us 111, eu 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
 void func_80025A70(UnkStruct_800219C4 *unit) {
     if (unit->unk6C.unk8.unk24 > 0) {
         unit->unk6C.unk8.unk24 = -unit->unk6C.unk8.unk24;
@@ -1158,9 +1157,6 @@ void func_80025A70(UnkStruct_800219C4 *unit) {
     unit->unk6C.unkC4 = unit->unk6C.unkBC;
     func_80025A70_move(&unit->unk6C);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_80025A70);
-#endif
 
 void func_80025DEC(UnkStruct_800219C4 *unit) {
     if (unit->unk5C0[2].unk24 != 0) {
@@ -1177,8 +1173,6 @@ void func_80025DEC(UnkStruct_800219C4 *unit) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 111 differing words (us 111, eu 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
 void func_80025E94(UnkStruct_800219C4 *unit) {
     if (unit->unk6C.unk8.unk24 < 0) {
         unit->unk6C.unk8.unk24 = -unit->unk6C.unk8.unk24;
@@ -1195,9 +1189,6 @@ void func_80025E94(UnkStruct_800219C4 *unit) {
     unit->unk6C.unkC4 = unit->unk6C.unkBC;
     func_80025A70_move(&unit->unk6C);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_80025E94);
-#endif
 
 void func_80026210(UnkStruct_800219C4 *unit) {
     if (unit->unk5C0[1].unk24 != 0) {
@@ -1214,8 +1205,6 @@ void func_80026210(UnkStruct_800219C4 *unit) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 111 differing words (us 111, eu 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
 void func_800262B8(UnkStruct_800219C4 *unit) {
     if (unit->unk6C.unk34.unk24 > 0) {
         unit->unk6C.unk34.unk24 = unit->unk6C.unk34.unk24 * 2;
@@ -1232,9 +1221,6 @@ void func_800262B8(UnkStruct_800219C4 *unit) {
     unit->unk6C.unkC4 = unit->unk6C.unkBC;
     func_80025A70_move(&unit->unk6C);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_800262B8);
-#endif
 
 void func_80026634(UnkStruct_800219C4 *unit) {
     if (unit->unk5C0[0].unk24 != 0) {
@@ -1251,8 +1237,6 @@ void func_80026634(UnkStruct_800219C4 *unit) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 111 differing words (us 111, eu 111): the second turn's sine lands in v0, not a2, and side's chain is scheduled before the tilt's */
 void func_800266DC(UnkStruct_800219C4 *unit) {
     if (unit->unk6C.unk34.unk24 < 0) {
         unit->unk6C.unk34.unk24 = unit->unk6C.unk34.unk24 * 2;
@@ -1269,9 +1253,6 @@ void func_800266DC(UnkStruct_800219C4 *unit) {
     unit->unk6C.unkC4 = unit->unk6C.unkBC;
     func_80025A70_move(&unit->unk6C);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_800266DC);
-#endif
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80026A58);
 
