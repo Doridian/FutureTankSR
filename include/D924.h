@@ -97,7 +97,8 @@ typedef struct UnkStruct_8001E154 {
     /* 0x60 */ UnkStruct_80057E58 unk60;
     /* 0xB8 */ s32 unkB8;
     /* 0xBC */ s32 unkBC; /* 7 and 15 have unkCC */
-    /* 0xC0 */ u8 unkC0[0x8];
+    /* 0xC0 */ CVECTOR unkC0; /* its line's colours, at unk8 and at unk60 (34B68) */
+    /* 0xC4 */ CVECTOR unkC4;
     /* 0xC8 */ u32 unkC8; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
     /* 0xCC */ UnkStruct_8005779C unkCC;
 } UnkStruct_8001E154;

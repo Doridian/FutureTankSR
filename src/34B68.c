@@ -113,7 +113,175 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_80044630);
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80044F7C);
 
+#ifdef NON_MATCHING
+/* 12 differing words (us 12, eu ?): the triangles' primitive pointer loaded after their face, not before */
+/* The sky's dome (the level's unk2868C..unk28694), around the camera: its
+   faces textured with the level's image (unk24, loaded into VRAM first)
+   or, without one, Gouraud-shaded. */
+void func_80045D74(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
+    s32 sxy;
+    s32 p;
+    s32 flag;
+    RECT rect;
+    MATRIX m;
+    SVECTOR v;
+    UnkStruct_80045D74 *f;
+    UnkStruct_801F85A4 *img;
+    s32 i;
+
+    if (map->unk24 >= 0) {
+        LoadClut(D_80102A70, (u16) map->unk26, (u16) map->unk28);
+        rect = map->unk2C;
+        rect.w /= 4;
+        LoadImage(&rect, map->unk34);
+        img = &D_801F85A4[map->unk24];
+    }
+    v.vx = 0;
+    v.vy = -cam->unk8.vy;
+    v.vz = 0;
+    gte_ldv0(&v);
+    gte_rtv0();
+    gte_stlvnl(&m.t);
+    gte_SetTransMatrix(&m);
+    i = 0;
+    if (map->unk24 >= 0) {
+        if (D_8008E5C0.unkA4.unk4 + map->unk28686 < D_8008E5C0.unkC8.unk4) {
+            while (1) {
+                if (i >= map->unk28686) {
+                    break;
+                }
+                f = &map->unk28690[i];
+                if (RotAverageNclip4(&map->unk2868C[f->unk0[0]], &map->unk2868C[f->unk0[1]],
+                                     &map->unk2868C[f->unk0[2]], &map->unk2868C[f->unk0[3]],
+                                     (s32 *) &D_8008E5C0.unkA4.unk4->x0, (s32 *) &D_8008E5C0.unkA4.unk4->x1,
+                                     (s32 *) &D_8008E5C0.unkA4.unk4->x2, (s32 *) &D_8008E5C0.unkA4.unk4->x3, &sxy, &p,
+                                     &flag) > 0) {
+                    D_8008E5C0.unkA4.unk4->clut = img->unk0[0];
+                    D_8008E5C0.unkA4.unk4->tpage = img->unk20;
+                    SetSemiTrans(D_8008E5C0.unkA4.unk4, 0);
+                    D_8008E5C0.unkA4.unk4->u0 = img->unk24[4];
+                    D_8008E5C0.unkA4.unk4->v0 = img->unk24[5];
+                    D_8008E5C0.unkA4.unk4->u1 = img->unk24[6];
+                    D_8008E5C0.unkA4.unk4->v1 = img->unk24[7];
+                    D_8008E5C0.unkA4.unk4->u2 = img->unk24[0];
+                    D_8008E5C0.unkA4.unk4->v2 = img->unk24[1];
+                    D_8008E5C0.unkA4.unk4->u3 = img->unk24[2];
+                    D_8008E5C0.unkA4.unk4->v3 = img->unk24[3];
+                    D_8008E5C0.unkA4.unk4->r0 = f->unk8[0][0];
+                    D_8008E5C0.unkA4.unk4->g0 = f->unk8[0][1];
+                    D_8008E5C0.unkA4.unk4->b0 = f->unk8[0][2];
+                    D_8008E5C0.unkA4.unk4->r1 = f->unk8[1][0];
+                    D_8008E5C0.unkA4.unk4->g1 = f->unk8[1][1];
+                    D_8008E5C0.unkA4.unk4->b1 = f->unk8[1][2];
+                    D_8008E5C0.unkA4.unk4->r2 = f->unk8[2][0];
+                    D_8008E5C0.unkA4.unk4->g2 = f->unk8[2][1];
+                    D_8008E5C0.unkA4.unk4->b2 = f->unk8[2][2];
+                    D_8008E5C0.unkA4.unk4->r3 = f->unk8[3][0];
+                    D_8008E5C0.unkA4.unk4->g3 = f->unk8[3][1];
+                    D_8008E5C0.unkA4.unk4->b3 = f->unk8[3][2];
+                    if (D_8008E5C0.unkA4.unk4 < D_8008E5C0.unkC8.unk4) {
+                        AddPrim(D_8008E5C0.unk4, D_8008E5C0.unkA4.unk4++);
+                    }
+                }
+                i++;
+            }
+            i = 0;
+            if (D_8008E5C0.unkA4.unk0 + map->unk28688 < D_8008E5C0.unkC8.unk0) {
+                while (1) {
+                    if (i >= map->unk28688) {
+                        break;
+                    }
+                    f = &map->unk28694[i];
+                    if (RotAverageNclip3(&map->unk2868C[f->unk0[0]], &map->unk2868C[f->unk0[1]],
+                                         &map->unk2868C[f->unk0[2]], (s32 *) &D_8008E5C0.unkA4.unk0->x0,
+                                         (s32 *) &D_8008E5C0.unkA4.unk0->x1, (s32 *) &D_8008E5C0.unkA4.unk0->x2, &sxy,
+                                         &p, &flag) > 0) {
+                        D_8008E5C0.unkA4.unk0->clut = img->unk0[0];
+                        D_8008E5C0.unkA4.unk0->tpage = img->unk20;
+                        SetSemiTrans(D_8008E5C0.unkA4.unk0, 0);
+                        D_8008E5C0.unkA4.unk0->u0 = img->unk24[6];
+                        D_8008E5C0.unkA4.unk0->v0 = img->unk24[7];
+                        D_8008E5C0.unkA4.unk0->u1 = img->unk24[0];
+                        D_8008E5C0.unkA4.unk0->v1 = img->unk24[1];
+                        D_8008E5C0.unkA4.unk0->u2 = img->unk24[2];
+                        D_8008E5C0.unkA4.unk0->v2 = img->unk24[3];
+                        D_8008E5C0.unkA4.unk0->r0 = f->unk8[0][0];
+                        D_8008E5C0.unkA4.unk0->g0 = f->unk8[0][1];
+                        D_8008E5C0.unkA4.unk0->b0 = f->unk8[0][2];
+                        D_8008E5C0.unkA4.unk0->r1 = f->unk8[1][0];
+                        D_8008E5C0.unkA4.unk0->g1 = f->unk8[1][1];
+                        D_8008E5C0.unkA4.unk0->b1 = f->unk8[1][2];
+                        D_8008E5C0.unkA4.unk0->r2 = f->unk8[2][0];
+                        D_8008E5C0.unkA4.unk0->g2 = f->unk8[2][1];
+                        D_8008E5C0.unkA4.unk0->b2 = f->unk8[2][2];
+                        if (D_8008E5C0.unkA4.unk0 < D_8008E5C0.unkC8.unk0) {
+                            AddPrim(D_8008E5C0.unk4, D_8008E5C0.unkA4.unk0++);
+                        }
+                    }
+                    i++;
+                }
+            }
+        }
+    } else {
+        i = 0;
+        while (1) {
+            if (i >= map->unk28686) {
+                break;
+            }
+            f = &map->unk28690[i];
+            if (RotAverageNclip4(&map->unk2868C[f->unk0[0]], &map->unk2868C[f->unk0[1]], &map->unk2868C[f->unk0[2]],
+                                 &map->unk2868C[f->unk0[3]], (s32 *) &D_8008E5C0.unkA4.unk14->x0,
+                                 (s32 *) &D_8008E5C0.unkA4.unk14->x1, (s32 *) &D_8008E5C0.unkA4.unk14->x2,
+                                 (s32 *) &D_8008E5C0.unkA4.unk14->x3, &sxy, &p, &flag) > 0) {
+                SetSemiTrans(D_8008E5C0.unkA4.unk14, 0);
+                D_8008E5C0.unkA4.unk14->r0 = f->unk8[0][0];
+                D_8008E5C0.unkA4.unk14->g0 = f->unk8[0][1];
+                D_8008E5C0.unkA4.unk14->b0 = f->unk8[0][2];
+                D_8008E5C0.unkA4.unk14->r1 = f->unk8[1][0];
+                D_8008E5C0.unkA4.unk14->g1 = f->unk8[1][1];
+                D_8008E5C0.unkA4.unk14->b1 = f->unk8[1][2];
+                D_8008E5C0.unkA4.unk14->r2 = f->unk8[2][0];
+                D_8008E5C0.unkA4.unk14->g2 = f->unk8[2][1];
+                D_8008E5C0.unkA4.unk14->b2 = f->unk8[2][2];
+                D_8008E5C0.unkA4.unk14->r3 = f->unk8[3][0];
+                D_8008E5C0.unkA4.unk14->g3 = f->unk8[3][1];
+                D_8008E5C0.unkA4.unk14->b3 = f->unk8[3][2];
+                if (D_8008E5C0.unkA4.unk14 < D_8008E5C0.unkC8.unk14) {
+                    AddPrim(D_8008E5C0.unk4, D_8008E5C0.unkA4.unk14++);
+                }
+            }
+            i++;
+        }
+        i = 0;
+        while (1) {
+            if (i >= map->unk28688) {
+                break;
+            }
+            f = &map->unk28694[i];
+            if (RotAverageNclip3(&map->unk2868C[f->unk0[0]], &map->unk2868C[f->unk0[1]], &map->unk2868C[f->unk0[2]],
+                                 (s32 *) &D_8008E5C0.unkA4.unk10->x0, (s32 *) &D_8008E5C0.unkA4.unk10->x1,
+                                 (s32 *) &D_8008E5C0.unkA4.unk10->x2, &sxy, &p, &flag) > 0) {
+                SetSemiTrans(D_8008E5C0.unkA4.unk10, 0);
+                D_8008E5C0.unkA4.unk10->r0 = f->unk8[0][0];
+                D_8008E5C0.unkA4.unk10->g0 = f->unk8[0][1];
+                D_8008E5C0.unkA4.unk10->b0 = f->unk8[0][2];
+                D_8008E5C0.unkA4.unk10->r1 = f->unk8[1][0];
+                D_8008E5C0.unkA4.unk10->g1 = f->unk8[1][1];
+                D_8008E5C0.unkA4.unk10->b1 = f->unk8[1][2];
+                D_8008E5C0.unkA4.unk10->r2 = f->unk8[2][0];
+                D_8008E5C0.unkA4.unk10->g2 = f->unk8[2][1];
+                D_8008E5C0.unkA4.unk10->b2 = f->unk8[2][2];
+                if (D_8008E5C0.unkA4.unk10 < D_8008E5C0.unkC8.unk10) {
+                    AddPrim(D_8008E5C0.unk4, D_8008E5C0.unkA4.unk10++);
+                }
+            }
+            i++;
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80045D74);
+#endif
 
 /* The sky: a quarter of its ring of columns, around the way the camera
    looks, each a band of plain colour over an image. */
@@ -331,7 +499,134 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_8004CD4C);
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8004D5AC);
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_8004E47C);
+/* The beams of D_800B8C44's objects in use (from unk60.unk48 to
+   unk8.unk48): kinds 7 and 15 as two textured quads crossed along it,
+   the others as a line. */
+void func_8004E47C(UnkStruct_800D8DE8 *map) {
+    s32 top;
+    UnkStruct_8001E154 *n;
+    UnkStruct_8004E47C *w;
+    POLY_FT4 *p;
+    POLY_FT4 *p1;
+    LINE_G2 *l;
+    UnkStruct_801F85A4 *img;
+    u32 *ot;
+    s32 len;
+    s32 i;
+
+    top = D_8008EBC8.unk0;
+    n = D_800B8C44.unk1C00;
+    D_8008EBC8.unk0 = top - 0x39;
+    w = (UnkStruct_8004E47C *) &D_8008EBC4[D_8008EBC8.unk0];
+    while (1) {
+        if (n == NULL) {
+            break;
+        }
+        if (n->unkBC == 15 || n->unkBC == 7) {
+            gte_sttr(w->unkC4.t);
+            w->unk34.vx = n->unk8.unk48.vx - n->unk60.unk48.vx;
+            w->unk34.vy = n->unk8.unk48.vy - n->unk60.unk48.vy;
+            w->unk34.vz = n->unk8.unk48.vz - n->unk60.unk48.vz;
+            len = func_800634E4(w->unk34.vx * w->unk34.vx + w->unk34.vy * w->unk34.vy + w->unk34.vz * w->unk34.vz);
+            w->unk2C.vx = 0;
+            w->unk2C.vy = -len;
+            w->unk24.vx = w->unk34.vz;
+            w->unk2C.vz = 0;
+            w->unk24.vy = w->unk34.vy;
+            w->unk24.vz = -w->unk34.vx;
+            w->unkA4.m[0][0] = w->unk24.vx;
+            w->unkA4.m[0][1] = w->unk2C.vx;
+            w->unkA4.m[1][0] = w->unk24.vy;
+            w->unkA4.m[2][0] = w->unk24.vz;
+            w->unkA4.m[1][1] = w->unk2C.vy;
+            w->unkA4.m[2][1] = w->unk2C.vz;
+            w->unkA4.m[0][2] = w->unk34.vx;
+            w->unkA4.m[1][2] = w->unk34.vy;
+            w->unkA4.m[2][2] = w->unk34.vz;
+            w->unkA4.t[0] = n->unk60.unk48.vx;
+            w->unkA4.t[1] = n->unk60.unk48.vy;
+            w->unkA4.t[2] = n->unk60.unk48.vz;
+            gte_SetLightMatrix(&w->unkA4);
+            gte_SetTransMatrix(&w->unkA4);
+            for (i = 0; i < 8; i++) {
+                gte_ldv0(&D_80102BF0[i]);
+                gte_llv0tr();
+                gte_stsv(&w->unk5C[i]);
+            }
+            gte_SetTransMatrix(&w->unkC4);
+            for (i = 0; i < 8; i++) {
+                gte_ldv0(&w->unk5C[i]);
+                gte_rtps();
+                gte_stsxy(&w->unk3C[i]);
+            }
+            gte_avsz4();
+            gte_stotz(&w->unk0);
+            if (w->unk0 > 0 && w->unk0 < 0x800) {
+                p = D_8008E5C0.unkA4.unkC;
+                p1 = p + 1;
+                if (p1 < D_8008E5C0.unkC8.unkC) {
+                    SetSemiTrans(p, 1);
+                    SetSemiTrans(p1, 1);
+                    *(s32 *) &p->x0 = w->unk3C[0];
+                    *(s32 *) &p->x1 = w->unk3C[4];
+                    *(s32 *) &p->x2 = w->unk3C[1];
+                    *(s32 *) &p->x3 = w->unk3C[5];
+                    *(s32 *) &p1->x0 = w->unk3C[2];
+                    *(s32 *) &p1->x1 = w->unk3C[6];
+                    *(s32 *) &p1->x2 = w->unk3C[3];
+                    *(s32 *) &p1->x3 = w->unk3C[7];
+                    img = &D_801F85A4[n->unkCC.unk8->unkC[n->unkCC.unkC]];
+                    p->clut = img->unk0[0];
+                    p1->clut = img->unk0[0];
+                    p->tpage = img->unk20;
+                    p1->tpage = img->unk20;
+                    p->u0 = p1->u0 = img->unk24[0];
+                    p->u1 = p1->u1 = img->unk24[2];
+                    p->u2 = p1->u2 = img->unk24[4];
+                    p->u3 = p1->u3 = img->unk24[6];
+                    p->v0 = p1->v0 = img->unk24[1];
+                    p->v1 = p1->v1 = img->unk24[3];
+                    p->v2 = p1->v2 = img->unk24[5];
+                    p->v3 = p1->v3 = img->unk24[7];
+                    setRGB0(p, 0x80, 0x80, 0x80);
+                    setRGB0(p1, 0x80, 0x80, 0x80);
+                    {
+                        u32 *ot2 = D_8008E5C0.unk0 + w->unk0;
+
+                        addPrim(ot2, p);
+                        addPrim(ot2, p1);
+                    }
+                    D_8008E5C0.unkA4.unkC += 2;
+                }
+            }
+        } else {
+            l = D_8008E5C0.unkA4.unk20;
+            if (l < D_8008E5C0.unkC8.unk20) {
+                gte_ldv0(&n->unk8.unk48);
+                gte_rtps();
+                gte_stsxy(&l->x0);
+                gte_stsz(&w->unk0);
+                w->unk0 >>= 2;
+                gte_ldv0(&n->unk60.unk48);
+                gte_rtps();
+                gte_stsxy(&l->x1);
+                l->r0 = n->unkC0.r;
+                l->g0 = n->unkC0.g;
+                l->b0 = n->unkC0.b;
+                l->r1 = n->unkC4.r;
+                l->g1 = n->unkC4.g;
+                l->b1 = n->unkC4.b;
+                if (w->unk0 > 0 && w->unk0 < 0x800) {
+                    ot = D_8008E5C0.unk0 + w->unk0;
+                    addPrim(ot, l);
+                    D_8008E5C0.unkA4.unk20++;
+                }
+            }
+        }
+        n = n->next;
+    }
+    D_8008EBC8.unk0 = top;
+}
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8004EAAC);
 

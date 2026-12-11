@@ -94,9 +94,43 @@ typedef struct UnkStruct_800467B8 {
 SIZE_CHECK(UnkStruct_800467B8, 0x1C);
 
 
+/* a face of the sky's dome (the level's unk28690 and unk28694; a triangle
+   uses three of each) */
+typedef struct UnkStruct_80045D74 {
+    /* 0x00 */ s16 unk0[4];    /* its corners: the level's unk2868C */
+    /* 0x08 */ u8 unk8[4][3];  /* their colours */
+} UnkStruct_80045D74;
+SIZE_CHECK(UnkStruct_80045D74, 0x14);
+
+/* the CLUT of the level's sky image (in .data, the 3370 piece) */
+extern u32 D_80102A70[];
+
 /* a cell's corners, (0, 0) to (256, 256) (in .data, the 3370 piece; the
    asm's D_801029F4 is its first vz) */
 extern SVECTOR D_801029F0[4];
+
+/* a beam's two quads' corners, crossed along z from 0 to 4096 (in .data,
+   the 3370 piece) */
+extern SVECTOR D_80102BF0[8];
+
+/* func_8004E47C's work area: 0x39 words taken off the word stack
+   (game/stack.h). */
+typedef struct UnkStruct_8004E47C {
+    /* 0x00 */ s32 unk0;          /* the ordering table entry */
+    /* 0x04 */ u8 unk4[0x20];
+    /* 0x24 */ SVECTOR unk24;     /* the beam's axes: across, */
+    /* 0x2C */ SVECTOR unk2C;     /* up, */
+    /* 0x34 */ SVECTOR unk34;     /* along it (its length) */
+    /* 0x3C */ s32 unk3C[8];      /* D_80102BF0 on the screen (the GTE's SXY words) */
+    /* 0x5C */ SVECTOR unk5C[8];  /* D_80102BF0 along the beam */
+    /* 0x9C */ u8 unk9C[8];
+    /* 0xA4 */ MATRIX unkA4;      /* the beam's axes and its start */
+    /* 0xC4 */ MATRIX unkC4;      /* the view's translation, kept */
+} UnkStruct_8004E47C;
+SIZE_CHECK(UnkStruct_8004E47C, 0xE4);
+
+/* 53BF0's (handwritten, no header): the square root of n */
+s32 func_800634E4(s32 n);
 
 
 
