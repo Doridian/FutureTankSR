@@ -593,9 +593,9 @@ void func_80030C94(UnkStruct_8002F184 *ctx, s32 arg1, s32 x, s32 y, s32 z, s32 a
         p->unk0.pos.vz = z;
         p->unk0.pos.vy = y;
         p->unk10 = arg1;
-        p->unk8 = arg5;
-        p->unkA = arg6;
-        p->unkC = 0;
+        p->unk8.vx = arg5;
+        p->unk8.vy = arg6;
+        p->unk8.vz = 0;
         cell->unk10.unk5000 = p;
         cell->unk0 |= 0x5000;
     }
@@ -865,7 +865,7 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         return;
     }
     if (ctx->unk78 != NULL && ctx->unk78->unk4 == 2) {
-        UnkStruct_800313F8 *what;
+        UnkStruct_800D8DE8_5F8 *what; /* the cell of the thing that went (2E710's func_8003F64C) */
         SVECTOR pos;
         SVECTOR ang;
 
@@ -873,9 +873,9 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         D_800D6368.unk4C = arg1;
         saved48 = D_800D6368.unk48;
         D_800D6368.unk48 = ctx->unk78->unk6;
-        what = (UnkStruct_800313F8 *) ctx->unk78->unk8;
-        D_800D6368.unk10 = (D_800D6368.unk10 + what->unk10->unk8) & 0xFFF;
-        D_800D6368.unk14 = (D_800D6368.unk14 + what->unk10->unkA) & 0xFFF;
+        what = (UnkStruct_800D8DE8_5F8 *) ctx->unk78->unk8;
+        D_800D6368.unk10 = (D_800D6368.unk10 + what->unk10.unk5000->unk8.vx) & 0xFFF;
+        D_800D6368.unk14 = (D_800D6368.unk14 + what->unk10.unk5000->unk8.vy) & 0xFFF;
         ang.vx = ctx->unk78->unk1C.vx + D_800D6368.unk60;
         ang.vy = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
         ang.vx &= 0xFFF;
@@ -883,8 +883,8 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         dist = D_800D6368.unk64;
         FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, ang, dist);
         func_8001F04C(obj, &pos, &D_800D6368);
-        D_800D6368.unk10 = (D_800D6368.unk10 - what->unk10->unk8) & 0xFFF;
-        D_800D6368.unk14 = (D_800D6368.unk14 - what->unk10->unkA) & 0xFFF;
+        D_800D6368.unk10 = (D_800D6368.unk10 - what->unk10.unk5000->unk8.vx) & 0xFFF;
+        D_800D6368.unk14 = (D_800D6368.unk14 - what->unk10.unk5000->unk8.vy) & 0xFFF;
         func_8002B9C8(&D_800C3D5C, obj);
         D_800D6368.unk4C = saved4C;
         D_800D6368.unk48 = saved48;

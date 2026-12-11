@@ -28,22 +28,29 @@ s16 func_8003DF10(UnkStruct_800D8DE8 *map, s16 x, s16 z);
 s16 func_8003E0FC(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y);
 s16 func_8003E214(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, UnkStruct_800219C4 *unit);
 s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y);
+s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on);
 s16 func_8003E80C(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s16 *on);
 s32 func_8003E920(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *a, UnkStruct_800219C4 *b); /* whether a sees b */
 s32 func_8003E9EC(UnkStruct_800D8DE8 *map, SVECTOR *a, SVECTOR *b);
+s32 func_8003EC44(s32 side, s32 x, s32 z, UnkStruct_8003EC44 *out, s32 w);
 s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all);
 void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos);
 void func_8003F0BC(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s32 a, s32 b, s32 c);
 void func_8003F17C(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit);
-s32 func_8003F498(struct UnkStruct_8003F498 *arg0);
-s32 func_8003F61C(struct UnkStruct_8003F498 *arg0);
+s32 func_8003F498(UnkStruct_8003F498 *thing);
+void func_8003F4C0(UnkStruct_800D8DE8_5F8 *cell, SVECTOR *pos);
+s32 func_8003F61C(UnkStruct_80030C94 *thing);
+void func_8003F64C(UnkStruct_800D8DE8_5F8 *cell, SVECTOR *pos);
+void func_8003F7B0(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 kind);
 void func_8003F958(UnkStruct_800D8DE8 *map, SVECTOR *pos);
 void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *unit);
 s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, UnkStruct_800219C4 *owner);
 void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_800219C4_5C0 *wheel);
 void func_800415E4(UnkStruct_800219C4 *unit, s32 lo, s32 target, s32 hi);
-void func_8004173C(UnkStruct_800219C4 *unit, s16 cx, s16 cz);
+s32 func_8004173C(UnkStruct_800219C4 *unit, s32 cx, s32 cz); /* whether it ran into something */
 void func_80041AA8(UnkStruct_800D8DE8 *map);
 void func_80041A74(UnkStruct_800219C4 *unit);
+void func_800423D8(UnkStruct_800D8DE8 *map);
+void func_800426F0(UnkStruct_800D8DE8 *map);
 
 #endif /* OBJ_2E710_H */

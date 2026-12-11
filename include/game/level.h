@@ -14,16 +14,20 @@
 #include "psyq/libgpu.h"
 #include "53F38.h" /* the ground's patches and their pools, which the level holds */
 
-/* What stands on a cell of kind 0x1000 (2E710) */
+/* What stands on a cell of kind 0x1000 (2E710): 28D28's func_8003C5EC reads
+   it (its kind 2); 1F950 frees it to the level's free list (unk5EC), as
+   kind 0x5000's */
 typedef struct UnkStruct_8003E0FC {
-    /* 0x0 */ s16 unk0; /* its top */
-    /* 0x2 */ s16 unk2;
-    /* 0x4 */ s16 unk4;
-    /* 0x6 */ s16 unk6;
-    /* 0x8 */ s16 unk8; /* passed to func_8003EC44 */
-    /* 0xA */ s16 unkA; /* an id (259C4's func_80038300 sends the things with the level's unk5E0 a message) */
-    /* 0xC */ u8 unkC[8];
-} UnkStruct_8003E0FC; /* off the same free list as 1F950's UnkStruct_80030C94 */
+    /* 0x00 */ s16 unk0; /* its top */
+    /* 0x02 */ s16 unk2;
+    /* 0x04 */ s16 unk4;
+    /* 0x06 */ s16 unk6;
+    /* 0x08 */ s16 unk8; /* passed to func_8003EC44 */
+    /* 0x0A */ s16 unkA; /* an id: an index into D_800D8DE8.unk5C8, or negative (2E710's
+                            func_8003F7B0); 259C4's func_80038300 sends the things with the
+                            level's unk5E0 a message */
+    /* 0x0C */ u8 unkC[8];
+} UnkStruct_8003E0FC;
 SIZE_CHECK(UnkStruct_8003E0FC, 0x14);
 
 /* What stands on a cell of kind 0x2000 */
@@ -42,13 +46,30 @@ typedef struct UnkStruct_80064E7C {
 } UnkStruct_80064E7C;
 SIZE_CHECK(UnkStruct_80064E7C, 0xC);
 
-/* A thing on a cell of kind 0x4000 or 0x5000: a kind of D_800927FC's,
-   drawn as its sprites (34B68's func_8004F540) */
+/* A thing on a cell of kind 0x4000: a kind of D_800927FC's, drawn as its
+   sprites (34B68's func_8004F540); 28D28's func_8003C5EC reads it (its
+   kind 4) */
 typedef struct UnkStruct_8003F498 {
-    /* 0x0 */ SVECTOR unk0; /* where */
-    /* 0x8 */ s32 unk8;     /* its kind: index into D_800927FC (and 3370's D_800D2D18) */
+    /* 0x0 */ SVECTOR unk0; /* where (vy over the ground's height there until
+                               28D28 adds it) */
+    /* 0x8 */ s32 unk8;     /* its kind: index into D_800927FC and 1C4B8's
+                               D_800D2D18 */
 } UnkStruct_8003F498;
 SIZE_CHECK(UnkStruct_8003F498, 0xC);
+
+/* What stands on a cell of kind 0x5000: 28D28's func_8003C5EC reads it (its
+   kind 5), 1F950's func_80030C94 puts one there, off the level's free list
+   (D_800D8DE8.unk5EC), where kind 0x1000's go back too (func_80030AE4).
+   Starts as UnkStruct_8003F498 does. */
+typedef struct UnkStruct_80030C94 {
+    /* 0x00 */ union {
+        struct UnkStruct_80030C94 *next; /* while free */
+        SVECTOR pos;                     /* where (vx, vy, vz) */
+    } unk0;
+    /* 0x08 */ SVECTOR unk8; /* its angles (1F950's func_800313F8 turns by vx and vy) */
+    /* 0x10 */ s32 unk10;    /* its kind: index into 1C4B8's D_800D2190 */
+} UnkStruct_80030C94;
+SIZE_CHECK(UnkStruct_80030C94, 0x14);
 
 /* one of a kind of thing's sprites */
 typedef struct UnkStruct_800927FC_28 {
@@ -118,14 +139,9 @@ typedef struct UnkStruct_800D8DE8_5F8 {
         UnkStruct_8003E0FC *unk1000;
         UnkStruct_8003E0FC_2000 *unk2000;
         UnkStruct_8003E4F8 *unk3000;
-        struct UnkStruct_8003F498 *unk4000; /* kinds 0x4000 and 0x5000: what 2E710's func_8003F498 and
-                                               func_8003F61C take, 34B68 draws */
-        struct UnkStruct_80030C94 *unk5000; /* kind 0x5000 (1F950's func_80030C94); 0x1000's too, freed */
+        UnkStruct_8003F498 *unk4000; /* kind 0x4000 (also how 28D28 reaches 0x5000's start) */
+        UnkStruct_80030C94 *unk5000; /* kind 0x5000; 0x1000's too, freed (1F950) */
         UnkStruct_80064E7C *unk53F38; /* its layers (53F38) */
-        /* what 28D28's func_8003C5EC reads for its kinds 2, 4 and 5 (28D28.h) */
-        struct UnkStruct_8003C5EC_2 *unkC5EC_2;
-        struct UnkStruct_8003C5EC_4 *unkC5EC_4; /* kinds 0x4000 and 0x5000 start the same */
-        struct UnkStruct_8003C5EC_5 *unkC5EC_5;
     } unk10;
 } UnkStruct_800D8DE8_5F8;
 SIZE_CHECK(UnkStruct_800D8DE8_5F8, 0x14);
@@ -214,16 +230,20 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x005A4 */ s16 unk5A4[2];  /* where unkBA's image is in VRAM (x, y) */
     /* 0x005A8 */ s16 unk5A8[2];  /* a place in VRAM (x, y), when unk90[0] isn't negative */
     /* 0x005AC */ s16 unk5AC[3][2]; /* where unk90's images are in VRAM (x, y) */
-    /* 0x005B8 */ u8 unk5B8[0x5CC - 0x5B8];
-    /* a wave spreading out from unk5E4, every unk5D4 frames (259C4's func_80038300) */
+    /* 0x005B8 */ u8 unk5B8[0x5C4 - 0x5B8];
+    /* 0x005C4 */ s32 unk5C4;     /* how many unk5C8 */
+    /* 0x005C8 */ s32 *unk5C8;    /* counts the cells of kind 0x1000 with each id (their unkA);
+                                     2E710's func_8003F7B0 takes from them */
+    /* a wave spreading out from unk5E4, every unk5D4 frames (259C4's func_80038300), once one
+       of unk5C8 has run out (2E710's func_8003F7B0) */
     /* 0x005CC */ s32 unk5CC;     /* non-zero while it spreads */
     /* 0x005D0 */ s32 unk5D0;     /* how far it has reached */
     /* 0x005D4 */ s32 unk5D4;     /* frames between steps */
     /* 0x005D8 */ s32 unk5D8;     /* the next step's frame (D_801F8538's) */
     /* 0x005DC */ s32 unk5DC;     /* how much further each step */
-    /* 0x005E0 */ s32 unk5E0;     /* the id of the things it reaches */
+    /* 0x005E0 */ s32 unk5E0;     /* the id of the things it reaches: which of unk5C8 ran out */
     /* 0x005E4 */ SVECTOR unk5E4; /* where it starts */
-    /* 0x005EC */ struct UnkStruct_80030C94 *unk5EC; /* the free list of what stands on cells, 32
+    /* 0x005EC */ UnkStruct_80030C94 *unk5EC; /* the free list of what stands on cells, 32
                                                        of them, linked (28D28's func_8003C5EC; 1F950) */
     /* 0x005F0 */ u16 unk5F0;     /* cells along x (2E710) */
     /* 0x005F2 */ u16 unk5F2;     /* a mask of x (34B68) */

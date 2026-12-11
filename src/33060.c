@@ -262,7 +262,7 @@ void func_80042DC8(UnkStruct_800D8DE8 *ground, UnkStruct_80043310 *camera, s32 a
 void func_80043310(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkStruct_80043310 *camera) {
     SVECTOR rot;
     s16 ang;
-    UnkStruct_800219C4_580 *target;
+    UnkStruct_8001FADC *target;
     UnkStruct_80091304 *kind;
     s16 dist;
     s32 d;
@@ -272,18 +272,18 @@ void func_80043310(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkS
     if (target != NULL) {
         if (target->unkC == 10) {
             d = -0x40;
-            camera->unk0.vy = target->unk54;
+            camera->unk0.vy = target->unk10.unk44;
             camera->unk0.vz = 0;
             camera->unk0.vx = 0xE3;
-            place_(d, &camera->unk8, &target->unk60, camera->unk0.vy);
-            camera->unk8.vy = target->unk58.vy - 0x5C;
+            place_(d, &camera->unk8, &target->unk10.unk50, camera->unk0.vy);
+            camera->unk8.vy = target->unk10.unk48.vy - 0x5C;
         } else if (target->unkC == 5) {
             d = -0x40;
-            camera->unk0.vy = target->unk54;
+            camera->unk0.vy = target->unk10.unk44;
             camera->unk0.vx = 0;
             camera->unk0.vz = 0;
-            place_(d, &camera->unk8, &target->unk58, camera->unk0.vy);
-            camera->unk8.vy = target->unk58.vy - ((D_801F8578 == 2) ? 0xC : 0x18);
+            place_(d, &camera->unk8, &target->unk10.unk48, camera->unk0.vy);
+            camera->unk8.vy = target->unk10.unk48.vy - ((D_801F8578 == 2) ? 0xC : 0x18);
         }
     } else {
         kind = &D_80091304[vehicle->unk8];
