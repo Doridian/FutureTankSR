@@ -45,7 +45,7 @@ extern UnkStruct_80091304 D_80091304[];
    numbered row by row.  The cells on the diagonals are two triangles each,
    the others a quad; each list ends with a copy of its last entry. */
 typedef struct UnkStruct_80101B34 {
-    /* 0x0 */ s16 unk0; /* the cell */
+    /* 0x0 */ u16 unk0; /* the cell */
     /* 0x2 */ s16 unk2; /* its four vertices */
     /* 0x4 */ s16 unk4;
     /* 0x6 */ s16 unk6;
@@ -53,7 +53,10 @@ typedef struct UnkStruct_80101B34 {
 } UnkStruct_80101B34;
 SIZE_CHECK(UnkStruct_80101B34, 0xA);
 
-/* a triangle's corner: a texture coordinate (0 or 0xFF) and a vertex */
+/* a triangle's corner: a texture coordinate (0 or 0xFF) and a vertex.  In
+   the 2 by 2 patches' table (D_80101AA8, 53F38) the coordinate is instead
+   two shifts of the image's edges (0: all of it, 1: half, 16: none) and the
+   vertex 0-3 a corner of the cell, 4 its centre */
 typedef struct UnkStruct_80101D20_4 {
     /* 0x0 */ s16 unk0;
     /* 0x2 */ s16 unk2;
@@ -62,7 +65,7 @@ typedef struct UnkStruct_80101D20_4 {
 SIZE_CHECK(UnkStruct_80101D20_4, 0x8);
 
 typedef struct UnkStruct_80101D20 {
-    /* 0x0 */ s16 unk0; /* the cell */
+    /* 0x0 */ u16 unk0; /* the cell (its image, of the cell's record's images) */
     /* 0x2 */ s16 unk2;
     /* 0x4 */ UnkStruct_80101D20_4 unk4[3];
 } UnkStruct_80101D20;
@@ -70,11 +73,12 @@ SIZE_CHECK(UnkStruct_80101D20, 0x1C);
 
 extern UnkStruct_80101B34 D_80101B34[49];
 extern UnkStruct_80101D20 D_80101D20[33];
+extern UnkStruct_80101D20 D_80101AA8[5]; /* 53F38's 2 by 2 patches; the last a copy of the fourth */
 extern UnkStruct_80101B34 D_801020BC[9];
 extern UnkStruct_80101D20 D_80102118[17];
 
 /* added to a wheel's height by its unk2E (.rodata) */
-extern s16 D_800114CC[8];
+extern const s16 D_800114CC[8];
 
 
 void func_80042860(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle);

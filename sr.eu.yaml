@@ -59,7 +59,7 @@ segments:
       - [0x1C48, .rodata, 28D28]
       - [0x1C60, rodata, 28D28_80011460]
       - [0x1C74, rodata, 2E710]
-      - [0x1CE4, rodata, 33060]
+      - [0x1CE4, .rodata, 33060]
       - [0x1D08, rodata, 34B68]
       - [0x1D34, .rodata, 48EB4]
       - [0x1DF8, .rodata, 49BA0]

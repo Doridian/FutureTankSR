@@ -108,8 +108,10 @@ typedef struct UnkStruct_800D8DE8_5F8 {
     /* 0x0B */ u8 unkB;
     /* 0x0C */ s16 unkC; /* flags (53F38): 0xF the quarters with layers to draw, 0x1000 a
                             flat patch to make, 0x20/0x100/0x810/0x80 a patch kept */
-    /* 0x0E */ u8 unkE;  /* the CLUT of D_801F85A4's images the things on it are drawn with (34B68) */
-    /* 0x0F */ u8 unkF;  /* how far its brightness goes toward 0x80 (or 0), in 128ths (34B68) */
+    /* 0x0E */ u8 unkE;  /* the CLUT of D_801F85A4's images the things on it (34B68)
+                             and its layers (53F38) are drawn with, 0-15 from its distance */
+    /* 0x0F */ u8 unkF;  /* how far its brightness goes toward 0x80 (or 0), in 128ths
+                             (34B68; 53F38 its layers') */
     /* 0x10 */ union {
         UnkStruct_8003E0FC *unk1000;
         UnkStruct_8003E0FC_2000 *unk2000;
@@ -184,7 +186,8 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x0003C */ CVECTOR unk3C;   /* the sky's colour above its images (34B68); the colour the
                                       CLUTs fade to (28D28's func_8003B38C) */
     /* 0x00040 */ s32 unk40;       /* non-zero: the things' brightness goes toward 0, else 0x80
-                                      (34B68); unk3C is black, the CLUTs don't fade (28D28) */
+                                      (34B68), as the cells' layers' (53F38); unk3C is black, the
+                                      CLUTs don't fade (28D28) */
     /* 0x00044 */ u8 unk44[0xC];
     /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
     /* 0x00054 */ u8 unk54[4];

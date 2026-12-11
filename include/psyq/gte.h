@@ -263,6 +263,16 @@
                      :                                                              \
                      : "r"(r0)                                                      \
                      : "memory")
+/* SXY0-SXY2 into a POLY_GT3's (or POLY_GT4's) three corners */
+#define gte_stsxy3_gt3(r0) gte_stsxy3_gt4(r0)
+/* SXY0-SXY2 into a POLY_GT4's (or POLY_GT3's) first three corners */
+#define gte_stsxy3_gt4(r0)                                                          \
+    __asm__ volatile("swc2\t$12, 8(%0)\n\t"                                         \
+                     "swc2\t$13, 20(%0)\n\t"                                        \
+                     "swc2\t$14, 32(%0)"                                            \
+                     :                                                              \
+                     : "r"(r0)                                                      \
+                     : "memory")
 
 /* the same into a POLY_FT3's or POLY_FT4's (their corners are as far apart) */
 #define gte_stsxy3_ft3(r0) gte_stsxy3_g4(r0)
@@ -303,6 +313,8 @@
 #define gte_stopz(r0)
 #define gte_stotz(r0)
 #define gte_stsxy3_g4(r0)
+#define gte_stsxy3_gt4(r0)
+#define gte_stsxy3_gt3(r0)
 #define gte_stsxy3_ft3(r0)
 #define gte_stsxy3_ft4(r0)
 
