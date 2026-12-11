@@ -858,7 +858,143 @@ void func_80041A74(UnkStruct_800219C4 *unit) {
     func_8004173C(unit, unit->unk6C.unkBC.vx >> 8, unit->unk6C.unkBC.vz >> 8);
 }
 
+/* whether v is within h of c */
+#define WITHIN(c, h, v) ((c) - (h) < (v) && (v) < (c) + (h))
+
+/* The units against the things on the cells they are on (kinds 0x4000
+   and 0x5000): a box about each, unk14.. and unk8.. (unk24..) from their
+   positions, unkC.. and unk18.. (unk1C..) its half sizes.  A thing that
+   can goes (1C4B8's tables), the wheels within it climb it or bounce off,
+   and the unit takes the thing's damage (D924's func_80023348). */
+#ifdef NON_MATCHING
+/* 565 differing words (us 565, eu 565): scheduled and allocated otherwise throughout (D_80091304 kept in a register, the wheels' tests' operands) */
+void func_80041AA8(UnkStruct_800D8DE8 *map) {
+    UnkStruct_800219C4 *unit;
+    UnkStruct_800219C4 *next;
+    UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_80091304 *kind;
+    UnkStruct_800927FC *tk;
+    UnkStruct_80091304 *vk;
+    UnkStruct_8003F498 *th;
+    UnkStruct_80030C94 *th5;
+    SVECTOR u;
+    SVECTOR c;
+    SVECTOR h;
+    s32 hit;
+    s32 k;
+    s32 nk;
+
+    unit = D_800B77AC;
+    while (1) {
+        if (unit == NULL) {
+            break;
+        }
+        cell = &map->unk5F8[unit->unk6C.unkBC.vx >> 8][unit->unk6C.unkBC.vz >> 8];
+        next = unit->next;
+        if ((cell->unk0 & 0x7000) == 0x4000) {
+            kind = &D_80091304[unit->unk8];
+            u.vx = unit->unk6C.unkBC.vx + kind->unk14;
+            u.vy = unit->unk6C.unkBC.vy + kind->unk16;
+            u.vz = unit->unk6C.unkBC.vz + kind->unk18;
+            tk = &D_800927FC[cell->unk10.unk4000->unk8];
+            th = cell->unk10.unk4000;
+            c.vx = th->unk0.vx + tk->unk8;
+            c.vy = th->unk0.vy + tk->unkA;
+            c.vz = th->unk0.vz + tk->unkC;
+            h.vx = kind->unkC + tk->unk18;
+            h.vy = kind->unkE + tk->unk1A;
+            h.vz = kind->unk10 + tk->unk1C;
+            hit = WITHIN(c.vx, h.vx, u.vx) && WITHIN(c.vz, h.vz, u.vz) && WITHIN(c.vy, h.vy, u.vy);
+            if (hit) {
+                th = cell->unk10.unk4000;
+                k = th->unk8;
+                nk = D_800D2D18.unk0[k].unk0;
+                if (D_800D2D18.unk0[k].unk4) {
+                    th->unk8 = nk;
+                    func_8005A1CC(&D_8008EBD0, tk->unk4, 0xFF, 0xFF);
+                } else if (D_800D2D18.unk0[k].unk5) {
+                    hit = WITHIN(c.vx, tk->unk18, unit->unk5C0[0].unk10.vx) &&
+                          WITHIN(c.vz, tk->unk1C, unit->unk5C0[0].unk10.vz) &&
+                          WITHIN(c.vy, tk->unk1A, unit->unk5C0[0].unk10.vy);
+                    if (hit) {
+                        unit->unk5C0[0].unk2C = tk->unk1A * 2;
+                    }
+                    hit = WITHIN(c.vx, tk->unk18, unit->unk5C0[1].unk10.vx) &&
+                          WITHIN(c.vz, tk->unk1C, unit->unk5C0[1].unk10.vz) &&
+                          WITHIN(c.vy, tk->unk1A, unit->unk5C0[1].unk10.vy);
+                    if (hit) {
+                        unit->unk5C0[1].unk2C = tk->unk1A * 2;
+                    }
+                    hit = WITHIN(c.vx, tk->unk18, unit->unk5C0[2].unk10.vx) &&
+                          WITHIN(c.vz, tk->unk1C, unit->unk5C0[2].unk10.vz) &&
+                          WITHIN(c.vy, tk->unk1A, unit->unk5C0[2].unk10.vy);
+                    if (hit) {
+                        unit->unk5C0[2].unk2C = tk->unk1A * 2;
+                    }
+                    hit = WITHIN(c.vx, tk->unk18, unit->unk5C0[3].unk10.vx) &&
+                          WITHIN(c.vz, tk->unk1C, unit->unk5C0[3].unk10.vz) &&
+                          WITHIN(c.vy, tk->unk1A, unit->unk5C0[3].unk10.vy);
+                    if (hit) {
+                        unit->unk5C0[3].unk2C = tk->unk1A * 2;
+                    }
+                }
+                func_80023348(unit, D_800D2D18.unk0[cell->unk10.unk4000->unk8].unk6);
+            }
+        } else if ((cell->unk0 & 0x7000) == 0x5000) {
+            kind = &D_80091304[unit->unk8];
+            u.vx = unit->unk6C.unkBC.vx + kind->unk14;
+            u.vy = unit->unk6C.unkBC.vy + kind->unk16;
+            u.vz = unit->unk6C.unkBC.vz + kind->unk18;
+            vk = &D_80091304[cell->unk10.unk5000->unk10];
+            th5 = cell->unk10.unk5000;
+            c.vx = th5->unk0.pos.vx + vk->unk24;
+            c.vy = th5->unk0.pos.vy + vk->unk26;
+            c.vz = th5->unk0.pos.vz + vk->unk28;
+            h.vx = kind->unkC + vk->unk1C;
+            h.vy = kind->unkE + vk->unk1E;
+            h.vz = kind->unk10 + vk->unk20;
+            hit = WITHIN(c.vx, h.vx, u.vx) && WITHIN(c.vz, h.vz, u.vz) && WITHIN(c.vy, h.vy, u.vy);
+            if (hit) {
+                k = cell->unk10.unk5000->unk10;
+                if (D_800D2190.unk0[k].unkE && D_800D2190.unk0[k].unk4 != k) {
+                    cell->unk10.unk5000->unk10 = D_800D2190.unk0[k].unk4;
+                    func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
+                }
+                if (D_800D2190.unk0[k].unk10) {
+                    hit = WITHIN(c.vx, vk->unk1C, unit->unk5C0[0].unk10.vx) &&
+                          WITHIN(c.vz, vk->unk20, unit->unk5C0[0].unk10.vz) &&
+                          WITHIN(c.vy, vk->unk1E, unit->unk5C0[0].unk10.vy);
+                    if (hit) {
+                        func_80026A58(unit);
+                    }
+                    hit = WITHIN(c.vx, vk->unk1C, unit->unk5C0[1].unk10.vx) &&
+                          WITHIN(c.vz, vk->unk20, unit->unk5C0[1].unk10.vz) &&
+                          WITHIN(c.vy, vk->unk1E, unit->unk5C0[1].unk10.vy);
+                    if (hit) {
+                        func_800272DC(unit);
+                    }
+                    hit = WITHIN(c.vx, vk->unk1C, unit->unk5C0[2].unk10.vx) &&
+                          WITHIN(c.vz, vk->unk20, unit->unk5C0[2].unk10.vz) &&
+                          WITHIN(c.vy, vk->unk1E, unit->unk5C0[2].unk10.vy);
+                    if (hit) {
+                        func_8002837C(unit);
+                    }
+                    hit = WITHIN(c.vx, vk->unk1C, unit->unk5C0[3].unk10.vx) &&
+                          WITHIN(c.vz, vk->unk20, unit->unk5C0[3].unk10.vz) &&
+                          WITHIN(c.vy, vk->unk1E, unit->unk5C0[3].unk10.vy);
+                    if (hit) {
+                        func_80027B24(unit);
+                    }
+                }
+                func_80023348(unit, D_800D2190.unk0[k].unk16);
+            }
+        }
+        unit = next;
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/2E710", func_80041AA8);
+#endif
 
 /* The units (flag 0x10): those with wheels against something (unk2E 1)
    bounce off it by which (D924's func_80025470 and the rest); the others

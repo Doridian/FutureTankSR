@@ -55,7 +55,12 @@ typedef struct UnkStruct_800D2190_0 {
     /* 0x00 */ s32 unk0;
     /* 0x04 */ s32 unk4; /* the kind it becomes when it goes (2E710's func_8003F64C;
                             itself when it can't, func_8003F61C) */
-    /* 0x08 */ u8 unk8[0x10];
+    /* 0x08 */ u8 unk8[6];
+    /* 0x0E */ u8 unkE;  /* non-zero: a unit running into it makes it go (2E710's func_80041AA8) */
+    /* 0x0F */ u8 unkF;
+    /* 0x10 */ u8 unk10; /* non-zero: the wheels bounce off it */
+    /* 0x11 */ u8 unk11[5];
+    /* 0x16 */ s16 unk16; /* the damage a unit running into it takes (D924's func_80023348) */
 } UnkStruct_800D2190_0;
 SIZE_CHECK(UnkStruct_800D2190_0, 0x18);
 typedef struct UnkStruct_800D2190 {
@@ -67,7 +72,9 @@ SIZE_CHECK(UnkStruct_800D2190, 0xB88);
 typedef struct UnkStruct_800D2D18_0 {
     /* 0x0 */ s32 unk0; /* the kind it becomes when it goes (2E710's func_8003F4C0;
                            itself when it can't, func_8003F498) */
-    /* 0x4 */ s32 unk4;
+    /* 0x4 */ u8 unk4;  /* non-zero: a unit running into it makes it go (2E710's func_80041AA8) */
+    /* 0x5 */ u8 unk5;  /* non-zero: the wheels climb it */
+    /* 0x6 */ s16 unk6; /* the damage a unit running into it takes (D924's func_80023348) */
 } UnkStruct_800D2D18_0;
 SIZE_CHECK(UnkStruct_800D2D18_0, 0x8);
 typedef struct UnkStruct_800D2D18 {
