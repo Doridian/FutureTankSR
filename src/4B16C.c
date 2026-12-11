@@ -1221,7 +1221,7 @@ void func_800621D4(void) {
 }
 
 #ifdef NON_MATCHING
-/* 144 differing words (us 144, eu 145): ok and the file's buffer in other registers */
+/* 145 differing words (us 145, eu 145): ok and the file's buffer in other registers */
 /* Reads the forms of file `name`; 0 when it can't. */
 s32 func_800621DC(UnkStruct_801DF20C *forms, char *name) {
     UnkStruct_800593A0 stream;
