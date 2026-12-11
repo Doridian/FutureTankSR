@@ -14,7 +14,8 @@
 typedef struct UnkStruct_800D62E0 {
     /* 0x00 */ u8 unk0[0x10];  /* slots 1-15: non-zero when in use (func_8002BD2C) */
     /* 0x10 */ u8 unk10[0x10]; /* slots 1-15: func_8002BE10 cycles through those non-zero */
-    /* 0x20 */ u8 unk20[0x20];
+    /* 0x20 */ u8 unk20[0x10];
+    /* 0x30 */ u8 unk30[0x10]; /* by D_801F8580: a CD track (3370's func_8001482C plays it) */
     /* 0x40 */ u8 unk40;
     /* 0x41 */ u8 unk41;
 } UnkStruct_800D62E0;

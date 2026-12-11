@@ -12,6 +12,8 @@
 #include "game/heap.h"
 #include "game/level.h"
 #include "game/stack.h"
+#include "1C4B8.h"
+#include "28D28.h"
 #include "48A24.h"
 #include "48EB4.h"
 #include "49BA0.h"
@@ -32,6 +34,7 @@
    through $gp.  The memory card's events (OpenEvent's), software ones
    then hardware ones, by the BIOS's card events: I/O done, error, timeout,
    new card. */
+s32 D_801F8A04; /* (cleared by func_80016ED0) */
 s32 D_801F8A08;
 s32 D_801F8A0C;
 s32 D_801F8A10;
@@ -80,6 +83,25 @@ typedef void (*UnprototypedDisplayFn)(UnkStruct_80085CE8 *s);
 
 /* "\STEEL\L0\CF_DVLC.BIN;1", the first of 3370's .rodata strings */
 extern char D_80010000[];
+/* D_800D8DE8.unkC and the heap's unk4 (D_8010304C.unk4), which
+   func_8001482C reaches as symbols of their own (as 1F950 does): its
+   accesses don't share the structs' addresses */
+extern s32 D_800D8DF4;
+extern s32 D_80103050;
+
+/* "\STEEL\L#\LMAP#A1.TIM;1": a level's map (1C4B8's patterns) */
+extern char D_80010018[];
+/* "\STEEL\TIM\LMAPDEMO.TIM;1" */
+extern char D_80010030[];
+/* 3370's .sdata (D924 reads D_801F8558; 1C4B8 has D_801F8560): what
+   func_8001524C keeps of them before loading a level */
+extern s32 D_801F8558;
+extern s32 D_801F855C;
+extern s32 D_801F8564;
+
+/* "\STEEL\TIM\BG.TIM;1" and "\STEEL\TIM\CHANT.TIM;1" */
+extern char D_8001004C[];
+extern char D_80010060[];
 /* "bu00:*", in 3370's .sdata (still asm) */
 extern char D_801F8520[];
 
@@ -352,25 +374,319 @@ s32 func_80014688(char *name) {
     return loaded;
 }
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_8001482C);
+#ifdef NON_MATCHING
+/* 86 differing words (us 86, eu 86): the original keeps &D_8008EBD0 in a register only for the briefing */
+/* Plays a level's briefing (an XA channel), which a button may cut short:
+   an inline function, as the original's register use shows. */
+static inline void func_8001482C_briefing(UnkStruct_8008EBD0 *snd, s32 level) {
+    func_8005A408(snd);
+    func_8005A500(snd, level, 0);
+    func_8005A458(snd, 1, 0x1E0);
+    func_8005A438(snd);
+}
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_80014A0C);
+/* Shows the level's map (its TIM, LMAPDEMO.TIM in a demo) while the level
+   loads, its briefing if it has one, then waits for a button. */
+void func_8001482C(s32 level) {
+    char name[40];
+
+    func_8002C43C(D_80010018, name, level, D_801F8584, 1);
+    D_801F8580 = -1;
+    D_80103050 = D_800D8DF4;
+    if (D_801F8570 != 0) {
+        func_80014688(D_80010030);
+    } else {
+        func_80014688(name);
+    }
+    func_80014398();
+    func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    func_800385B8(&D_800D8DE8, level, D_801F8578);
+    if (D_801F856C == 0 && D_801F8570 == 0 && level >= 1 && level <= 13) {
+        func_8001482C_briefing(&D_8008EBD0, level);
+    }
+    func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    func_800145CC();
+    func_80059D40(&D_8008EBD0, D_800D62E0.unk30[D_801F8580], 1, 1);
+    if (D_801F8570 == 0) {
+        do {
+            VSync(0);
+            func_80017EEC(&D_8008E6AC);
+        } while (func_80018F6C(&D_8008E6AC, 0) == 0);
+        func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+    }
+    func_8001B218(&D_80085CE8);
+    D_801F8510 = 0;
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/3370", func_8001482C);
+#endif
+
+/* 1 when any of the pads' unk14, unk18, unk1C is set (they cut the
+   title pictures short). */
+static inline s32 func_80014A0C_pads(void) {
+    s32 set = 0;
+
+    if (D_8008E6AC.unk14 != 0 || D_8008E6AC.unk18 != 0 || D_8008E6AC.unk1C != 0) {
+        set = 1;
+    }
+    return set;
+}
+
+/* The title pictures: BG.TIM then CHANT.TIM, each for 600 frames (180 in
+   a demo) or until a button. */
+void func_80014A0C(void) {
+    s32 time;
+    s32 i;
+
+    if (func_80014A0C_pads()) {
+        return;
+    }
+    time = 180;
+    if (D_801F8570 == 0 && D_801F856C == 0) {
+        time = 600;
+    }
+    i = 0;
+    func_80014688(D_8001004C);
+    func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    while (1) {
+        if (i >= time) {
+            break;
+        }
+        VSync(0);
+        func_80017EEC(&D_8008E6AC);
+        if (func_80014A0C_pads()) {
+            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+            return;
+        }
+        if (func_80018F6C(&D_8008E6AC, 0) != 0) {
+            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+            break;
+        }
+        i++;
+    }
+    i = 0;
+    func_80014688(D_80010060);
+    func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    while (1) {
+        if (i >= time) {
+            break;
+        }
+        VSync(0);
+        func_80017EEC(&D_8008E6AC);
+        if (func_80014A0C_pads()) {
+            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+            return;
+        }
+        if (func_80018F6C(&D_8008E6AC, 0) != 0) {
+            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+            return;
+        }
+        i++;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/3370", func_80014C30);
 
 INCLUDE_ASM("asm/nonmatchings/3370", func_80014E70);
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_800150BC);
+/* A player's controls set-up: with an analog pad, form 0x59 (4B16C) picks
+   one of two set-ups (func_80014C30, func_80014E70) until one is done;
+   with a digital one, func_80014C30's.  Non-zero when it is done. */
+s32 func_800150BC(s32 player) {
+    UnkStruct_800609B8 *form;
+    s32 done = 0;
+    s32 again = 1;
+    s32 analog;
+    s32 kind;
+    s32 r;
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_8001524C);
+    while (1) {
+        if (!again) {
+            break;
+        }
+        analog = 0;
+        if (func_80017D0C(&D_8008E6AC, player - 1) == 1 || func_80017D0C(&D_8008E6AC, player - 1) == 2) {
+            analog = 1;
+        }
+        if (analog) {
+            form = func_8006213C(&D_801DF20C, 0x59);
+            if (form == NULL) {
+                again = 0;
+            } else {
+                func_80060C00(form, player);
+                while (1) {
+                    func_80061A38(form);
+                    if (func_80061E1C(form, player) == 0) {
+                        done = 1;
+                        again = 0;
+                        break;
+                    }
+                    if (func_80061E1C(form, player) == 1) {
+                        break;
+                    }
+                    if (func_80061E1C(form, player) == 2) {
+                        again = 0;
+                        break;
+                    }
+                }
+                func_80060624(form);
+            }
+            if (again) {
+                kind = func_80061D68(form, player);
+                if (kind == 1) {
+                    r = func_80014C30(player);
+                } else if (kind == 2) {
+                    r = func_80014E70(player);
+                } else {
+                    continue;
+                }
+                if (r != 0) {
+                    done = 1;
+                    again = 0;
+                }
+            }
+        } else {
+            done = func_80014C30(player);
+            again = 0;
+        }
+    }
+    return done;
+}
+
+/* Loads a level (28D28's func_800385B8) unless it is the one loaded,
+   showing LMAPDEMO.TIM and the CD-wait squares meanwhile when asked: 1
+   when it is loaded, 0 (and the game's state 7) when not. */
+s32 func_8001524C(s32 level, s32 show) {
+    s32 ok;
+
+    if (D_801F8580 == level) {
+        ok = 1;
+    } else {
+        D_801F855C = D_801F8558;
+        D_801F8564 = D_801F8560;
+        if (D_801F8560 == 0) {
+            D_801F8560 = func_8002BD2C(&D_800D62E0);
+        }
+        D_801F8580 = -1;
+        D_80103050 = D_800D8DF4;
+        if (show) {
+            func_80014688(D_80010030);
+            func_80014398();
+        }
+        func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+        if (func_800385B8(&D_800D8DE8, level, 1) == 0 || D_801F8580 != level) {
+            D_801F8544 = 7;
+            ok = 0;
+        } else {
+            ok = 1;
+        }
+        if (show) {
+            func_8001B218(&D_80085CE8);
+            D_801F8510 = 0;
+        }
+    }
+    return ok;
+}
 
 INCLUDE_ASM("asm/nonmatchings/3370", func_80015388);
 
 INCLUDE_ASM("asm/nonmatchings/3370", main);
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_80016ED0);
+/* Opens the memory card's events, software (func_800177A0) then hardware
+   (func_800178A8), starts the card and enables them: 0 when one fails. */
+s32 func_80016ED0(void) {
+    D_801F8A04 = 0;
+    EnterCriticalSection();
+    if ((D_801F8A08 = OpenEvent(0xF4000001, 0x0004, 0x2000, NULL)) == -1) {
+        return 0;
+    }
+    if ((D_801F8A0C = OpenEvent(0xF4000001, 0x8000, 0x2000, NULL)) == -1) {
+        return 0;
+    }
+    if ((D_801F8A10 = OpenEvent(0xF4000001, 0x0100, 0x2000, NULL)) == -1) {
+        return 0;
+    }
+    if ((D_801F8A14 = OpenEvent(0xF4000001, 0x2000, 0x2000, NULL)) == -1) {
+        return 0;
+    }
+    if ((D_801F8A18 = OpenEvent(0xF0000011, 0x0004, 0x2000, NULL)) == -1) {
+        return 0;
+    }
+    if ((D_801F8A1C = OpenEvent(0xF0000011, 0x8000, 0x2000, NULL)) == -1) {
+        return 0;
+    }
+    if ((D_801F8A20 = OpenEvent(0xF0000011, 0x0100, 0x2000, NULL)) == -1) {
+        return 0;
+    }
+    if ((D_801F8A24 = OpenEvent(0xF0000011, 0x2000, 0x2000, NULL)) == -1) {
+        return 0;
+    }
+    ExitCriticalSection();
+    InitCARD(1);
+    StartCARD();
+    _bu_init();
+    ChangeClearPAD(0);
+    if (EnableEvent(D_801F8A08) == 0) {
+        return 0;
+    }
+    if (EnableEvent(D_801F8A0C) == 0) {
+        return 0;
+    }
+    if (EnableEvent(D_801F8A10) == 0) {
+        return 0;
+    }
+    if (EnableEvent(D_801F8A14) == 0) {
+        return 0;
+    }
+    if (EnableEvent(D_801F8A18) == 0) {
+        return 0;
+    }
+    if (EnableEvent(D_801F8A1C) == 0) {
+        return 0;
+    }
+    if (EnableEvent(D_801F8A20) == 0) {
+        return 0;
+    }
+    if (EnableEvent(D_801F8A24) == 0) {
+        return 0;
+    }
+    return 1;
+}
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_800170CC);
+/* Opens and enables the memory card's software events (func_800177A0's):
+   0 when one fails, still in the critical section. */
+s32 func_800170CC(void) {
+    EnterCriticalSection();
+    CloseEvent(D_801F8A08);
+    CloseEvent(D_801F8A0C);
+    CloseEvent(D_801F8A10);
+    CloseEvent(D_801F8A14);
+    if ((D_801F8A08 = OpenEvent(0xF4000001, 0x0004, 0x2000, NULL)) == -1) {
+        return 0;
+    }
+    if ((D_801F8A0C = OpenEvent(0xF4000001, 0x8000, 0x2000, NULL)) == -1) {
+        return 0;
+    }
+    if ((D_801F8A10 = OpenEvent(0xF4000001, 0x0100, 0x2000, NULL)) == -1) {
+        return 0;
+    }
+    if ((D_801F8A14 = OpenEvent(0xF4000001, 0x2000, 0x2000, NULL)) == -1) {
+        return 0;
+    }
+    if (EnableEvent(D_801F8A08) == 0) {
+        return 0;
+    }
+    if (EnableEvent(D_801F8A0C) == 0) {
+        return 0;
+    }
+    if (EnableEvent(D_801F8A10) == 0) {
+        return 0;
+    }
+    if (EnableEvent(D_801F8A14) == 0) {
+        return 0;
+    }
+    ExitCriticalSection();
+}
 
 void func_80017204(void) {
     StopCARD();
@@ -398,7 +714,78 @@ s32 func_800172F4(void) {
     return D_801F8AF0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_80017300);
+/* Checks the memory card in slot 1 (func_800177A0's events: 0 I/O done,
+   1 error, 2 timeout, 3 new card), until it gets an answer: 1 the card
+   already loaded, 4 a card it loaded (_card_load), 2 one whose load ended
+   in a new-card event, 3 none (a timeout), -1 an error.  D_801F8AF0 is 1
+   while a card is loaded. */
+s32 func_80017300(void) {
+    while (1) {
+        _new_card();
+        _card_info(0);
+        switch (func_800177A0()) {
+        case 1:
+            return -1;
+        case 2:
+            D_801F8AF0 = 0;
+            return 3;
+        case 0:
+            if (D_801F8AF0 == 0) {
+                TestEvent(D_801F8A18);
+                TestEvent(D_801F8A1C);
+                TestEvent(D_801F8A20);
+                TestEvent(D_801F8A24);
+                _card_clear(0);
+                if (func_800178A8() != 0) {
+                    break;
+                }
+                func_8001791C();
+                func_800170CC();
+                _card_load(0);
+                switch (func_800177A0()) {
+                case 0:
+                    D_801F8AF0 = 1;
+                    return 4;
+                case 1:
+                    break;
+                case 2:
+                    break;
+                case 3:
+                    D_801F8AF0 = 0;
+                    return 2;
+                }
+            } else {
+                D_801F8AF0 = 1;
+                return 1;
+            }
+            break;
+        case 3:
+            TestEvent(D_801F8A18);
+            TestEvent(D_801F8A1C);
+            TestEvent(D_801F8A20);
+            TestEvent(D_801F8A24);
+            _card_clear(0);
+            if (func_800178A8() != 0) {
+                break;
+            }
+            func_8001791C();
+            _card_load(0);
+            switch (func_800177A0()) {
+            case 0:
+                D_801F8AF0 = 1;
+                return 4;
+            case 1:
+                break;
+            case 2:
+                break;
+            case 3:
+                D_801F8AF0 = 0;
+                return 2;
+            }
+            break;
+        }
+    }
+}
 
 /* The memory card's free blocks (of 15), or -1 without a card. */
 #ifdef NON_MATCHING

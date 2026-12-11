@@ -36,6 +36,14 @@ s32 func_800144E8(void);
 void func_800145CC(void);
 /* loads a TIM file into both display buffers: 1 when it did */
 s32 func_80014688(char *name);
+void func_8001482C(s32 level);
+void func_80014A0C(void);
+s32 func_80014C30(s32 player);
+s32 func_80014E70(s32 player);
+s32 func_800150BC(s32 player);
+s32 func_8001524C(s32 level, s32 show);
+s32 func_80016ED0(void);
+s32 func_800170CC(void);
 void func_80017204(void);
 s32 func_800172F4(void);
 s32 func_80017300(void);
