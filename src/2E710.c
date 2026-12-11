@@ -4,6 +4,7 @@
 #include "49BA0.h"
 #include "33060.h"
 #include "1C4B8.h"
+#include "psyq/libc.h"
 #include "D924.h"
 #include "1F950.h"
 #include "game/globals.h"
@@ -225,7 +226,75 @@ s32 func_8003E920(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *a, UnkStruct_8002
 
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8003E9EC);
 
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003EC44);
+/* Whether (x, z), in a cell, is within w of the side `side` of what stands
+   on it (0-3 an edge, 4 and 5 a diagonal); if so, out (if any) gets the
+   side's direction and how far in. */
+s32 func_8003EC44(s32 side, s32 x, s32 z, UnkStruct_8003EC44 *out, s32 w) {
+    s16 d;
+    u16 ad;
+
+    switch (side) {
+    case 0:
+        if (0x100 - w < z) {
+            if (out != NULL) {
+                out->unk8 = 0x800;
+                out->unkA = (z - 0x100) + w;
+            }
+            return 1;
+        }
+        break;
+    case 1:
+        if (z < w) {
+            if (out != NULL) {
+                out->unk8 = 0;
+                out->unkA = w - z;
+            }
+            return 1;
+        }
+        break;
+    case 2:
+        if (0x100 - w < x) {
+            if (out != NULL) {
+                out->unk8 = 0x400;
+                out->unkA = x + (w - 0x100);
+            }
+            return 1;
+        }
+        break;
+    case 3:
+        if (x < w) {
+            if (out != NULL) {
+                out->unk8 = 0xC00;
+                out->unkA = w - x;
+            }
+            return 1;
+        }
+        break;
+    case 4:
+        d = x - z;
+        ad = d < 0 ? -d : d;
+        if (ad < w) {
+            if (out != NULL) {
+                out->unk8 = 0x200;
+                out->unkA = w - ad;
+            }
+            return 1;
+        }
+        break;
+    case 5:
+        d = 0x100 - z - x;
+        ad = d < 0 ? -d : d;
+        if (ad < w) {
+            if (out != NULL) {
+                out->unk8 = 0x600;
+                out->unkA = w - ad;
+            }
+            return 1;
+        }
+        break;
+    }
+    return 0;
+}
 
 #ifdef NON_MATCHING
 /* 49 differing words (us 49, eu 49): the loops are while (1)s, as the original's aren't rotated; registers differ (the message queue taken through game/message.h's inline) */
@@ -505,7 +574,113 @@ void func_8003F958(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
     }
 }
 
+/* An explosion at pos (a message of kind 1): it hits the units near
+   (D924's func_80029944, kind 0xD) but `by`, the things on the nine cells
+   about it go, and the ground there takes it (func_8003F958). */
+#ifdef NON_MATCHING
+/* 15 differing words (us 15, eu 15): |dx| and |dz| in each other's registers */
+void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *by) {
+    UnkStruct_8002BB90 *e;
+    UnkStruct_800219C4 *unit;
+    UnkStruct_800219C4 *next;
+    UnkStruct_800D8DE8_5F8 *cell;
+    SVECTOR p;
+    s16 dz;
+    s16 dx;
+    s32 d;
+    s32 x0;
+    s32 x1;
+    s32 z0;
+    s32 z1;
+    s32 x;
+    s32 z;
+
+    e = func_8002BB90_new();
+    if (e != NULL) {
+        e->unk4 = 1;
+        e->unk14 = *pos;
+        e->unk1C.vx = 0;
+        e->unk1C.vy = 0;
+        e->unk1C.vz = 0;
+        e->unk6 = 10;
+        e->unk5 = 1;
+        e->unk8 = 0;
+        e->unkC = 0;
+    }
+    unit = D_800B77AC;
+    while (1) {
+        if (unit == NULL) {
+            break;
+        }
+        next = unit->next;
+        if (unit->unk2B6 == 0) {
+            dx = pos->vx - unit->unk6C.unkBC.vx;
+            dz = pos->vz - unit->unk6C.unkBC.vz;
+            if (dx < 0) {
+                dx = -dx;
+            }
+            if (dz < 0) {
+                dz = -dz;
+            }
+            if (dz < dx) {
+                d = dx + (dz >> 2);
+            } else {
+                d = dz + (dx >> 2);
+            }
+            if (d < 0x300 && by != unit) {
+                func_80029944(unit, by, 0xD, (rand() << 13) >> 16);
+            }
+        }
+        unit = next;
+    }
+    x0 = (pos->vx >> 8) - 1;
+    x1 = (pos->vx >> 8) + 1;
+    z0 = (pos->vz >> 8) - 1;
+    z1 = (pos->vz >> 8) + 1;
+    if (x0 < 0) {
+        x0 = 0;
+    }
+    if (z0 < 0) {
+        z0 = 0;
+    }
+    if (x1 >= map->unk5F0 - 1) {
+        x1 = map->unk5F0 - 1;
+    }
+    if (z1 >= map->unk5F4 - 1) {
+        z1 = map->unk5F4 - 1;
+    }
+    x = x0;
+    while (1) {
+        if (x > x1) {
+            break;
+        }
+        z = z0;
+        while (1) {
+            if (z > z1) {
+                break;
+            }
+            cell = &map->unk5F8[x][z];
+            if ((cell->unk0 & 0x7000) == 0x4000) {
+                if (func_8003F498(cell->unk10.unk4000)) {
+                    func_8003F4C0(cell, &cell->unk10.unk4000->unk0);
+                }
+            } else if ((cell->unk0 & 0x7000) == 0x5000) {
+                if (func_8003F61C(cell->unk10.unk5000)) {
+                    func_8003F64C(cell, &cell->unk10.unk5000->unk0.pos);
+                }
+            }
+            p.vx = x << 8;
+            p.vz = z << 8;
+            p.vy = cell->unk8;
+            func_8003F958(map, &p);
+            z++;
+        }
+        x++;
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8003F9C0);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8003FCDC);
 

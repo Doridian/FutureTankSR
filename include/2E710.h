@@ -31,6 +31,7 @@ s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y);
 s16 func_8003E80C(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s16 *on);
 s32 func_8003E920(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *a, UnkStruct_800219C4 *b); /* whether a sees b */
 s32 func_8003E9EC(UnkStruct_800D8DE8 *map, SVECTOR *a, SVECTOR *b);
+s32 func_8003EC44(s32 side, s32 x, s32 z, UnkStruct_8003EC44 *out, s32 w);
 s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all);
 void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos);
 void func_8003F0BC(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s32 a, s32 b, s32 c);

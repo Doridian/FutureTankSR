@@ -28,13 +28,20 @@ typedef struct UnkStruct_8001D124 {
 } UnkStruct_8001D124;
 SIZE_CHECK(UnkStruct_8001D124, 0x12);
 
+/* where a wheel is against the side of something (2E710's func_8003EC44
+   says which side and how far in) */
+typedef struct UnkStruct_8003EC44 {
+    /* 0x0 */ SVECTOR unk0; /* where (2E710's func_800406AC) */
+    /* 0x8 */ s16 unk8;     /* the side's direction, an angle (0, 0x200, ... 0xC00) */
+    /* 0xA */ s16 unkA;     /* how far in */
+} UnkStruct_8003EC44;
+SIZE_CHECK(UnkStruct_8003EC44, 0xC);
+
 /* one of a unit's four wheels (33060) */
 typedef struct UnkStruct_800219C4_5C0 {
     /* 0x00 */ u8 unk0[0x10];
     /* 0x10 */ SVECTOR unk10; /* where: vy the ground's height under it */
-    /* 0x18 */ u8 unk18[0x8];
-    /* 0x20 */ s16 unk20; /* an angle (D924) */
-    /* 0x22 */ s16 unk22;
+    /* 0x18 */ UnkStruct_8003EC44 unk18; /* what it is against (D924 compares how far in) */
     /* 0x24 */ s16 unk24; /* non-zero: D924's func_800259C8 and the like turn the unit about it */
     /* 0x26 */ u8 unk26[0x2];
     /* 0x28 */ s16 unk28; /* where, from the unit's position: the angle from its heading (34B68) */
