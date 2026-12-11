@@ -919,7 +919,98 @@ void func_800250EC(UnkStruct_800219C4 *unit, s32 arg1) {
     func_8002411C(unit, unit->unk7A4, arg1, 1);
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80025114);
+void func_80025114(UnkStruct_800219C4 *unit, s32 *slot, s32 step, s32 skip, s32 which) {
+    s32 i;
+    s32 s;
+    s32 msg;
+    s32 count;
+
+    i = 18;
+    while (1) {
+        i--;
+        if (i == -1) {
+            break;
+        }
+        s = *slot + step;
+        if (s >= 11) {
+            s = 0;
+        } else if (s < 0) {
+            s = 10;
+        }
+        *slot = s;
+        if (!skip) {
+            break;
+        }
+        if (unit->unk7A8[s].unk0 != 0 && (unit->unk7A8[s].unkA <= 0 || unit->unk7A8[s].unkC > 0)) {
+            break;
+        }
+    }
+    msg = 0;
+    switch (*slot) {
+        case 0:
+            msg = 14;
+            count = 0;
+            break;
+        case 1:
+            msg = 15;
+            count = 0;
+            break;
+        case 2:
+            msg = 11;
+            count = 0;
+            break;
+        case 3:
+            msg = 12;
+            count = 0;
+            break;
+        case 4:
+            msg = 18;
+            count = 0;
+            break;
+        case 5:
+            msg = 21;
+            count = 1;
+            break;
+        case 6:
+            msg = 20;
+            count = 1;
+            break;
+        case 7:
+            msg = 22;
+            count = 1;
+            break;
+        case 9:
+            msg = 23;
+            count = 1;
+            break;
+        case 10:
+            msg = 19;
+            count = 1;
+            break;
+        case 15:
+            msg = 18;
+            count = 0;
+            break;
+        case 8:
+        case 11:
+        case 12:
+        case 13:
+        case 14:
+        case 16:
+        case 17:
+            msg = 0;
+            count = 0;
+            break;
+    }
+    if (msg != 0) {
+        if (count) {
+            func_8005A5E0(&D_8008EBD0, msg, unit->unk568, which + 1, unit->unk7A8[*slot].unkC);
+        } else {
+            func_8005A644(&D_8008EBD0, msg, unit->unk568, which + 1);
+        }
+    }
+    func_8005A1CC(&D_8008EBD0, 28, 0xFF, 0xFF);
+}
 
 void func_800252E0(UnkStruct_800219C4 *unit, s32 step, s32 skip) {
     func_80025114(unit, &unit->unk7A0, step, skip, 0);
