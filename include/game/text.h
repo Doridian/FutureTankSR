@@ -60,6 +60,8 @@ s32 func_800625D0(UnkStruct_80062DA0 *text);
 void func_800625FC(UnkStruct_80062DA0 *text);
 /* the width of a string */
 s16 func_80062660(UnkStruct_80062DA0 *text, char *s);
+/* draws a number */
+void func_80062868(UnkStruct_80062DA0 *text, s32 n, s16 x, s16 y);
 void func_800628CC(UnkStruct_80062DA0 *text, char *s, s16 x, s16 y);
 void func_80062DA0(UnkStruct_80062DA0 *text, s32 ot);
 void func_80062DDC(UnkStruct_80062DA0 *text);

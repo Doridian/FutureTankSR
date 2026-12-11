@@ -21,6 +21,12 @@
 #include "49BA0.h"
 #include "259C4.h"
 #include "33060.h"
+#include "1C4B8.h"
+#include "1CCE8.h"
+#include "B9E8.h"
+#include "53738.h"
+#include "game/heap.h"
+#include "game/text.h"
 
 /* func_80050B00's work area: 0x15 words taken off the word stack
    (game/stack.h). */
@@ -104,6 +110,7 @@ typedef struct UnkStruct_800467B8 {
     /* 0x1A */ s16 unk1A;     /* its image (D_801F85A4's) */
 } UnkStruct_800467B8;
 SIZE_CHECK(UnkStruct_800467B8, 0x1C);
+
 
 /* a cell's corners, (0, 0) to (256, 256) (in .data, the 3370 piece; the
    asm's D_801029F4 is its first vz) */

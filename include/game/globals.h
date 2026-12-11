@@ -5,6 +5,7 @@
 #define GAME_GLOBALS_H
 
 #include "common.h"
+#include "psyq/libgte.h"
 
 /* An image (sprite) in VRAM: D_801F85A4 points at an array of them (at
    D_800D8EA6's, D924 says); the HUD (34B68) and D924 index it. */
@@ -25,6 +26,8 @@ extern s32 D_801F8534; /* 1: the frame was drawn already (func_800141C8 sets it,
 extern u32 D_801F8538; /* the frame count, stepped by 3370's VSync callback (func_800141DC): messages', one-shots', animations' time (49BA0, 33060, D924, 46130, 5DD08) */
 extern u32 D_801F853C; /* a frame counter, stepped with it: the CD track's time (49BA0) */
 extern u16 D_801F8540; /* (33060 scales the cameras' steps by it; D924) */
+extern u16 D_801F8542; /* (34B68's debug line shows it) */
+extern s32 D_801F8548; /* 0..6 while D_801F8544 is 14: which message 34B68's func_800541AC shows */
 extern s32 D_801F8550; /* (4B16C, D924; a cheat code toggles it, 8E34) */
 extern s32 D_801F8554; /* (a cheat code toggles it, 8E34) */
 extern s32 D_801F8570; /* non-zero: func_80057C70 sets an axis's value to its target once it is within its limits (46130; D924, 34B68; a cheat code sets it, 8E34) */
@@ -33,11 +36,13 @@ extern s32 D_801F8578; /* the number of players, 1 or 2 ('%' in 1C4B8's file nam
 extern s32 D_801F857C; /* the player whose messages are shown; the vehicle being loaded (49BA0, 28D28, 34B68) */
 extern s32 D_801F8580; /* selects B9E8's func_8001C3DC's pool sizes ('@' in 1C4B8's file names' patterns) */
 extern s32 D_801F8588; /* the player whose items are counted ('#' in 1C4B8's file names' patterns, 4B16C) */
+extern s32 D_801F8598[]; /* by a unit's unk568 (34B68's func_800541AC: a number in a message) */
 extern UnkStruct_801F85A4 *D_801F85A4; /* the images (34B68, D924) */
 /* set with the drawing environment (B9E8): D_801F85D8 0xF0, 0x76 or 0x78,
    D_801F85DC 0x200 or 0xFC, as high and as wide as the part drawn into,
    give or take; 34B68 places the HUD with them */
 extern s32 D_801F85D8;
 extern s32 D_801F85DC;
+extern SVECTOR D_801F864C; /* a position: 5DD08 copies a thing's there, 34B68's debug line shows its x and z */
 
 #endif /* GAME_GLOBALS_H */
