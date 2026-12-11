@@ -9,6 +9,7 @@
 #include "game/display.h"
 #include "1F950.h"
 #include "53F38.h"
+#include "34B68.h"
 #include "game/trig.h"
 #include "game/message.h"
 #include "game/globals.h"
@@ -345,7 +346,75 @@ void func_80036720(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 r) {
     D_8008EBC8.unk0 = top;
 }
 
-INCLUDE_ASM("asm/nonmatchings/259C4", func_800367C0);
+/* turns the GTE's rotation and translation by m: its rotation times m's,
+   the translation moved with it */
+#define func_800367C0_turn(q)            \
+    gte_ldclmv(&(q)->m[0][0]);           \
+    gte_rtir();                          \
+    gte_stclmv(&(q)->m[0][0]);           \
+    gte_ldclmv(&(q)->m[0][1]);           \
+    gte_rtir();                          \
+    gte_stclmv(&(q)->m[0][1]);           \
+    gte_ldclmv(&(q)->m[0][2]);           \
+    gte_rtir();                          \
+    gte_stclmv(&(q)->m[0][2]);           \
+    gte_SetRotMatrix(q);                 \
+    gte_ldlv0((q)->t);                   \
+    gte_rtv0tr();                        \
+    gte_stlvl((q)->t);                   \
+    gte_SetTransMatrix(q)
+
+/* m: a turn by a about x, then the GTE's turned by it */
+static inline void func_800367C0_x(MATRIX *m, s16 a) {
+    m->m[1][1] = m->m[2][2] = trig_cos(a);
+    m->m[2][1] = trig_sin(a);
+    m->m[1][2] = -m->m[2][1];
+    m->m[0][1] = m->m[0][2] = m->m[1][0] = m->m[2][0] = 0;
+    m->m[0][0] = 0x1000;
+    m->t[0] = m->t[1] = m->t[2] = 0;
+    func_800367C0_turn(m);
+}
+
+/* about z */
+static inline void func_800367C0_z(s16 *a, MATRIX *m) {
+    m->m[0][0] = m->m[1][1] = trig_cos(*a);
+    m->m[1][0] = trig_sin(*a);
+    m->m[0][1] = -m->m[1][0];
+    m->m[0][2] = m->m[1][2] = m->m[2][0] = m->m[2][1] = 0;
+    m->m[2][2] = 0x1000;
+    m->t[0] = m->t[1] = m->t[2] = 0;
+    func_800367C0_turn(m);
+}
+
+/* about y */
+static inline void func_800367C0_y(s16 *a, MATRIX *m) {
+    m->m[0][0] = m->m[2][2] = trig_cos(*a);
+    m->m[2][0] = trig_sin(*a);
+    m->m[0][2] = -m->m[2][0];
+    m->m[1][0] = m->m[1][2] = m->m[0][1] = m->m[2][1] = 0;
+    m->m[1][1] = 0x1000;
+    m->t[0] = m->t[1] = m->t[2] = 0;
+    func_800367C0_turn(m);
+}
+
+/* Draws what unit sees from cam (34B68's func_80049128), with the view
+   turned about x, z and y by the camera's angles, from the camera's
+   position; the unit's angles and position are cleared. */
+void func_800367C0(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_80043310 *cam) {
+    MATRIX m;
+
+    gte_SetRotMatrix(&D_8008EE2C);
+    m.t[0] = cam->unk8.vx;
+    m.t[1] = cam->unk8.vy;
+    m.t[2] = cam->unk8.vz;
+    gte_SetTransMatrix(&m);
+    func_800367C0_x(&m, cam->unk0.vx);
+    func_800367C0_z(&cam->unk0.vz, &m);
+    func_800367C0_y(&cam->unk0.vy, &m);
+    unit->unk6C.unkBC.vx = unit->unk6C.unkBC.vy = unit->unk6C.unkBC.vz = 0;
+    unit->unk6C.unkB4.vx = unit->unk6C.unkB4.vy = unit->unk6C.unkB4.vz = 0;
+    func_80049128(map, unit, cam, &m);
+}
 
 /* takes the level's list field[i] and gives its blocks back to the pools */
 #define GIVE_ALL(field, type, give)                 \

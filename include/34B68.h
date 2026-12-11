@@ -161,6 +161,7 @@ extern SVECTOR D_801029F0[4];
 /* in address order */
 void func_80044368(UnkStruct_800D8DE8 *map, s32 y);
 void func_800467B8(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam);
+void func_80049128(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_80043310 *cam, MATRIX *view);
 void func_8004B018(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit);
 void func_8004F540(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam);
 void func_80050BA8(UnkStruct_80050BA8 *model, s32 colour, s32 one);
