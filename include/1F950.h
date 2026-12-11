@@ -32,9 +32,10 @@ typedef struct UnkStruct_8002F184 {
     /* 0x18 */ s32 unk18;
     /* 0x1C */ s32 unk1C[10];
     /* 0x44 */ s32 unk44;
-    /* 0x48 */ s32 unk48;
-    /* 0x4C */ s32 unk4C;
-    /* 0x50 */ s32 unk50;
+    /* 0x48 */ s32 unk48; /* how far the target is */
+    /* 0x4C */ s16 unk4C; /* the unit's heading from the target's */
+    /* 0x4E */ s16 unk4E; /* the unit's heading */
+    /* 0x50 */ s32 unk50; /* how far the path's point is */
     /* 0x54 */ s32 unk54;
     /* 0x58 */ s16 unk58; /* where the target is from the unit */
     /* 0x5A */ s16 unk5A;
@@ -49,7 +50,8 @@ typedef struct UnkStruct_8002F184 {
     /* 0x6E */ s16 unk6E;
     /* 0x70 */ s16 unk70;
     /* 0x72 */ u16 unk72; /* the path point's heading from the unit */
-    /* 0x74 */ s32 unk74;
+    /* 0x74 */ s16 unk74;
+    /* 0x76 */ s16 unk76;
     /* 0x78 */ UnkStruct_8002BB90 *unk78; /* the event being handled */
 } UnkStruct_8002F184;
 SIZE_CHECK(UnkStruct_8002F184, 0x7C);
