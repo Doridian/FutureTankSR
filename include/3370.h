@@ -11,6 +11,10 @@
 #include "game/globals.h"
 #include "game/pad.h"
 
+/* indexed by D_801F8580 (34B68's func_80053FF4: non-zero, with two
+   players, shows only the first message) */
+extern s32 D_80085CA0[];
+
 void func_80012B70(void);
 void func_800141DC(void);
 /* polled while a CD read is waiting (48A24): non-zero gives up on it */

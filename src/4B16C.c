@@ -1505,7 +1505,7 @@ void func_800628CC(UnkStruct_80062DA0 *text, char *s, s16 x, s16 y) {
                 return;
             }
             img = &D_801F85A4[text->unk28->unk8];
-            p->clut = img->unk0;
+            p->clut = img->unk0[0];
             p->tpage = img->unk20;
             SetSemiTrans(p, text->unk18 != 0);
             p->x0 = text->unk0;

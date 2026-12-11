@@ -43,13 +43,13 @@ void func_80042860(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle) {
     }
 
     vehicle->unk5C0[0].unk34 = vehicle->unk5C0[0].unk36;
-    vehicle->unk5C0[0].unk12 = func_8003E80C(ground, vehicle->unk5C0[0].unk10, vehicle->unk5C0[0].unk14, vehicle->unk6C.unkBC.vy, &vehicle->unk5C0[0].unk36);
+    vehicle->unk5C0[0].unk10.vy = func_8003E80C(ground, vehicle->unk5C0[0].unk10.vx, vehicle->unk5C0[0].unk10.vz, vehicle->unk6C.unkBC.vy, &vehicle->unk5C0[0].unk36);
     vehicle->unk5C0[1].unk34 = vehicle->unk5C0[1].unk36;
-    vehicle->unk5C0[1].unk12 = func_8003E80C(ground, vehicle->unk5C0[1].unk10, vehicle->unk5C0[1].unk14, vehicle->unk6C.unkBC.vy, &vehicle->unk5C0[1].unk36);
+    vehicle->unk5C0[1].unk10.vy = func_8003E80C(ground, vehicle->unk5C0[1].unk10.vx, vehicle->unk5C0[1].unk10.vz, vehicle->unk6C.unkBC.vy, &vehicle->unk5C0[1].unk36);
     vehicle->unk5C0[3].unk34 = vehicle->unk5C0[3].unk36;
-    vehicle->unk5C0[3].unk12 = func_8003E80C(ground, vehicle->unk5C0[3].unk10, vehicle->unk5C0[3].unk14, vehicle->unk6C.unkBC.vy, &vehicle->unk5C0[3].unk36);
+    vehicle->unk5C0[3].unk10.vy = func_8003E80C(ground, vehicle->unk5C0[3].unk10.vx, vehicle->unk5C0[3].unk10.vz, vehicle->unk6C.unkBC.vy, &vehicle->unk5C0[3].unk36);
     vehicle->unk5C0[2].unk34 = vehicle->unk5C0[2].unk36;
-    vehicle->unk5C0[2].unk12 = func_8003E80C(ground, vehicle->unk5C0[2].unk10, vehicle->unk5C0[2].unk14, vehicle->unk6C.unkBC.vy, &vehicle->unk5C0[2].unk36);
+    vehicle->unk5C0[2].unk10.vy = func_8003E80C(ground, vehicle->unk5C0[2].unk10.vx, vehicle->unk5C0[2].unk10.vz, vehicle->unk6C.unkBC.vy, &vehicle->unk5C0[2].unk36);
     height = func_8003E80C(ground, vehicle->unk6C.unkBC.vx, vehicle->unk6C.unkBC.vz, vehicle->unk6C.unkBC.vy, &out);
     if (!(vehicle->unk540 & 1)) {
         func_80041A74(vehicle);
@@ -64,16 +64,16 @@ void func_80042860(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle) {
     func_800406AC(ground, vehicle, &vehicle->unk5C0[3]);
     func_800406AC(ground, vehicle, &vehicle->unk5C0[2]);
     {
-        vehicle->unk5C0[0].unk12 = vehicle->unk5C0[0].unk12 - D_800114CC[vehicle->unk5C0[0].unk2E] - vehicle->unk5C0[0].unk2C;
+        vehicle->unk5C0[0].unk10.vy = vehicle->unk5C0[0].unk10.vy - D_800114CC[vehicle->unk5C0[0].unk2E] - vehicle->unk5C0[0].unk2C;
         vehicle->unk5C0[0].unk2C = 0;
-        vehicle->unk5C0[1].unk12 = vehicle->unk5C0[1].unk12 - D_800114CC[vehicle->unk5C0[1].unk2E] - vehicle->unk5C0[1].unk2C;
+        vehicle->unk5C0[1].unk10.vy = vehicle->unk5C0[1].unk10.vy - D_800114CC[vehicle->unk5C0[1].unk2E] - vehicle->unk5C0[1].unk2C;
         vehicle->unk5C0[1].unk2C = 0;
-        vehicle->unk5C0[3].unk12 = vehicle->unk5C0[3].unk12 - D_800114CC[vehicle->unk5C0[3].unk2E] - vehicle->unk5C0[3].unk2C;
+        vehicle->unk5C0[3].unk10.vy = vehicle->unk5C0[3].unk10.vy - D_800114CC[vehicle->unk5C0[3].unk2E] - vehicle->unk5C0[3].unk2C;
         vehicle->unk5C0[3].unk2C = 0;
-        vehicle->unk5C0[2].unk12 = vehicle->unk5C0[2].unk12 - D_800114CC[vehicle->unk5C0[2].unk2E] - vehicle->unk5C0[2].unk2C;
+        vehicle->unk5C0[2].unk10.vy = vehicle->unk5C0[2].unk10.vy - D_800114CC[vehicle->unk5C0[2].unk2E] - vehicle->unk5C0[2].unk2C;
         vehicle->unk5C0[2].unk2C = 0;
     }
-    vehicle->unk6C.unkBC.vy = (vehicle->unk5C0[0].unk12 + vehicle->unk5C0[1].unk12 + vehicle->unk5C0[2].unk12 + vehicle->unk5C0[3].unk12) >> 2;
+    vehicle->unk6C.unkBC.vy = (vehicle->unk5C0[0].unk10.vy + vehicle->unk5C0[1].unk10.vy + vehicle->unk5C0[2].unk10.vy + vehicle->unk5C0[3].unk10.vy) >> 2;
     if (height < vehicle->unk6C.unkBC.vy) {
         vehicle->unk6C.unkBC.vy = height;
     }
@@ -84,15 +84,15 @@ void func_80042860(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle) {
         vehicle->unk6C.unkB4.vx = 0;
         vehicle->unk6C.unkB4.vz = 0;
     } else if (vehicle->unk540 & 0x10) {
-        dx = (s16)(vehicle->unk5C0[0].unk10 - vehicle->unk5C0[2].unk10);
-        dz = (s16)(vehicle->unk5C0[0].unk14 - vehicle->unk5C0[2].unk14);
-        front = (vehicle->unk5C0[0].unk12 + vehicle->unk5C0[1].unk12) >> 1;
-        left = (vehicle->unk5C0[0].unk12 + vehicle->unk5C0[2].unk12) >> 1;
-        back = (vehicle->unk5C0[2].unk12 + vehicle->unk5C0[3].unk12) >> 1;
-        right = (vehicle->unk5C0[1].unk12 + vehicle->unk5C0[3].unk12) >> 1;
+        dx = (s16)(vehicle->unk5C0[0].unk10.vx - vehicle->unk5C0[2].unk10.vx);
+        dz = (s16)(vehicle->unk5C0[0].unk10.vz - vehicle->unk5C0[2].unk10.vz);
+        front = (vehicle->unk5C0[0].unk10.vy + vehicle->unk5C0[1].unk10.vy) >> 1;
+        left = (vehicle->unk5C0[0].unk10.vy + vehicle->unk5C0[2].unk10.vy) >> 1;
+        back = (vehicle->unk5C0[2].unk10.vy + vehicle->unk5C0[3].unk10.vy) >> 1;
+        right = (vehicle->unk5C0[1].unk10.vy + vehicle->unk5C0[3].unk10.vy) >> 1;
         len0 = SquareRoot0(dx * dx + dz * dz);
-        dx = (s16)(vehicle->unk5C0[0].unk10 - vehicle->unk5C0[1].unk10);
-        dz = (s16)(vehicle->unk5C0[0].unk14 - vehicle->unk5C0[1].unk14);
+        dx = (s16)(vehicle->unk5C0[0].unk10.vx - vehicle->unk5C0[1].unk10.vx);
+        dz = (s16)(vehicle->unk5C0[0].unk10.vz - vehicle->unk5C0[1].unk10.vz);
         len1 = SquareRoot0(dx * dx + dz * dz);
         tilt = (vehicle->unk284 + ratan2(back - front, (s16)len0)) >> 1;
         vehicle->unk6C.unkB4.vx = tilt;
