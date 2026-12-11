@@ -1070,7 +1070,6 @@ void func_800657E4(UnkStruct_80063C64 *pools, UnkStruct_80063880 *p) {
 void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p) {
     UnkStruct_80065804 **q;
     s32 i;
-    s32 j;
 
     if (p != NULL) {
         i = 0;
