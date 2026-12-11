@@ -107,6 +107,18 @@ typedef struct UnkStruct_80102C9C {
 SIZE_CHECK(UnkStruct_80102C9C, 0x18);
 extern UnkStruct_80102C9C D_80102C9C[0x16];
 
+/* An animation playing (func_800578FC), a node of D_801F88D0's list (a
+   unit's unk48, D924). */
+typedef struct UnkStruct_80057860 {
+    /* 0x00 */ UnkStruct_80055930 unk0;
+    /* 0x08 */ UnkStruct_80102C9C *unk8;
+    /* 0x0C */ s32 unkC;  /* the frame */
+    /* 0x10 */ s32 unk10; /* the direction (func_800578D4) */
+    /* 0x14 */ s32 unk14; /* the slot it's loaded in (func_80057680) */
+    /* 0x18 */ s32 unk18; /* the frame's unk0 */
+} UnkStruct_80057860;
+SIZE_CHECK(UnkStruct_80057860, 0x1C); /* as far as it is seen used */
+
 /* An animation's state, on D_801F88CC's list: func_8005779C clears it,
    func_800577DC adds it when unk8 isn't NULL, func_8005782C removes it. */
 typedef struct UnkStruct_8005779C {

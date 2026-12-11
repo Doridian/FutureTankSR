@@ -20,6 +20,7 @@
 #include "46130.h"
 
 struct UnkStruct_8002F184; /* 1F950's script context (include/1F950.h) */
+struct UnkStruct_80091304; /* a kind of vehicle (include/33060.h) */
 
 /* Sets up an object 46130 keeps on its list D_801F88D8 (inline in the
    pools' objects' set-ups, func_8001E154 and others). */
@@ -38,6 +39,11 @@ static inline void func_8001E154_initE(UnkStruct_80057E58 *p) {
 
 /* 3370's .sdata */
 extern s32 D_801F8558;
+extern s32 D_801F85B4[]; /* by player (unk568), 1 for one player: the last unkC of a unit destroyed */
+
+/* 4B16C's (not in include/4B16C.h yet) */
+struct UnkStruct_801014A4;
+void func_8005B750(struct UnkStruct_801014A4 *save, s32 id);
 
 
 /* --- D924's own --- */
@@ -77,7 +83,9 @@ typedef struct UnkStruct_8001FADC {
     /* 0x68 */ UnkStruct_80057DE8 unk68;
     /* 0xA4 */ s16 unkA4;
     /* 0xA6 */ s16 unkA6;
-    /* 0xA8 */ u8 unkA8[0x18];
+    /* 0xA8 */ u8 unkA8[0x4];
+    /* 0xAC */ u32 unkAC; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
+    /* 0xB0 */ u8 unkB0[0x10];
 } UnkStruct_8001FADC;
 SIZE_CHECK(UnkStruct_8001FADC, 0xC0);
 
@@ -89,7 +97,8 @@ typedef struct UnkStruct_8001E154 {
     /* 0x60 */ UnkStruct_80057E58 unk60;
     /* 0xB8 */ s32 unkB8;
     /* 0xBC */ s32 unkBC; /* 7 and 15 have unkCC */
-    /* 0xC0 */ u8 unkC0[0xC];
+    /* 0xC0 */ u8 unkC0[0x8];
+    /* 0xC8 */ u32 unkC8; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
     /* 0xCC */ UnkStruct_8005779C unkCC;
 } UnkStruct_8001E154;
 SIZE_CHECK(UnkStruct_8001E154, 0xE0);
@@ -105,7 +114,7 @@ typedef struct UnkStruct_8001E62C {
     /* 0x7A */ s16 unk7A;
     /* 0x7C */ u8 unk7C[0x4];
     /* 0x80 */ s32 unk80;
-    /* 0x84 */ u8 unk84[0x4];
+    /* 0x84 */ u32 unk84; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
 } UnkStruct_8001E62C;
 SIZE_CHECK(UnkStruct_8001E62C, 0x88);
 
@@ -116,7 +125,7 @@ typedef struct UnkStruct_8001EC14 {
     /* 0x008 */ UnkStruct_80057E58 unk8;
     /* 0x060 */ UnkStruct_8005779C unk60;
     /* 0x074 */ UnkStruct_80057C00 unk74[5];
-    /* 0x18C */ u8 unk18C[0x4];
+    /* 0x18C */ u32 unk18C; /* a frame count (D_801F8538): when it goes; 0: when unk60 is over (func_80029FA0) */
     /* 0x190 */ UnkStruct_80057DE8 unk190;
 } UnkStruct_8001EC14;
 SIZE_CHECK(UnkStruct_8001EC14, 0x1CC);
@@ -126,14 +135,14 @@ typedef struct UnkStruct_8001EFC4 {
     /* 0x00 */ struct UnkStruct_8001EFC4 *next;
     /* 0x04 */ struct UnkStruct_8001EFC4 *prev;
     /* 0x08 */ UnkStruct_80057E58 unk8;
-    /* 0x60 */ s32 unk60;
-    /* 0x64 */ s32 unk64;
+    /* 0x60 */ struct UnkStruct_80091304 *unk60; /* a kind of vehicle (33060's D_80091304) */
+    /* 0x64 */ s32 unk64; /* unk60's index */
     /* 0x68 */ s32 unk68;
-    /* 0x6C */ s32 unk6C;
+    /* 0x6C */ u32 unk6C; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
     /* 0x70 */ UnkStruct_80057DE8 unk70;
     /* 0xAC */ UnkStruct_80057DE8 unkAC;
     /* 0xE8 */ s32 unkE8;
-    /* 0xEC */ s32 unkEC;
+    /* 0xEC */ struct UnkStruct_80091304 *unkEC; /* another, or NULL */
     /* 0xF0 */ s32 unkF0;
     /* 0xF4 */ s32 unkF4;
 } UnkStruct_8001EFC4;
@@ -267,6 +276,7 @@ typedef struct UnkStruct_800D1074 {
 } UnkStruct_800D1074;
 SIZE_CHECK(UnkStruct_800D1074, 0xE88);
 extern UnkStruct_800D1074 D_800D1074;
+extern UnkStruct_8001F84C *D_800D1EF8; /* D_800D1074.unkE84, its free list, by a label of its own */
 
 /* --- other objects' (not C yet), as D924 uses them --- */
 
@@ -327,7 +337,9 @@ void func_8001E62C(UnkStruct_8001E62C *p);
 void func_8001E688(UnkStruct_800219C4 *unit, s32 arg1, s32 arg2, s32 arg3);
 void func_8001E6A8(UnkStruct_800219C4 *unit, s32 arg1, s32 arg2, s32 arg3, s32 arg4);
 void func_8001EC14(UnkStruct_8001EC14 *p);
+void func_8001ECC4(UnkStruct_8001EC14 *p, SVECTOR *pos, UnkStruct_800D6368 *def);
 void func_8001EFC4(UnkStruct_8001EFC4 *p);
+void func_8001F04C(UnkStruct_8001EFC4 *p, SVECTOR *pos, UnkStruct_800D6368 *def);
 void func_8001F1DC(UnkStruct_8001EFC4 *p);
 void func_8001F240(UnkStruct_8001F240 *p);
 void func_8001F2C8(UnkStruct_8001F240 *p, SVECTOR *pos, s32 kind);
@@ -372,11 +384,32 @@ void func_80025344(UnkStruct_800219C4 *unit);
 void func_80025370(UnkStruct_800219C4 *unit, s16 angle);
 void func_80025410(UnkStruct_800219C4 *unit);
 void func_80025424(UnkStruct_800219C4 *unit);
+void func_800259C8(UnkStruct_800219C4 *unit);
+void func_80025A70(UnkStruct_800219C4 *unit);
+void func_80025DEC(UnkStruct_800219C4 *unit);
+void func_80025E94(UnkStruct_800219C4 *unit);
+void func_80026210(UnkStruct_800219C4 *unit);
+void func_800262B8(UnkStruct_800219C4 *unit);
+void func_80026634(UnkStruct_800219C4 *unit);
+void func_800266DC(UnkStruct_800219C4 *unit);
+void func_80026A58(UnkStruct_800219C4 *unit);
+void func_80027120(UnkStruct_800219C4 *unit);
+void func_800272DC(UnkStruct_800219C4 *unit);
+void func_80027968(UnkStruct_800219C4 *unit);
+void func_80027B24(UnkStruct_800219C4 *unit);
+void func_800281C0(UnkStruct_800219C4 *unit);
+void func_8002837C(UnkStruct_800219C4 *unit);
+void func_80028A14(UnkStruct_800219C4 *unit);
 void func_80028BD0(UnkStruct_800219C4 *unit);
 void func_80028C44(UnkStruct_800219C4 *unit);
 void func_80028D28(UnkStruct_800219C4 *unit, s32 dy);
+void func_80028E4C(UnkStruct_800219C4 *unit);
+void func_800292A8(UnkStruct_800219C4 *unit, s32 how, s16 angle);
 void func_80029660(UnkStruct_800219C4 *unit);
 void func_800296AC(UnkStruct_800219C4 *unit);
+void func_80029CC0(UnkStruct_80043310 *views);
+void func_80029E2C(s16 range);
+void func_80029FA0(void);
 void func_8002A398(void);
 void func_8002A4A8(void);
 void func_8002A594(UnkStruct_800934AC *pool);

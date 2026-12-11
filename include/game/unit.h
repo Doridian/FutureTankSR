@@ -34,7 +34,13 @@ typedef struct UnkStruct_800219C4_5C0 {
     /* 0x10 */ s16 unk10; /* x */
     /* 0x12 */ s16 unk12; /* y: the ground's height under it */
     /* 0x14 */ s16 unk14; /* z */
-    /* 0x16 */ u8 unk16[0x16];
+    /* 0x16 */ u8 unk16[0xA];
+    /* 0x20 */ s16 unk20; /* an angle (D924) */
+    /* 0x22 */ s16 unk22;
+    /* 0x24 */ s16 unk24; /* non-zero: D924's func_800259C8 and the like turn the unit about it */
+    /* 0x26 */ u8 unk26[0x2];
+    /* 0x28 */ s16 unk28;
+    /* 0x2A */ u8 unk2A[0x2];
     /* 0x2C */ u16 unk2C; /* taken off unk12, then cleared */
     /* 0x2E */ s16 unk2E; /* index into D_800114CC */
     /* 0x30 */ u8 unk30[4];
@@ -113,7 +119,9 @@ typedef struct UnkStruct_800219C4 {
     /* 0x004 */ struct UnkStruct_800219C4 *prev;
     /* 0x008 */ s32 unk8;         /* its kind: index into D_80091304 (33060) */
     /* 0x00C */ s32 unkC;         /* how a camera follows it (33060's func_80043310); 4: 34B68 draws no gauges */
-    /* 0x010 */ u8 unk10[0x58];
+    /* 0x010 */ u8 unk10[0x38];
+    /* 0x048 */ UnkStruct_80057860 unk48;  /* played when it is destroyed (D924's func_800292A8) */
+    /* 0x064 */ struct UnkStruct_8002F184 *unk64; /* a script told when it is destroyed (1F950) */
     /* 0x068 */ s16 unk68;        /* a point it goes to (x, z: 1F950) */
     /* 0x06A */ s16 unk6A;
     /* 0x06C */ UnkStruct_80058058 unk6C;  /* unkB4: tilt about x, heading, tilt about z; unkBC: position;
@@ -162,7 +170,9 @@ typedef struct UnkStruct_800219C4 {
                                                       500..505: 34B68) */
     /* 0x568 */ s32 unk568;
     /* 0x56C */ struct UnkStruct_800219C4 *unk56C;
-    /* 0x570 */ u8 unk570[0x10];
+    /* 0x570 */ u8 unk570[0x4];
+    /* 0x574 */ SVECTOR unk574;        /* where it was hit (D924's func_800292A8) */
+    /* 0x57C */ u8 unk57C[0x4];
     /* 0x580 */ UnkStruct_800219C4_580 *unk580;
     /* 0x584 */ s32 unk584;
     /* 0x588 */ u8 unk588[0x1C];
