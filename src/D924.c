@@ -1367,7 +1367,60 @@ void func_80028E4C(UnkStruct_800219C4 *unit) {
 INCLUDE_ASM("asm/nonmatchings/D924", func_80028E4C);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002911C);
+void func_8002911C(UnkStruct_800219C4 *unit, s32 how, UnkStruct_800219C4 *by, s16 heading) {
+    switch (how) {
+        case 0: /* the table starts at 0 */
+            break;
+        case 2:
+        case 3:
+            func_8005A1CC(&D_8008EBD0, 10, 0xFF, 0xFF);
+            func_80025370(unit, heading + 0x800);
+            break;
+        case 4:
+        case 15:
+            func_8005A1CC(&D_8008EBD0, 10, 0xFF, 0xFF);
+            func_80028BD0(unit);
+            break;
+        case 5:
+            func_8005A1CC(&D_8008EBD0, 10, 0xFF, 0xFF);
+            func_80028BD0(unit);
+            break;
+        case 6:
+        case 17:
+            func_8005A1CC(&D_8008EBD0, 10, 0xFF, 0xFF);
+            func_80028BD0(unit);
+            break;
+        case 7:
+            if (by != NULL) {
+                switch (by->unk8) {
+                    case 0:
+                    case 1:
+                    case 7:
+                    case 8:
+                    case 9:
+                    case 10:
+                        func_8005A1CC(&D_8008EBD0, 10, 0xFF, 0xFF);
+                        break;
+                    case 15: /* and ends at 15 */
+                        break;
+                }
+            }
+            break;
+        case 9:
+            func_8005A1CC(&D_8008EBD0, 9, 0xFF, 0xFF);
+            func_80028BD0(unit);
+            break;
+        case 10:
+            func_8005A1CC(&D_8008EBD0, 9, 0xFF, 0xFF);
+            func_80025424(unit);
+            func_80028BD0(unit);
+            func_8003F9C0(&D_800D8DE8, &unit->unk6C.unkBC, unit->unk56C);
+            break;
+        case 12:
+            func_8005A14C(&D_8008EBD0, 24, 60);
+            break;
+    }
+}
 
 static inline s32 func_800292A8_rand(s32 range) {
     return (rand() * range) >> 15;
