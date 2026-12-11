@@ -182,7 +182,7 @@ typedef struct UnkStruct_800219C4 {
                                                       500..505: 34B68) */
     /* 0x568 */ s32 unk568;
     /* 0x56C */ struct UnkStruct_800219C4 *unk56C;
-    /* 0x570 */ u8 unk570[0x4];
+    /* 0x570 */ u32 unk570;       /* when it was last hit (D924's func_80029944: D_801F8538) */
     /* 0x574 */ SVECTOR unk574;        /* where it was hit (D924's func_800292A8) */
     /* 0x57C */ s32 unk57C;            /* the scripts read the first player's (1F950) */
     /* 0x580 */ UnkStruct_8001FADC *unk580; /* the vehicle it is in */
@@ -205,7 +205,7 @@ typedef struct UnkStruct_800219C4 {
     /* 0x6BC */ s16 unk6BC[4];
     /* 0x6C4 */ s16 unk6C4[4];
     /* 0x6CC */ s16 unk6CC[4];
-    /* 0x6D4 */ u8 unk6D4[0x10];
+    /* 0x6D4 */ u32 unk6D4[4];    /* a side's shield was hit until this time (D924's func_80029944) */
     /* 0x6E4 */ s16 unk6E4[4];
     /* 0x6EC */ UnkStruct_80057A54 unk6EC[4];
     /* 0x79C */ u8 unk79C[0x4];

@@ -200,7 +200,8 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00028 */ s16 unk28;
     /* 0x0002A */ u8 unk2A[2];
     /* 0x0002C */ RECT unk2C;     /* its pixels (28D28's func_8003BB30) */
-    /* 0x00034 */ u8 unk34[8];
+    /* 0x00034 */ u32 *unk34;     /* its pixels, loaded into VRAM at unk2C (34B68) */
+    /* 0x00038 */ u8 unk38[4];
     /* 0x0003C */ CVECTOR unk3C;   /* the sky's colour above its images (34B68); the colour the
                                       CLUTs fade to (28D28's func_8003B38C) */
     /* 0x00040 */ s32 unk40;       /* non-zero: the things' brightness goes toward 0, else 0x80
@@ -211,10 +212,14 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
     /* 0x00054 */ u8 unk54[4];
     /* 0x00058 */ s16 unk58[4];   /* a brightness per layer of a cell (53F38) */
-    /* 0x00060 */ u8 unk60[0x90 - 0x60];
+    /* 0x00060 */ u8 unk60[0x10];
+    /* 0x00070 */ s16 unk70[16];  /* images (D_801F85A4) the menus draw, or negative (4B16C); a
+                                     form's pictures index on into unk90 */
     /* 0x00090 */ s16 unk90[3];   /* images (D_801F85A4), or negative; unk5AC says where they are in VRAM */
-    /* 0x00096 */ u8 unk96[0xBA - 0x96];
-    /* 0x000BA */ s16 unkBA;      /* an image (D_801F85A4), or negative; unk5A4 says where it is in VRAM */
+    /* 0x00096 */ s16 unk96;       /* an image: an empty memory card slot (4B16C) */
+    /* 0x00098 */ u8 unk98[0xBA - 0x98];
+    /* 0x000BA */ s16 unkBA;      /* an image (D_801F85A4), or negative; unk5A4 says where it is in VRAM;
+                                     its columns are the memory card's slots, its rows an animation (4B16C) */
     /* 0x000BC */ u8 unkBC[4];
     /* 0x000C0 */ s16 unkC0;
     /* 0x000C2 */ u8 unkC2[4];
@@ -262,7 +267,13 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x28674 */ UnkStruct_800639DC *unk28674[2]; /* the flat patches */
     /* 0x2867C */ s32 unk2867C;   /* the sky's columns, a power of 2 (34B68) */
     /* 0x28680 */ struct UnkStruct_800467B8 *unk28680; /* the sky's columns (include/34B68.h) */
-    /* 0x28684 */ u8 unk28684[0x28698 - 0x28684];
+    /* 0x28684 */ u8 unk28684[2];
+    /* 0x28686 */ s16 unk28686;   /* the sky's dome: how many quads, */
+    /* 0x28688 */ s16 unk28688;   /* how many triangles, */
+    /* 0x2868A */ u8 unk2868A[2];
+    /* 0x2868C */ SVECTOR *unk2868C; /* its points, */
+    /* 0x28690 */ struct UnkStruct_80045D74 *unk28690; /* its quads */
+    /* 0x28694 */ struct UnkStruct_80045D74 *unk28694; /* and its triangles (include/34B68.h) */
     /* 0x28698 */ struct UnkStruct_80036344 *unk28698; /* the rows of cells in view (259C4) */
     /* 0x2869C */ UnkStruct_80101484 unk2869C; /* 3370's D_80101484 */
 } UnkStruct_800D8DE8;

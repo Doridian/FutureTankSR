@@ -69,9 +69,13 @@ typedef struct UnkStruct_8002A88C {
     /* 0x00 */ struct UnkStruct_8002A88C *next;
     /* 0x04 */ struct UnkStruct_8002A88C *prev;
     /* 0x08 */ s32 unk8; /* its kind: index into D_80091304 (33060; 5DD08's func_8006E708) */
-    /* 0x0C */ u8 unkC[0x1C];
+    /* 0x0C */ UnkStruct_80057860 unkC; /* the unit's unk48 (func_800296F0) */
     /* 0x28 */ SVECTOR unk28; /* where it is (5DD08's func_8006D6AC) */
-    /* 0x30 */ u8 unk30[0xC];
+    /* 0x30 */ s16 unk30; /* the unit's turns about x, y, z (func_800296F0) */
+    /* 0x32 */ s16 unk32;
+    /* 0x34 */ s16 unk34;
+    /* 0x36 */ u8 unk36[0x2];
+    /* 0x38 */ s32 unk38; /* the unit's unk540 & 0x400 */
     /* 0x3C */ s32 unk3C; /* non-zero: its kind's first box, else its second (5DD08's func_8006E708) */
     /* 0x40 */ u8 unk40[0x4];
 } UnkStruct_8002A88C;
@@ -85,7 +89,8 @@ typedef struct UnkStruct_8001E154 {
     /* 0x60 */ UnkStruct_80057E58 unk60;
     /* 0xB8 */ struct UnkStruct_800219C4 *unkB8; /* whose it is (2E710's func_8003FCDC) */
     /* 0xBC */ s32 unkBC; /* 7 and 15 have unkCC */
-    /* 0xC0 */ u8 unkC0[0x8];
+    /* 0xC0 */ CVECTOR unkC0; /* its line's colours, at unk8 and at unk60 (34B68) */
+    /* 0xC4 */ CVECTOR unkC4;
     /* 0xC8 */ u32 unkC8; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
     /* 0xCC */ UnkStruct_8005779C unkCC;
 } UnkStruct_8001E154;
@@ -98,9 +103,9 @@ typedef struct UnkStruct_8001E62C {
     /* 0x08 */ UnkStruct_80057E58 unk8;
     /* 0x60 */ UnkStruct_8005779C unk60;
     /* 0x74 */ s32 unk74; /* what it is: 2E710's func_8003FCDC's kind */
-    /* 0x78 */ s16 unk78;
-    /* 0x7A */ s16 unk7A;
-    /* 0x7C */ u8 unk7C[0x4];
+    /* 0x78 */ s16 unk78; /* width (34B68) */
+    /* 0x7A */ s16 unk7A; /* height (34B68) */
+    /* 0x7C */ CVECTOR unk7C; /* its colour (34B68) */
     /* 0x80 */ struct UnkStruct_800219C4 *unk80; /* whose it is (2E710's func_8003FCDC) */
     /* 0x84 */ u32 unk84; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
 } UnkStruct_8001E62C;
@@ -352,6 +357,7 @@ s32 func_80021330(UnkStruct_800219C4 *unit);
 void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i);
 void func_800219C4(UnkStruct_800219C4 *unit);
 void func_80021B78(UnkStruct_800219C4 *unit);
+void func_80021BA8(UnkStruct_800219C4 *unit, s32 kind, s32 scale);
 void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s32 x, s32 z, struct UnkStruct_8002F184 *arg5);
 void func_80023044(UnkStruct_800219C4 *unit);
 void func_800230E4(UnkStruct_800219C4 *unit);
