@@ -97,6 +97,7 @@ typedef struct UnkStruct_800D8DE8_5F8 {
         UnkStruct_8003E4F8 *unk3000;
         struct UnkStruct_8003F498 *unk4000; /* kinds 0x4000 and 0x5000: what 2E710's func_8003F498 and
                                                func_8003F61C take, 34B68 draws */
+        struct UnkStruct_80030C94 *unk5000; /* kind 0x5000 (1F950's func_80030C94); 0x1000's too, freed */
         UnkStruct_80064E7C *unk53F38; /* its layers (53F38) */
     } unk10;
 } UnkStruct_800D8DE8_5F8;
@@ -153,7 +154,8 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x000DA */ s16 unkDA[18][3]; /* images of D_801F85A4, one row per 1C4B8's D_800D1F5C.unk0
                                       (34B68) */
     /* 0x00146 */ s16 unk146[8];   /* the radar's arrow, an image per eighth of a turn (34B68) */
-    /* 0x00156 */ u8 unk156[0x5F0 - 0x156];
+    /* 0x00156 */ u8 unk156[0x5EC - 0x156];
+    /* 0x005EC */ struct UnkStruct_80030C94 *unk5EC; /* the free list of what stands on cells (1F950) */
     /* 0x005F0 */ u16 unk5F0;     /* cells along x (2E710) */
     /* 0x005F2 */ u16 unk5F2;     /* a mask of x (34B68) */
     /* 0x005F4 */ u16 unk5F4;     /* cells along z */
