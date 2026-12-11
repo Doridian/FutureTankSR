@@ -15,6 +15,8 @@
 #include "D924.h"
 #include "28D28.h"
 #include "3370.h"
+#include "259C4.h"
+#include "game/level.h"
 #include "1CCE8.h"
 #include "game/pad.h"
 
@@ -501,11 +503,31 @@ void func_8005CBA8(void) {
 void func_8005CBB0(void) {
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005CBB8);
+/* An item of kind 8: turns its unit and passes it to func_800367C0 with
+   the item's camera. */
+void func_8005CBB8(UnkStruct_8005C79C *item) {
+    UnkStruct_800219C4 *unit;
+
+    if (item->unk48->unk10 != NULL) {
+        item->unk48->unk14.unk0.vy += 12;
+        unit = item->unk48->unk10;
+        if (unit->unk248.unk0.unk0.unk2A == 0) {
+            unit->unk248.unk0.unk0.unk20 = unit->unk248.unk0.unk0.unk24 = 0;
+        }
+        unit = item->unk48->unk10;
+        if (unit->unk20C.unk0.unk0.unk2A == 0) {
+            unit->unk20C.unk0.unk0.unk20 = unit->unk20C.unk0.unk0.unk24 = 0;
+        }
+        func_800367C0(&D_800D8DE8, item->unk48->unk10, &item->unk48->unk14);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005CC60);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005CD3C);
+void func_8005CD3C(UnkStruct_8005C79C *item) {
+    func_8005CD84(item);
+    func_8005CC60(item, (item->unk10 + item->unk45) * item->unk44);
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005CD84);
 
