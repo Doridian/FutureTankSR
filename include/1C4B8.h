@@ -26,8 +26,16 @@ extern UnkStruct_800D62E0 D_800D6324;
 /* The rest of what func_8002BEA0 reads from the .TUN file, whole, into
    1C4B8's .data; their layouts aren't known yet (each is the size read
    into it); those D924 knows are game/tun.h's. */
+/* one of UnkStruct_800D1F5C's: 34B68's func_80050BA8 colours a model with it */
+typedef struct UnkStruct_800D1F5C_0 {
+    /* 0x00 */ u8 unk0[3];   /* a colour (r, g, b) */
+    /* 0x03 */ u8 unk3[5];
+    /* 0x08 */ u8 unk8[3];   /* the colour of a model drawn with the one image */
+    /* 0x0B */ u8 unkB[0xB];
+} UnkStruct_800D1F5C_0;
+SIZE_CHECK(UnkStruct_800D1F5C_0, 0x16);
 typedef struct UnkStruct_800D1F5C {
-    /* 0x000 */ u8 unk0[0x18C];
+    /* 0x000 */ UnkStruct_800D1F5C_0 unk0[18];
 } UnkStruct_800D1F5C;
 SIZE_CHECK(UnkStruct_800D1F5C, 0x18C);
 typedef struct UnkStruct_800D20E8 {

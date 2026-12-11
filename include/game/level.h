@@ -102,6 +102,32 @@ typedef struct UnkStruct_800D8DE8_5F8 {
 } UnkStruct_800D8DE8_5F8;
 SIZE_CHECK(UnkStruct_800D8DE8_5F8, 0x14);
 
+/* One of D_80101484.unk1C: a place (1F950). */
+typedef struct UnkStruct_801014A0 {
+    /* 0x0 */ s16 unk0; /* x */
+    /* 0x2 */ s16 unk2;
+    /* 0x4 */ s16 unk4; /* z */
+    /* 0x6 */ s16 unk6;
+    /* 0x8 */ s16 unk8; /* its id, which the scripts name it by */
+    /* 0xA */ s16 unkA; /* set and cleared by the scripts */
+} UnkStruct_801014A0;
+SIZE_CHECK(UnkStruct_801014A0, 0xC);
+
+/* The level's units and things the scripts name by id: D_80101484, at
+   D_800D8DE8 + 0x2869C (the level's unk2869C, below).  1F950 reaches it
+   whole; D924 through labels of its own for its parts: D_8010148C (unk8),
+   D_80101498 (unk14), D_8010149C (unk18), D_80101490 (unkC). */
+typedef struct UnkStruct_80101484 {
+    /* 0x00 */ struct UnkStruct_800219C4 *unk0[2]; /* the players' units, D_801F8578 of them */
+    /* 0x08 */ s32 unk8;  /* how many unk14 */
+    /* 0x0C */ s32 unkC;  /* how many unk18 */
+    /* 0x10 */ s32 unk10; /* how many unk1C */
+    /* 0x14 */ struct UnkStruct_8001D7C4 *unk14; /* the spawn points, the paths (game/unit.h) */
+    /* 0x18 */ struct UnkStruct_8001DB40 *unk18; /* (include/D924.h) */
+    /* 0x1C */ UnkStruct_801014A0 *unk1C;         /* the places */
+} UnkStruct_80101484;
+SIZE_CHECK(UnkStruct_80101484, 0x20);
+
 typedef struct UnkStruct_800D8DE8 {
     /* 0x00000 */ u8 unk0[0xC];
     /* 0x0000C */ s32 unkC;       /* the heap's bottom when the level started loading (28D28) */
@@ -124,8 +150,8 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x000C6 */ s16 unkC6;       /* an image of D_801F85A4, centred on the screen (34B68) */
     /* 0x000C8 */ s16 unkC8;       /* an image of D_801F85A4, on a unit's unk558's spot (34B68) */
     /* 0x000CA */ u8 unkCA[0x10];
-    /* 0x000DA */ s16 unkDA[2][3]; /* an image of D_801F85A4 per side, first (34B68) */
-    /* 0x000E6 */ u8 unkE6[0x60];
+    /* 0x000DA */ s16 unkDA[18][3]; /* images of D_801F85A4, one row per 1C4B8's D_800D1F5C.unk0
+                                      (34B68) */
     /* 0x00146 */ s16 unk146[8];   /* the radar's arrow, an image per eighth of a turn (34B68) */
     /* 0x00156 */ u8 unk156[0x5F0 - 0x156];
     /* 0x005F0 */ u16 unk5F0;     /* cells along x (2E710) */
@@ -147,37 +173,11 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x28680 */ struct UnkStruct_800467B8 *unk28680; /* the sky's columns (include/34B68.h) */
     /* 0x28684 */ u8 unk28684[0x28698 - 0x28684];
     /* 0x28698 */ struct UnkStruct_80036344 *unk28698; /* the rows of cells in view (259C4) */
-    /* 0x2869C */ u8 unk2869C[0x286BC - 0x2869C]; /* 3370's D_80101484 (below) */
+    /* 0x2869C */ UnkStruct_80101484 unk2869C; /* 3370's D_80101484 */
 } UnkStruct_800D8DE8;
 SIZE_CHECK(UnkStruct_800D8DE8, 0x286BC);
 
 extern UnkStruct_800D8DE8 D_800D8DE8;
-
-/* One of D_80101484.unk1C: a place (1F950). */
-typedef struct UnkStruct_801014A0 {
-    /* 0x0 */ s16 unk0; /* x */
-    /* 0x2 */ s16 unk2;
-    /* 0x4 */ s16 unk4; /* z */
-    /* 0x6 */ s16 unk6;
-    /* 0x8 */ s16 unk8; /* its id, which the scripts name it by */
-    /* 0xA */ s16 unkA; /* set and cleared by the scripts */
-} UnkStruct_801014A0;
-SIZE_CHECK(UnkStruct_801014A0, 0xC);
-
-/* The level's units and things the scripts name by id: D_80101484, at
-   D_800D8DE8 + 0x2869C (in the level's tail above).  1F950 reaches it
-   whole; D924 through labels of its own for its parts: D_8010148C (unk8),
-   D_80101498 (unk14), D_8010149C (unk18), D_80101490 (unkC). */
-typedef struct UnkStruct_80101484 {
-    /* 0x00 */ struct UnkStruct_800219C4 *unk0[2]; /* the players' units, D_801F8578 of them */
-    /* 0x08 */ s32 unk8;  /* how many unk14 */
-    /* 0x0C */ s32 unkC;  /* how many unk18 */
-    /* 0x10 */ s32 unk10; /* how many unk1C */
-    /* 0x14 */ struct UnkStruct_8001D7C4 *unk14; /* the spawn points, the paths (game/unit.h) */
-    /* 0x18 */ struct UnkStruct_8001DB40 *unk18; /* (include/D924.h) */
-    /* 0x1C */ UnkStruct_801014A0 *unk1C;         /* the places */
-} UnkStruct_80101484;
-SIZE_CHECK(UnkStruct_80101484, 0x20);
 
 extern UnkStruct_80101484 D_80101484;
 

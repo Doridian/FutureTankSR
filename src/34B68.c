@@ -586,9 +586,222 @@ void func_80050B00(UnkStruct_800D8DE8 *arg0, UnkStruct_80043310 *cam) {
     D_8008EBC8.unk0 = top;
 }
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80050BA8);
+/* A model's part: its quads and triangles, coloured by D_800D1F5C's
+   colour'th; with one, every quad with the one image of that row of
+   D_800D8DE8.unkDA. */
+void func_80050BA8(UnkStruct_80050BA8 *model, s32 colour, s32 one) {
+    s32 flip;
+    s32 otz;
+    UnkStruct_800D1F5C_0 *col;
+    UnkStruct_80050BA8_1C *q;
+    UnkStruct_80050BA8_20 *t;
+    UnkStruct_801F85A4 *img;
+    POLY_FT4 *p;
+    POLY_FT3 *p3;
+    u32 *ot;
+    s32 i;
+    s32 j;
 
+    col = &D_800D1F5C.unk0[colour];
+    if (D_8008E5C0.unkA4.unkC + model->unk12 >= D_8008E5C0.unkC8.unkC) {
+        return;
+    }
+    j = 0;
+    while (1) {
+        if (j >= model->unk12) {
+            break;
+        }
+        q = &model->unk1C[j];
+        gte_ldv3(&model->unk18[q->unk2[0]], &model->unk18[q->unk2[1]], &model->unk18[q->unk2[3]]);
+        gte_rtpt();
+        p = D_8008E5C0.unkA4.unkC;
+        gte_nclip();
+        gte_stopz(&flip);
+        if (flip <= 0 && one == 0) {
+            goto next0;
+        }
+        gte_avsz3();
+        gte_stotz(&otz);
+        if (otz <= 0 || otz >= 0x800) {
+            goto next0;
+        }
+        if (one != 0) {
+            img = &D_801F85A4[D_800D8DE8.unkDA[colour][1]];
+        } else {
+            img = &D_801F85A4[q->unk0];
+        }
+        SetSemiTrans(p, 0);
+        gte_stsxy3_ft4(p);
+        gte_ldv0(&model->unk18[q->unk2[2]]);
+        gte_rtps();
+        gte_stsxy(&p->x3);
+        p->tpage = img->unk20;
+        if (one != 0) {
+            p->u0 = img->unk24[0];
+            p->u1 = img->unk24[4];
+            p->u2 = img->unk24[2];
+            p->u3 = img->unk24[6];
+            p->v0 = img->unk24[1];
+            p->v1 = img->unk24[5];
+            p->v2 = img->unk24[3];
+            p->v3 = img->unk24[7];
+            p->clut = img->unk0[1];
+            p->r0 = col->unk8[0];
+            p->g0 = col->unk8[1];
+            p->b0 = col->unk8[2];
+        } else {
+            p->u0 = img->unk24[0] + q->unkA[0];
+            p->u1 = img->unk24[0] + q->unkA[1];
+            p->u2 = img->unk24[0] + q->unkA[3];
+            p->u3 = img->unk24[0] + q->unkA[2];
+            p->v0 = img->unk24[1] + q->unkE[0];
+            p->v1 = img->unk24[1] + q->unkE[1];
+            p->v2 = img->unk24[1] + q->unkE[3];
+            p->v3 = img->unk24[1] + q->unkE[2];
+            p->clut = img->unk0[0];
+            p->r0 = col->unk0[0];
+            p->g0 = col->unk0[1];
+            p->b0 = col->unk0[2];
+        }
+        ot = D_8008E5C0.unk0 + otz;
+        addPrim(ot, p);
+        D_8008E5C0.unkA4.unkC++;
+    next0:
+        j++;
+    }
+    if (model->unk14 != 0 && D_8008E5C0.unkA4.unk8 + model->unk14 >= D_8008E5C0.unkC8.unk8) {
+        return;
+    }
+    i = 0;
+    while (1) {
+        if (i >= model->unk14) {
+            break;
+        }
+        t = &model->unk20[i];
+        gte_ldv3(&model->unk18[t->unk2[0]], &model->unk18[t->unk2[1]], &model->unk18[t->unk2[2]]);
+        gte_rtpt();
+        p3 = D_8008E5C0.unkA4.unk8;
+        gte_nclip();
+        gte_stopz(&flip);
+        if (flip <= 0) {
+            goto next1;
+        }
+        gte_avsz3();
+        gte_stotz(&otz);
+        if (otz <= 0 || otz >= 0x800) {
+            goto next1;
+        }
+        img = &D_801F85A4[t->unk0];
+        SetSemiTrans(p3, 0);
+        gte_stsxy3_ft3(p3);
+        p3->tpage = img->unk20;
+        p3->u0 = img->unk24[0] + t->unk8[0];
+        p3->u1 = img->unk24[0] + t->unk8[1];
+        p3->u2 = img->unk24[0] + t->unk8[2];
+        p3->v0 = img->unk24[1] + t->unkB[0];
+        p3->v1 = img->unk24[1] + t->unkB[1];
+        p3->v2 = img->unk24[1] + t->unkB[2];
+        p3->clut = img->unk0[0];
+        p3->r0 = col->unk0[0];
+        p3->g0 = col->unk0[1];
+        p3->b0 = col->unk0[2];
+        ot = D_8008E5C0.unk0 + otz;
+        addPrim(ot, p3);
+        D_8008E5C0.unkA4.unk8++;
+    next1:
+        i++;
+    }
+}
+
+#ifdef NON_MATCHING
+/* 246 differing words (us 246, eu 246): the level's map, the index and the addresses of the locals land in other registers */
+/* The tree of D_800926FC[0]'s parts at each of the level's unk2869C.unk18
+   that is on (unk44), and near (unk48) when one plays, turned by its unk40;
+   from the first part of kind 9 on, with the one image. */
+void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view) {
+    UnkStruct_80050BA8 *stack[16];
+    MATRIX m;
+    VECTOR pos;
+    UnkStruct_8001DB40 *e;
+    UnkStruct_80050BA8 *node;
+    s32 i;
+    s32 depth;
+    s32 one;
+
+    i = 0;
+    while (1) {
+        if (i >= map->unk2869C.unkC) {
+            break;
+        }
+        e = &map->unk2869C.unk18[i];
+        if (D_801F8578 < 2 && e->unk48 >= 0xC00) {
+            goto next;
+        }
+        if (e->unk44 == 0) {
+            goto next;
+        }
+        m = *view;
+        pos.vx = e->unk0.unk4.vx;
+        pos.vy = e->unk0.unk4.vy;
+        pos.vz = e->unk0.unk4.vz;
+        gte_ldlv0(&pos);
+        gte_rtv0tr();
+        gte_stlvl(&m.t);
+        gte_SetTransMatrix(&m);
+        m.m[0][0] = m.m[2][2] = trig_cos(e->unk40);
+        m.m[2][0] = trig_sin(e->unk40);
+        m.m[0][2] = -m.m[2][0];
+        m.m[1][0] = m.m[1][2] = m.m[0][1] = m.m[2][1] = 0;
+        m.m[1][1] = 0x1000;
+        m.t[0] = m.t[1] = m.t[2] = 0;
+        gte_ldclmv(&m.m[0][0]);
+        gte_rtir();
+        gte_stclmv(&m.m[0][0]);
+        gte_ldclmv(&m.m[0][1]);
+        gte_rtir();
+        gte_stclmv(&m.m[0][1]);
+        gte_ldclmv(&m.m[0][2]);
+        gte_rtir();
+        gte_stclmv(&m.m[0][2]);
+        gte_SetRotMatrix(&m);
+        gte_ldlv0(&m.t);
+        gte_rtv0tr();
+        gte_stlvl(&m.t);
+        gte_SetTransMatrix(&m);
+        depth = 0;
+        one = 0;
+        stack[0] = D_800926FC[0];
+        while (stack[depth] != NULL) {
+            node = stack[depth];
+            if (node->unk16 == 9) {
+                one = 1;
+            }
+            func_80050BA8(node, e->unk3C, one);
+            if (node->unk4 != NULL) {
+                stack[depth] = stack[depth]->unk0;
+                depth++;
+                stack[depth] = node->unk4;
+            } else if (node->unk0 != NULL) {
+                stack[depth] = stack[depth]->unk0;
+            } else {
+                depth--;
+                if (depth < 0) {
+                    break;
+                }
+                while (depth > 0 && stack[depth] == NULL) {
+                    depth--;
+                }
+            }
+        }
+        gte_SetRotMatrix(view);
+        gte_SetTransMatrix(view);
+    next:
+        i++;
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8005120C);
+#endif
 
 void func_800516DC(s16 angle, POLY_FT4 *p, UnkStruct_801F85A4 *img, s32 x, s32 y) {
     s16 r;
