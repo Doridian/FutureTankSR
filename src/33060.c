@@ -156,8 +156,6 @@ void func_80042D7C(u16 *angles, UnkStruct_80042D7C target) {
     func_80042CF4(&angles[2], target.unk4);
 }
 
-#ifdef NON_MATCHING
-/* 89 differing words (us 89, eu 89): registers (the ground and the step swap) */
 void func_80042DC8(UnkStruct_800D8DE8 *ground, UnkStruct_80043310 *camera, s32 arg2, s32 arg3, s32 arg4, s32 arg5) {
     SVECTOR ang;
     s32 step;
@@ -187,7 +185,7 @@ void func_80042DC8(UnkStruct_800D8DE8 *ground, UnkStruct_80043310 *camera, s32 a
     dist = (camera->unk38 * 5) / 4;
     ang.vx = camera->unk0.vy;
     x = camera->unk8.vx - ((dist * trig_sin(ang.vx)) >> 12);
-    z = camera->unk8.vz + ((dist * trig_sin(ang.vx + 0x400)) >> 12);
+    z = camera->unk8.vz + ((dist * trig_cos(ang.vx)) >> 12);
     h = func_8003E404(ground, x, z, camera->unk8.vy);
     rise = h - ground_y;
     if (h < ground_y) {
@@ -195,35 +193,36 @@ void func_80042DC8(UnkStruct_800D8DE8 *ground, UnkStruct_80043310 *camera, s32 a
     }
     ang.vx = (ang.vx + 0x200) & 0xFFF;
     x = camera->unk8.vx - ((dist * trig_sin(ang.vx)) >> 12);
-    z = camera->unk8.vz + ((dist * trig_sin(ang.vx + 0x400)) >> 12);
+    z = camera->unk8.vz + ((dist * trig_cos(ang.vx)) >> 12);
     h = func_8003E404(ground, x, z, camera->unk8.vy);
     if (h < ground_y) {
         ground_y = h;
     }
     ang.vx = (ang.vx - 0x400) & 0xFFF;
     x = camera->unk8.vx - ((dist * trig_sin(ang.vx)) >> 12);
-    z = camera->unk8.vz + ((dist * trig_sin(ang.vx + 0x400)) >> 12);
+    z = camera->unk8.vz + ((dist * trig_cos(ang.vx)) >> 12);
     h = func_8003E404(ground, x, z, camera->unk8.vy);
     if (h < ground_y) {
         ground_y = h;
     }
     target = ground_y - arg2;
     if (arg5 == 0) {
-        y = camera->unk8.vy;
-        d = target - y;
+        d = target - camera->unk8.vy;
         if (d > 0x100) {
-            camera->unk8.vy = y + d / 2;
+            camera->unk8.vy += d / 2;
         } else if (d > step) {
-            camera->unk8.vy = y + step;
+            camera->unk8.vy += step;
         } else if (d < 0x100) {
-            camera->unk8.vy = y + d / 2;
+            camera->unk8.vy += d / 2;
         } else if (d < step) {
-            camera->unk8.vy = y + step;
+            camera->unk8.vy += step;
         } else {
             camera->unk8.vy = target;
         }
     }
-    if (arg4 == 0) {
+    if (arg4 != 0) {
+        camera->unk0.vx = arg3 & 0xFFF;
+    } else {
         turn = D_801F8540 * 16;
         y = ratan2(rise, dist) & 0xFFF;
         ang.vy = y;
@@ -249,16 +248,11 @@ void func_80042DC8(UnkStruct_800D8DE8 *ground, UnkStruct_80043310 *camera, s32 a
             camera->unk0.vx = ang.vy;
         }
         camera->unk0.vx = ((u16)camera->unk0.vx + arg3) & 0xFFF;
-    } else {
-        camera->unk0.vx = arg3 & 0xFFF;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/33060", func_80042DC8);
-#endif
 
 #ifdef NON_MATCHING
-/* 448 differing words (us 448, eu 448): registers and scheduling, 7 words short (the frame is 8 bytes smaller) */
+/* 378 differing words (us 378, eu 378): registers and scheduling, 7 words short */
 void func_80043310(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle, UnkStruct_80043310 *camera) {
     SVECTOR rot;
     SVECTOR ang;
