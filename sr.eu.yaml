@@ -321,7 +321,7 @@ segments:
       - { type: sbss, vram: 0x801F8FF0, name: libcard/patch }
       - { type: sbss, vram: 0x801F9000, name: 75884 }
       - { type: bss, vram: 0x801F9018, name: 8E34 }
-      - { type: bss, vram: 0x801F9088, name: 46130 }
+      - { type: .bss, vram: 0x801F9088, name: 46130 }
       - { type: .bss, vram: 0x801F9148, name: 48EB4 }
       - { type: bss, vram: 0x801F91C8, name: 624C8 }
   - [0x1E9768]
