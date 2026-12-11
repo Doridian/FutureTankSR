@@ -1026,23 +1026,6 @@ void func_80025424(UnkStruct_800219C4 *unit) {
     unit->unk3C4.unk14 -= 16;
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80025470);
-
-void func_800259C8(UnkStruct_800219C4 *unit) {
-    if (unit->unk5C0[0].unk24 != 0) {
-        if (unit->unk5C0[1].unk24 == 0 || unit->unk5C0[0].unk18.unkA > unit->unk5C0[1].unk18.unkA) {
-            func_80026A58(unit);
-        } else {
-            func_800272DC(unit);
-        }
-    } else if (unit->unk5C0[1].unk24 != 0) {
-        func_800272DC(unit);
-    } else if (unit->unk5AC == 0) {
-        unit->unk6EC[0].unk28 = (s16) D_800D45C8[4] << 12;
-        func_80025A70(unit);
-    }
-}
-
 static inline void func_80025A70_move(UnkStruct_80058058 *p) {
     s32 v;
     s32 s;
@@ -1077,6 +1060,84 @@ static inline void func_80025A70_move(UnkStruct_80058058 *p) {
     p->unkBC.vx = p->unk9C >> 12;
     p->unkB4.vy = p->unk60.unk0.unk2C >> 12;
     p->unkBC.vz = p->unkA0 >> 12;
+}
+
+static inline s32 func_80025470_blocked(UnkStruct_800D8DE8_5F8 *cell, s16 y) {
+    s16 h;
+
+    if ((cell->unk0 & 0x7000) == 0x2000) {
+        return 1;
+    }
+    if (cell->unk2 != 0 && ((cell->unk2 & 0xF000) == 0x1000 || (cell->unk2 & 0xF00) == 0x100 ||
+                            (cell->unk2 & 0xF0) == 0x10 || (cell->unk2 & 0xF) == 1)) {
+        if ((cell->unk0 & 0x7000) == 0x1000) {
+            return cell->unk10.unk1000->unk0 < y;
+        }
+        return 1;
+    }
+    if ((cell->unk0 & 0x7000) == 0x1000) {
+        h = cell->unk10.unk1000->unk0;
+        if (h < y) {
+            return y < h + 0x80;
+        }
+    }
+    return 0;
+}
+
+#ifdef NON_MATCHING
+/* 174 differing words (us 174, eu 174): func_80025A70_move's (func_80025A70's near miss) and one word fewer; the cell's address adds the row last */
+void func_80025470(UnkStruct_800219C4 *unit) {
+    s32 i;
+
+    if (unit->unk6C.unk8.unk24 != 0 || unit->unk6C.unk34.unk24 != 0) {
+        unit->unk6C.unk8.unk24 = -unit->unk6C.unk8.unk24;
+        unit->unk6C.unk34.unk24 = -unit->unk6C.unk34.unk24;
+    } else {
+        if (unit->unk6C.unkBC.vx > D_800D8DE8.unk1C >> 1 && unit->unk6C.unkBC.vz > D_800D8DE8.unk1E >> 1) {
+            unit->unk6C.unkB4.vy = 0x600;
+            unit->unk6C.unk60.unk0.unk2C = 0x600 << 12;
+        } else if (unit->unk6C.unkBC.vx < D_800D8DE8.unk1C >> 1 && unit->unk6C.unkBC.vz < D_800D8DE8.unk1E >> 1) {
+            unit->unk6C.unkB4.vy = 0xE00;
+            unit->unk6C.unk60.unk0.unk2C = 0xE00 << 12;
+        } else if (unit->unk6C.unkBC.vx < D_800D8DE8.unk1C >> 1 && unit->unk6C.unkBC.vz > D_800D8DE8.unk1E >> 1) {
+            unit->unk6C.unkB4.vy = 0xA00;
+            unit->unk6C.unk60.unk0.unk2C = 0xA00 << 12;
+        } else if (unit->unk6C.unkBC.vx > D_800D8DE8.unk1C >> 1 && unit->unk6C.unkBC.vz < D_800D8DE8.unk1E >> 1) {
+            unit->unk6C.unkB4.vy = 0x200;
+            unit->unk6C.unk60.unk0.unk2C = 0x200 << 12;
+        }
+        unit->unk6C.unk8.unk24 = unit->unk6C.unk8.unk18;
+    }
+    i = 0;
+    while (1) {
+        if (i >= 60) {
+            break;
+        }
+        unit->unk6C.unkC4 = unit->unk6C.unkBC;
+        func_80025A70_move(&unit->unk6C);
+        if (!func_80025470_blocked(&D_800D8DE8.unk5F8[unit->unk6C.unkBC.vx >> 8][unit->unk6C.unkBC.vz >> 8], unit->unk6C.unkBC.vy)) {
+            break;
+        }
+        i++;
+    }
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/D924", func_80025470);
+#endif
+
+void func_800259C8(UnkStruct_800219C4 *unit) {
+    if (unit->unk5C0[0].unk24 != 0) {
+        if (unit->unk5C0[1].unk24 == 0 || unit->unk5C0[0].unk18.unkA > unit->unk5C0[1].unk18.unkA) {
+            func_80026A58(unit);
+        } else {
+            func_800272DC(unit);
+        }
+    } else if (unit->unk5C0[1].unk24 != 0) {
+        func_800272DC(unit);
+    } else if (unit->unk5AC == 0) {
+        unit->unk6EC[0].unk28 = (s16) D_800D45C8[4] << 12;
+        func_80025A70(unit);
+    }
 }
 
 #ifdef NON_MATCHING
