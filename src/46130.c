@@ -1,5 +1,7 @@
-/* 46130: a doubly-linked list and a tree on it (include/46130.h), CD
-   streaming, ... */
+/* 46130: a doubly-linked list and a tree on it (include/46130.h), ADPCM
+   streaming from the CD, run-length packed images and the animations
+   made of them, and the lists of things stepped every frame (speeds,
+   values, positions, springs, animations: func_80056914, func_80057180). */
 #include "common.h"
 #include "psyq/libcd.h"
 #include "psyq/libetc.h"
@@ -31,6 +33,9 @@ static s32 D_801F8A98;                 /* the playing file's first sector */
 static u32 D_801F8A9C;                 /* its channel's length (from the header) */
 static u32 D_801F8AA0;                 /* how far it played */
 static s32 D_801F8AA4;                 /* its channel */
+
+static UnkStruct_80056360 D_801F8B68[16]; /* the queue of ADPCM files */
+static s16 D_801F8BE8[0x20];              /* the first sector's header (CdGetSector) */
 
 void func_80055930(UnkStruct_80055930 *l) {
     l->unk0 = NULL;
@@ -245,29 +250,25 @@ UnkStruct_80055C70 *func_80055D90(UnkStruct_80055C70 *t) {
 
 /* n steps on from t in depth-first order; past the end, the last if
    clamp, else NULL. */
-#ifdef NON_MATCHING
-/* 6 differing words (us 6, eu 6): the prologue saves clamp, n and t in the other order */
 UnkStruct_80055C70 *func_80055DD0(UnkStruct_80055C70 *t, s16 n, s32 clamp) {
+    UnkStruct_80055C70 *p = t;
     UnkStruct_80055C70 *next;
 
     for (;;) {
         if (--n == -1) {
-            return t;
+            return p;
         }
-        next = func_80055E58(t);
+        next = func_80055E58(p);
         if (next == NULL) {
             break;
         }
-        t = next;
+        p = next;
     }
     if (clamp == 0) {
-        t = NULL;
+        p = NULL;
     }
-    return t;
+    return p;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055DD0);
-#endif
 
 /* The next node after t, in depth-first order. */
 UnkStruct_80055C70 *func_80055E58(UnkStruct_80055C70 *t) {
@@ -490,8 +491,6 @@ void func_800562FC(void) {
 
 /* Plays channel chan of the ADPCM file at sector pos now, or queues it
    while one plays (unless now). */
-#ifdef NON_MATCHING
-/* 10 differing words (us 10, eu 10): pos and chan in each other's saved registers */
 void func_80056360(s32 pos, s32 unused, s32 chan, s32 now) {
     CdlFILTER filter;
     u8 mode;
@@ -502,9 +501,9 @@ void func_80056360(s32 pos, s32 unused, s32 chan, s32 now) {
         if (D_801F88B4 == 0) {
             D_801F8A9C = 0x40;
             filter.file = 1;
-            D_801F8AA4 = filter.chan = chan;
             D_801F8A98 = pos;
             D_801F8AA0 = 0;
+            D_801F8AA4 = filter.chan = chan;
             D_801F88BC = 0;
             CdControlF(CdlSetfilter, (u8 *) &filter);
             func_80056798(CdlReadN, D_801F8A98);
@@ -518,9 +517,6 @@ void func_80056360(s32 pos, s32 unused, s32 chan, s32 now) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/46130", func_80056360);
-#endif
 
 /* Pauses the playing. */
 void func_80056438(void) {
@@ -636,15 +632,13 @@ void func_80056798(s32 com, u32 pos) {
 /* Unpacks run-length data into dst (at most D_801F88E8 bytes): a byte
    with bit 7 set is that many zeroes (bits 0-6), any other is that many
    bytes copied. */
-#ifdef NON_MATCHING
-/* 39 differing words (us 39, eu 39): registers, and the zeroing loop's word pointer */
 void func_800567E4(u8 *dst, u8 *src, s32 size) {
     u8 *end = src + size;
     u8 *limit = dst + D_801F88E8;
     u8 *stop;
     u8 *words;
     u32 *w;
-    u8 c;
+    s32 c;
 
     while (src < end) {
         c = *src++;
@@ -657,16 +651,19 @@ void func_800567E4(u8 *dst, u8 *src, s32 size) {
                 *dst++ = 0;
             }
             words = (u8 *) ((u32) stop & ~3);
-            w = (u32 *) dst;
-            while (dst < words) {
-                *w++ = 0;
-                dst += 4;
+            if (dst < words) {
+                w = (u32 *) dst;
+                do {
+                    w++; /* stepped before the store, as the original is */
+                    dst += 4;
+                    w[-1] = 0;
+                } while (dst < words);
             }
             while (dst < stop) {
                 *dst++ = 0;
             }
         } else {
-            stop = c + dst;
+            stop = dst + c;
             if (stop > limit) {
                 return;
             }
@@ -676,9 +673,6 @@ void func_800567E4(u8 *dst, u8 *src, s32 size) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/46130", func_800567E4);
-#endif
 
 /* Empties the nine lists. */
 void func_800568E8(void) {
@@ -693,9 +687,251 @@ void func_800568E8(void) {
     D_801F88E4 = NULL;
 }
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80056914);
+/* *d = x as a signed 24-bit number. */
+static inline void wrap24(s32 *d, s32 x) {
+    *d = x & 0xFFFFFF;
+    if (*d > 0x800000) {
+        *d += 0xFF000000;
+    }
+}
 
-INCLUDE_ASM("asm/nonmatchings/46130", func_80057180);
+/* Steps p's speed (unk24) D_801F8540 frames on: pushed by unk20, dragged
+   by unk8 (4096ths); held within unk1C..unk18 unless unk28 is set, else
+   stopped, its push too, when the two go the same way.  unk2A counts down
+   to 0. */
+static inline void func_80056914_step(UnkStruct_80057B58 *p) {
+    p->unk2A -= D_801F8540;
+    if (p->unk2A < 0) {
+        p->unk2A = 0;
+    }
+    p->unk24 += D_801F8540 * (p->unk20 - ((p->unk24 * p->unk8) >> 12));
+    if (p->unk28 == 0) {
+        if (p->unk24 < p->unk1C) {
+            p->unk24 = p->unk1C;
+        } else if (p->unk18 < p->unk24) {
+            p->unk24 = p->unk18;
+        }
+    } else if ((p->unk24 < 0 && p->unk20 < 0) || (p->unk24 > 0 && p->unk20 > 0)) {
+        p->unk24 = 0;
+        p->unk20 = 0;
+    }
+}
+
+/* Steps everything on the lists D_801F8540 frames on: D_801F88D4's speeds;
+   D_801F88D8's and D_801F88DC's values by their speeds (within their
+   limits; the second's 24 bits, wrapping, its signed value in unk38);
+   D_801F88E0's positions along their headings, D_801F88E4's by their two
+   speeds (forwards and sideways, turned by unkB4), within their bounds;
+   D_801F88CC's animations' frames (from D_801F8538), restarting at the
+   end with unkE set. */
+void func_80056914(void) {
+    UnkStruct_80057B58 *b;
+    UnkStruct_80057C00 *c;
+    UnkStruct_80057DE8 *d;
+    UnkStruct_80057E58 *e;
+    UnkStruct_80058058 *f;
+    UnkStruct_8005779C *g;
+    s16 angle;
+    s16 *pa;
+    s32 v;
+
+    b = (UnkStruct_80057B58 *)D_801F88D4;
+    while (1) {
+        if (b == NULL) {
+            break;
+        }
+        func_80056914_step(b);
+        b = (UnkStruct_80057B58 *)b->unk0.unk0;
+    }
+    c = (UnkStruct_80057C00 *)D_801F88D8;
+    while (1) {
+        if (c == NULL) {
+            break;
+        }
+        func_80056914_step(&c->unk0);
+        c->unk2C += D_801F8540 * c->unk0.unk24;
+        if (c->unk30 != c->unk34) {
+            if (c->unk2C < c->unk30) {
+                c->unk2C = c->unk30;
+            } else if (c->unk34 < c->unk2C) {
+                c->unk2C = c->unk34;
+            }
+        }
+        c = (UnkStruct_80057C00 *)c->unk0.unk0.unk0;
+    }
+    d = (UnkStruct_80057DE8 *)D_801F88DC;
+    while (1) {
+        if (d == NULL) {
+            break;
+        }
+        func_80056914_step(&d->unk0.unk0);
+        d->unk0.unk2C += D_801F8540 * d->unk0.unk0.unk24;
+        if (d->unk0.unk30 == d->unk0.unk34) {
+            d->unk0.unk2C &= 0xFFFFFF;
+            wrap24(&d->unk38, d->unk0.unk2C);
+        } else {
+            wrap24(&d->unk0.unk2C, d->unk0.unk2C);
+            if (d->unk0.unk2C < d->unk0.unk30) {
+                d->unk0.unk2C = d->unk0.unk30;
+            } else if (d->unk0.unk34 < d->unk0.unk2C) {
+                d->unk0.unk2C = d->unk0.unk34;
+            }
+            d->unk38 = d->unk0.unk2C;
+            d->unk0.unk2C &= 0xFFFFFF;
+        }
+        d = (UnkStruct_80057DE8 *)d->unk0.unk0.unk0.unk0;
+    }
+    e = (UnkStruct_80057E58 *)D_801F88E0;
+    while (1) {
+        if (e == NULL) {
+            break;
+        }
+        e->unk50 = e->unk48;
+        e->unk48.vy = e->unk8.unk2C >> 12;
+        e->unk48.vx -= (D_801F8540 * e->unk42 * trig_sin(e->unk44)) >> 12;
+        e->unk48.vz += (D_801F8540 * e->unk42 * trig_cos(e->unk44)) >> 12;
+        e = (UnkStruct_80057E58 *)e->unk0.unk0;
+    }
+    f = (UnkStruct_80058058 *)D_801F88E4;
+    while (1) {
+        if (f == NULL) {
+            break;
+        }
+        f->unkC4 = f->unkBC;
+        v = (f->unkCC * f->unk8.unk24 * trig_cos(f->unkB4.vx)) >> 12;
+        if (v != 0) {
+            s32 sn = trig_sin(f->unkB4.vy);
+            s32 cs = trig_cos(f->unkB4.vy);
+
+            f->unk9C -= D_801F8540 * ((v * sn) >> 12);
+            f->unkA0 += D_801F8540 * ((v * cs) >> 12);
+        }
+        pa = &angle; /* angle lives on the stack in the original */
+        *pa = (f->unkB4.vy + 0x400) & 0xFFF;
+        v = (f->unkCC * f->unk34.unk24 * trig_cos(f->unkB4.vz)) >> 12;
+        if (v != 0) {
+            s32 sn = trig_sin(angle);
+            s32 cs = trig_cos(angle);
+
+            f->unk9C -= D_801F8540 * ((v * sn) >> 12);
+            f->unkA0 += D_801F8540 * ((v * cs) >> 12);
+        }
+        if (f->unk9C < f->unkA4) {
+            f->unk9C = f->unkA4;
+        } else if (f->unkA8 < f->unk9C) {
+            f->unk9C = f->unkA8;
+        }
+        if (f->unkA0 < f->unkAC) {
+            f->unkA0 = f->unkAC;
+        } else if (f->unkB0 < f->unkA0) {
+            f->unkA0 = f->unkB0;
+        }
+        f->unkBC.vx = f->unk9C >> 12;
+        f->unkBC.vz = f->unkA0 >> 12;
+        f->unkB4.vy = f->unk60.unk0.unk2C >> 12;
+        f = (UnkStruct_80058058 *)f->unk0.unk0;
+    }
+    g = (UnkStruct_8005779C *)D_801F88CC;
+    while (1) {
+        if (g == NULL) {
+            break;
+        }
+        if (g->unkC < (D_801F8538 - g->unk10) >> g->unk8->unk2) {
+            g->unkC++;
+        }
+        if (g->unkC >= g->unk8->unk0) {
+            g->unkC = 0;
+            g->unkE = 1;
+            g->unk10 = D_801F8538;
+        }
+        g = (UnkStruct_8005779C *)g->unk0.unk0;
+    }
+}
+
+/* Steps a spring's speed (unk28) and d, its distance from its target,
+   D_801F8540 times: the speed damped by unk10 and pulled by d * unk14
+   (4096ths); both 0 once nothing is left of either. */
+static inline s32 func_80057180_spring(UnkStruct_80057A54 *p, s32 d) {
+    s32 i;
+    s32 f;
+
+    for (i = 0; i < D_801F8540; i++) {
+        p->unk28 = (p->unk28 * p->unk10) >> 12;
+        f = (d * p->unk14) >> 12;
+        if (f == 0 && p->unk28 == 0) {
+            d = 0;
+        } else {
+            p->unk28 -= f;
+            d += p->unk28;
+        }
+    }
+    return d;
+}
+
+/* The same, n times (n a u16, D_801F8540 passed in: GCC makes other code
+   of it). */
+static inline s32 func_80057180_spring_n(UnkStruct_80057A54 *p, s32 d, u16 n) {
+    s32 i;
+    s32 f;
+
+    for (i = 0; i < n; i++) {
+        p->unk28 = (p->unk28 * p->unk10) >> 12;
+        f = (d * p->unk14) >> 12;
+        if (f == 0 && p->unk28 == 0) {
+            d = 0;
+        } else {
+            p->unk28 -= f;
+            d += p->unk28;
+        }
+    }
+    return d;
+}
+
+/* p's unk24 = d, held within unkC..unk8 (its speed stopped at a limit). */
+static inline void func_80057180_clamp(UnkStruct_80057A54 *p, s32 d) {
+    p->unk24 = d;
+    if (p->unk8 < d) {
+        p->unk24 = p->unk8;
+        p->unk28 = 0;
+    } else if (d < p->unkC) {
+        p->unk24 = p->unkC;
+        p->unk28 = 0;
+    }
+}
+
+/* Steps the values on D_801F88C4's and D_801F88C8's lists (the second's
+   24 bits, wrapping: angles) towards their values' (unk18's) on springs. */
+void func_80057180(void) {
+    UnkStruct_80057A54 *p;
+    UnkStruct_80057A54 *q;
+    s32 d;
+    s32 e;
+    s32 v;
+
+    p = (UnkStruct_80057A54 *)D_801F88C4;
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        p->unk1C = *p->unk18 << 12;
+        d = func_80057180_spring(p, p->unk20 - p->unk1C);
+        func_80057180_clamp(p, d);
+        p->unk20 = p->unk1C + p->unk24;
+        p = (UnkStruct_80057A54 *)p->unk0.unk0;
+    }
+    q = (UnkStruct_80057A54 *)D_801F88C8;
+    while (1) {
+        if (q == NULL) {
+            break;
+        }
+        q->unk1C = *q->unk18 << 12;
+        wrap24(&v, q->unk20 - q->unk1C);
+        e = func_80057180_spring_n(q, v, D_801F8540);
+        func_80057180_clamp(q, e);
+        q->unk20 = (q->unk1C + q->unk24) & 0xFFFFFF;
+        q = (UnkStruct_80057A54 *)q->unk0.unk0;
+    }
+}
 
 /* Empties a queue of images to load. */
 void func_800573B0(UnkStruct_80102C30 *q) {
@@ -966,12 +1202,8 @@ void func_80057C3C(UnkStruct_80057C00 *p) {
    target when D_801F8570 says so); the difference is 24 bits, signed. */
 void func_80057C70(UnkStruct_80057DE8 *axis, s32 target) {
     s32 d;
-    s32 *pd = &d; /* d lives on the stack in the original */
 
-    *pd = (target - axis->unk38) & 0xFFFFFF;
-    if (d > 0x800000) {
-        d += 0xFF000000;
-    }
+    wrap24(&d, target - axis->unk38);
     if (d < axis->unk0.unk0.unk1C) {
         if (axis->unk0.unk0.unk2A == 0) {
             axis->unk0.unk0.unk20 = axis->unk0.unk0.unk10;

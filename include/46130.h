@@ -1,5 +1,6 @@
 /* 46130: a doubly-linked list, a tree built on it (D924, 1F950, 4B16C
-   and 5DD08 use them), CD streaming, ...  The list nodes, the animations
+   and 5DD08 use them), ADPCM streaming, packed images, animations and
+   the lists of things stepped every frame.  The list nodes, the animations
    and the functions other objects call on them are game/list.h's. */
 #ifndef OBJ_46130_H
 #define OBJ_46130_H
@@ -63,11 +64,6 @@ extern UnkStruct_80055930 *D_801F88E4;
 extern s32 D_801F88E8;  /* func_800567E4's output's size */
 extern u32 *D_801F88EC; /* a buffer func_800567E4 fills for LoadImage */
 
-/* .bss: still asm while func_80056360 is (its asm refers to
-   D_801F8BE0, &D_801F8B68[15]) */
-extern UnkStruct_80056360 D_801F8B68[16]; /* the queue of ADPCM files */
-extern s16 D_801F8BE8[0x20];              /* the first sector's header (CdGetSector) */
-
 void func_8005593C(UnkStruct_80055930 *l);
 void func_8005595C(UnkStruct_80055930 *a, UnkStruct_80055930 *b);
 void func_80055990(UnkStruct_80055930 *a, UnkStruct_80055930 *b);
@@ -114,6 +110,8 @@ void func_8005666C(s32 intr, u8 *result);
 void func_80056798(s32 com, u32 pos);
 void func_800567E4(u8 *dst, u8 *src, s32 size);
 void func_800568E8(void);
+void func_80056914(void);
+void func_80057180(void);
 void func_800573B0(UnkStruct_80102C30 *q);
 void func_80057404(void);
 void func_8005740C(UnkStruct_80102C30 *q, u8 *src, s32 size, RECT *rect);
