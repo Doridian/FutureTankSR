@@ -94,7 +94,53 @@ s16 func_8003E0FC(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
     return h;
 }
 
+#ifdef NON_MATCHING
+/* 63 differing words (us 63, eu 63): the map and the height in each other's saved registers, and the height plus y not computed ahead of the test */
+s16 func_8003E214(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, UnkStruct_800219C4 *unit) {
+    s16 h;
+    s32 cx;
+    s32 cz;
+    s32 n;
+    UnkStruct_800D8DE8_5F8 *cell;
+    SVECTOR unused;
+
+    h = func_8003DF10(map, x, z);
+    cx = x >> 8;
+    cz = z >> 8;
+    if (cx < 0) {
+        cx = 0;
+    } else if (cx > map->unk5F0 - 2) {
+        cx = map->unk5F0 - 2;
+    }
+    if (cz < 0) {
+        cz = 0;
+    } else if (cz > map->unk5F4 - 2) {
+        cz = map->unk5F4 - 2;
+    }
+    cell = &map->unk5F8[cx][cz];
+    if ((cell->unk0 & 0x7000) == 0x1000 && cell->unk10.unk1000->unk0 < h) {
+        n = unit->unk5C0[0].unk36 + unit->unk5C0[1].unk36 + unit->unk5C0[3].unk36 + unit->unk5C0[2].unk36;
+        if (n > 0) {
+            return cell->unk10.unk1000->unk0 + y;
+        }
+        h = y + func_8003DF10(map, x, z);
+        if (h < cell->unk10.unk1000->unk0 + 0x20) {
+            h = cell->unk10.unk1000->unk0 + 0x20;
+        }
+        if (n != 0) {
+            return h;
+        }
+    } else {
+        h += y;
+    }
+    if (unit->unk6C.unkBC.vy + y < h) {
+        return unit->unk6C.unkBC.vy + y;
+    }
+    return h;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8003E214);
+#endif
 
 s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
     s32 cx;
@@ -324,7 +370,30 @@ void func_8003F0BC(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s32 a,
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003F17C);
+/* the cell under (x, z), in units of cells, kept off the map's last row
+   and column (inline in func_8003F17C) */
+static inline UnkStruct_800D8DE8_5F8 *cell_clamped(UnkStruct_800D8DE8 *map, s32 cx, s32 cz) {
+    if (cx < 0) {
+        cx = 0;
+    } else if (cx > map->unk5F0 - 2) {
+        cx = map->unk5F0 - 2;
+    }
+    if (cz < 0) {
+        cz = 0;
+    } else if (cz > map->unk5F4 - 2) {
+        cz = map->unk5F4 - 2;
+    }
+    return &map->unk5F8[cx][cz];
+}
+
+void func_8003F17C(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit) {
+    UnkStruct_80091304 *kind = &D_80091304[unit->unk8];
+
+    func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx - kind->unkC) >> 8, (unit->unk6C.unkBC.vz + kind->unk10) >> 8), 1, 2, 5);
+    func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx + kind->unkC) >> 8, (unit->unk6C.unkBC.vz + kind->unk10) >> 8), 1, 3, 4);
+    func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx - kind->unkC) >> 8, (unit->unk6C.unkBC.vz - kind->unk10) >> 8), 0, 2, 4);
+    func_8003F0BC(map, cell_clamped(map, (unit->unk6C.unkBC.vx + kind->unkC) >> 8, (unit->unk6C.unkBC.vz - kind->unk10) >> 8), 0, 3, 5);
+}
 
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8003F498);
 
@@ -349,7 +418,39 @@ INCLUDE_ASM("asm/nonmatchings/2E710", func_8003FCDC);
 
 INCLUDE_ASM("asm/nonmatchings/2E710", func_800406AC);
 
-INCLUDE_ASM("asm/nonmatchings/2E710", func_800415E4);
+void func_800415E4(UnkStruct_800219C4 *unit, s32 lo, s32 target, s32 hi) {
+    SVECTOR a;
+    SVECTOR b;
+    s32 mid;
+    s32 t;
+
+    if (lo < hi) {
+        a = unit->unk6C.unkC4;
+        b = unit->unk6C.unkBC;
+    } else {
+        b = unit->unk6C.unkC4;
+        a = unit->unk6C.unkBC;
+        t = lo;
+        lo = hi;
+        hi = t;
+    }
+    while (1) {
+        if (hi - lo <= 2 && hi - lo >= -2) {
+            break;
+        }
+        mid = (hi + lo) >> 1;
+        if (mid < target) {
+            lo = mid;
+            a.vx = (a.vx + b.vx) >> 1;
+            a.vz = (a.vz + b.vz) >> 1;
+        } else {
+            hi = mid;
+            b.vx = (a.vx + b.vx) >> 1;
+            b.vz = (a.vz + b.vz) >> 1;
+        }
+    }
+    unit->unk6C.unkBC = a;
+}
 
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8004173C);
 

@@ -151,8 +151,7 @@ typedef struct UnkStruct_80058058 {
     /* 0xB0 */ s32 unkB0;
     /* 0xB4 */ SVECTOR unkB4; /* angles (4096 a turn); a unit's rotation (1F950) */
     /* 0xBC */ SVECTOR unkBC; /* where it is */
-    /* 0xC4 */ s32 unkC4;
-    /* 0xC8 */ s32 unkC8;
+    /* 0xC4 */ SVECTOR unkC4; /* where it was (2E710's func_800415E4 searches between the two) */
     /* 0xCC */ s32 unkCC;
 } UnkStruct_80058058;
 SIZE_CHECK(UnkStruct_80058058, 0xD0);
