@@ -24,9 +24,10 @@ SIZE_CHECK(UnkStruct_80042D7C, 0x6);
 
 /* a kind of vehicle (D_80091304, .data, its owner isn't C yet) */
 typedef struct UnkStruct_80091304 {
-    /* 0x00 */ u8 unk0[0xE];
+    /* 0x00 */ u8 unk0[0xC];
+    /* 0x0C */ s16 unkC; /* x offset of a corner checked against the ground (2E710's func_8003F17C) */
     /* 0x0E */ u16 unkE;
-    /* 0x10 */ u16 unk10;
+    /* 0x10 */ s16 unk10; /* z offset of the same */
     /* 0x12 */ u8 unk12[4];
     /* 0x16 */ u16 unk16;
     /* 0x18 */ u8 unk18[0x14];

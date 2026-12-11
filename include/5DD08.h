@@ -55,7 +55,47 @@ typedef struct UnkStruct_80070A04 {
 } UnkStruct_80070A04;
 SIZE_CHECK(UnkStruct_80070A04, 0x20);
 
+/* the first half (func_8006D75C, each frame) finds what is close to what:
+   the units and D924's D_800B77B4's objects listed with their places,
+   each list sorted by z (53BF0's func_80063670), then swept */
+typedef struct UnkStruct_8006D534_Entry {
+    /* 0x0 */ union {
+        struct UnkStruct_800219C4 *unit;
+        struct UnkStruct_8002A88C *obj;
+    } unk0;
+    /* 0x4 */ s16 unk4; /* z */
+    /* 0x6 */ s16 unk6; /* x */
+} UnkStruct_8006D534_Entry;
+SIZE_CHECK(UnkStruct_8006D534_Entry, 0x8);
+
+/* func_8006D75C's lists, on D_8008EBC4's stack */
+typedef struct UnkStruct_8006D75C {
+    /* 0x00 */ UnkStruct_8006D534_Entry *unk0; /* the range func_8006D508 sorts */
+    /* 0x04 */ UnkStruct_8006D534_Entry *unk4;
+    /* 0x08 */ s32 unk8;                       /* the units */
+    /* 0x0C */ UnkStruct_8006D534_Entry *unkC;
+    /* 0x10 */ UnkStruct_8006D534_Entry *unk10; /* D_800B77B4's objects */
+    /* 0x14 */ s32 unk14;
+} UnkStruct_8006D75C;
+SIZE_CHECK(UnkStruct_8006D75C, 0x18);
+
+/* 53BF0's (handwritten): sorts start..end by unk4 */
+void func_80063670(UnkStruct_8006D534_Entry *start, UnkStruct_8006D534_Entry *end);
+
 /* in address order */
+void func_8006D508(UnkStruct_8006D75C *lists);
+void func_8006D534(UnkStruct_8006D75C *lists, UnkStruct_8006D534_Entry *entries, s32 n);
+void func_8006D5FC(UnkStruct_8006D75C *lists);
+void func_8006D6AC(UnkStruct_8006D75C *lists);
+void func_8006D75C(void);
+void func_8006D814(UnkStruct_8006D75C *lists);
+void func_8006D938(struct UnkStruct_800D8DE8 *map, struct UnkStruct_800219C4 *a, struct UnkStruct_800219C4 *b);
+void func_8006E590(UnkStruct_8006D75C *lists);
+void func_8006EAD8(UnkStruct_8006D75C *lists);
+void func_8006FDB4(struct UnkStruct_800D8DE8 *map);
+void func_8006FE2C(UnkStruct_8006D75C *lists);
+void func_800705E4(struct UnkStruct_800D8DE8 *map);
+void func_800706B0(struct UnkStruct_800D8DE8 *map);
 void func_800708BC(UnkStruct_801DFA34 *line);
 void func_800708C4(UnkStruct_801DFA34 *line);
 void func_800708FC(SVECTOR *from, SVECTOR *to, s32 size);

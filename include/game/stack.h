@@ -21,4 +21,7 @@ SIZE_CHECK(UnkStruct_8008EBC8, 0x8);
 extern s32 *D_8008EBC4;
 extern UnkStruct_8008EBC8 D_8008EBC8;
 
+/* 53BF0's (handwritten): fn(arg), with $sp at sp + 4 */
+void func_800633F0(s32 *sp, void (*fn)(void *), void *arg);
+
 #endif /* GAME_STACK_H */

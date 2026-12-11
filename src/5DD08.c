@@ -3,19 +3,149 @@
 #include "psyq/libc.h"
 #include "psyq/libgte.h"
 #include "psyq/gte.h"
+#include "game/unit.h"
+#include "D924.h"
+#include "1F950.h"
+#include "2E710.h"
 #include "5DD08.h"
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D508);
+static s32 D_801F8AAC; /* func_8006D75C's D_8008EBC8.unk4 while its lists stand */
 
+void func_8006D508(UnkStruct_8006D75C *lists) {
+    func_80063670(lists->unk0, lists->unk4);
+}
+
+#ifdef NON_MATCHING
+/* 6 differing words (us 6, eu 6): the stack's top is loaded after n * 8, not before */
+void func_8006D534(UnkStruct_8006D75C *lists, UnkStruct_8006D534_Entry *entries, s32 n) {
+    s32 saved;
+    s32 new;
+    u32 words;
+
+    if ((D_8008EBC8.unk0 - (saved = D_8008EBC8.unk4)) * 4 >= n * 8 + 0x50) {
+        words = (u32) (n * 4 + 0x53) >> 2;
+        new = saved + words;
+        D_8008EBC8.unk4 = new;
+        lists->unk0 = entries;
+        lists->unk4 = entries + n;
+        func_800633F0((s32 *) ((u8 *) D_8008EBC4 + new * 4 - words * 4 + n * 4 + 0x4C), (void (*)(void *)) func_8006D508, lists);
+        D_8008EBC8.unk4 = saved;
+    } else {
+        lists->unk0 = entries;
+        lists->unk4 = entries + n;
+        func_8006D508(lists);
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D534);
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D5FC);
+void func_8006D5FC(UnkStruct_8006D75C *lists) {
+    s32 saved;
+    s32 n;
+    UnkStruct_8006D534_Entry *entries;
+    UnkStruct_8006D534_Entry *e;
+    UnkStruct_800219C4 *unit;
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D6AC);
+    saved = D_8008EBC8.unk4;
+    D_8008EBC8.unk4 = saved + 0x80;
+    n = 0;
+    unit = D_800B77AC;
+    entries = (UnkStruct_8006D534_Entry *) &D_8008EBC4[D_8008EBC8.unk4] - 0x40;
+    e = entries;
+    while (unit != NULL) {
+        e->unk0.unit = unit;
+        e->unk4 = unit->unk6C.unkBC.vz;
+        e->unk6 = unit->unk6C.unkBC.vx;
+        n++;
+        e++;
+        unit = unit->next;
+    }
+    D_8008EBC8.unk4 = saved + n * 2;
+    lists->unk8 = n;
+    lists->unkC = entries;
+    func_8006D534(lists, entries, lists->unk8);
+}
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D75C);
+void func_8006D6AC(UnkStruct_8006D75C *lists) {
+    s32 saved;
+    s32 n;
+    UnkStruct_8006D534_Entry *entries;
+    UnkStruct_8006D534_Entry *e;
+    struct UnkStruct_8002A88C *obj;
 
+    saved = D_8008EBC8.unk4;
+    D_8008EBC8.unk4 = saved + 0x40;
+    n = 0;
+    obj = D_800B77B4.unk880;
+    entries = (UnkStruct_8006D534_Entry *) &D_8008EBC4[D_8008EBC8.unk4] - 0x20;
+    e = entries;
+    while (obj != NULL) {
+        e->unk0.obj = obj;
+        e->unk4 = obj->unk28.vz;
+        e->unk6 = obj->unk28.vx;
+        n++;
+        e++;
+        obj = obj->next;
+    }
+    D_8008EBC8.unk4 = saved + n * 2;
+    lists->unk14 = n;
+    lists->unk10 = entries;
+    func_8006D534(lists, entries, lists->unk14);
+}
+
+
+
+
+void func_8006D75C(void) {
+    UnkStruct_8006D75C *lists;
+
+    D_801F8AAC = D_8008EBC8.unk4;
+    D_8008EBC8.unk4 += 6;
+    lists = (UnkStruct_8006D75C *) &D_8008EBC4[D_8008EBC8.unk4] - 1;
+    func_8006D5FC(lists);
+    func_8006D6AC(lists);
+    func_8006D814(lists);
+    func_8006E590(lists);
+    func_80041AA8(&D_800D8DE8);
+    func_8006FDB4(&D_800D8DE8);
+    func_8006EAD8(lists);
+    func_800705E4(&D_800D8DE8);
+    func_800706B0(&D_800D8DE8);
+    func_8006FE2C(lists);
+    D_8008EBC8.unk4 = D_801F8AAC;
+}
+
+#ifdef NON_MATCHING
+/* 10 differing words (us 10, eu 10): the two entries' pointers in each other's saved registers */
+void func_8006D814(UnkStruct_8006D75C *lists) {
+    s32 i;
+    s32 j;
+    UnkStruct_8006D534_Entry *a;
+    UnkStruct_8006D534_Entry *b;
+
+    i = 0;
+    a = lists->unkC;
+    while (1) {
+        if (i >= lists->unk8) {
+            break;
+        }
+        for (j = i + 1, b = a + 1; j < lists->unk8; j++, b++) {
+            if (b->unk4 - a->unk4 > 0x100) {
+                break;
+            }
+            if (b->unk6 - a->unk6 <= 0x100 && a->unk6 - b->unk6 <= 0x100) {
+                func_8006D938(&D_800D8DE8, a->unk0.unit, b->unk0.unit);
+                func_8006D938(&D_800D8DE8, b->unk0.unit, a->unk0.unit);
+            }
+        }
+        i++;
+        a++;
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D814);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006D938);
 
@@ -27,7 +157,22 @@ INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006EAD8);
 
 INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006EE34);
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006FDB4);
+void func_8006FDB4(UnkStruct_800D8DE8 *map) {
+    UnkStruct_8001E154 *obj;
+    UnkStruct_8001E154 *next;
+
+    obj = D_800B8C44.unk1C00;
+    while (1) {
+        if (obj == NULL) {
+            break;
+        }
+        next = obj->next;
+        if (func_8003FCDC(map, obj->unkBC, &obj->unk8, obj->unkB8)) {
+            func_8002AD20(&D_800B8C44, obj);
+        }
+        obj = next;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/5DD08", func_8006FE2C);
 

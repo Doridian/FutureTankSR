@@ -15,7 +15,9 @@
 /* Others' (not C yet), declared here until their owners are. */
 /* A record D_801F85D4 points to an array of (.sdata, not 2E710's) */
 typedef struct UnkStruct_801F85D4 {
-    /* 0x00 */ u8 unk0[0xA2];
+    /* 0x00 */ u16 unk0[64]; /* images (D_801F85A4), an 8 by 8 grid's (53F38) */
+    /* 0x80 */ u16 unk80[16]; /* a 4 by 4 grid's */
+    /* 0xA0 */ u16 unkA0;     /* one for the whole */
     /* 0xA2 */ s16 unkA2; /* another record's index, or negative */
 } UnkStruct_801F85D4;
 SIZE_CHECK(UnkStruct_801F85D4, 0xA4);
@@ -28,11 +30,19 @@ s16 func_8003E214(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, UnkStruct_800219
 s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y);
 s16 func_8003E80C(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s16 *on);
 s32 func_8003E920(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *a, UnkStruct_800219C4 *b); /* whether a sees b */
+s32 func_8003E9EC(UnkStruct_800D8DE8 *map, SVECTOR *a, SVECTOR *b);
 s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all);
 void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos);
+void func_8003F0BC(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s32 a, s32 b, s32 c);
+void func_8003F17C(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit);
 s32 func_8003F498(s32 arg0);
 s32 func_8003F61C(s32 arg0);
+void func_8003F958(UnkStruct_800D8DE8 *map, SVECTOR *pos);
+s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, s32 b8);
 void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_800219C4_5C0 *wheel);
+void func_800415E4(UnkStruct_800219C4 *unit, s32 lo, s32 target, s32 hi);
+void func_8004173C(UnkStruct_800219C4 *unit, s16 cx, s16 cz);
+void func_80041AA8(UnkStruct_800D8DE8 *map);
 void func_80041A74(UnkStruct_800219C4 *unit);
 
 #endif /* OBJ_2E710_H */
