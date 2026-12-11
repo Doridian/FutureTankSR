@@ -36,6 +36,9 @@ char *D_801F8A00;
 s32 D_801F8A28;
 s32 D_801F8A2C;
 
+/* .rodata, not C yet */
+extern char D_80011C70[]; /* "Overwrite? " */
+
 /* The next word of a stream. */
 static inline s32 stream_word(UnkStruct_800593A0 *stream) {
     u8 *p;
@@ -184,7 +187,7 @@ void func_8005ACD0(UnkStruct_801DED1C *card) {
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AD24);
 
-s8 func_8005B090(UnkStruct_801DED1C *card, s32 file, void *buf, s32 size) {
+s32 func_8005B090(UnkStruct_801DED1C *card, s32 file, void *buf, s32 size) {
     return func_800179AC(card->unkC[file].name, buf, size);
 }
 
@@ -356,17 +359,214 @@ u16 func_8005BA6C(UnkStruct_801014A4 *save) {
     return save->unk258[D_801F8588];
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005BA8C);
+/* Takes the saved game's settings: each player's, the volumes, the vehicle. */
+void func_8005BA8C(UnkStruct_801014A4 *save) {
+    s32 i;
+
+    for (i = 0; i < 2; i++) {
+        D_801F85C0[i] = save->unk4[i];
+        D_801F85C8[i] = save->unkC[i];
+        D_801F8594[i] = save->unk18[i];
+    }
+    D_801F854C = save->unk20;
+    D_801F8558 = save->unk14;
+    D_8008EBD0.unk2 = save->unk24;
+    D_8008EBD0.unk4 = save->unk26;
+    D_8008EBD0.unk6 = save->unk28;
+    D_801F8514[0] = D_801014A4.unk30;
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005BB38);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005BCE0);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C12C);
+/* Writes `save` to the memory card in a new file, or over the list's file
+   `slot` once the player says so; 0 when it doesn't (the card's state 9:
+   it failed). */
+s32 func_8005C12C(UnkStruct_801014A4 *save, s32 slot) {
+    UnkStruct_8005C12C file;
+    RECT rect;
+    s32 i;
+    s32 j;
+    s32 k;
+    s32 n;
+#if VERSION_EU
+    s32 m;
+#endif
+    char *title;
+    u32 c;
+    UnkStruct_8005C12C *p;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C3F0);
+    if (D_801DED1C.unk4 != 5) {
+        return 0;
+    }
+    for (k = sizeof(file) - 1; k >= 0; k--) {
+        file.bytes[k] = 0;
+    }
+    if (slot < D_801DED1C.unk8) {
+        if (D_801F8AA8 == NULL) {
+            return 0;
+        }
+        if (!func_80061AF8(D_801F8AA8, D_80011C70)) {
+            return 0;
+        }
+        func_8005AA44(&D_801DED1C, slot);
+    }
+    file.file.unk0[0] = 'S';
+    file.file.unk0[1] = 'C';
+#if VERSION_EU
+    file.file.unk2 = 0x11;
+#else
+    file.file.unk2 = 0x13;
+#endif
+    file.file.unk3 = 1;
+    p = &file;
+    title = func_8005AC80(&D_801DED1C);
+    for (n = 0, j = 0; n < 32; n++, j += 2) {
+        c = func_80017A8C(title[n]);
+        p->file.unk4[j] = c >> 8;
+        p->file.unk4[j + 1] = c;
+        if (title[n] == 0) {
+            break;
+        }
+    }
+    for (k = j + 2; k < 64; k++) {
+        p->file.unk4[k] = 0;
+    }
+    rect.h = 1;
+    rect.w = 16;
+    rect.x = D_800D8DE8.unk5A8[0];
+    rect.y = D_800D8DE8.unk5A8[1];
+    StoreImage(&rect, (u32 *) p->file.unk60);
+    rect.w = 4;
+    rect.h = 16;
+    for (i = 0; i < 3; i++) {
+        rect.x = D_800D8DE8.unk5AC[i][0];
+        rect.y = D_800D8DE8.unk5AC[i][1];
+        StoreImage(&rect, (u32 *) p->file.unk80[i]);
+        DrawSync(0);
+    }
+    save->unk288 = func_8005B47C(save);
+    file.file.unk200 = *save;
+    D_801DED1C.unk4 = 6;
+    if (D_801F8AA8 != NULL) {
+        func_80061A38(D_801F8AA8);
+        func_80061A38(D_801F8AA8);
+    }
+#if VERSION_EU
+    if (func_8005B0CC(&D_801DED1C, func_8005AC20(&D_801DED1C), &file, sizeof(file)) != 0) {
+        /* "Saved", shown for up to 2 seconds or until a button */
+        D_801DED1C.unk4 = 11;
+        if (D_801F8AA8 != NULL) {
+            func_80061A38(D_801F8AA8);
+            func_80061A38(D_801F8AA8);
+            m = 0;
+            while (1) {
+                if (m >= 120) {
+                    break;
+                }
+                VSync(0);
+                func_80017EEC(&D_8008E6AC);
+                if (func_80018F6C(&D_8008E6AC, 0)) {
+                    func_8005A1CC(&D_8008EBD0, 27, 255, 255);
+                    break;
+                }
+                m++;
+            }
+        }
+        D_801DED1C.unk4 = 3;
+        return 1;
+    }
+    D_801DED1C.unk4 = 9;
+    return 0;
+#else
+    if (func_8005B0CC(&D_801DED1C, func_8005AC20(&D_801DED1C), &file, sizeof(file)) == 0) {
+        D_801DED1C.unk4 = 9;
+        return 0;
+    }
+    D_801DED1C.unk4 = 3;
+    return 1;
+#endif
+}
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005C564);
+/* Loads the first saved game the memory card has into `save` (each
+   player's settings too), trying 7 times; 0 when there is none. */
+s32 func_8005C3F0(UnkStruct_801014A4 *save) {
+    s32 i;
+    s32 ok;
+
+    ok = 0;
+    D_801DED1C.unk4EC = 0;
+    i = 0;
+    while (1) {
+        if (i >= 7) {
+            break;
+        }
+        func_8005B208(&D_801DED1C);
+        if (D_801DED1C.unk4 == 5) {
+            for (i = 0; i < D_801DED1C.unk8; i++) {
+#if VERSION_EU
+                if (func_8005ADA4_eu(&D_801DED1C, i, D_801F8960) && func_8005C564(save, i)) {
+#else
+                if (func_8005AA74(&D_801DED1C, i, D_801F8960) && func_8005C564(save, i)) {
+#endif
+                    for (i = 0; i < 2; i++) {
+                        D_801F85C0[i] = save->unk4[i];
+                        D_801F85C8[i] = save->unkC[i];
+                    }
+                    ok = 1;
+                    break;
+                }
+            }
+            break;
+        }
+        i++;
+    }
+    D_801DED1C.unk4EC = 1;
+    if (D_801DED1C.unk4 == 5) {
+        D_801DED1C.unk4 = 3;
+    }
+    D_801F8AF0 = 0;
+    return ok;
+}
+
+/* Reads the saved game of the list's file `slot` into `save`; 0 when it
+   can't (the card's state 8: it failed). */
+s32 func_8005C564(UnkStruct_801014A4 *save, s32 slot) {
+    UnkStruct_8005C12C file;
+
+    if (D_801DED1C.unk4 != 5) {
+        return 0;
+    }
+    slot = D_801DED1C.unk46C[slot];
+    D_801DED1C.unk4 = 7;
+    if (D_801F8AA8 != NULL) {
+        func_80061A38(D_801F8AA8);
+        func_80061A38(D_801F8AA8);
+    }
+    if (slot < 0) {
+        return 0;
+    }
+    if (slot >= D_801DED1C.unk8) {
+        return 0;
+    }
+#if VERSION_EU
+    if (!func_8005ADA4_eu(&D_801DED1C, slot, D_801F8960)) {
+#else
+    if (!func_8005AA74(&D_801DED1C, slot, D_801F8960)) {
+#endif
+        return 0;
+    }
+    if (func_8005B090(&D_801DED1C, slot, &file, sizeof(file)) != 0) {
+        if (file.file.unk200.unk288 == func_8005B47C(&file.file.unk200) && file.file.unk200.unk0 == 0x1002) {
+            *save = file.file.unk200;
+            D_801DED1C.unk4 = 5;
+            return 1;
+        }
+    }
+    D_801DED1C.unk4 = 8;
+    return 0;
+}
 
 /* n in decimal, with a '-' when negative. */
 void func_8005C6CC(s32 n, char *dst) {
@@ -522,7 +722,31 @@ void func_8005CBB8(UnkStruct_8005C79C *item) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005CC60);
+/* Draws the arrows either side of an item's value, `dx` apart. */
+/* Draws the arrows either side of an item's value, `dx` apart. */
+void func_8005CC60(UnkStruct_8005C79C *item, s32 dx) {
+    UnkStruct_8005C79C arrow;
+    UnkStruct_801F85A4 *img;
+    s16 i;
+    s16 x;
+
+    i = D_800D8DE8.unk70[13];
+    if (i >= 0) {
+        img = &D_801F85A4[i];
+        func_8005C79C(&arrow);
+        arrow.unk8 = 7;
+        arrow.unkA = 24;
+        arrow.unk45 = 8;
+        arrow.unkC = item->unkC - img->unk2C - 8;
+        arrow.unkE = item->unkE;
+        arrow.unk12 = item->unk12;
+        func_8005F8D0(&arrow);
+        x = item->unkC;
+        arrow.unkA = 25;
+        arrow.unkC = x + dx + arrow.unk45;
+        func_8005F8D0(&arrow);
+    }
+}
 
 void func_8005CD3C(UnkStruct_8005C79C *item) {
     func_8005CD84(item);
@@ -555,7 +779,59 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005F314);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005F4F0);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005F810);
+/* Draws a text of a form, at its place or the cursor's. */
+static inline void text_setup(UnkStruct_80062DA0 *t, s16 x, s16 y, u8 r, u8 g, u8 b) {
+    t->unk28 = &D_80085CC4;
+    t->unk4 = 1;
+    t->unk6 = 1;
+    t->unk8 = 0;
+    t->unk10 = r;
+    t->unk12 = g;
+    t->unk14 = b;
+    if (x >= 0) {
+        t->unk0 = x;
+        t->unkC = x;
+    }
+    if (y >= 0) {
+        t->unk2 = y;
+        t->unkE = y;
+    }
+}
+
+/* Draws a text of a form, at its place or the cursor's. */
+static inline void text_moveto(UnkStruct_80062DA0 *t, s16 x, s16 y) {
+    if (x >= 0) {
+        t->unk0 = x;
+        t->unkC = x;
+    }
+    if (y >= 0) {
+        t->unk2 = y;
+        t->unkE = y;
+    }
+}
+
+static inline void text_colour(UnkStruct_80062DA0 *t, u8 r, u8 g, u8 b) {
+    t->unk10 = r;
+    t->unk12 = g;
+    t->unk14 = b;
+}
+
+/* Draws a text of a form, at its place or the cursor's. */
+void func_8005F810(UnkStruct_8005C924 *text) {
+    UnkStruct_80062DA0 t;
+    DVECTOR size;
+
+    func_80062DA0(&t, 0);
+    t.unk28 = &D_80085CC4;
+    t.unk4 = 1;
+    t.unk6 = 1;
+    t.unk8 = 0;
+    text_colour(&t, text->unk10, text->unk11, text->unk12);
+    text_moveto(&t, text->unk8, text->unkA);
+    size.vy = func_800625D0(&t);
+    size.vx = 0;
+    func_800626F0(&t, text->unkC, 0, 0);
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005F8D0);
 

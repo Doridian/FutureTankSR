@@ -64,6 +64,24 @@ typedef struct UnkStruct_801014A4 {
 } UnkStruct_801014A4;
 SIZE_CHECK(UnkStruct_801014A4, 0x28C);
 
+/* A save file as it is on the memory card (func_8005C12C writes one,
+   func_8005C564 reads one): the card's header (its title, its icon),
+   then the saved game. */
+typedef union UnkStruct_8005C12C {
+    u8 bytes[0x800]; /* (func_8005C12C clears them) */
+    struct {
+        /* 0x000 */ char unk0[2];      /* "SC" */
+        /* 0x002 */ u8 unk2;           /* the icon: 0x13, three frames */
+        /* 0x003 */ u8 unk3;           /* how many blocks (1) */
+        /* 0x004 */ u8 unk4[64];       /* the title, in Shift-JIS (3370's func_80017A8C) */
+        /* 0x044 */ u8 unk44[0x1C];
+        /* 0x060 */ u16 unk60[16];     /* the icon's CLUT (D_800D8DE8.unk5A8's, in VRAM) */
+        /* 0x080 */ u8 unk80[3][0x80]; /* the icon's frames (D_800D8DE8.unk5AC's) */
+        /* 0x200 */ UnkStruct_801014A4 unk200; /* the saved game */
+    } file;
+} UnkStruct_8005C12C;
+SIZE_CHECK(UnkStruct_8005C12C, 0x800);
+
 /* The forms (menus) of MENU0.MNU (func_800621DC reads them into
    D_801DF20C): each a list of items, of texts and of pictures, read off a
    stream of words onto the heap's bottom (game/heap.h). */
@@ -221,6 +239,11 @@ s32 func_80017300(void);   /* the card's state: 1 when it is there */
 void func_800175A8(char *name);
 s8 func_800179AC(char *name, void *buf, s32 size);
 s32 func_80017D6C(UnkStruct_8008E6AC *pads, s32 i);
+/* 3370's .sdata, by player (3370's main sets them up; the saved game
+   keeps them, func_8005BA8C) */
+extern s32 D_801F8594[2];
+extern s32 D_801F85C0[2];
+extern s32 D_801F85C8[2];
 
 void func_8005A96C(UnkStruct_801DED1C *card);
 void func_8005A9D0(UnkStruct_801DED1C *card);
@@ -234,7 +257,7 @@ void func_8005ACD0(UnkStruct_801DED1C *card);
 #if VERSION_EU
 s32 func_8005ADA4_eu(UnkStruct_801DED1C *card, s32 file, char *prefix);
 #endif
-s8 func_8005B090(UnkStruct_801DED1C *card, s32 file, void *buf, s32 size);
+s32 func_8005B090(UnkStruct_801DED1C *card, s32 file, void *buf, s32 size);
 s32 func_8005B0CC(UnkStruct_801DED1C *card, char *name, void *buf, s32 size);
 void func_8005B208(UnkStruct_801DED1C *card);
 s32 func_8005B37C(UnkStruct_801014A4 *save);
@@ -296,6 +319,7 @@ void func_8006126C(UnkStruct_800609B8 *form, s32 player);
 void func_80061804(UnkStruct_800609B8 *form);
 void func_800618B4(UnkStruct_800609B8 *form);
 void func_80061A38(UnkStruct_800609B8 *form);
+s32 func_80061AF8(UnkStruct_800609B8 *form, char *question);
 s32 func_80061D68(UnkStruct_800609B8 *form, s32 player);
 void func_80061DA0(UnkStruct_800609B8 *form, s32 player, s32 id);
 s32 func_80061DEC(UnkStruct_800609B8 *form);
