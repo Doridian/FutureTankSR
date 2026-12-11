@@ -52,6 +52,12 @@ static inline u16 nibble_set(u16 v, s32 i, s32 j, s32 bits) {
     return (v & ~mask) | bits;
 }
 
+/* Where a chunk is read from next (a value of its own, as the original's
+   LoadTPage call has it). */
+static inline u8 *chunk_at(UnkStruct_80038878 *chunk) {
+    return chunk->unk4;
+}
+
 /* The next signed halfword of a chunk. */
 static inline s16 chunk_s16(UnkStruct_80038878 *chunk) {
     return *((s16 *) chunk->unk4)++;
@@ -358,8 +364,8 @@ s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
 INCLUDE_ASM("asm/nonmatchings/28D28", func_8003AF58);
 #endif
 
-#ifdef NON_MATCHING
-/* 8 differing words (us 8, eu 8): the y read from the chunk goes in a0 rather than a1, which moves LoadTPage's loads */
+/* A .LVL file's texture pages: each loaded into VRAM (LoadTPage), its
+   place, its depth and its id kept in D_801F8A54-D_801F8A5C and D_801F8A50. */
 s32 func_8003B074(UnkStruct_80038878 *chunk, s32 *size) {
     u16 n;
     s32 i;
@@ -389,7 +395,7 @@ loop:
         D_801F8A54[i] = x;
         D_801F8A58[i] = y;
         D_801F8A5C[i] = bits;
-        D_801F8A50[i] = LoadTPage((u32 *) chunk->unk4, bits >> 3, abr, x, y, 0x100, 0x100);
+        D_801F8A50[i] = LoadTPage((u32 *) chunk_at(chunk), bits >> 3, abr, x, y, 0x100, 0x100);
         i++;
         chunk->unk4 += (bits >> 2) << 15;
         goto loop;
@@ -397,9 +403,6 @@ loop:
     *size = chunk_s32(chunk);
     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_8003B074);
-#endif
 
 #ifdef NON_MATCHING
 /* 464 differing words (us 464, eu 464): register allocation from the first loop on (the original spills more, other registers) */
