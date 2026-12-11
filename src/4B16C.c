@@ -236,7 +236,25 @@ s32 func_8005B37C(UnkStruct_801014A4 *save) {
     return save->unk2C > 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B388);
+/* Clears spawn points 500 to 505's counts and player `player`'s. */
+void func_8005B388(UnkStruct_801014A4 *save, s32 player) {
+    UnkStruct_800D1EFC *p;
+    s32 i;
+
+    i = 0;
+    p = D_800D1EFC;
+    while (1) {
+        if (i >= 6) {
+            break;
+        }
+        i++;
+        p->unk4 = 0;
+        p->unk0 = 0;
+        p++;
+    }
+    save->unk238[player] = 0;
+    save->unk258[player] = 0;
+}
 
 void func_8005B3C4(UnkStruct_801014A4 *save) {
     s32 i;
@@ -278,7 +296,30 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B4AC);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B750);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B8C4);
+/* Whether item `item` (500 to 505) is held by D_801F8588's player and, when
+   D_801F8580 is set, none of its spawn points' objects is out. */
+s32 func_8005B8C4(UnkStruct_801014A4 *save, s32 item) {
+    s32 i;
+    s32 n;
+
+    item -= 500;
+    if ((u32) item < 6) {
+        if (save->unk1D8[D_801F8588][item] == 0) {
+            return 0;
+        }
+        if (D_801F8580 == 0) {
+            return 1;
+        }
+        n = 0;
+        for (i = 0; i < D_8010148C; i++) {
+            if (D_80101498[i].unk0.unk0 == item + 500) {
+                n += D_80101498[i].unk58;
+            }
+        }
+        return n == 0;
+    }
+    return 0;
+}
 
 void func_8005B98C(UnkStruct_801014A4 *save, s32 item) {
     if (item >= 0) {

@@ -242,6 +242,7 @@ void func_8005B388(UnkStruct_801014A4 *save, s32 player);
 void func_8005B3C4(UnkStruct_801014A4 *save);
 void func_8005B434(UnkStruct_801014A4 *save);
 s32 func_8005B47C(UnkStruct_801014A4 *save);
+s32 func_8005B8C4(UnkStruct_801014A4 *save, s32 item);
 void func_8005B98C(UnkStruct_801014A4 *save, s32 item);
 void func_8005B9C0(UnkStruct_801014A4 *save, s32 item);
 s32 func_8005B9FC(UnkStruct_801014A4 *save);
