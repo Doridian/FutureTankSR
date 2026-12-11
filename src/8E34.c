@@ -958,57 +958,66 @@ s32 func_8001A68C(UnkStruct_8001AED4 *menu, s32 i) {
 /* Draws a menu: its title at y (unless y has bit 15), then its items, the
    one at the cursor in red. */
 #ifdef NON_MATCHING
-/* 120 differing words (us 120, eu 120): the original keeps the colours 0xFF, 0x40 and 0x80 in registers through the loop, and recomputes the text's address */
+/* 21 differing words (us 21, eu 21): &menu->unk10 is computed first, with s1 saved before the other registers; the original computes it after the text's first fields */
 void func_8001AED4(UnkStruct_8001AED4 *menu, s16 y) {
     char buf[16];
     s32 i;
+    UnkStruct_80062DA0 *text;
+    s32 full;
+    s32 dim;
+    s32 pale;
 
-    menu->unk10.unk28 = &D_80085CD0;
-    menu->unk10.unk4 = 2;
-    menu->unk10.unk6 = 1;
-    menu->unk10.unk10 = 200;
-    menu->unk10.unk12 = 200;
-    menu->unk10.unk14 = 200;
-    menu->unk10.unk0 = 0x20;
-    menu->unk10.unkC = 0x20;
-    menu->unk10.unk8 = 0;
+    text = &menu->unk10;
+    text->unk28 = &D_80085CD0;
+    text->unk4 = 2;
+    text->unk6 = 1;
+    text->unk10 = 200;
+    text->unk12 = 200;
+    text->unk14 = 200;
+    text->unk0 = 0x20;
+    text->unkC = 0x20;
+    text->unk8 = 0;
     if (y >= 0) {
-        menu->unk10.unk2 = y;
-        menu->unk10.unkE = y;
+        text->unk2 = y;
+        text->unkE = y;
     }
-    func_800628CC(&menu->unk10, menu->unk8, -1, -1);
-    func_800625FC(&menu->unk10);
-    menu->unk10.unk0 = 0x40;
-    menu->unk10.unkC = 0x40;
+    func_800628CC(text, menu->unk8, -1, -1);
+    func_800625FC(text);
+    text->unk0 = 0x40;
+    text->unkC = 0x40;
     i = 0;
+    full = 0xFF;
+    dim = 0x40;
+    pale = 0x80;
     while (1) {
         if (menu->unk4[i].unk8 == NULL) {
             break;
         }
         if (i == menu->unk0) {
-            menu->unk10.unk10 = 0xFF;
-            menu->unk10.unk12 = 0x40;
-            menu->unk10.unk14 = 0x40;
+            menu->unk10.unk10 = full;
+            menu->unk10.unk12 = dim;
+            menu->unk10.unk14 = dim;
         } else {
-            menu->unk10.unk10 = 0xFF;
-            menu->unk10.unk12 = 0x80;
-            menu->unk10.unk14 = 0x80;
+            menu->unk10.unk10 = full;
+            menu->unk10.unk12 = pale;
+            menu->unk10.unk14 = pale;
         }
-        menu->unk10.unk28 = &D_80085CC4;
-        menu->unk10.unk4 = 2;
-        menu->unk10.unk6 = 1;
-        menu->unk10.unk8 = 0;
-        func_800628CC(&menu->unk10, menu->unk4[i].unk8, -1, -1);
-        menu->unk10.unk4 = 1;
-        menu->unk10.unk6 = 1;
-        menu->unk10.unk8 = 0;
+        text = &menu->unk10;
+        text->unk28 = &D_80085CC4;
+        text->unk4 = 2;
+        text->unk6 = 1;
+        text->unk8 = 0;
+        func_800628CC(text, menu->unk4[i].unk8, -1, -1);
+        text->unk4 = 1;
+        text->unk6 = 1;
+        text->unk8 = 0;
         switch (menu->unk4[i].unk4) {
         case 0:
             func_8005C6CC(menu->unk4[i].unk14, buf);
-            func_800628CC(&menu->unk10, buf, -1, -1);
+            func_800628CC(text, buf, -1, -1);
             break;
         case 1:
-            func_800628CC(&menu->unk10, menu->unk4[i].unkC[menu->unk4[i].unk14], -1, -1);
+            func_800628CC(text, menu->unk4[i].unkC[menu->unk4[i].unk14], -1, -1);
             break;
         }
         func_800625FC(&menu->unk10);
