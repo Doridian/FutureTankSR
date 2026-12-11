@@ -84,7 +84,7 @@ extern UnkStruct_80101B34 D_801020BC[9];
 extern UnkStruct_80101D20 D_80102118[17];
 
 /* added to a wheel's height by its unk2E (.rodata) */
-extern s16 D_800114CC[8];
+extern const s16 D_800114CC[8];
 
 
 void func_80042860(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle);
