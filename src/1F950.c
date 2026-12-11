@@ -30,13 +30,16 @@ static inline s32 dist_(s16 dx, s16 dz) {
     return dz + (dx >> 2);
 }
 
-/* out = pos moved dist along angles ang (vx up and down, vy around); pos
-   is read anew for each */
-#define FUNC_8002FAF8_AT(out, pos, ang, dist)                                                 \
-    {                                                                                         \
-        (out).vx = (pos).vx + ((((dist * trig_cos((ang).vy)) >> 12) * trig_cos((ang).vx)) >> 12); \
-        (out).vy = (pos).vy - ((dist * trig_sin((ang).vx)) >> 12);                            \
-        (out).vz = (pos).vz + ((((dist * trig_sin((ang).vy)) >> 12) * trig_cos((ang).vx)) >> 12); \
+/* out = pos moved dist along the angles *pax (up and down) and *pay
+   (around); pos is read anew for each.  The angles are s16 locals the
+   original keeps on the stack, ax at the lower address: their addresses
+   taken, ax's first (the bare (pax)). */
+#define FUNC_8002FAF8_AT(out, pos, pax, pay, dist)                                                 \
+    {                                                                                              \
+        (pax);                                                                                     \
+        (out).vx = (pos).vx + ((((dist * trig_cos(*(pay))) >> 12) * trig_cos(*(pax))) >> 12);     \
+        (out).vy = (pos).vy - ((dist * trig_sin(*(pax))) >> 12);                                   \
+        (out).vz = (pos).vz + ((((dist * trig_sin(*(pay))) >> 12) * trig_cos(*(pax))) >> 12);     \
     }
 
 void func_8002F150(UnkStruct_8002F184 *ctx) {
@@ -404,7 +407,7 @@ void func_8002F978(UnkStruct_8002F184 *ctx, s32 delay, s32 kind, s32 unused, s32
 }
 
 #ifdef NON_MATCHING
-/* 337 differing words (us 337, eu 337): the angles spill to the stack in the original, and its loads and stores are scheduled otherwise */
+/* 75 differing words (us 75, eu 75): dist in a1, loaded late, in the original (ours a2 or a3, loaded early); point moved to a2 (ours a3) */
 /* Sets up one of D924's D_800BCA54 objects from the camera's parameters
    (D_800D6368, game/tun.h) at the event's place, or the unit's (its point
    unk490[point] when point is below 16), turned its way. */
@@ -418,37 +421,39 @@ void func_8002FAF8(UnkStruct_8002F184 *ctx, u32 point) {
         return;
     }
     if (ctx->unk78 != NULL) {
-        SVECTOR ang;
+        s16 ay;
+        s16 ax;
 
         if (ctx->unk78->unk4 == 1 || ctx->unk78->unk4 == 2 || ctx->unk78->unk4 == 3 || ctx->unk78->unk4 == 4
             || ctx->unk78->unk4 == 5 || ctx->unk78->unk4 == 6) {
             D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk78->unk1C.vx) & 0xFFF;
             D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk78->unk1C.vy) & 0xFFF;
-            ang.vx = ctx->unk78->unk1C.vx + D_800D6368.unk60;
-            ang.vy = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
-            ang.vx &= 0xFFF;
-            ang.vy &= 0xFFF;
+            ax = ctx->unk78->unk1C.vx + D_800D6368.unk60;
+            ay = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
+            ax &= 0xFFF;
+            ay &= 0xFFF;
             dist = D_800D6368.unk64;
-            FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, &ax, &ay, dist);
             func_8001ECC4(obj, &pos, &D_800D6368);
             D_800D6368.unk10 = (D_800D6368.unk10 - ctx->unk78->unk1C.vx) & 0xFFF;
             D_800D6368.unk14 = (D_800D6368.unk14 - ctx->unk78->unk1C.vy) & 0xFFF;
             func_8002B760(&D_800BCA54, obj);
         }
     } else if (ctx->unk8 != NULL) {
-        SVECTOR ang;
+        s16 ay;
+        s16 ax;
 
         D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk8->unk6C.unkB4.vy) & 0xFFF;
-        ang.vx = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
-        ang.vy = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
-        ang.vx &= 0xFFF;
-        ang.vy &= 0xFFF;
+        ax = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
+        ay = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
+        ax &= 0xFFF;
+        ay &= 0xFFF;
         dist = D_800D6368.unk64;
         if (point >= 16) {
-            FUNC_8002FAF8_AT(pos, ctx->unk8->unk6C.unkBC, ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk8->unk6C.unkBC, &ax, &ay, dist);
         } else {
-            FUNC_8002FAF8_AT(pos, ctx->unk8->unk490[point], ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk8->unk490[point], &ax, &ay, dist);
         }
         func_8001ECC4(obj, &pos, &D_800D6368);
         D_800D6368.unk10 = (D_800D6368.unk10 - ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
@@ -461,7 +466,7 @@ INCLUDE_ASM("asm/nonmatchings/1F950", func_8002FAF8);
 #endif
 
 #ifdef NON_MATCHING
-/* 337 differing words (us 337, eu 337): as func_8002FAF8's */
+/* 75 differing words (us 75, eu 75): as func_8002FAF8's */
 /* Sets up one of D924's D_800C3D5C objects from the camera's parameters
    (D_800D6368, game/tun.h) at the event's place, or the unit's (its point
    unk490[point] when point is below 16), turned its way. */
@@ -475,37 +480,39 @@ void func_80030274(UnkStruct_8002F184 *ctx, u32 point) {
         return;
     }
     if (ctx->unk78 != NULL) {
-        SVECTOR ang;
+        s16 ay;
+        s16 ax;
 
         if (ctx->unk78->unk4 == 1 || ctx->unk78->unk4 == 2 || ctx->unk78->unk4 == 3 || ctx->unk78->unk4 == 4
             || ctx->unk78->unk4 == 5 || ctx->unk78->unk4 == 6) {
             D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk78->unk1C.vx) & 0xFFF;
             D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk78->unk1C.vy) & 0xFFF;
-            ang.vx = ctx->unk78->unk1C.vx + D_800D6368.unk60;
-            ang.vy = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
-            ang.vx &= 0xFFF;
-            ang.vy &= 0xFFF;
+            ax = ctx->unk78->unk1C.vx + D_800D6368.unk60;
+            ay = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
+            ax &= 0xFFF;
+            ay &= 0xFFF;
             dist = D_800D6368.unk64;
-            FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, &ax, &ay, dist);
             func_8001F04C(obj, &pos, &D_800D6368);
             D_800D6368.unk10 = (D_800D6368.unk10 - ctx->unk78->unk1C.vx) & 0xFFF;
             D_800D6368.unk14 = (D_800D6368.unk14 - ctx->unk78->unk1C.vy) & 0xFFF;
             func_8002B9C8(&D_800C3D5C, obj);
         }
     } else if (ctx->unk8 != NULL) {
-        SVECTOR ang;
+        s16 ay;
+        s16 ax;
 
         D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk8->unk6C.unkB4.vy) & 0xFFF;
-        ang.vx = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
-        ang.vy = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
-        ang.vx &= 0xFFF;
-        ang.vy &= 0xFFF;
+        ax = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
+        ay = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
+        ax &= 0xFFF;
+        ay &= 0xFFF;
         dist = D_800D6368.unk64;
         if (point >= 16) {
-            FUNC_8002FAF8_AT(pos, ctx->unk8->unk6C.unkBC, ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk8->unk6C.unkBC, &ax, &ay, dist);
         } else {
-            FUNC_8002FAF8_AT(pos, ctx->unk8->unk490[point], ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk8->unk490[point], &ax, &ay, dist);
         }
         func_8001F04C(obj, &pos, &D_800D6368);
         D_800D6368.unk10 = (D_800D6368.unk10 - ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
@@ -878,14 +885,12 @@ void func_8003138C(UnkStruct_8002F184 *ctx, s32 bit, s32 set) {
 }
 
 #ifdef NON_MATCHING
-/* 464 differing words (us 464, eu 464): as func_8002FAF8's; the frame is 8 bytes larger */
+/* 70 differing words (us 70, eu 70): as func_8002FAF8's */
 /* As func_80030274, with the camera's parameters' unk4C set to arg1 and
    unk48 to the event's unk6 or the unit's kind for the while; an event
    only of kind 2, turned by what it points at. */
 void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
     UnkStruct_8001EFC4 *obj;
-    s32 saved4C;
-    s32 saved48;
     s16 dist;
 
     obj = D_800C3D5C.unk3E04;
@@ -895,7 +900,10 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
     if (ctx->unk78 != NULL && ctx->unk78->unk4 == 2) {
         UnkStruct_800D8DE8_5F8 *what; /* the cell of the thing that went (2E710's func_8003F64C) */
         SVECTOR pos;
-        SVECTOR ang;
+        s16 ay;
+        s16 ax;
+        s32 saved4C;
+        s32 saved48;
 
         saved4C = D_800D6368.unk4C;
         D_800D6368.unk4C = arg1;
@@ -904,12 +912,12 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         what = (UnkStruct_800D8DE8_5F8 *) ctx->unk78->unk8;
         D_800D6368.unk10 = (D_800D6368.unk10 + what->unk10.unk5000->unk8.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + what->unk10.unk5000->unk8.vy) & 0xFFF;
-        ang.vx = ctx->unk78->unk1C.vx + D_800D6368.unk60;
-        ang.vy = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
-        ang.vx &= 0xFFF;
-        ang.vy &= 0xFFF;
+        ax = ctx->unk78->unk1C.vx + D_800D6368.unk60;
+        ay = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
+        ax &= 0xFFF;
+        ay &= 0xFFF;
         dist = D_800D6368.unk64;
-        FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, ang, dist);
+        FUNC_8002FAF8_AT(pos, ctx->unk78->unk14, &ax, &ay, dist);
         func_8001F04C(obj, &pos, &D_800D6368);
         D_800D6368.unk10 = (D_800D6368.unk10 - what->unk10.unk5000->unk8.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 - what->unk10.unk5000->unk8.vy) & 0xFFF;
@@ -918,7 +926,10 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         D_800D6368.unk48 = saved48;
     } else if (ctx->unk8 != NULL) {
         SVECTOR pos;
-        SVECTOR ang;
+        s16 ay;
+        s16 ax;
+        s32 saved4C;
+        s32 saved48;
 
         saved4C = D_800D6368.unk4C;
         D_800D6368.unk4C = arg1;
@@ -926,15 +937,15 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         D_800D6368.unk48 = ctx->unk8->unk8;
         D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk8->unk6C.unkB4.vy) & 0xFFF;
-        ang.vx = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
-        ang.vy = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
-        ang.vx &= 0xFFF;
-        ang.vy &= 0xFFF;
+        ax = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
+        ay = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
+        ax &= 0xFFF;
+        ay &= 0xFFF;
         dist = D_800D6368.unk64;
         if (point >= 16) {
-            FUNC_8002FAF8_AT(pos, ctx->unk8->unk6C.unkBC, ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk8->unk6C.unkBC, &ax, &ay, dist);
         } else {
-            FUNC_8002FAF8_AT(pos, ctx->unk8->unk490[point], ang, dist);
+            FUNC_8002FAF8_AT(pos, ctx->unk8->unk490[point], &ax, &ay, dist);
         }
         func_8001F04C(obj, &pos, &D_800D6368);
         D_800D6368.unk10 = (D_800D6368.unk10 - ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
