@@ -1033,7 +1033,108 @@ void func_80070BE0(UnkStruct_801DFA34 *line) {
     line->unk1DA = 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/5DD08", func_80070C94);
+/* Draws a line: its seventeen points, from 0 to 4096 along y, turned and
+   scaled onto unkB0 to unkB8 (a matrix of three axes the length of the
+   line, unkB0 its translation), projected and drawn as a strip of
+   semi-transparent textured quads, wider nearer the eye, narrowing to
+   nothing at both ends.  tmp->unk64 keeps the GTE's translation. */
+void func_80070C94(UnkStruct_80070C94 *tmp, UnkStruct_801DFA34 *line, UnkStruct_80043310 *view) {
+    s32 i;
+    s32 len;
+    s32 w;
+    s32 width;
+    POLY_FT4 *p;
+    u32 *ot;
+    UnkStruct_801F85A4 *img;
+
+    gte_sttr(tmp->unk64.t);
+    tmp->unk24.vx = line->unkB8.vx - line->unkB0.vx;
+    tmp->unk24.vy = line->unkB8.vy - line->unkB0.vy;
+    tmp->unk24.vz = line->unkB8.vz - line->unkB0.vz;
+    len = func_800634E4(tmp->unk24.vx * tmp->unk24.vx + tmp->unk24.vy * tmp->unk24.vy
+                        + tmp->unk24.vz * tmp->unk24.vz);
+    tmp->unk1C.vx = 0;
+    tmp->unk1C.vy = -len;
+    tmp->unk1C.vz = 0;
+    tmp->unk14.vx = tmp->unk24.vz;
+    tmp->unk14.vy = tmp->unk24.vy;
+    tmp->unk14.vz = -tmp->unk24.vx;
+    tmp->unk44.m[0][0] = tmp->unk14.vx;
+    tmp->unk44.m[1][0] = tmp->unk14.vy;
+    tmp->unk44.m[2][0] = tmp->unk14.vz;
+    tmp->unk44.m[0][1] = tmp->unk1C.vx;
+    tmp->unk44.m[1][1] = tmp->unk1C.vy;
+    tmp->unk44.m[2][1] = tmp->unk1C.vz;
+    tmp->unk44.m[0][2] = tmp->unk24.vx;
+    tmp->unk44.m[1][2] = tmp->unk24.vy;
+    tmp->unk44.m[2][2] = tmp->unk24.vz;
+    tmp->unk44.t[0] = line->unkB0.vx;
+    tmp->unk44.t[1] = line->unkB0.vy;
+    tmp->unk44.t[2] = line->unkB0.vz;
+    gte_SetLightMatrix(&tmp->unk44);
+    gte_SetTransMatrix(&tmp->unk44);
+    for (i = 0; i < 17; i++) {
+        gte_ldv0(&line->unk8[i]);
+        gte_llv0tr();
+        gte_stsv(&tmp->unk88[i]);
+    }
+    gte_SetTransMatrix(&tmp->unk64);
+    width = view->unk3C * 20;
+    i = 0;
+    while (1) {
+        if (i >= 17) {
+            break;
+        }
+        gte_ldv0(&tmp->unk88[i]);
+        gte_rtps();
+        gte_stsxy(&tmp->unk2C);
+        gte_stsz(&tmp->unk40);
+        if (i == 0 || i == 16) {
+            w = 0;
+        } else {
+            if (tmp->unk40 >= 2) {
+                w = (s16) (width / tmp->unk40);
+            } else {
+                w = width;
+            }
+        }
+        tmp->unk30.vx = tmp->unk2C.vx - w;
+        tmp->unk34.vx = tmp->unk2C.vx + w;
+        tmp->unk30.vy = tmp->unk2C.vy;
+        tmp->unk34.vy = tmp->unk2C.vy;
+        if (i != 0 && tmp->unk40 >= 2) {
+            p = D_8008E5C0.unkA4.unkC;
+            if (p >= D_8008E5C0.unkC8.unkC) {
+                break;
+            }
+            *(s32 *) &p->x0 = *(s32 *) &tmp->unk30;
+            *(s32 *) &p->x1 = *(s32 *) &tmp->unk34;
+            *(s32 *) &p->x2 = *(s32 *) &tmp->unk38;
+            *(s32 *) &p->x3 = *(s32 *) &tmp->unk3C;
+            SetSemiTrans(p, 1);
+            img = &D_801F85A4[line->unk98.unk8->unkC[line->unk98.unkC]];
+            p->clut = img->unk0[0];
+            p->tpage = img->unk20;
+            p->u0 = img->unk24[0];
+            p->u1 = img->unk24[2];
+            p->u2 = img->unk24[4];
+            p->u3 = img->unk24[6];
+            p->v0 = img->unk24[1];
+            p->v1 = img->unk24[3];
+            p->v2 = img->unk24[5];
+            p->v3 = img->unk24[7];
+            p->r0 = 0x80;
+            p->g0 = 0x80;
+            p->b0 = 0x80;
+            ot = D_8008E5C0.unk0 + (tmp->unk40 >> 2);
+            addPrim(ot, p);
+            D_8008E5C0.unkA4.unkC++;
+        }
+        i++;
+        *(s32 *) &tmp->unk38 = *(s32 *) &tmp->unk30;
+        *(s32 *) &tmp->unk3C = *(s32 *) &tmp->unk34;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/5DD08", func_80071150);
 
