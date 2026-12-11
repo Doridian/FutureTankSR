@@ -94,6 +94,16 @@ SIZE_CHECK(UnkStruct_800D106C, 0x24); /* as far as known */
 
 extern UnkStruct_800D106C *D_800D106C;
 
+/* a column of the sky, around the camera (D_800D8DE8.unk28680's) */
+typedef struct UnkStruct_800467B8 {
+    /* 0x00 */ SVECTOR unk0;  /* its top */
+    /* 0x08 */ SVECTOR unk8;  /* the plain colour's bottom, the image's top */
+    /* 0x10 */ SVECTOR unk10; /* the image's bottom */
+    /* 0x18 */ s16 unk18;
+    /* 0x1A */ s16 unk1A;     /* its image (D_801F85A4's) */
+} UnkStruct_800467B8;
+SIZE_CHECK(UnkStruct_800467B8, 0x1C);
+
 /* a cell's corners, (0, 0) to (256, 256) (in .data, the 3370 piece; the
    asm's D_801029F4 is its first vz) */
 extern SVECTOR D_801029F0[4];
@@ -105,6 +115,7 @@ extern SVECTOR D_801029F0[4];
 
 /* in address order */
 void func_80044368(UnkStruct_800D8DE8 *map, s32 y);
+void func_800467B8(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam);
 void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);
 void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);
 void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80043310 *cam);

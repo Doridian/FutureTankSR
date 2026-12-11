@@ -81,7 +81,76 @@ INCLUDE_ASM("asm/nonmatchings/34B68", func_80044F7C);
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80045D74);
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_800467B8);
+/* The sky: a quarter of its ring of columns, around the way the camera
+   looks, each a band of plain colour over an image. */
+void func_800467B8(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
+    MATRIX m;
+    SVECTOR v;
+    s32 sxy;
+    s32 p;
+    s32 flag;
+    UnkStruct_800467B8 *a;
+    UnkStruct_800467B8 *b;
+    UnkStruct_801F85A4 *img;
+    s32 i;
+    s32 k;
+    s32 n;
+    s32 mask;
+    s32 count;
+
+    v.vx = 0;
+    v.vy = -cam->unk8.vy;
+    v.vz = 0;
+    gte_ldv0(&v);
+    gte_rtv0();
+    gte_stlvnl(&m.t);
+    gte_SetTransMatrix(&m);
+    n = map->unk2867C;
+    mask = n - 1;
+    count = n >> 2;
+    k = ((cam->unk0.vy * n) >> 12) - (n >> 3);
+    i = 0;
+    while (1) {
+        if (i >= count) {
+            break;
+        }
+        a = &map->unk28680[(k + 1) & mask];
+        b = &map->unk28680[k & mask];
+        if (RotAverageNclip4(&a->unk8, &b->unk8, &a->unk0, &b->unk0, (s32 *) &D_8008E5C0.unkA4.unk1C->x0,
+                             (s32 *) &D_8008E5C0.unkA4.unk1C->x1, (s32 *) &D_8008E5C0.unkA4.unk1C->x2,
+                             (s32 *) &D_8008E5C0.unkA4.unk1C->x3, &sxy, &p, &flag) > 0) {
+            SetSemiTrans(D_8008E5C0.unkA4.unk1C, 0);
+            D_8008E5C0.unkA4.unk1C->r0 = map->unk3C.r & 0xF8;
+            D_8008E5C0.unkA4.unk1C->g0 = map->unk3C.g & 0xF8;
+            D_8008E5C0.unkA4.unk1C->b0 = map->unk3C.b & 0xF8;
+            if (D_8008E5C0.unkA4.unk1C < D_8008E5C0.unkC8.unk1C) {
+                AddPrim(D_8008E5C0.unk4, D_8008E5C0.unkA4.unk1C++);
+            }
+        }
+        if (RotAverageNclip4(&a->unk10, &b->unk10, &a->unk8, &b->unk8, (s32 *) &D_8008E5C0.unkA4.unkC->x0,
+                             (s32 *) &D_8008E5C0.unkA4.unkC->x1, (s32 *) &D_8008E5C0.unkA4.unkC->x2,
+                             (s32 *) &D_8008E5C0.unkA4.unkC->x3, &sxy, &p, &flag) > 0) {
+            img = &D_801F85A4[b->unk1A];
+            D_8008E5C0.unkA4.unkC->clut = img->unk0;
+            D_8008E5C0.unkA4.unkC->tpage = img->unk20;
+            SetSemiTrans(D_8008E5C0.unkA4.unkC, 0);
+            D_8008E5C0.unkA4.unkC->u0 = img->unk24[2];
+            D_8008E5C0.unkA4.unkC->v0 = img->unk24[3];
+            D_8008E5C0.unkA4.unkC->u1 = img->unk24[0];
+            D_8008E5C0.unkA4.unkC->v1 = img->unk24[1];
+            D_8008E5C0.unkA4.unkC->u2 = img->unk24[6];
+            D_8008E5C0.unkA4.unkC->v2 = img->unk24[7];
+            D_8008E5C0.unkA4.unkC->u3 = img->unk24[4];
+            D_8008E5C0.unkA4.unkC->v3 = img->unk24[5];
+            D_8008E5C0.unkA4.unkC->r0 = D_8008E5C0.unkA4.unkC->g0 = D_8008E5C0.unkA4.unkC->b0 = 0x80;
+            if (D_8008E5C0.unkA4.unkC < D_8008E5C0.unkC8.unkC) {
+                AddPrim(D_8008E5C0.unk4, D_8008E5C0.unkA4.unkC++);
+            }
+        }
+        i++;
+        k++;
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80046B68);
 

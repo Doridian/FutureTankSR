@@ -80,7 +80,9 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00019 */ u8 unk19[3];
     /* 0x0001C */ u16 unk1C;      /* the largest x (33060) */
     /* 0x0001E */ u16 unk1E;      /* the largest z */
-    /* 0x00020 */ u8 unk20[0x30];
+    /* 0x00020 */ u8 unk20[0x1C];
+    /* 0x0003C */ CVECTOR unk3C;   /* the sky's colour above its images (34B68) */
+    /* 0x00040 */ u8 unk40[0x10];
     /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
     /* 0x00054 */ u8 unk54[4];
     /* 0x00058 */ s16 unk58[4];   /* a brightness per layer of a cell (53F38) */
@@ -109,7 +111,9 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x28664 */ UnkStruct_80063F9C *unk28664[2];
     /* 0x2866C */ UnkStruct_80063938 *unk2866C[2]; /* the cells' layers */
     /* 0x28674 */ UnkStruct_800639DC *unk28674[2]; /* the flat patches */
-    /* 0x2867C */ u8 unk2867C[0x28698 - 0x2867C];
+    /* 0x2867C */ s32 unk2867C;   /* the sky's columns, a power of 2 (34B68) */
+    /* 0x28680 */ struct UnkStruct_800467B8 *unk28680; /* the sky's columns (include/34B68.h) */
+    /* 0x28684 */ u8 unk28684[0x28698 - 0x28684];
     /* 0x28698 */ struct UnkStruct_80036344 *unk28698; /* the rows of cells in view (259C4) */
     /* 0x2869C */ u8 unk2869C[0x286BC - 0x2869C]; /* 3370's D_80101484 (below) */
 } UnkStruct_800D8DE8;
