@@ -37,9 +37,9 @@ void func_8002C4E8(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     camera->unk40 = camera->unk38 * 3;
     SetGeomOffset(0x100, SCREEN_CY);
     SetGeomScreen(camera->unk38);
-    camera->unk2C = 0;
-    camera->unk30 = 0;
-    camera->unk34 = 0x200;
+    camera->unk18.t[0] = 0;
+    camera->unk18.t[1] = 0;
+    camera->unk18.t[2] = 0x200;
     D_801F8638 = camera->unk38;
 }
 
@@ -241,9 +241,9 @@ void func_8002CF00(UnkStruct_8002C4E8 *view, UnkStruct_80043310 *camera) {
     camera->unk40 = camera->unk38 * 3;
     SetGeomOffset(0x100, SCREEN_CY);
     SetGeomScreen(camera->unk38);
-    camera->unk2C = 0;
-    camera->unk30 = 0;
-    camera->unk34 = 0x200;
+    camera->unk18.t[0] = 0;
+    camera->unk18.t[1] = 0;
+    camera->unk18.t[2] = 0x200;
     D_801F8638 = camera->unk38;
 }
 
@@ -357,27 +357,27 @@ void func_8002D4C8(UnkStruct_8002D324 *ctl) {
     if (func_80017D0C(pads, ctl->unk0) == 1) {
         switch (ctl->unk14) {
         case 1:
-            drive(&ctl->unk18->unk580->unk68, -func_800182AC(pads, ctl->unk0, 6));
+            drive(&ctl->unk18->unk580->unk68.unk0.unk0, -func_800182AC(pads, ctl->unk0, 6));
             break;
         case 2:
-            drive(&ctl->unk18->unk580->unk68, -func_800182AC(pads, ctl->unk0, 4));
+            drive(&ctl->unk18->unk580->unk68.unk0.unk0, -func_800182AC(pads, ctl->unk0, 4));
             break;
         case 0:
-            drive(&ctl->unk18->unk580->unk68, (func_800182AC(pads, ctl->unk0, 7) - func_800182AC(pads, ctl->unk0, 5)) >> 1);
+            drive(&ctl->unk18->unk580->unk68.unk0.unk0, (func_800182AC(pads, ctl->unk0, 7) - func_800182AC(pads, ctl->unk0, 5)) >> 1);
             break;
         }
     } else if (func_80017D0C(pads, ctl->unk0) == 2) {
         switch (ctl->unk14) {
         case 1:
         case 2:
-            drive(&ctl->unk18->unk580->unk68, -func_800182AC(pads, ctl->unk0, 6));
+            drive(&ctl->unk18->unk580->unk68.unk0.unk0, -func_800182AC(pads, ctl->unk0, 6));
             break;
         case 0:
-            drive(&ctl->unk18->unk580->unk68, (func_800182AC(pads, ctl->unk0, 7) - func_800182AC(pads, ctl->unk0, 5)) >> 1);
+            drive(&ctl->unk18->unk580->unk68.unk0.unk0, (func_800182AC(pads, ctl->unk0, 7) - func_800182AC(pads, ctl->unk0, 5)) >> 1);
             break;
         }
     } else if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk10)) {
-        q = &ctl->unk18->unk580->unk68;
+        q = &ctl->unk18->unk580->unk68.unk0.unk0;
         if (q->unk2A == 0) {
             q->unk20 = q->unkC;
         }
@@ -385,7 +385,7 @@ void func_8002D4C8(UnkStruct_8002D324 *ctl) {
             q->unk24 = 0;
         }
     } else if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk14)) {
-        q = &ctl->unk18->unk580->unk68;
+        q = &ctl->unk18->unk580->unk68.unk0.unk0;
         if (q->unk2A == 0) {
             q->unk20 = q->unk10;
         }
@@ -393,7 +393,7 @@ void func_8002D4C8(UnkStruct_8002D324 *ctl) {
             q->unk24 = 0;
         }
     } else {
-        stop(&ctl->unk18->unk580->unk68);
+        stop(&ctl->unk18->unk580->unk68.unk0.unk0);
     }
     if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk3C)) {
         ctl->unk18->unk580 = NULL;

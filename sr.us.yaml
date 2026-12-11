@@ -53,11 +53,12 @@ segments:
       - [0x1418, .rodata, 1C4B8]
       - [0x1430, rodata, 1CCE8]
       - [0x1448, rodata, 1F950]
-      - [0x1A5C, rodata, 259C4]
+      - [0x1A5C, .rodata, 259C4]
       - [0x1BD0, rodata, 28D28]
       - [0x1C30, .rodata, 28D28]
       - [0x1C48, rodata, 28D28_80011448]
-      - [0x1C5C, rodata, 2E710]
+      - [0x1C5C, .rodata, 2E710]
+      - [0x1C74, rodata, 2E710_80011474]
       - [0x1CCC, .rodata, 33060]
       - [0x1CF0, rodata, 34B68]
       - [0x1D1C, .rodata, 48EB4]
@@ -300,12 +301,13 @@ segments:
       - [0x1E8D10, sdata, 3370]
       - [0x1E905C, .sdata, D924]
       - [0x1E9064, .sdata, 1C4B8]
-      - [0x1E9080, sdata, 3370_801F8864_801F8880]
+      - [0x1E9080, .sdata, 259C4]
+      - [0x1E9084, sdata, 3370_801F8864_801F8880_801F8884]
       - [0x1E90B4, .sdata, 46130]
-      - [0x1E90F0, sdata, 3370_801F8864_801F8880_801F88F0]
+      - [0x1E90F0, sdata, 3370_801F8864_801F8880_801F8884_801F88F0]
       - [0x1E90F4, .sdata, 48EB4]
       - [0x1E910C, .sdata, 49BA0]
-      - [0x1E9160, sdata, 3370_801F8864_801F8880_801F88F0_801F890C_801F8960]
+      - [0x1E9160, sdata, 3370_801F8864_801F8880_801F8884_801F88F0_801F890C_801F8960]
       - [0x1E9238, sdata, 53F38]
       - { type: sbss, vram: 0x801F8A48, name: 8E34 }
       - { type: sbss, vram: 0x801F8A50, name: 28D28 }
@@ -318,7 +320,7 @@ segments:
       - { type: sbss, vram: 0x801F8AD0, name: libcard/patch }
       - { type: sbss, vram: 0x801F8AE0, name: 75884 }
       - { type: bss, vram: 0x801F8AF8, name: 8E34 }
-      - { type: bss, vram: 0x801F8B68, name: 46130 }
+      - { type: .bss, vram: 0x801F8B68, name: 46130 }
       - { type: .bss, vram: 0x801F8C28, name: 48EB4 }
       - { type: bss, vram: 0x801F8CA8, name: 624C8 }
   - [0x1E9248]

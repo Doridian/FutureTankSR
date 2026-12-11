@@ -86,40 +86,6 @@ typedef struct UnkStruct_800D82D8 {
 } UnkStruct_800D82D8;
 SIZE_CHECK(UnkStruct_800D82D8, 0xB10);
 
-/* What a message of kind 2 points at with its unk8 (an s32 in
-   game/message.h): func_800313F8 turns by unk10's unk8 and unkA,
-   func_800309F0 sets unk10's unk10 (to a kind, D_800D2190's). */
-typedef struct UnkStruct_800313F8_10 {
-    /* 0x00 */ u8 unk0[0x8];
-    /* 0x08 */ s16 unk8;
-    /* 0x0A */ s16 unkA;
-    /* 0x0C */ u8 unkC[0x4];
-    /* 0x10 */ s32 unk10;
-} UnkStruct_800313F8_10;
-SIZE_CHECK(UnkStruct_800313F8_10, 0x14);
-
-typedef struct UnkStruct_800313F8 {
-    /* 0x00 */ u8 unk0[0x10];
-    /* 0x10 */ UnkStruct_800313F8_10 *unk10;
-} UnkStruct_800313F8;
-SIZE_CHECK(UnkStruct_800313F8, 0x14);
-
-/* What stands on a cell of kind 0x5000 (func_80030C94 puts one there), off
-   the level's free list (game/level.h's D_800D8DE8.unk5EC), where kind
-   0x1000's go back too (func_80030AE4) */
-typedef struct UnkStruct_80030C94 {
-    /* 0x00 */ union {
-        struct UnkStruct_80030C94 *next; /* while free */
-        SVECTOR pos;                     /* where (vx, vy, vz) */
-    } unk0;
-    /* 0x08 */ s16 unk8;
-    /* 0x0A */ s16 unkA;
-    /* 0x0C */ s16 unkC;
-    /* 0x0E */ s16 unkE;
-    /* 0x10 */ s32 unk10;
-} UnkStruct_80030C94;
-SIZE_CHECK(UnkStruct_80030C94, 0x14);
-
 /* D924's D_800B77B4.unk880 (its objects in use), the same way */
 extern UnkStruct_8002A88C *D_800B8034;
 
