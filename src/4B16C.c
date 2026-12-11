@@ -64,15 +64,16 @@ void func_8005A96C(UnkStruct_801DED1C *card) {
     card->unk4EC = 1;
 }
 
-#if VERSION_EU
-/* eu also leaves state 4 alone while the menu's unkA8 is 0 (the menu's
-   struct isn't typed yet) */
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005A9D0);
-#else
 void func_8005A9D0(UnkStruct_801DED1C *card) {
+#if VERSION_EU
+    if (card->unk4 == 4 && D_801F8AA8 != NULL && D_801F8AA8->unkA8 != 0) {
+        card->unk4 = 0;
+    }
+#else
     if (card->unk4 == 4) {
         card->unk4 = 0;
     }
+#endif
     if (card->unk4 == 10) {
         card->unk4 = 5;
     }
@@ -81,7 +82,6 @@ void func_8005A9D0(UnkStruct_801DED1C *card) {
     }
     D_801F8AF0 = 0;
 }
-#endif
 
 void func_8005AA24(UnkStruct_801DED1C *card) {
     func_80017204();
@@ -662,7 +662,7 @@ void func_80060324(void) {
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006032C);
 
 #ifdef NON_MATCHING
-/* 10 differing words (us 10): its D_801F8A28 and D_801F8A2C are reached with lui, func_800628CC's through $gp (two of the original's files?) */
+/* 10 differing words (us 10, eu 10): its D_801F8A28 and D_801F8A2C are reached with lui, func_800628CC's through $gp (two of the original's files?) */
 /* Puts the units the items of kind 8 show back in D_800934AC's pool. */
 void func_80060624(UnkStruct_800609B8 *form) {
     UnkStruct_8005C79C *item;
@@ -756,6 +756,9 @@ void func_800608F8(UnkStruct_800609B8 *form) {
     if (form->unk38 != 0 && form->unk68 != NULL) {
         form->unk50.prect->x = D_80085CE8.unk88D0->unk0[0].clip.x;
         form->unk50.prect->y = D_80085CE8.unk88D0->unk0[0].clip.y;
+#if VERSION_EU
+        form->unk50.prect->y += 8;
+#endif
         LoadImage(form->unk50.prect, form->unk50.paddr);
         DrawSync(0);
     }
@@ -852,11 +855,24 @@ void func_80060C00(UnkStruct_800609B8 *form, s32 players) {
             break;
         }
         switch (item->unk8) {
+#if VERSION_EU
+        case 9:
+            form->unkA8 = 1;
+            form->unkA4 = 1;
+            func_8005A9D0(&D_801DED1C);
+            break;
+        case 10:
+            form->unkAC = 1;
+            form->unkA4 = 1;
+            func_8005A9D0(&D_801DED1C);
+            break;
+#else
         case 9:
         case 10:
             form->unkA4 = 1;
             func_8005A9D0(&D_801DED1C);
             break;
+#endif
         case 12:
             item->unk38.time = D_801F8538;
             form->unk14 = item;
@@ -1142,7 +1158,7 @@ void func_800621D4(void) {
 }
 
 #ifdef NON_MATCHING
-/* 144 differing words (us 144): ok and the file's buffer in other registers */
+/* 144 differing words (us 144, eu 145): ok and the file's buffer in other registers */
 /* Reads the forms of file `name`; 0 when it can't. */
 s32 func_800621DC(UnkStruct_801DF20C *forms, char *name) {
     UnkStruct_800593A0 stream;
@@ -1232,11 +1248,35 @@ s32 func_80062424(UnkStruct_801DF20C *forms, s32 which) {
     forms->unk4.unk3C[0] = 0;
     forms->unk4.unk68 = NULL;
     forms->unk4.unk64 = D_8010304C.unk0;
+#if VERSION_EU
+    if (ok) {
+        func_80062920_eu(forms, 8);
+    }
+#endif
     return ok;
 }
 
 #if VERSION_EU
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80062920_eu);
+/* Moves every form's items, texts and pictures down by `dy` (PAL's taller
+   screen). */
+void func_80062920_eu(UnkStruct_801DF20C *forms, s32 dy) {
+    UnkStruct_800600A8 *form;
+    UnkStruct_8005C79C *item;
+    UnkStruct_8005C924 *text;
+    UnkStruct_8005C8D4 *pic;
+
+    for (form = forms->unk0; form != NULL; form = (UnkStruct_800600A8 *) form->unk0.unk0) {
+        for (item = form->unkC; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
+            item->unkE += dy;
+        }
+        for (text = form->unk10; text != NULL; text = (UnkStruct_8005C924 *) text->unk0.unk0) {
+            text->unkA += dy;
+        }
+        for (pic = form->unk14; pic != NULL; pic = (UnkStruct_8005C8D4 *) pic->unk0.unk0) {
+            pic->unkE += dy;
+        }
+    }
+}
 #endif
 
 void func_800624C4(UnkStruct_801DF20C *forms) {
@@ -1341,10 +1381,17 @@ void func_80062794(UnkStruct_80062DA0 *text, char *s) {
     w = func_80062660(text, s);
     dx = (u32) (0x200 - w) >> 1;
     if (text->unk28 != NULL) {
+#if VERSION_EU
+        dy = (u32) (256 - text->unk28->unk1) >> 1;
+    } else {
+        dy = 128;
+    }
+#else
         dy = (u32) (240 - text->unk28->unk1) >> 1;
     } else {
         dy = 120;
     }
+#endif
     text->unk0 = 0;
     text->unkC = 0;
     text->unk2 = 0;

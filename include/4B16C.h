@@ -182,17 +182,29 @@ typedef struct UnkStruct_800609B8 {
     /* 0x9C */ s32 unk9C;
     /* 0xA0 */ s32 unkA0;
     /* 0xA4 */ s32 unkA4; /* the memory card is used: D_801DED1C is polled (func_8005B208) */
+#if VERSION_EU
+    /* 0xA8 */ s32 unkA8; /* it has an item of kind 9 (func_8005A9D0) */
+    /* 0xAC */ s32 unkAC; /* it has an item of kind 10 */
+#endif
 } UnkStruct_800609B8;
+#if VERSION_EU
+SIZE_CHECK(UnkStruct_800609B8, 0xB0);
+#else
 SIZE_CHECK(UnkStruct_800609B8, 0xA8);
+#endif
 
 /* The forms (D_801DF20C, .data of the 3370 piece; 28D28 loads them with
    func_80062424). */
 typedef struct UnkStruct_801DF20C {
     /* 0x00 */ UnkStruct_800600A8 *unk0; /* the file's forms */
     /* 0x04 */ UnkStruct_800609B8 unk4;  /* the form shown */
-    /* 0xAC */ char *unkAC; /* the file's texts (the items', texts' text) */
+    /* 0xAC */ char *unkAC; /* the file's texts (the items', texts' text); eu: 0xB4 */
 } UnkStruct_801DF20C;
+#if VERSION_EU
+SIZE_CHECK(UnkStruct_801DF20C, 0xB8);
+#else
 SIZE_CHECK(UnkStruct_801DF20C, 0xB0);
+#endif
 
 extern UnkStruct_801014A4 D_801014A4;
 extern UnkStruct_801DED1C D_801DED1C;
@@ -292,5 +304,8 @@ s32 func_80062424(UnkStruct_801DF20C *forms, s32 which);
 void func_800624C4(UnkStruct_801DF20C *forms);
 void func_800624CC(char *s);
 void func_80062658(void);
+#if VERSION_EU
+void func_80062920_eu(UnkStruct_801DF20C *forms, s32 dy);
+#endif
 
 #endif /* OBJ_4B16C_H */
