@@ -164,6 +164,29 @@ static inline void *heap_realloc_top(UnkStruct_8010304C *heap, s32 mark, s32 siz
     return p;
 }
 
+/* heap_alloc_top_words with the heap's bottom given (read by the caller
+   before it tests anything, as func_80038878 has it). */
+static inline void *heap_alloc_top_above(UnkStruct_8010304C *heap, s32 bottom, u32 words) {
+    u32 *p;
+
+    if ((u32) (heap->unk0 - bottom) < words) {
+        heap->unkDB6EC = 1;
+        p = NULL;
+    } else {
+        heap->unk0 -= words;
+        p = &heap->unk8[heap->unk0];
+    }
+    return p;
+}
+
+/* Takes size bytes, in words, off the heap's top: heap_alloc_top_above
+   counted in bytes (an inline through another, as 3370's
+   heap_alloc_top_bytes: the words' copy, srl into one register and moved
+   to another, comes from it). */
+static inline void *heap_alloc_top_above_bytes(UnkStruct_8010304C *heap, s32 bottom, s32 size) {
+    return heap_alloc_top_above(heap, bottom, (u32) (size + 3) >> 2);
+}
+
 /* Copies the chunk's next n bytes to dst. */
 static inline void chunk_read(UnkStruct_80038878 *chunk, void *dst, s32 n) {
     memcpy(dst, chunk->unk4, n);
@@ -249,8 +272,6 @@ s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
     return ret;
 }
 
-#ifdef NON_MATCHING
-/* 14 differing words (us 14, eu 14): after func_8003D178, the original loads the heap's bottom before testing D_801F8A60 (and keeps the heap's address in another register).  Reading heap_bottom() into a local before the test, for an inline that takes it in place of heap->unk4, gets both; what is left then is the words' copy (srl into v0, moved to v1), one word that shifts the rest */
 /* Reads a .LVL file's chunks in turn, each into words off the heap's top
    (given back after it is parsed); 0 if any is missing or bad. */
 s32 func_80038878(char *name) {
@@ -260,6 +281,7 @@ s32 func_80038878(char *name) {
     s32 mark = heap_mark(&D_8010304C);
     s32 ok;
     u32 *buf;
+    s32 bottom;
 
     if (func_8005863C(pos, name) == 0) {
         goto fail;
@@ -321,27 +343,27 @@ s32 func_80038878(char *name) {
     if (func_80058664(pos, buf, size >> 11) == 0) {
         goto fail;
     }
-    if (func_8003D178(&D_800D8DE8, &chunk, &size) == 0) {
-        ok = 0;
-        goto done;
-    }
-    heap_release(&D_8010304C, mark);
-    if (D_801F8A60 != 0) {
+    if (func_8003D178(&D_800D8DE8, &chunk, &size) != 0) {
+        heap_release(&D_8010304C, mark);
+        bottom = heap_bottom(&D_8010304C); /* read before the test, as the original loads it */
+        if (D_801F8A60 == 0) {
+            buf = heap_alloc_top_above_bytes(&D_8010304C, bottom, size);
+            if (buf == NULL) {
+                goto fail;
+            }
+            chunk.unk0 = (u32 *) (chunk.unk4 = (u8 *) buf);
+            if (func_80058664(pos, buf, size >> 11) == 0) {
+                goto fail;
+            }
+            if (func_8003C5EC(&D_800D8DE8, &chunk, &size) == 0) {
+                goto fail;
+            }
+        }
         ok = 1;
         goto done;
     }
-    buf = heap_alloc_top_words(&D_8010304C, (u32) (size + 3) >> 2);
-    if (buf == NULL) {
-        goto fail;
-    }
-    chunk.unk0 = (u32 *) (chunk.unk4 = (u8 *) buf);
-    if (func_80058664(pos, buf, size >> 11) == 0) {
-        goto fail;
-    }
-    if (func_8003C5EC(&D_800D8DE8, &chunk, &size) != 0) {
-        ok = 1;
-        goto done;
-    }
+    ok = 0;
+    goto done;
 fail:
     ok = 0;
 done:
@@ -349,9 +371,6 @@ done:
     D_8010304C.unk0 = mark;
     return ok;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_80038878);
-#endif
 
 /* Checks a chunk's tag and takes its size: 0 if the tag isn't
    D_801F8890's. */
