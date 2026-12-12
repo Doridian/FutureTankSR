@@ -2552,8 +2552,18 @@ void func_80050BA8(UnkStruct_8003D178 *model, s32 colour, s32 one) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 246 differing words (us 246, eu 246): the level's map, the index and the addresses of the locals land in other registers */
+/* func_8005120C's: the GTE's translation and m's moved to v, set from e's
+   place, in m's frame */
+static inline void func_8005120C_move(MATRIX *m, VECTOR *v, UnkStruct_8001DB40 *e) {
+    v->vx = e->unk0.unk4.vx;
+    v->vy = e->unk0.unk4.vy;
+    v->vz = e->unk0.unk4.vz;
+    gte_ldlv0(v);
+    gte_rtv0tr();
+    gte_stlvl(&m->t);
+    gte_SetTransMatrix(m);
+}
+
 /* The tree of D_800926FC[0]'s parts at each of the level's unk2869C.unk18
    that is on (unk44), and near (unk48) when one plays, turned by its unk40;
    from the first part of kind 9 on, with the one image. */
@@ -2566,6 +2576,7 @@ void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
     s32 i;
     s32 depth;
     s32 one;
+    s16 ang;
 
     i = 0;
     while (1) {
@@ -2580,36 +2591,12 @@ void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
             goto next;
         }
         m = *view;
-        pos.vx = e->unk0.unk4.vx;
-        pos.vy = e->unk0.unk4.vy;
-        pos.vz = e->unk0.unk4.vz;
-        gte_ldlv0(&pos);
-        gte_rtv0tr();
-        gte_stlvl(&m.t);
-        gte_SetTransMatrix(&m);
-        m.m[0][0] = m.m[2][2] = trig_cos(e->unk40);
-        m.m[2][0] = trig_sin(e->unk40);
-        m.m[0][2] = -m.m[2][0];
-        m.m[1][0] = m.m[1][2] = m.m[0][1] = m.m[2][1] = 0;
-        m.m[1][1] = 0x1000;
-        m.t[0] = m.t[1] = m.t[2] = 0;
-        gte_ldclmv(&m.m[0][0]);
-        gte_rtir();
-        gte_stclmv(&m.m[0][0]);
-        gte_ldclmv(&m.m[0][1]);
-        gte_rtir();
-        gte_stclmv(&m.m[0][1]);
-        gte_ldclmv(&m.m[0][2]);
-        gte_rtir();
-        gte_stclmv(&m.m[0][2]);
-        gte_SetRotMatrix(&m);
-        gte_ldlv0(&m.t);
-        gte_rtv0tr();
-        gte_stlvl(&m.t);
-        gte_SetTransMatrix(&m);
+        func_8005120C_move(&m, &pos, e);
+        ang = e->unk40;
+        func_8004CD4C_y(&m, ang);
         depth = 0;
         one = 0;
-        stack[0] = D_800926FC[0];
+        stack[0] = node = D_800926FC[0];
         while (stack[depth] != NULL) {
             node = stack[depth];
             if (node->unk16 == 9) {
@@ -2638,9 +2625,6 @@ void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
         i++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/34B68", func_8005120C);
-#endif
 
 void func_800516DC(s16 angle, POLY_FT4 *p, UnkStruct_801F85A4 *img, s32 x, s32 y) {
     s16 r;
