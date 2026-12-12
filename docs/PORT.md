@@ -72,7 +72,11 @@ started again.  The run is the port's own: without sound timing, movies
 or the precise interrupts it diverges from the emulator's, so the
 emulator's frame numbers (the script's comments) are only a guide.  The
 ground is not drawn on the first mission's first frames (it is later).
-eu has not been run yet.
+The run is the same every time; the sanitizer build (`PORT_SANITIZE`)
+runs it to the end too, with no AddressSanitizer error, and the
+UndefinedBehaviorSanitizer reports below ("Left to do"), which is also
+why its picture at frame 7800 isn't the plain build's.  eu has not been
+run yet.
 
 ## How it works
 
@@ -135,7 +139,9 @@ the game's bytes, so `port/tools/exe_data.py` (run by the build) writes:
   the C declares for a part of another variable (display.h's
   `D_8008E5C0` is `D_80085CE8.unk88D8`) is made that part,
   `#define D_8008E5C0 (*port_alias_D_8008E5C0)`, the pointer defined as
-  the part's address.  29 for us.  Where the alias spans several parts of
+  the part's address (or, for an array that is a run of another's
+  elements of the same type, the element it starts at).  30 for us.
+  Where the alias spans several parts of
   the other, the generator warns and the two stay apart (below, "Left to
   do").
 
@@ -252,7 +258,8 @@ none written; docs/ROADMAP.md, Phase 6, has them in full):
   PlayStation; until it is retyped as those, the animation it gives 4B16C's
   `func_8005E1B4` is empty and nothing is drawn for it.  The others
   (`D_8008EE84`, `D_80090318`, `D_800926FC`, `D_8009344C`,
-  `D_800CFFC4`, `D_800D0B6C`, `D_8010171C`) need the same look.
+  `D_800CFFC4`, `D_8010171C`) need the same look; D924's reach from
+  `D_800CFFC4[500..]` into `D_800D1EFC` already has a `TARGET_PC` branch.
 - **Out-of-bounds reads UBSan reports** that read a neighbouring field on
   both (B9E8's third display buffer, 28D28's and 4B16C's `unk70[16]`
   read to 0x35, 53F38's `POLY_GT3[16]` to 17, 49BA0's index -1): each

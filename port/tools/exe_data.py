@@ -214,6 +214,12 @@ def elf_symbols(nm, elf):
     return syms
 
 
+def addr_of(expr):
+    """an alias's address: its expression's, or the expression itself
+    when it is one (a run of an array's elements, "(&X[i])")"""
+    return expr if expr.startswith('(&') and expr.endswith(')') else '&' + expr
+
+
 def cand_types(want, tentative):
     d = dict(want)
     d.update(tentative)
@@ -496,7 +502,7 @@ def main():
                 res.append((name, qt))
         return res
 
-    def navigate(f, expr, qt, d, ssize):
+    def navigate(f, expr, qt, d, ssize, selem=None):
         """the expression of the part of expr at PlayStation offset d that
         is ssize bytes, or None"""
         probe = os.path.join(args.gen, 'tu', f[:-2] + '.nav.c')
@@ -523,6 +529,10 @@ def main():
                 es = vals.get(1)
                 if not es:
                     return None
+                # (an array that is a run of this one's elements, of the
+                # same type: from the element it starts at)
+                if selem is not None and selem == c[1] and d % es == 0 and ssize % es == 0 and d + ssize <= size:
+                    return '(&%s[%d])' % (expr, d // es)  # (an address, not a part)
                 expr, qt, d = '%s[%d]' % (expr, d // es), c[1], d % es
             elif c[0] == 'rec':
                 for i, (name, fq) in enumerate(fields_of(c[1])):
@@ -549,9 +559,12 @@ def main():
             where = None
             expr = None
             if m in want and psx_sizes.get(m):
-                where = next((f for f in srcs if v in file_names[f] and m in file_names[f]), None)
+                where = next((f for f in srcs if v in file_names[f] and m in file_names[f]),
+                             next((f for f in srcs if v in file_names[f]), None))
                 if where:
-                    expr = navigate(where, v, cand_types(want, tentative)[v][1], syms[m][0] - a, psx_sizes[m])
+                    sc = types.classify(want[m][1])
+                    expr = navigate(cand_types(want, tentative)[v][0], v, cand_types(want, tentative)[v][1], syms[m][0] - a, psx_sizes[m],
+                                    sc[1] if sc[0] == 'array' else None)
             if expr is None:
                 print('exe_data.py: warning: %s (0x%X bytes) holds %s at +0x%X: two objects on the host'
                       % (v, vsize, m, syms[m][0] - a))
@@ -561,11 +574,12 @@ def main():
     # initializer is a constant; defined where both names are declared)
     for m in list(aliases):
         where, expr = aliases[m]
-        root = re.match(r'\w+', expr).group(0)
+        root = re.search(r'\w+', expr).group(0)
         while root in aliases:
-            expr = aliases[root][1] + expr[len(root):]
-            root = re.match(r'\w+', expr).group(0)
-        where = next((f for f in srcs if root in file_names[f] and m in file_names[f]), None)
+            expr = expr.replace(root, aliases[root][1], 1)
+            root = re.search(r'\w+', expr).group(0)
+        where = next((f for f in srcs if root in file_names[f] and m in file_names[f]),
+                     next((f for f in srcs if root in file_names[f]), None))
         if where is None:
             print('exe_data.py: warning: no file declares both %s and %s: two objects on the host' % (root, m))
             del aliases[m]
@@ -597,9 +611,13 @@ def main():
                              'extern __typeof__(%s) %s __attribute__((alias("port_store_%s"))); /* %08X, 0x%X bytes */\n'
                              % (m, tails[m] - psx_sizes[m], m, m, m, m, syms[m][0], tails[m]))
         for m in sorted(aliases):
-            if aliases[m][0] == f:
-                lines.append('#ifdef PORT_ALIASES\n__typeof__(port_alias_%s) port_alias_%s = (__typeof__(port_alias_%s)) &%s;\n'
-                             '#endif\n' % (m, m, m, aliases[m][1]))
+            if aliases[m][0] == f and m not in file_names[f]:
+                # (a file that doesn't declare the alias: the pointer as a
+                # void *, the same representation as the others' T *)
+                lines.append('#ifdef PORT_ALIASES\nvoid *port_alias_%s = (void *) %s;\n#endif\n' % (m, addr_of(aliases[m][1])))
+            elif aliases[m][0] == f:
+                lines.append('#ifdef PORT_ALIASES\n__typeof__(port_alias_%s) port_alias_%s = (__typeof__(port_alias_%s)) %s;\n'
+                             '#endif\n' % (m, m, m, addr_of(aliases[m][1])))
         open(path, 'w').write(''.join(lines))
     by_file = {}
     for n, (f, qt) in want.items():
