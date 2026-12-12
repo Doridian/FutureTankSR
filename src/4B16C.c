@@ -2231,8 +2231,6 @@ void func_8005F314(UnkStruct_8005C79C *item) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 14 differing words (us 14, eu 14): the original computes a slot's u into a0 before loading v, and the semi-transparency's masks load in another order */
 /* An item of kind 10, a slot of the memory card: which slots have a file
    (none while the form's unk34 is set), the slot's icon (D_800D8DE8.unkBA's
    column, stepped every unk46 frames) or an empty one, and the file's
@@ -2245,8 +2243,6 @@ void func_8005F4F0(UnkStruct_8005C79C *item) {
     s32 none;
     s32 x;
     s32 y;
-    s32 u;
-    s32 v;
 
     if (D_801F8AA8->unk34 != 0) {
         none = -1;
@@ -2294,12 +2290,16 @@ void func_8005F4F0(UnkStruct_8005C79C *item) {
         p->y2 = y + 16;
         p->x3 = x + 31;
         p->y3 = y + 16;
-        u = img->unk24[0] + item->unk1C * 16;
-        v = img->unk24[1] + item->unk3C * 16;
-        p->u2 = p->u0 = u;
-        p->u3 = p->u1 = u + 15;
-        p->v1 = p->v0 = v;
-        p->v3 = p->v2 = v + 15;
+        x = img->unk24[0] + item->unk1C * 16;
+        y = img->unk24[1] + item->unk3C * 16;
+        p->u0 = x;
+        p->u1 = x + 15;
+        p->u2 = x;
+        p->u3 = x + 15;
+        p->v0 = y;
+        p->v1 = y;
+        p->v2 = y + 15;
+        p->v3 = y + 15;
         setRGB0(p, item->unk28[0].r, item->unk28[0].g, item->unk28[0].b);
         ot = D_8008E5C0.unk0 + 1;
         addPrim(ot, p);
@@ -2307,9 +2307,6 @@ void func_8005F4F0(UnkStruct_8005C79C *item) {
     }
     func_8005F134(item);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005F4F0);
-#endif
 
 /* Draws a text of a form, at its place or the cursor's. */
 void func_8005F810(UnkStruct_8005C924 *text) {
