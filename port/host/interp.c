@@ -140,6 +140,7 @@ typedef struct {
     int16_t view;         /* the view (port_view) the vertex was projected under, -1 none */
     uint8_t stored;       /* its screen position was stored */
     uint8_t used;         /* a primitive's corner is it */
+    uint8_t world;        /* projected with the view's own matrix: V is a point of the world */
     uint32_t sxy;         /* its screen position, as stored */
 } Vtx;
 
@@ -210,7 +211,7 @@ static const char *stack_ref;
 
 static struct {
     uint64_t images, cuts, none, frames_2d;
-    uint64_t verts, by_name, by_world, too_far, unknown;
+    uint64_t verts, by_name, by_world, too_far, unknown, mismatch;
     uint64_t billboards, prims_moved, prims;
 } st;
 
@@ -262,6 +263,16 @@ static int32_t new_vtx(const PsxGte *g, int i) {
         map_put(&b_count, key, (int32_t) x->n + 1);
     }
     x->view = (int16_t) (bnviews - 1);
+    x->world = 0;
+    if (bnviews > 0) {
+        const View *w = &bviews[bnviews - 1];
+        int same = 1;
+        for (int k = 0; k < 9 && same; k++)
+            same = w->m[k / 3][k % 3] == r[k];
+        for (int k = 0; k < 3 && same; k++)
+            same = w->t[k] == (double) (int32_t) psx_gte_read_ctrl(g, (unsigned) (5 + k));
+        x->world = (uint8_t) same;
+    }
     x->stored = x->used = 0;
     x->sxy = 0;
     return bnv++;
@@ -605,7 +616,7 @@ static int moved_far(const double a[3], const double b[3]) {
 
 /* where the vertex was in the previous frame (camera space): 1 if known */
 static int previous(Frame *d, const Frame *n, const Vtx *x, double out[3]) {
-    if (x->src) {
+    if (x->src && !x->world) {
         int32_t k = map_get(&d->names, ((uint64_t) (uintptr_t) x->src * 0x9E3779B97F4A7C15ull) ^
                                            ((uint64_t) x->n << 20) ^ (uint64_t) (x->view + 1) ^ 1ull);
         if (k >= 0) {
@@ -632,6 +643,20 @@ static int previous(Frame *d, const Frame *n, const Vtx *x, double out[3]) {
     return 0;
 }
 
+/* where the GTE puts camera-space c with x's projection, in floating point:
+   IR1, IR2 saturated to 16 bits, SZ3 to 0..0xFFFF, H/SZ3 at most 0x1FFFF/0x10000
+   (the divide's overflow), the screen position to -0x400..0x3FF */
+static void proj(const Vtx *x, const double c[3], double *sx, double *sy) {
+    double X = c[0] < -32768 ? -32768 : c[0] > 32767 ? 32767 : c[0];
+    double Y = c[1] < -32768 ? -32768 : c[1] > 32767 ? 32767 : c[1];
+    double z = c[2] < 0 ? 0 : c[2] > 65535 ? 65535 : c[2];
+    double q = z * 2 > x->h ? x->h / z : 131071.0 / 65536.0;
+    *sx = x->ofx + X * q;
+    *sy = x->ofy + Y * q;
+    *sx = *sx < -1024 ? -1024 : *sx > 1023 ? 1023 : *sx;
+    *sy = *sy < -1024 ? -1024 : *sy > 1023 ? 1023 : *sy;
+}
+
 static int move_vertices(Frame *d, Frame *n, double t) {
     if (n->nv > mvcap) {
         mvcap = n->nv + 1024;
@@ -647,13 +672,13 @@ static int move_vertices(Frame *d, Frame *n, double t) {
         m->ok = 0;
         if (!x->stored)
             continue;
-        double zn = x->c[2];
-        if (zn < x->h * 0.5 + 1.0) /* (the GTE's divide overflows: clamped) */
-            continue;
-        double px = x->ofx + x->h * x->c[0] / zn, py = x->ofy + x->h * x->c[1] / zn;
+        double px, py;
+        proj(x, x->c, &px, &py);
         int16_t sx = (int16_t) x->sxy, sy = (int16_t) (x->sxy >> 16);
-        if (fabs(px - sx) > 2.0 || fabs(py - sy) > 2.0) /* (saturated, or not this projection) */
+        if (fabs(px - sx) > 1.5 || fabs(py - sy) > 1.5) { /* (not this projection) */
+            st.mismatch++;
             continue;
+        }
         tried++;
         st.verts++;
         double p[3];
@@ -661,16 +686,14 @@ static int move_vertices(Frame *d, Frame *n, double t) {
             failed++;
             continue;
         }
-        double c[3];
+        double c[3], qx, qy;
         for (int k = 0; k < 3; k++)
             c[k] = p[k] + (x->c[k] - p[k]) * t;
-        if (c[2] < x->h * 0.5 + 1.0) {
-            failed++;
-            continue;
-        }
-        m->dx = (float) (x->h * (c[0] / c[2] - x->c[0] / zn));
-        m->dy = (float) (x->h * (c[1] / c[2] - x->c[1] / zn));
-        m->scale = (float) (zn / c[2]);
+        proj(x, c, &qx, &qy);
+        m->dx = (float) (qx - px);
+        m->dy = (float) (qy - py);
+        double zn = x->c[2];
+        m->scale = c[2] > 1.0 && zn > 1.0 ? (float) (zn / c[2]) : 1.0f;
         m->ok = 1;
     }
     if (tried >= 16 && failed * 2 > tried)
