@@ -1,9 +1,9 @@
 /* FutureTankSR: the picture.  The display area of VRAM (port/gpu's
-   software renderer, psxsoft_display_rgba()) as 32-bit pixels, to a window (SDL) or,
+   software renderer, psxsoft_display_rgba(), or the GL renderer's at its
+   internal resolution: video_gl.c) as 32-bit pixels, to a window (SDL) or,
    headless, to BMP screenshots and a hash of each frame.  The window's
    events go to input.c.  Adapted from Fuse64's port/host/video.c (the same
-   author, AGPL-3.0: NOTICES.md): its window, its BMP writer and its hash;
-   the OpenGL path (--renderer gl) is planned, not written. */
+   author, AGPL-3.0: NOTICES.md): its window, its BMP writer and its hash. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,10 +20,26 @@ static int tex_w, tex_h;
 #endif
 
 static int quit;
+static int use_gl;             /* --renderer gl is running */
 
-/* the picture: at most 640 x 512, the display area's pixels as 0x00RRGGBB */
-static uint32_t pic[640 * 512];
+/* the picture: the display area's pixels as 0x00RRGGBB (at most 640 x 512
+   from the software renderer, times the scale from the GL one) */
+static uint32_t *pic;
+static size_t pic_cap;
 static int pic_w = 320, pic_h = 240;
+
+static void pic_size(int w, int h) {
+    if ((size_t) w * h > pic_cap) {
+        free(pic);
+        pic_cap = (size_t) w * h;
+        pic = malloc(pic_cap * 4);
+        if (!pic) {
+            port_fatal("out of memory for a %dx%d picture\n", w, h);
+        }
+    }
+    pic_w = w;
+    pic_h = h;
+}
 
 int host_quit_requested(void) {
     return quit;
@@ -32,19 +48,23 @@ int host_quit_requested(void) {
 /* the displayed picture (port/gpu's software renderer) into pic: black
    while the display is off */
 static void make_picture(void) {
-    static uint32_t rgba[PSXGPU_DISPLAY_MAX_W * PSXGPU_DISPLAY_MAX_H];
+    static uint32_t soft_rgba[PSXGPU_DISPLAY_MAX_W * PSXGPU_DISPLAY_MAX_H];
     const PsxSoft *soft = libgpu_port_soft();
+    const uint32_t *rgba = soft_rgba;
     int w = 0, h = 0;
     int i;
 
-    if (soft == NULL || !psxsoft_display_rgba(soft, rgba, &w, &h) || w > 640 || h > 512) {
-        pic_w = 320;
-        pic_h = 240;
-        memset(pic, 0, sizeof(pic));
+    if (use_gl) {
+        rgba = host_gl_picture(&w, &h);
+    } else if (soft == NULL || !psxsoft_display_rgba(soft, soft_rgba, &w, &h) || w > 640 || h > 512) {
+        rgba = NULL;
+    }
+    if (rgba == NULL || w <= 0 || h <= 0) {
+        pic_size(320, 240);
+        memset(pic, 0, (size_t) pic_w * pic_h * 4);
         return;
     }
-    pic_w = w;
-    pic_h = h;
+    pic_size(w, h);
     for (i = 0; i < w * h; i++) {
         const uint8_t *c = (const uint8_t *) &rgba[i];
 
@@ -97,8 +117,14 @@ void host_frame_shot(const char *path) {
     wle32(hdr + 34, row * (uint32_t) pic_h);
     fwrite(hdr, 1, sizeof(hdr), f);
     for (y = pic_h - 1; y >= 0; y--) {
-        uint8_t line[640 * 3 + 3] = { 0 };
+        static uint8_t *line;
+        static size_t line_cap;
 
+        if (line_cap < row) {
+            free(line);
+            line_cap = row;
+            line = calloc(1, line_cap);
+        }
         for (x = 0; x < pic_w; x++) {
             uint32_t c = pic[y * pic_w + x];
 
@@ -112,6 +138,18 @@ void host_frame_shot(const char *path) {
 }
 
 void host_video_init(void) {
+    if (host_renderer == NULL) {
+#if defined(PORT_HAVE_SDL) && defined(PORT_HAVE_GL)
+        host_renderer = host_headless ? "soft" : "gl";
+#else
+        host_renderer = "soft";
+#endif
+    }
+    if (strcmp(host_renderer, "gl") == 0 && host_gl_init()) {
+        use_gl = 1;
+        return;
+    }
+    libgpu_port_init(NULL); /* the software renderer */
 #ifdef PORT_HAVE_SDL
     if (host_headless) {
         return;
@@ -146,6 +184,9 @@ void host_video_frame(void) {
     SDL_Event ev;
 
     if (host_headless) {
+        if (use_gl) {
+            host_gl_present();
+        }
         return;
     }
     while (SDL_PollEvent(&ev)) {
@@ -153,6 +194,10 @@ void host_video_frame(void) {
             quit = 1;
         }
         host_input_event(&ev);
+    }
+    if (use_gl) {
+        host_gl_present();
+        return;
     }
     make_picture();
     if (!tex || tex_w != pic_w || tex_h != pic_h) {

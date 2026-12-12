@@ -22,7 +22,10 @@ long host_max_frames;
 int host_no_pace;
 const char *host_shot_dir;
 long host_shot_every = 60;
-const char *host_renderer = "soft";
+const char *host_renderer;
+int host_gl_scale;
+int host_gl_msaa;
+int host_gl_dither = -1;
 uint32_t port_vblanks;
 int host_no_sound;
 
@@ -129,7 +132,13 @@ static void usage(void) {
             "  --shots DIR       a BMP of the picture every --shot-every frames (60)\n"
             "  --shot-every N\n"
             "  --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)\n"
-            "  --renderer soft   the renderer (soft: port/gpu's; gl: planned)\n"
+            "  --renderer R      soft (port/gpu's software renderer, headless's default) or gl\n"
+            "                    (OpenGL 3.3, the default with a window)\n"
+            "  --scale N         gl: the internal resolution, N times the PlayStation's\n"
+            "  --scale window    gl: the window's (the default)\n"
+            "  --msaa N          gl: N-sample multisampling\n"
+            "  --no-dither       gl: no dithering (the default above scale 1)\n"
+            "  --dither          gl: the GPU's dithering at any scale\n"
             "  --wav FILE        the sound to a WAV file (44100 Hz stereo)\n"
             "  --no-sound        no audio device\n"
             "  -q                no log\n");
@@ -166,9 +175,21 @@ int main(int argc, char **argv) {
             host_shot_every = atol(argv[++i]);
         } else if (strcmp(a, "--renderer") == 0 && i + 1 < argc) {
             host_renderer = argv[++i];
-            if (strcmp(host_renderer, "soft") != 0) {
-                port_fatal("--renderer %s: only soft is written yet\n", host_renderer);
+            if (strcmp(host_renderer, "soft") != 0 && strcmp(host_renderer, "gl") != 0) {
+                port_fatal("--renderer %s: soft or gl\n", host_renderer);
             }
+        } else if (strcmp(a, "--scale") == 0 && i + 1 < argc) {
+            i++;
+            host_gl_scale = strcmp(argv[i], "window") == 0 ? 0 : atoi(argv[i]);
+            if (strcmp(argv[i], "window") != 0 && host_gl_scale < 1) {
+                port_fatal("--scale %s: a number from 1 or window\n", argv[i]);
+            }
+        } else if (strcmp(a, "--msaa") == 0 && i + 1 < argc) {
+            host_gl_msaa = atoi(argv[++i]);
+        } else if (strcmp(a, "--no-dither") == 0) {
+            host_gl_dither = 0;
+        } else if (strcmp(a, "--dither") == 0) {
+            host_gl_dither = 1;
         } else if (strcmp(a, "--wav") == 0 && i + 1 < argc) {
             wav = argv[++i];
         } else if (strcmp(a, "--no-sound") == 0) {
@@ -195,8 +216,7 @@ int main(int argc, char **argv) {
     }
     port_log("FutureTankSR: %s, %s's disc (%s)\n", disc, port_disc_version(), port_disc_exe_name());
     host_exe_fill();
-    libgpu_port_init(NULL); /* the software renderer (--renderer soft) */
-    host_video_init();
+    host_video_init(); /* (and the renderer) */
     host_audio_init(wav); /* the SPU, before the game's first sound call */
     /* crt0: InitHeap (the game's own arena is its .data: port/psyq/libapi.c
        does nothing), then main; main's return is the end */
