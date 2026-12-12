@@ -813,9 +813,6 @@ void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *by
 /* What a shot (body, of kind `kind`, from `unit`) at its position hits on
    the ground: 0 nothing, 1 the ground or what stands on it (which takes
    it, with `unit`'s shots: a message of kind 1 says so), 2 off the map. */
-#ifdef NON_MATCHING
-/* 487 differing words (us 487, eu 487): D_800927FC's points are four s16 fields each here; as
-   SVECTORs (their address taken: &D_800927FC[t].unk8) it matches */
 /* c moved by o */
 static inline void func_8003FCDC_add(SVECTOR *c, SVECTOR *o) {
     c->vx += o->vx;
@@ -848,7 +845,6 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
     s32 what;
     UnkStruct_800D8DE8_5F8 *cell;
     UnkStruct_8001F84C *q;
-    UnkStruct_800927FC *k;
     SVECTOR c;
     SVECTOR c2;
 
@@ -883,17 +879,19 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
                         hit = 1;
                         break;
                     } else {
-                        UnkStruct_8002BB90 *e = func_8002BB90_new();
-                        if (e != NULL) {
-                            e->unk4 = 1;
-                            e->unk14 = body->unk48;
-                            e->unk1C.vx = 0;
-                            e->unk1C.vy = body->unk44;
-                            e->unk1C.vz = 0;
-                            e->unk6 = kind;
-                            e->unk5 = 1;
-                            e->unk8 = 0;
-                            e->unkC = 0;
+                        {
+                            UnkStruct_8002BB90 *e = func_8002BB90_new();
+                            if (e != NULL) {
+                                e->unk4 = 1;
+                                e->unk14 = body->unk48;
+                                e->unk1C.vx = 0;
+                                e->unk1C.vy = body->unk44;
+                                e->unk1C.vz = 0;
+                                e->unk6 = kind;
+                                e->unk5 = 1;
+                                e->unk8 = 0;
+                                e->unkC = 0;
+                            }
                         }
                     }
                 }
@@ -905,13 +903,8 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
                 if (func_8003F498(cell->unk10.unk4000)) {
                     t = cell->unk10.unk4000->unk8;
                     c = cell->unk10.unk4000->unk0;
-                    k = &D_800927FC[t];
-                    c.vx += k->unk8;
-                    c.vy += k->unkA;
-                    c.vz += k->unkC;
-                    if (body->unk48.vx > c.vx - k->unk18 && body->unk48.vx < c.vx + k->unk18 &&
-                        body->unk48.vz > c.vz - k->unk1C && body->unk48.vz < c.vz + k->unk1C &&
-                        body->unk48.vy > c.vy - k->unk1A && body->unk48.vy < c.vy + k->unk1A) {
+                    func_8003FCDC_add(&c, &D_800927FC[t].unk8);
+                    if (func_8003FCDC_in(&body->unk48, &c, &D_800927FC[t].unk18)) {
                         if (own) {
                             func_8003F4C0(cell, &body->unk48);
                             if (kind == 10) {
@@ -976,15 +969,12 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
                             if (q != NULL) {
                                 func_8001F978(q, &body->unk48, &D_80102CFC[0], &D_80102CFC[1]);
                                 func_8002B568(&D_800D1074, q);
-                                q = D_800D1EF8;
                             }
-                            {
-                                UnkStruct_8001F84C *q2 = q;
-                                if (q2 != NULL) {
-                                    func_8001F8B0(q2, &body->unk48, &D_80102CFC[0], &D_80102CFC[1]);
-                                    func_8002B568(&D_800D1074, q2);
-                                    func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
-                                }
+                            q = D_800D1EF8;
+                            if (q != NULL) {
+                                func_8001F8B0(q, &body->unk48, &D_80102CFC[0], &D_80102CFC[1]);
+                                func_8002B568(&D_800D1074, q);
+                                func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
                             }
                         }
                         if (kind == 10) {
@@ -992,17 +982,19 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
                             hit = 1;
                             break;
                         } else {
-                            UnkStruct_8002BB90 *e = func_8002BB90_new();
-                            if (e != NULL) {
-                                e->unk4 = 1;
-                                e->unk14 = body->unk48;
-                                e->unk1C.vx = 0;
-                                e->unk1C.vy = body->unk44;
-                                e->unk1C.vz = 0;
-                                e->unk6 = kind;
-                                e->unk5 = 4;
-                                e->unk8 = 0;
-                                e->unkC = 0;
+                            {
+                                UnkStruct_8002BB90 *e = func_8002BB90_new();
+                                if (e != NULL) {
+                                    e->unk4 = 1;
+                                    e->unk14 = body->unk48;
+                                    e->unk1C.vx = 0;
+                                    e->unk1C.vy = body->unk44;
+                                    e->unk1C.vz = 0;
+                                    e->unk6 = kind;
+                                    e->unk5 = 4;
+                                    e->unk8 = 0;
+                                    e->unkC = 0;
+                                }
                             }
                         }
                     }
@@ -1019,17 +1011,19 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
                             hit = 1;
                             break;
                         } else {
-                            UnkStruct_8002BB90 *e = func_8002BB90_new();
-                            if (e != NULL) {
-                                e->unk4 = 1;
-                                e->unk14 = body->unk48;
-                                e->unk1C.vx = 0;
-                                e->unk1C.vy = body->unk44;
-                                e->unk1C.vz = 0;
-                                e->unk6 = kind;
-                                e->unk5 = 6;
-                                e->unk8 = 0;
-                                e->unkC = 0;
+                            {
+                                UnkStruct_8002BB90 *e = func_8002BB90_new();
+                                if (e != NULL) {
+                                    e->unk4 = 1;
+                                    e->unk14 = body->unk48;
+                                    e->unk1C.vx = 0;
+                                    e->unk1C.vy = body->unk44;
+                                    e->unk1C.vz = 0;
+                                    e->unk6 = kind;
+                                    e->unk5 = 6;
+                                    e->unk8 = 0;
+                                    e->unkC = 0;
+                                }
                             }
                         }
                     }
@@ -1051,9 +1045,6 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
     }
     return hit;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003FCDC);
-#endif
 
 #ifdef NON_MATCHING
 /* 852 differing words (us 852, eu 852): the shape is right block by block (11 words short); cx and cz swap registers, and the edge tests' nibbles and depth live in other registers */
@@ -1564,12 +1555,12 @@ void func_80041AA8(UnkStruct_800D8DE8 *map) {
             u.vz = unit->unk6C.unkBC.vz + kind->unk14.vz;
             tk = &D_800927FC[cell->unk10.unk4000->unk8];
             th = cell->unk10.unk4000;
-            c.vx = th->unk0.vx + tk->unk8;
-            c.vy = th->unk0.vy + tk->unkA;
-            c.vz = th->unk0.vz + tk->unkC;
-            h.vx = kind->unkC.vx + tk->unk18;
-            h.vy = (u16) kind->unkC.vy + tk->unk1A;
-            h.vz = kind->unkC.vz + tk->unk1C;
+            c.vx = th->unk0.vx + tk->unk8.vx;
+            c.vy = th->unk0.vy + tk->unk8.vy;
+            c.vz = th->unk0.vz + tk->unk8.vz;
+            h.vx = kind->unkC.vx + tk->unk18.vx;
+            h.vy = (u16) kind->unkC.vy + tk->unk18.vy;
+            h.vz = kind->unkC.vz + tk->unk18.vz;
             hit = WITHIN(c.vx, h.vx, u.vx) && WITHIN(c.vz, h.vz, u.vz) && WITHIN(c.vy, h.vy, u.vy);
             if (hit) {
                 th = cell->unk10.unk4000;
@@ -1579,29 +1570,29 @@ void func_80041AA8(UnkStruct_800D8DE8 *map) {
                     th->unk8 = nk;
                     func_8005A1CC(&D_8008EBD0, tk->unk4, 0xFF, 0xFF);
                 } else if (D_800D2D18.unk0[k].unk5) {
-                    hit = WITHIN(c.vx, tk->unk18, unit->unk5C0[0].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk1C, unit->unk5C0[0].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk1A, unit->unk5C0[0].unk10.vy);
+                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[0].unk10.vx) &&
+                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[0].unk10.vz) &&
+                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[0].unk10.vy);
                     if (hit) {
-                        unit->unk5C0[0].unk2C = tk->unk1A * 2;
+                        unit->unk5C0[0].unk2C = tk->unk18.vy * 2;
                     }
-                    hit = WITHIN(c.vx, tk->unk18, unit->unk5C0[1].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk1C, unit->unk5C0[1].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk1A, unit->unk5C0[1].unk10.vy);
+                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[1].unk10.vx) &&
+                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[1].unk10.vz) &&
+                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[1].unk10.vy);
                     if (hit) {
-                        unit->unk5C0[1].unk2C = tk->unk1A * 2;
+                        unit->unk5C0[1].unk2C = tk->unk18.vy * 2;
                     }
-                    hit = WITHIN(c.vx, tk->unk18, unit->unk5C0[2].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk1C, unit->unk5C0[2].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk1A, unit->unk5C0[2].unk10.vy);
+                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[2].unk10.vx) &&
+                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[2].unk10.vz) &&
+                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[2].unk10.vy);
                     if (hit) {
-                        unit->unk5C0[2].unk2C = tk->unk1A * 2;
+                        unit->unk5C0[2].unk2C = tk->unk18.vy * 2;
                     }
-                    hit = WITHIN(c.vx, tk->unk18, unit->unk5C0[3].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk1C, unit->unk5C0[3].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk1A, unit->unk5C0[3].unk10.vy);
+                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[3].unk10.vx) &&
+                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[3].unk10.vz) &&
+                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[3].unk10.vy);
                     if (hit) {
-                        unit->unk5C0[3].unk2C = tk->unk1A * 2;
+                        unit->unk5C0[3].unk2C = tk->unk18.vy * 2;
                     }
                 }
                 func_80023348(unit, D_800D2D18.unk0[cell->unk10.unk4000->unk8].unk6);
