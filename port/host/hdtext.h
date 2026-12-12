@@ -15,7 +15,10 @@ const unsigned char *hdtext_font(void);
    of intensity up to *level (of 31), *dx, *dy texels from the ink; level 0:
    none */
 void hdtext_shadow(int f, int *dx, int *dy, int *level);
-/* the hint hook on libgpu, when hdtext_on is 1 (else none) */
+/* the hint hook on libgpu, when hdtext_on is 1 (else none; with the wide
+   picture's, wide.c's host_hints, which chains the two) */
 void hdtext_attach(void);
+/* a character's PsxGlGlyph for the primitive, or NULL */
+const void *hdtext_hint(const void *prim);
 
 #endif /* HDTEXT_H */

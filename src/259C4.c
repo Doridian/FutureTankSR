@@ -700,12 +700,15 @@ void func_80037164(UnkStruct_800D8DE8 *map, s32 player, UnkStruct_80043310 *cam)
     SVECTOR a;
     UnkStruct_800219C4 *me;
     UnkStruct_800219C4 *unit;
-    UnkStruct_800B8C3C *p;
+    UnkStruct_8001FADC *p;
     s32 x;
     s32 z;
     s16 r;
     s16 h;
 
+#ifdef TARGET_PC
+    port_wide_world();
+#endif
     func_800632F8(4);
     D_801F857C = player;
     me = map->unk2869C.unk0[player];
@@ -795,7 +798,7 @@ void func_80037164(UnkStruct_800D8DE8 *map, s32 player, UnkStruct_80043310 *cam)
     func_80037164_load();
     func_8004EAAC(map, cam, &cam->unk18);
     func_80037164_load();
-    for (p = D_800B8C3C; p != NULL; p = p->unk0) {
+    for (p = D_800B8C3C; p != NULL; p = p->next) {
         func_8004CD4C(map, p, cam, &cam->unk18);
     }
     func_80071150(map, cam);

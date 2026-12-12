@@ -22,6 +22,17 @@
 static SDL_Window *win;
 static SDL_GLContext ctx;
 static PsxGl *gl;
+static double aspect_opt;   /* --aspect's: 0 4:3, -1 the window's (wide.c) */
+
+/* the window's shape, as an aspect for the wide picture (narrower than 4:3:
+   4:3, letterboxed) */
+static double window_aspect(void) {
+    int dw = 0, dh = 0;
+    SDL_GL_GetDrawableSize(win, &dw, &dh);
+    if (dw <= 0 || dh <= 0)
+        return 0;
+    return (double) dw / dh;
+}
 
 /* the scale --scale window asks for: the window's height over the
    picture's (a 240-line picture in a 720-line window: 3) */
@@ -109,6 +120,14 @@ int host_gl_init(void) {
     if (interp_on)
         r = host_interp_wrap(r, gl);
     libgpu_port_init(&r);
+    aspect_opt = host_aspect_parse(host_aspect ? host_aspect : host_headless ? "4:3" : "window");
+    if (aspect_opt < 0 && host_headless)
+        aspect_opt = 0; /* (no window to follow) */
+    if (aspect_opt != 0) {
+        psxgl_set_aspect(gl, aspect_opt > 0 ? aspect_opt : window_aspect());
+        host_wide_attach(gl);
+        port_log("gl: widescreen, %s\n", aspect_opt > 0 ? host_aspect : "the window's shape");
+    }
     return 1;
 }
 
@@ -125,7 +144,8 @@ const uint32_t *host_gl_picture(int *w, int *h) {
     return psxgl_display_rgba(gl, w, h);
 }
 
-/* the picture to the window, 4:3 in the middle */
+/* the picture to the window, at its aspect (4:3, or the wide picture's) in
+   the middle */
 void host_gl_present(void) {
     int dw, dh;
     if (host_headless) {
@@ -134,11 +154,14 @@ void host_gl_present(void) {
     }
     if (host_gl_scale <= 0 && !psxgl_twin_active(gl)) /* (not while an in-between image is up) */
         psxgl_set_scale(gl, window_scale());
+    if (aspect_opt < 0)
+        psxgl_set_aspect(gl, window_aspect());
     SDL_GL_GetDrawableSize(win, &dw, &dh);
-    int w = dw, h = dw * 3 / 4;
+    double a = psxgl_aspect(gl);
+    int w = dw, h = (int) (dw / a + 0.5);
     if (h > dh) {
         h = dh;
-        w = dh * 4 / 3;
+        w = (int) (dh * a + 0.5);
     }
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     glDisable(GL_SCISSOR_TEST);

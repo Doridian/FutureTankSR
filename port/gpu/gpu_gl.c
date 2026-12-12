@@ -41,27 +41,13 @@
  * The mask bit's check (E6 bit 1) is blending by the target's alpha in the
  * first pass and a discard in the second; the game never sets it.
  */
-#include "gpu_gl.h"
+#include "gpu_gl_int.h"
 #include "gl_text.h"
-
-#ifdef __EMSCRIPTEN__
-#include <GLES3/gl3.h>
-#else
-#include <epoxy/gl.h>
-#endif
 
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#define VW PSXGPU_VRAM_W
-#define VH PSXGPU_VRAM_H
-#define BLK 16                    /* the dirty blocks, native pixels */
-#define BW (VW / BLK)             /* 64: a row of blocks is one uint64_t */
-#define BH (VH / BLK)
-#define MAX_VERTS 49152           /* a batch, in vertices (triangles x 3) */
-#define MAX_SEMI 96               /* semi-transparent primitives' boxes a batch checks against */
 
 /* vertex flags (GlVtx.c1[1]) */
 enum {
@@ -72,78 +58,6 @@ enum {
     VF_MASKSET = 1 << 4,
     VF_SNAP = 1 << 5,             /* the plane at the native pixel (rectangles, exact lines) */
     VF_GLYPH = 1 << 6,            /* --hd-text: coverage from the atlas (gl_text.c), the ink texel tw[0..1], shadow tw[2..3] */
-};
-
-/* one vertex of a triangle; everything but the position is the triangle's */
-typedef struct {
-    float x, y;                   /* native position (the offset added) */
-    float cx, cy;                 /* the plane's origin: the core vertex */
-    uint8_t c0[4];                /* the plane at the core: u, v, r, g */
-    uint8_t c1[4];                /* b, flags, -, - */
-    int32_t dx[4];                /* d/dx of u, v, r, g: 12 fraction bits */
-    int32_t dy[4];
-    int32_t db[2];                /* db/dx, db/dy */
-    uint16_t tex[4];              /* tpage_x | depth << 12, tpage_y, clut_x, clut_y */
-    uint8_t tw[4];                /* texture window: mask x, y, offset x, y (units of 8) */
-} GlVtx;
-
-typedef struct {
-    int x0, y0, x1, y1;           /* inclusive */
-} Box;
-
-struct PsxGl {
-    int es;                       /* an ES 3.0 context (GLSL ES 3.00) */
-    int scale, max_scale, msaa, dither_opt;
-    int hw, hh;                   /* hi's size */
-
-    GLuint vram_tex, vram_fbo;
-    GLuint hi_tex, hi_fbo;        /* the target (resolved, with msaa) */
-    GLuint ms_rb, ms_fbo;         /* msaa: what is drawn into */
-    int ms_dirty;                 /* drawn into ms since the last resolve */
-    GLuint tmp_tex, tmp_fbo;      /* VRAM-to-VRAM copies' buffer at native size, R16UI */
-    GLuint thi_tex, thi_fbo;      /* and at hi's, RGB10_A2 */
-    GLuint out_tex, out_fbo;      /* the display, RGBA8 */
-    int out_w, out_h;
-
-    GLuint prog_draw, prog_down, prog_up, prog_disp, prog_copy, prog_fillu, prog_fillf;
-    GLint u_draw_mask_check, u_draw_scale, u_draw_vscale, u_draw_size, u_draw_pass, u_draw_abr, u_draw_dither;
-    GLint u_down_scale, u_up_scale, u_up_size;
-    GLint u_disp_scale, u_disp_org, u_disp_mode, u_disp_size;
-    GLint u_copy_off, u_copy_size;
-    GLuint vao, vbo, qvao, qvbo;
-
-    /* the batch */
-    GlVtx *v;
-    int nv;
-    int b_abr, b_mask_check, b_semi;     /* the batch's semi-transparency mode, mask check, any semi prims */
-    Box b_clip;
-    Box semi[MAX_SEMI];
-    int nsemi;
-    int b_open;
-
-    uint64_t dirty[BH];           /* blocks of hi newer than vram */
-    uint32_t wserial[BH][BW];     /* each block's last write (wcount then) */
-    uint32_t wcount;
-    GlText *text;                 /* --hd-text's atlas, or NULL */
-    unsigned dirty_gen;           /* changes when a block gets dirty */
-
-    PsxDisplay disp;
-    uint32_t *rgba;
-    size_t rgba_cap;
-    uint16_t *rowbuf;
-    size_t rowbuf_cap;
-    PsxGlStats st;
-
-    /* --interpolate's in-between images (psxgl_twin_begin): a second target
-       drawn into in place of the first, and the state put back after */
-    int twin;                     /* drawing into the twin */
-    GLuint tw_hi_tex, tw_hi_fbo, tw_ms_rb, tw_ms_fbo;
-    int tw_w, tw_h, tw_msaa;
-    int tw_ms_dirty;
-    GLuint prog_twin;
-    uint64_t tw_dirty[BH];
-    unsigned tw_dirty_gen;
-    PsxDisplay tw_disp;
 };
 
 /* ------------------------------------------------------------------ */
@@ -182,6 +96,7 @@ static const char *FS_DRAW =
     "uniform int u_abr;\n"
     "uniform int u_mask_check;\n"
     "uniform int u_dither;\n"   /* 0: never, 1: where the primitive has it */
+    "uniform ivec2 u_dorg;\n"   /* added to the native pixel for the dithering's pattern */
     "flat in vec2 v_core;\n"
     "flat in uvec4 v_c0, v_c1, v_tex, v_tw;\n"
     "flat in ivec4 v_dx, v_dy;\n"
@@ -217,7 +132,8 @@ static const char *FS_DRAW =
     "        uvec4 iq = uvec4(ivec4(floor(q))) & 255u;\n"
     "        u = iq.x; v = iq.y; r = iq.z; g = iq.w; b = uint(int(floor(qb))) & 255u;\n"
     "    }\n"
-    "    int d = (u_dither != 0 && (fl & 8u) != 0u) ? dm[(np.y & 3) * 4 + (np.x & 3)] : 0;\n"
+    "    ivec2 dp = np + u_dorg;\n"
+    "    int d = (u_dither != 0 && (fl & 8u) != 0u) ? dm[(dp.y & 3) * 4 + (dp.x & 3)] : 0;\n"
     "    int c5r, c5g, c5b;\n"
     "    bool semi = (fl & 4u) != 0u;\n"
     "    uint bit15 = 0u;\n"
@@ -297,7 +213,7 @@ static const char *FS_DRAW =
     "}\n";
 
 /* the quads the other programs draw: native positions */
-static const char *VS_QUAD =
+const char *psxgl__vs_quad =
     "layout(location = 0) in vec2 a_pos;\n"
     "uniform vec2 u_vsize;\n"   /* the target's size in the positions' units */
     "void main() { gl_Position = vec4(a_pos / u_vsize * 2.0 - 1.0, 0.0, 1.0); }\n";
@@ -359,10 +275,11 @@ static const char *FS_DISP =
     "uniform ivec2 u_org;\n"
     "uniform int u_mode;\n"     /* 0 15-bit, 1 24-bit, 2 off */
     "uniform ivec2 u_size;\n"   /* out's size */
+    "uniform int u_xpad;\n"     /* the picture starts this many pixels in */
     "layout(location = 0) out vec4 o_col;\n"
     "uint vr(int x, int y) { return texelFetch(u_vram, ivec2(x & 1023, y & 511), 0).r; }\n"
     "void main() {\n"
-    "    ivec2 p = ivec2(int(gl_FragCoord.x), u_size.y - 1 - int(gl_FragCoord.y));\n"
+    "    ivec2 p = ivec2(int(gl_FragCoord.x) - u_xpad, u_size.y - 1 - int(gl_FragCoord.y));\n"
     "    if (u_mode == 2) { o_col = vec4(0.0, 0.0, 0.0, 1.0); return; }\n"
     "    if (u_mode == 1) {\n"
     "        int y = u_org.y + p.y;\n"
@@ -400,7 +317,7 @@ static GLuint compile(PsxGl *gl, GLenum type, const char *src) {
     return s;
 }
 
-static GLuint link(PsxGl *gl, const char *vs, const char *fs) {
+GLuint psxgl__link(PsxGl *gl, const char *vs, const char *fs) {
     GLuint v = compile(gl, GL_VERTEX_SHADER, vs), f = compile(gl, GL_FRAGMENT_SHADER, fs);
     if (!v || !f)
         return 0;
@@ -432,7 +349,7 @@ static void tex_params(void) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
-static void make_target(GLuint *tex, GLuint *fbo, GLenum fmt, int w, int h) {
+void psxgl__make_target(GLuint *tex, GLuint *fbo, GLenum fmt, int w, int h) {
     GLenum f = GL_RGBA, t = GL_UNSIGNED_BYTE;
     if (fmt == GL_R16UI)
         f = GL_RED_INTEGER, t = GL_UNSIGNED_SHORT;
@@ -448,7 +365,7 @@ static void make_target(GLuint *tex, GLuint *fbo, GLenum fmt, int w, int h) {
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, *tex, 0);
 }
 
-static void free_target(GLuint *tex, GLuint *fbo) {
+void psxgl__free_target(GLuint *tex, GLuint *fbo) {
     if (*fbo)
         glDeleteFramebuffers(1, fbo);
     if (*tex)
@@ -457,8 +374,8 @@ static void free_target(GLuint *tex, GLuint *fbo) {
 }
 
 static void free_hi(PsxGl *gl) {
-    free_target(&gl->hi_tex, &gl->hi_fbo);
-    free_target(&gl->thi_tex, &gl->thi_fbo);
+    psxgl__free_target(&gl->hi_tex, &gl->hi_fbo);
+    psxgl__free_target(&gl->thi_tex, &gl->thi_fbo);
     if (gl->ms_fbo)
         glDeleteFramebuffers(1, &gl->ms_fbo);
     if (gl->ms_rb)
@@ -466,37 +383,44 @@ static void free_hi(PsxGl *gl) {
     gl->ms_fbo = gl->ms_rb = 0;
 }
 
+int psxgl__make_ms(GLuint *rb, GLuint *fbo, int msaa, int w, int h) {
+    GLint maxs = 0;
+    *rb = *fbo = 0;
+    if (msaa <= 1)
+        return 0;
+    glGetIntegerv(GL_MAX_SAMPLES, &maxs);
+    int n = msaa < maxs ? msaa : maxs;
+    if (n <= 1)
+        return 0;
+    glGenRenderbuffers(1, rb);
+    glBindRenderbuffer(GL_RENDERBUFFER, *rb);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, n, GL_RGB10_A2, w, h);
+    glGenFramebuffers(1, fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, *fbo);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, *rb);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        fprintf(stderr, "gpu_gl: no %dx msaa target; without msaa\n", n);
+        glDeleteFramebuffers(1, fbo);
+        glDeleteRenderbuffers(1, rb);
+        *rb = *fbo = 0;
+        return 0;
+    }
+    return 1;
+}
+
 static void make_hi(PsxGl *gl) {
     gl->hw = VW * gl->scale;
     gl->hh = VH * gl->scale;
-    make_target(&gl->hi_tex, &gl->hi_fbo, GL_RGB10_A2, gl->hw, gl->hh);
-    make_target(&gl->thi_tex, &gl->thi_fbo, GL_RGB10_A2, gl->hw, gl->hh);
-    if (gl->msaa > 1) {
-        GLint maxs = 0;
-        glGetIntegerv(GL_MAX_SAMPLES, &maxs);
-        int n = gl->msaa < maxs ? gl->msaa : maxs;
-        if (n > 1) {
-            glGenRenderbuffers(1, &gl->ms_rb);
-            glBindRenderbuffer(GL_RENDERBUFFER, gl->ms_rb);
-            glRenderbufferStorageMultisample(GL_RENDERBUFFER, n, GL_RGB10_A2, gl->hw, gl->hh);
-            glGenFramebuffers(1, &gl->ms_fbo);
-            glBindFramebuffer(GL_FRAMEBUFFER, gl->ms_fbo);
-            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, gl->ms_rb);
-            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                fprintf(stderr, "gpu_gl: no %dx msaa target; without msaa\n", n);
-                glDeleteFramebuffers(1, &gl->ms_fbo);
-                glDeleteRenderbuffers(1, &gl->ms_rb);
-                gl->ms_fbo = gl->ms_rb = 0;
-            }
-        }
-    }
+    psxgl__make_target(&gl->hi_tex, &gl->hi_fbo, GL_RGB10_A2, gl->hw, gl->hh);
+    psxgl__make_target(&gl->thi_tex, &gl->thi_fbo, GL_RGB10_A2, gl->hw, gl->hh);
+    psxgl__make_ms(&gl->ms_rb, &gl->ms_fbo, gl->msaa, gl->hw, gl->hh);
     gl->ms_dirty = 0;
 }
 
 /* the framebuffer primitives are drawn into */
 static GLuint draw_fbo(PsxGl *gl) { return gl->ms_fbo ? gl->ms_fbo : gl->hi_fbo; }
 
-static void resolve(PsxGl *gl) {
+void psxgl__resolve(PsxGl *gl) {
     if (!gl->ms_fbo || !gl->ms_dirty)
         return;
     glBindFramebuffer(GL_READ_FRAMEBUFFER, gl->ms_fbo);
@@ -509,19 +433,14 @@ static void resolve(PsxGl *gl) {
 /* ------------------------------------------------------------------ */
 /* quads for the copy programs (native or hi positions) */
 
-typedef struct {
-    float v[6 * 2 * 64];
-    int n;
-} Quads;
-
-static void quad_add(Quads *q, float x0, float y0, float x1, float y1) {
+void psxgl__quad_add(Quads *q, float x0, float y0, float x1, float y1) {
     float *p = &q->v[q->n * 12];
     float t[12] = {x0, y0, x1, y0, x0, y1, x1, y0, x1, y1, x0, y1};
     memcpy(p, t, sizeof t);
     q->n++;
 }
 
-static void quads_draw(PsxGl *gl, Quads *q) {
+void psxgl__quads_draw(PsxGl *gl, Quads *q) {
     if (!q->n)
         return;
     glBindVertexArray(gl->qvao);
@@ -532,7 +451,7 @@ static void quads_draw(PsxGl *gl, Quads *q) {
     q->n = 0;
 }
 
-static void set_vsize(GLuint prog, float w, float h) {
+void psxgl__set_vsize(GLuint prog, float w, float h) {
     glUniform2f(glGetUniformLocation(prog, "u_vsize"), w, h);
 }
 
@@ -611,7 +530,7 @@ static void sync_down(PsxGl *gl, int x, int y, int w, int h) {
     if (!any_dirty(gl, x, y, w, h))
         return;
     flush(gl);
-    resolve(gl);
+    psxgl__resolve(gl);
     x &= VW - 1, y &= VH - 1;
     uint64_t want[BH];
     memset(want, 0, sizeof want);
@@ -632,7 +551,7 @@ static void sync_down(PsxGl *gl, int x, int y, int w, int h) {
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glUseProgram(gl->prog_down);
-    set_vsize(gl->prog_down, VW, VH);
+    psxgl__set_vsize(gl->prog_down, VW, VH);
     glUniform1i(gl->u_down_scale, gl->scale);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, gl->hi_tex);
@@ -642,15 +561,15 @@ static void sync_down(PsxGl *gl, int x, int y, int w, int h) {
             int b0 = __builtin_ctzll(m), b1 = b0;
             while (b1 + 1 < BW && (m >> (b1 + 1) & 1))
                 b1++;
-            quad_add(&q, (float)(b0 * BLK), (float)(by * BLK), (float)((b1 + 1) * BLK), (float)((by + 1) * BLK));
+            psxgl__quad_add(&q, (float)(b0 * BLK), (float)(by * BLK), (float)((b1 + 1) * BLK), (float)((by + 1) * BLK));
             if (q.n == 64)
-                quads_draw(gl, &q);
+                psxgl__quads_draw(gl, &q);
             gl->st.sync_blocks += (uint64_t)(b1 - b0 + 1);
             m &= ~((b1 == 63 ? ~0ull : ((1ull << (b1 + 1)) - 1)) & ~((1ull << b0) - 1));
         }
         gl->dirty[by] &= ~want[by];
     }
-    quads_draw(gl, &q);
+    psxgl__quads_draw(gl, &q);
     gl->st.sync_events++;
 }
 
@@ -662,12 +581,12 @@ static void sync_up(PsxGl *gl, int x, int y, int w, int h) {
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glUseProgram(gl->prog_up);
-    set_vsize(gl->prog_up, VW, VH);
+    psxgl__set_vsize(gl->prog_up, VW, VH);
     glUniform1i(gl->u_up_scale, gl->scale);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, gl->vram_tex);
-    quad_add(&q, (float)x, (float)y, (float)(x + w), (float)(y + h));
-    quads_draw(gl, &q);
+    psxgl__quad_add(&q, (float)x, (float)y, (float)(x + w), (float)(y + h));
+    psxgl__quads_draw(gl, &q);
     if (gl->ms_fbo)
         gl->ms_dirty = 1;
 }
@@ -705,8 +624,8 @@ static void clean_covered(PsxGl *gl, int x, int y, int w, int h) {
 /* pass 1 writes the opaque pixels as they are, but for E6's mask check
    (keep a pixel whose alpha, bit 15, is set: blending by it); pass 2 blends
    in the shader */
-static void blend_state(PsxGl *gl, int pass) {
-    if (pass == 1 && gl->b_mask_check) {
+static void blend_state(const GlBatch *b, int pass) {
+    if (pass == 1 && b->mask_check) {
         glEnable(GL_BLEND);
         glBlendEquation(GL_FUNC_ADD);
         glBlendFunc(GL_ONE_MINUS_DST_ALPHA, GL_DST_ALPHA);
@@ -715,24 +634,25 @@ static void blend_state(PsxGl *gl, int pass) {
     }
 }
 
-static void flush(PsxGl *gl) {
-    if (!gl->nv) {
-        gl->b_open = 0;
+/* draws batch b into d */
+void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
+    if (!b->nv) {
+        b->open = 0;
         return;
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, draw_fbo(gl));
-    glViewport(0, 0, gl->hw, gl->hh);
+    glBindFramebuffer(GL_FRAMEBUFFER, d->fbo);
+    glViewport(0, 0, d->pw, d->ph);
     glEnable(GL_SCISSOR_TEST);
     int s = gl->scale;
-    glScissor(gl->b_clip.x0 * s, gl->b_clip.y0 * s, (gl->b_clip.x1 - gl->b_clip.x0 + 1) * s,
-              (gl->b_clip.y1 - gl->b_clip.y0 + 1) * s);
+    glScissor(b->clip.x0 * s, b->clip.y0 * s, (b->clip.x1 - b->clip.x0 + 1) * s, (b->clip.y1 - b->clip.y0 + 1) * s);
     glUseProgram(gl->prog_draw);
     glUniform1f(gl->u_draw_vscale, (float)s);
-    glUniform2f(gl->u_draw_size, (float)gl->hw, (float)gl->hh);
+    glUniform2f(gl->u_draw_size, (float)d->pw, (float)d->ph);
     glUniform1i(gl->u_draw_scale, s);
-    glUniform1i(gl->u_draw_abr, gl->b_abr);
-    glUniform1i(gl->u_draw_mask_check, gl->b_mask_check);
+    glUniform1i(gl->u_draw_abr, b->abr);
+    glUniform1i(gl->u_draw_mask_check, b->mask_check);
     glUniform1i(gl->u_draw_dither, gl->dither_opt < 0 ? s == 1 : gl->dither_opt);
+    glUniform2i(gl->u_draw_dorg, d->dox, d->doy);
     if (gl->text) {
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, gltext_texture(gl->text));
@@ -741,44 +661,57 @@ static void flush(PsxGl *gl) {
     glBindTexture(GL_TEXTURE_2D, gl->vram_tex);
     glBindVertexArray(gl->vao);
     glBindBuffer(GL_ARRAY_BUFFER, gl->vbo);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(gl->nv * sizeof(GlVtx)), gl->v, GL_STREAM_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(b->nv * sizeof(GlVtx)), b->v, GL_STREAM_DRAW);
     glUniform1i(gl->u_draw_pass, 1);
-    blend_state(gl, 1);
-    glDrawArrays(GL_TRIANGLES, 0, gl->nv);
+    blend_state(b, 1);
+    glDrawArrays(GL_TRIANGLES, 0, b->nv);
     gl->st.draws++;
-    if (gl->b_semi) {
+    if (b->semi) {
         /* the semi-transparent primitives' box as pass 1 left it, for the
            shader to blend with: they don't overlap each other, so each
            pixel of pass 2 is written once */
-        Box u = gl->semi[0];
-        for (int i = 1; i < gl->nsemi; i++) {
-            if (gl->semi[i].x0 < u.x0) u.x0 = gl->semi[i].x0;
-            if (gl->semi[i].y0 < u.y0) u.y0 = gl->semi[i].y0;
-            if (gl->semi[i].x1 > u.x1) u.x1 = gl->semi[i].x1;
-            if (gl->semi[i].y1 > u.y1) u.y1 = gl->semi[i].y1;
+        Box u = b->semis[0];
+        for (int i = 1; i < b->nsemi; i++) {
+            if (b->semis[i].x0 < u.x0) u.x0 = b->semis[i].x0;
+            if (b->semis[i].y0 < u.y0) u.y0 = b->semis[i].y0;
+            if (b->semis[i].x1 > u.x1) u.x1 = b->semis[i].x1;
+            if (b->semis[i].y1 > u.y1) u.y1 = b->semis[i].y1;
         }
         glDisable(GL_SCISSOR_TEST);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, draw_fbo(gl));
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, gl->thi_fbo);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, d->fbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, d->copy_fbo);
         glBlitFramebuffer(u.x0 * s, u.y0 * s, (u.x1 + 1) * s, (u.y1 + 1) * s, u.x0 * s, u.y0 * s, (u.x1 + 1) * s,
                           (u.y1 + 1) * s, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-        glBindFramebuffer(GL_FRAMEBUFFER, draw_fbo(gl));
+        glBindFramebuffer(GL_FRAMEBUFFER, d->fbo);
         glEnable(GL_SCISSOR_TEST);
         glActiveTexture(GL_TEXTURE2);
-        glBindTexture(GL_TEXTURE_2D, gl->thi_tex);
+        glBindTexture(GL_TEXTURE_2D, d->copy_tex);
         glUniform1i(gl->u_draw_pass, 2);
-        blend_state(gl, 2);
-        glDrawArrays(GL_TRIANGLES, 0, gl->nv);
+        blend_state(b, 2);
+        glDrawArrays(GL_TRIANGLES, 0, b->nv);
         gl->st.draws++;
     }
     glDisable(GL_BLEND);
-    if (gl->ms_fbo)
-        gl->ms_dirty = 1;
+    if (d->ms_dirty)
+        *d->ms_dirty = 1;
     gl->st.batches++;
-    gl->nv = 0;
-    gl->nsemi = 0;
-    gl->b_semi = 0;
-    gl->b_open = 0;
+    b->nv = 0;
+    b->nsemi = 0;
+    b->semi = 0;
+    b->open = 0;
+}
+
+static void flush_hi(PsxGl *gl) {
+    GlDest d = {draw_fbo(gl), gl->thi_fbo, gl->thi_tex, gl->hw, gl->hh, 0, 0, gl->ms_fbo ? &gl->ms_dirty : NULL};
+    psxgl__flush_batch(gl, &gl->hb, &d);
+}
+
+/* every batch drawn: before anything changes the native image, which the
+   batches' primitives read their texels from */
+static void flush(PsxGl *gl) {
+    flush_hi(gl);
+    if (gl->wide)
+        psxgl__wide_flush(gl);
 }
 
 static int box_overlap(const Box *a, const Box *b) {
@@ -801,7 +734,7 @@ static void need_texture(PsxGl *gl, const PsxDrawState *st, int umin, int umax, 
     int t = any_dirty(gl, x, y, w, h), c = st->tex_depth < 2 && any_dirty(gl, st->clut_x, st->clut_y, cw, 1);
     if (!t && !c)
         return;
-    if (gl->nv)
+    if (gl->hb.nv)
         gl->st.flush_texture++;
     if (t)
         sync_down(gl, x, y, w, h);
@@ -809,49 +742,54 @@ static void need_texture(PsxGl *gl, const PsxDrawState *st, int umin, int umax, 
         sync_down(gl, st->clut_x, st->clut_y, cw, 1);
 }
 
-/* room for n vertices in a batch the primitive (box b, semi or not, its
-   state) may join */
-static GlVtx *batch_room(PsxGl *gl, const PsxPrim *p, Box b, int semi, int n) {
+/* room for n vertices in batch b, which the primitive (box bx, semi or not,
+   its state) may join; a batch that it can't is drawn first (the target's:
+   all of them, as gl_wide.c's are drawn whenever it is) */
+static GlVtx *batch_room(PsxGl *gl, GlBatch *b, const PsxPrim *p, Box bx, int semi, int n) {
     const PsxDrawState *st = &p->st;
     Box clip = {st->clip_x0, st->clip_y0, st->clip_x1, st->clip_y1};
     int mc = st->mask_check != 0;
-    if (gl->b_open) {
+    if (b->open) {
         int ok = 1;
-        if (gl->nv + n > MAX_VERTS) {
+        if (b->nv + n > MAX_VERTS) {
             ok = 0;
             gl->st.flush_full++;
-        } else if (memcmp(&clip, &gl->b_clip, sizeof clip) || mc != gl->b_mask_check ||
-                   (semi && gl->b_semi && st->abr != gl->b_abr)) {
+        } else if (memcmp(&clip, &b->clip, sizeof clip) || mc != b->mask_check ||
+                   (semi && b->semi && st->abr != b->abr)) {
             ok = 0;
             gl->st.flush_state++;
         } else {
-            for (int i = 0; i < gl->nsemi; i++)
-                if (box_overlap(&b, &gl->semi[i])) {
+            for (int i = 0; i < b->nsemi; i++)
+                if (box_overlap(&bx, &b->semis[i])) {
                     ok = 0;
                     gl->st.flush_overlap++;
                     break;
                 }
-            if (ok && semi && gl->nsemi == MAX_SEMI) {
+            if (ok && semi && b->nsemi == MAX_SEMI) {
                 ok = 0;
                 gl->st.flush_full++;
             }
         }
-        if (!ok)
-            flush(gl);
+        if (!ok) {
+            if (b->hi)
+                flush_hi(gl);
+            else
+                psxgl__wide_flush(gl);
+        }
     }
-    if (!gl->b_open) {
-        gl->b_open = 1;
-        gl->b_clip = clip;
-        gl->b_mask_check = mc;
-        gl->b_abr = st->abr;
+    if (!b->open) {
+        b->open = 1;
+        b->clip = clip;
+        b->mask_check = mc;
+        b->abr = st->abr;
     }
     if (semi) {
-        gl->b_semi = 1;
-        gl->b_abr = st->abr;
-        gl->semi[gl->nsemi++] = b;
+        b->semi = 1;
+        b->abr = st->abr;
+        b->semis[b->nsemi++] = bx;
     }
-    GlVtx *v = &gl->v[gl->nv];
-    gl->nv += n;
+    GlVtx *v = &b->v[b->nv];
+    b->nv += n;
     return v;
 }
 
@@ -905,7 +843,7 @@ typedef struct {
 
 /* one triangle, as gpu_soft.c's draw_triangle decides what it draws and
    its plane */
-static void tri(PsxGl *gl, const PsxPrim *p, TV a, TV bb, TV c, int flags, int precise) {
+static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int flags, int precise) {
     TV v[3] = {a, bb, c};
     unsigned cv;
     if (v[1].ix <= v[0].ix)
@@ -947,7 +885,7 @@ static void tri(PsxGl *gl, const PsxPrim *p, TV a, TV bb, TV c, int flags, int p
     if (!clip_box(&p->st, &box))
         return;
     int semi = (p->flags & PSXPRIM_SEMI) != 0;
-    GlVtx *out = batch_room(gl, p, box, semi, 3);
+    GlVtx *out = batch_room(gl, b, p, box, semi, 3);
     GlVtx t;
     fill_common(&t, p, flags);
     t.cx = (float)core->ix, t.cy = (float)core->iy;
@@ -977,14 +915,15 @@ static void tri(PsxGl *gl, const PsxPrim *p, TV a, TV bb, TV c, int flags, int p
         out[i].x = v[i].x;
         out[i].y = v[i].y;
     }
-    mark_dirty(gl, box);
+    if (b->hi)
+        mark_dirty(gl, box);
     gl->st.tris++;
 }
 
 /* --hd-text: a character's quad (an axis-aligned flat textured quad whose
    hint is a PsxGlGlyph) from its outline glyph (gl_text.c), above scale 1;
    0: draw it as it is */
-static int glyph_quad(PsxGl *gl, const PsxPrim *p, const PsxGlGlyph *g) {
+static int glyph_quad(PsxGl *gl, GlBatch *b, const PsxPrim *p, const PsxGlGlyph *g) {
     const PsxVertex *v = p->v;
     if (gl->scale == 1 || !gltext_has_font(gl->text, g->font) || p->nverts != 4 ||
         (p->flags & (PSXPRIM_SHADED | PSXPRIM_TEXTURED)) != PSXPRIM_TEXTURED || p->st.tw_mask_x || p->st.tw_mask_y)
@@ -1010,7 +949,7 @@ static int glyph_quad(PsxGl *gl, const PsxPrim *p, const PsxGlGlyph *g) {
         return 1;
     /* (its edges are blended in pass 2: kept apart as a semi-transparent
        primitive is) */
-    GlVtx *out = batch_room(gl, p, box, 1, 6);
+    GlVtx *out = batch_room(gl, b, p, box, 1, 6);
     GlVtx t;
     fill_common(&t, p, prim_flags(gl, p, 1) | VF_GLYPH);
     t.tex[0] = (uint16_t)im->ax, t.tex[1] = (uint16_t)im->ay;
@@ -1030,7 +969,8 @@ static int glyph_quad(PsxGl *gl, const PsxPrim *p, const PsxGlGlyph *g) {
         out[i].x = xy[i][0];
         out[i].y = xy[i][1];
     }
-    mark_dirty(gl, box);
+    if (b->hi)
+        mark_dirty(gl, box);
     gl->st.tris += 2;
     return 1;
 }
@@ -1047,14 +987,14 @@ int psxgl_text_set(PsxGl *gl, int font, const unsigned char *ttf, const PsxGlTex
     return gltext_set_font(gl->text, font, ttf, shadow);
 }
 
-static void gl_polygon(void *ctx, const PsxPrim *p) {
-    PsxGl *gl = ctx;
-    gl->st.prims++;
-    const PsxGlGlyph *gh = p->hint;
-    if (gh && gh->magic == PSXGL_GLYPH_MAGIC && gl->text && glyph_quad(gl, p, gh))
+/* the polygon's triangles into b; (fdx, fdy) moves the precise vertices
+   (gl_wide.c's primitives are moved, their hints aren't) */
+static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p, float fdx, float fdy) {
+    const PsxGlGlyph *gh = psxhint_find(p->hint, PSXGL_GLYPH_MAGIC);
+    if (gh && gl->text && glyph_quad(gl, b, p, gh))
         return;
-    const PsxGlPrecise *pr = p->hint;
-    int precise = pr && pr->magic == PSXGL_PRECISE_MAGIC;
+    const PsxGlPrecise *pr = psxhint_find(p->hint, PSXGL_PRECISE_MAGIC);
+    int precise = pr != NULL;
     TV v[4];
     int n = p->nverts;
     int umin = 255, umax = 0, vmin = 255, vmax = 0;
@@ -1062,8 +1002,8 @@ static void gl_polygon(void *ctx, const PsxPrim *p) {
         const PsxVertex *s = &p->v[i];
         const PsxVertex *cs = (p->flags & PSXPRIM_SHADED) ? s : &p->v[0];
         v[i].ix = s->x, v[i].iy = s->y;
-        v[i].x = precise ? pr->x[i] : (float)s->x;
-        v[i].y = precise ? pr->y[i] : (float)s->y;
+        v[i].x = precise ? pr->x[i] + fdx : (float)s->x;
+        v[i].y = precise ? pr->y[i] + fdy : (float)s->y;
         v[i].u = s->u, v[i].v = s->v;
         v[i].r = cs->r, v[i].g = cs->g, v[i].b = cs->b;
         if (s->u < umin) umin = s->u;
@@ -1071,12 +1011,25 @@ static void gl_polygon(void *ctx, const PsxPrim *p) {
         if (s->v < vmin) vmin = s->v;
         if (s->v > vmax) vmax = s->v;
     }
-    if (p->flags & PSXPRIM_TEXTURED)
+    if ((b->hi || gl->wide_only) && (p->flags & PSXPRIM_TEXTURED))
         need_texture(gl, &p->st, umin, umax, vmin, vmax);
     int flags = prim_flags(gl, p, 1);
-    tri(gl, p, v[0], v[1], v[2], flags, precise);
+    tri(gl, b, p, v[0], v[1], v[2], flags, precise);
     if (n == 4)
-        tri(gl, p, v[1], v[2], v[3], flags, precise);
+        tri(gl, b, p, v[1], v[2], v[3], flags, precise);
+}
+
+void psxgl__poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p, float fdx, float fdy) {
+    poly_into(gl, b, p, fdx, fdy);
+}
+
+static void gl_polygon(void *ctx, const PsxPrim *p) {
+    PsxGl *gl = ctx;
+    gl->st.prims++;
+    if (!gl->wide_only)
+        poly_into(gl, &gl->hb, p, 0, 0);
+    if (gl->wide)
+        psxgl__wide_prim(gl, p, 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1085,7 +1038,7 @@ static void gl_polygon(void *ctx, const PsxPrim *p) {
 /* the six vertices of a quad covering box (inclusive), its plane's core at
    (cx, cy) with values u, v, rgb and gradients du/dx, dv/dy (12 fraction
    bits), evaluated per native pixel */
-static void snap_quad(PsxGl *gl, GlVtx *out, const PsxPrim *p, Box box, int flags, int cx, int cy, int u, int v,
+static void snap_quad(PsxGl *gl, GlBatch *bt, GlVtx *out, const PsxPrim *p, Box box, int flags, int cx, int cy, int u, int v,
                       int r, int g, int b, int dudx, int dvdy) {
     GlVtx t;
     fill_common(&t, p, flags | VF_SNAP);
@@ -1101,14 +1054,13 @@ static void snap_quad(PsxGl *gl, GlVtx *out, const PsxPrim *p, Box box, int flag
         out[i].x = xy[i][0];
         out[i].y = xy[i][1];
     }
-    mark_dirty(gl, box);
+    if (bt->hi)
+        mark_dirty(gl, box);
     gl->st.tris += 2;
 }
 
-static void gl_rect(void *ctx, const PsxPrim *p) {
-    PsxGl *gl = ctx;
+static void rect_into(PsxGl *gl, GlBatch *bt, const PsxPrim *p) {
     const PsxDrawState *st = &p->st;
-    gl->st.prims++;
     int textured = p->flags & PSXPRIM_TEXTURED;
     int x0 = p->v[0].x, y0 = p->v[0].y;
     Box box = {x0, y0, x0 + p->w - 1, y0 + p->h - 1};
@@ -1127,12 +1079,25 @@ static void gl_rect(void *ctx, const PsxPrim *p) {
             ul = 0, uh = 255;
         if (dv < 0 || vh > 255)
             vl = 0, vh = 255;
-        need_texture(gl, st, ul, uh, vl, vh);
+        if (bt->hi)
+            need_texture(gl, st, ul, uh, vl, vh);
     }
     int flags = prim_flags(gl, p, 0);
     int r = p->v[0].r, g = p->v[0].g, b = p->v[0].b;
-    GlVtx *out = batch_room(gl, p, box, (p->flags & PSXPRIM_SEMI) != 0, 6);
-    snap_quad(gl, out, p, box, flags, x0, y0, u, v, r, g, b, du, dv);
+    GlVtx *out = batch_room(gl, bt, p, box, (p->flags & PSXPRIM_SEMI) != 0, 6);
+    snap_quad(gl, bt, out, p, box, flags, x0, y0, u, v, r, g, b, du, dv);
+}
+
+void psxgl__rect_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) { rect_into(gl, b, p); }
+
+static void gl_rect(void *ctx, const PsxPrim *p) {
+    PsxGl *gl = ctx;
+    gl->st.prims++;
+    if (gl->wide_only)
+        return; /* (polygons only: wide.c's sky) */
+    rect_into(gl, &gl->hb, p);
+    if (gl->wide)
+        psxgl__wide_prim(gl, p, 2);
 }
 
 static inline int64_t line_divide(int64_t delta, int dk) {
@@ -1144,10 +1109,8 @@ static inline int64_t line_divide(int64_t delta, int dk) {
     return delta / dk;
 }
 
-static void gl_line(void *ctx, const PsxPrim *p) {
-    PsxGl *gl = ctx;
+static void line_into(PsxGl *gl, GlBatch *bt, const PsxPrim *p) {
     const PsxDrawState *st = &p->st;
-    gl->st.prims++;
     PsxVertex p0 = p->v[0], p1 = p->v[1];
     int shaded = p->flags & PSXPRIM_SHADED, semi = (p->flags & PSXPRIM_SEMI) != 0;
     int dx = iabs(p1.x - p0.x), dy = iabs(p1.y - p0.y);
@@ -1173,7 +1136,7 @@ static void gl_line(void *ctx, const PsxPrim *p) {
                    (p0.x > p1.x ? p0.x : p1.x) + 1, (p0.y > p1.y ? p0.y : p1.y) + 1};
         if (!clip_box(st, &box))
             return;
-        GlVtx *out = batch_room(gl, p, box, semi, 6);
+        GlVtx *out = batch_room(gl, bt, p, box, semi, 6);
         GlVtx t;
         fill_common(&t, p, flags);
         t.cx = p0.x + 0.5f, t.cy = p0.y + 0.5f;
@@ -1192,7 +1155,8 @@ static void gl_line(void *ctx, const PsxPrim *p) {
             out[i].x = xy[i][0] - 0.5f / gl->scale; /* (positions are the sub-pixels' corners) */
             out[i].y = xy[i][1] - 0.5f / gl->scale;
         }
-        mark_dirty(gl, box);
+        if (bt->hi)
+            mark_dirty(gl, box);
         gl->st.tris += 2;
         return;
     }
@@ -1214,7 +1178,7 @@ static void gl_line(void *ctx, const PsxPrim *p) {
                        p0.y > p1.y ? p0.y : p1.y};
             if (!n)
                 return;
-            out = batch_room(gl, p, all, semi, 6 * n);
+            out = batch_room(gl, bt, p, all, semi, 6 * n);
         }
         int64_t cx = ((int64_t)p0.x * ((int64_t)1 << 32)) | (1LL << 31);
         int64_t cy = ((int64_t)p0.y * ((int64_t)1 << 32)) | (1LL << 31);
@@ -1236,7 +1200,7 @@ static void gl_line(void *ctx, const PsxPrim *p) {
                         r = (int)(cr >> 12) & 0xFF, g = (int)(cg >> 12) & 0xFF, b = (int)(cb >> 12) & 0xFF;
                     else /* a flat line's colour is cut to 5 bits undithered */
                         f &= ~VF_DITHER;
-                    snap_quad(gl, out, p, box, f, x, y, 0, 0, r, g, b, 0, 0);
+                    snap_quad(gl, bt, out, p, box, f, x, y, 0, 0, r, g, b, 0, 0);
                     out += 6;
                 }
             }
@@ -1245,6 +1209,18 @@ static void gl_line(void *ctx, const PsxPrim *p) {
             cr += (uint32_t)sr, cg += (uint32_t)sg, cb += (uint32_t)sb;
         }
     }
+}
+
+void psxgl__line_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) { line_into(gl, b, p); }
+
+static void gl_line(void *ctx, const PsxPrim *p) {
+    PsxGl *gl = ctx;
+    gl->st.prims++;
+    if (gl->wide_only)
+        return;
+    line_into(gl, &gl->hb, p);
+    if (gl->wide)
+        psxgl__wide_prim(gl, p, 1);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1257,18 +1233,20 @@ static void gl_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
     flush(gl);
     if (gl->twin) { /* only the twin's target */
         static Quads tq;
-        FOR_PIECES(x, y, w, h, { quad_add(&tq, (float)px, (float)py, (float)(px + pw), (float)(py + ph)); });
+        FOR_PIECES(x, y, w, h, { psxgl__quad_add(&tq, (float)px, (float)py, (float)(px + pw), (float)(py + ph)); });
         glDisable(GL_SCISSOR_TEST);
         glDisable(GL_BLEND);
         glBindFramebuffer(GL_FRAMEBUFFER, draw_fbo(gl));
         glViewport(0, 0, gl->hw, gl->hh);
         glUseProgram(gl->prog_fillf);
-        set_vsize(gl->prog_fillf, VW, VH);
+        psxgl__set_vsize(gl->prog_fillf, VW, VH);
         glUniform4f(glGetUniformLocation(gl->prog_fillf, "u_c"), (color & 31) * 32 / 1023.0f,
                     ((color >> 5) & 31) * 32 / 1023.0f, ((color >> 10) & 31) * 32 / 1023.0f, (float)(color >> 15));
-        quads_draw(gl, &tq);
+        psxgl__quads_draw(gl, &tq);
         if (gl->ms_fbo)
             gl->ms_dirty = 1;
+        if (gl->wide)
+            psxgl__wide_fill(gl, x, y, w, h, color);
         return;
     }
     gl->st.fills++;
@@ -1277,7 +1255,7 @@ static void gl_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     FOR_PIECES(x, y, w, h, {
-        quad_add(&q, (float)px, (float)py, (float)(px + pw), (float)(py + ph));
+        psxgl__quad_add(&q, (float)px, (float)py, (float)(px + pw), (float)(py + ph));
         clean_covered(gl, px, py, pw, ph);
         touch(gl, px, py, pw, ph);
     });
@@ -1285,18 +1263,20 @@ static void gl_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
     glBindFramebuffer(GL_FRAMEBUFFER, gl->vram_fbo);
     glViewport(0, 0, VW, VH);
     glUseProgram(gl->prog_fillu);
-    set_vsize(gl->prog_fillu, VW, VH);
+    psxgl__set_vsize(gl->prog_fillu, VW, VH);
     glUniform1ui(glGetUniformLocation(gl->prog_fillu, "u_v"), color);
-    quads_draw(gl, &q);
+    psxgl__quads_draw(gl, &q);
     glBindFramebuffer(GL_FRAMEBUFFER, draw_fbo(gl));
     glViewport(0, 0, gl->hw, gl->hh);
     glUseProgram(gl->prog_fillf);
-    set_vsize(gl->prog_fillf, VW, VH);
+    psxgl__set_vsize(gl->prog_fillf, VW, VH);
     glUniform4f(glGetUniformLocation(gl->prog_fillf, "u_c"), (color & 31) * 32 / 1023.0f,
                 ((color >> 5) & 31) * 32 / 1023.0f, ((color >> 10) & 31) * 32 / 1023.0f, (float)(color >> 15));
-    quads_draw(gl, &q2);
+    psxgl__quads_draw(gl, &q2);
     if (gl->ms_fbo)
         gl->ms_dirty = 1;
+    if (gl->wide)
+        psxgl__wide_fill(gl, x, y, w, h, color);
 }
 
 /* vram's x, y, w, h (in VRAM) as halfwords, rows of w, into out */
@@ -1374,6 +1354,8 @@ static void gl_vram_write(void *ctx, int x, int y, int w, int h, const uint16_t 
         sync_up(gl, px, py, pw, ph);
         clean_covered(gl, px, py, pw, ph);
         touch(gl, px, py, pw, ph);
+        if (gl->wide)
+            psxgl__wide_mirror(gl, px, py, pw, ph, 1);
     });
     free(merged);
 }
@@ -1417,7 +1399,7 @@ static void gl_vram_copy(void *ctx, int sx, int sy, int dx, int dy, int w, int h
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, gl->vram_fbo);
     glBlitFramebuffer(0, 0, w, h, dx, dy, dx + w, dy + h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     /* the target: through thi, with its detail */
-    resolve(gl);
+    psxgl__resolve(gl);
     int s = gl->scale;
     glBindFramebuffer(GL_READ_FRAMEBUFFER, gl->hi_fbo);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, gl->thi_fbo);
@@ -1426,19 +1408,21 @@ static void gl_vram_copy(void *ctx, int sx, int sy, int dx, int dy, int w, int h
     glViewport(0, 0, gl->hw, gl->hh);
     glDisable(GL_BLEND);
     glUseProgram(gl->prog_copy);
-    set_vsize(gl->prog_copy, VW, VH);
+    psxgl__set_vsize(gl->prog_copy, VW, VH);
     glUniform2i(gl->u_copy_off, dx * s, dy * s);
     glUniform2i(gl->u_copy_size, gl->hw, gl->hh);
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, gl->thi_tex);
     static Quads q;
-    quad_add(&q, (float)dx, (float)dy, (float)(dx + w), (float)(dy + h));
-    quads_draw(gl, &q);
+    psxgl__quad_add(&q, (float)dx, (float)dy, (float)(dx + w), (float)(dy + h));
+    psxgl__quads_draw(gl, &q);
     if (gl->ms_fbo)
         gl->ms_dirty = 1;
     /* the destination's blocks: what was dirty in the source is now in both */
     clean_covered(gl, dx, dy, w, h);
     touch(gl, dx, dy, w, h);
+    if (gl->wide)
+        psxgl__wide_mirror(gl, dx, dy, w, h, 0);
 }
 
 static void gl_display(void *ctx, const PsxDisplay *d) {
@@ -1453,7 +1437,7 @@ static void gl_display(void *ctx, const PsxDisplay *d) {
 /* the twin (--interpolate) */
 
 static void free_twin(PsxGl *gl) {
-    free_target(&gl->tw_hi_tex, &gl->tw_hi_fbo);
+    psxgl__free_target(&gl->tw_hi_tex, &gl->tw_hi_fbo);
     if (gl->tw_ms_fbo)
         glDeleteFramebuffers(1, &gl->tw_ms_fbo);
     if (gl->tw_ms_rb)
@@ -1476,11 +1460,11 @@ void psxgl_twin_begin(PsxGl *gl, int x, int y, int w, int h, int disp_x, int dis
     if (gl->twin)
         return;
     flush(gl);
-    resolve(gl);
+    psxgl__resolve(gl);
     int ms = gl->ms_fbo != 0;
     if (gl->tw_w != gl->hw || gl->tw_h != gl->hh || gl->tw_msaa != ms) {
         free_twin(gl);
-        make_target(&gl->tw_hi_tex, &gl->tw_hi_fbo, GL_RGB10_A2, gl->hw, gl->hh);
+        psxgl__make_target(&gl->tw_hi_tex, &gl->tw_hi_fbo, GL_RGB10_A2, gl->hw, gl->hh);
         if (ms) {
             GLint n = 0;
             glBindRenderbuffer(GL_RENDERBUFFER, gl->ms_rb);
@@ -1495,7 +1479,7 @@ void psxgl_twin_begin(PsxGl *gl, int x, int y, int w, int h, int disp_x, int dis
         gl->tw_w = gl->hw, gl->tw_h = gl->hh, gl->tw_msaa = ms;
     }
     if (!gl->prog_twin) {
-        gl->prog_twin = link(gl, VS_QUAD, FS_TWIN);
+        gl->prog_twin = psxgl__link(gl, psxgl__vs_quad, FS_TWIN);
         glUseProgram(gl->prog_twin);
         glUniform1i(glGetUniformLocation(gl->prog_twin, "u_src"), 1);
     }
@@ -1511,22 +1495,26 @@ void psxgl_twin_begin(PsxGl *gl, int x, int y, int w, int h, int disp_x, int dis
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glUseProgram(gl->prog_twin);
-    set_vsize(gl->prog_twin, VW, VH);
+    psxgl__set_vsize(gl->prog_twin, VW, VH);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, src);
     static Quads q;
-    FOR_PIECES(x, y, w, h, { quad_add(&q, (float)px, (float)py, (float)(px + pw), (float)(py + ph)); });
-    quads_draw(gl, &q);
+    FOR_PIECES(x, y, w, h, { psxgl__quad_add(&q, (float)px, (float)py, (float)(px + pw), (float)(py + ph)); });
+    psxgl__quads_draw(gl, &q);
     if (gl->ms_fbo)
         gl->ms_dirty = 1;
     gl->disp.x = disp_x;
     gl->disp.y = disp_y;
+    if (gl->wide)
+        psxgl__wide_twin(gl, 1, x, y, w, h);
 }
 
 void psxgl_twin_end(PsxGl *gl) {
     if (!gl->twin)
         return;
     flush(gl);
+    if (gl->wide)
+        psxgl__wide_twin(gl, 0, 0, 0, 0, 0);
     swap_targets(gl);
     gl->twin = 0;
     memcpy(gl->dirty, gl->tw_dirty, sizeof gl->dirty);
@@ -1562,17 +1550,18 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
         return NULL;
     }
 #endif
-    gl->v = malloc(sizeof(GlVtx) * MAX_VERTS);
-    gl->prog_draw = link(gl, VS_DRAW, FS_DRAW);
-    gl->prog_down = link(gl, VS_QUAD, FS_DOWN);
-    gl->prog_up = link(gl, VS_QUAD, FS_UP);
-    gl->prog_disp = link(gl, VS_QUAD, FS_DISP);
-    gl->prog_copy = link(gl, VS_QUAD, FS_COPY);
-    gl->prog_fillu = link(gl, VS_QUAD, FS_FILLU);
-    gl->prog_fillf = link(gl, VS_QUAD, FS_FILLF);
-    if (!gl->v || !gl->prog_draw || !gl->prog_down || !gl->prog_up || !gl->prog_disp || !gl->prog_copy ||
+    gl->hb.v = malloc(sizeof(GlVtx) * MAX_VERTS);
+    gl->hb.hi = 1;
+    gl->prog_draw = psxgl__link(gl, VS_DRAW, FS_DRAW);
+    gl->prog_down = psxgl__link(gl, psxgl__vs_quad, FS_DOWN);
+    gl->prog_up = psxgl__link(gl, psxgl__vs_quad, FS_UP);
+    gl->prog_disp = psxgl__link(gl, psxgl__vs_quad, FS_DISP);
+    gl->prog_copy = psxgl__link(gl, psxgl__vs_quad, FS_COPY);
+    gl->prog_fillu = psxgl__link(gl, psxgl__vs_quad, FS_FILLU);
+    gl->prog_fillf = psxgl__link(gl, psxgl__vs_quad, FS_FILLF);
+    if (!gl->hb.v || !gl->prog_draw || !gl->prog_down || !gl->prog_up || !gl->prog_disp || !gl->prog_copy ||
         !gl->prog_fillu || !gl->prog_fillf) {
-        free(gl->v);
+        free(gl->hb.v);
         free(gl);
         return NULL;
     }
@@ -1588,6 +1577,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     gl->u_draw_pass = glGetUniformLocation(gl->prog_draw, "u_pass");
     gl->u_draw_abr = glGetUniformLocation(gl->prog_draw, "u_abr");
     gl->u_draw_dither = glGetUniformLocation(gl->prog_draw, "u_dither");
+    gl->u_draw_dorg = glGetUniformLocation(gl->prog_draw, "u_dorg");
     glUseProgram(gl->prog_down);
     glUniform1i(glGetUniformLocation(gl->prog_down, "u_hi"), 1);
     gl->u_down_scale = glGetUniformLocation(gl->prog_down, "u_scale");
@@ -1601,6 +1591,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     gl->u_disp_org = glGetUniformLocation(gl->prog_disp, "u_org");
     gl->u_disp_mode = glGetUniformLocation(gl->prog_disp, "u_mode");
     gl->u_disp_size = glGetUniformLocation(gl->prog_disp, "u_size");
+    gl->u_disp_xpad = glGetUniformLocation(gl->prog_disp, "u_xpad");
     glUseProgram(gl->prog_copy);
     glUniform1i(glGetUniformLocation(gl->prog_copy, "u_src"), 2);
     gl->u_copy_off = glGetUniformLocation(gl->prog_copy, "u_off");
@@ -1636,8 +1627,8 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void *)0);
 
-    make_target(&gl->vram_tex, &gl->vram_fbo, GL_R16UI, VW, VH);
-    make_target(&gl->tmp_tex, &gl->tmp_fbo, GL_R16UI, VW, VH);
+    psxgl__make_target(&gl->vram_tex, &gl->vram_fbo, GL_R16UI, VW, VH);
+    psxgl__make_target(&gl->tmp_tex, &gl->tmp_fbo, GL_R16UI, VW, VH);
     GLuint zero[4] = {0, 0, 0, 0};
     glBindFramebuffer(GL_FRAMEBUFFER, gl->vram_fbo);
     glClearBufferuiv(GL_COLOR, 0, zero);
@@ -1671,9 +1662,9 @@ void psxgl_destroy(PsxGl *gl) {
     if (gl->prog_twin)
         glDeleteProgram(gl->prog_twin);
     free_hi(gl);
-    free_target(&gl->vram_tex, &gl->vram_fbo);
-    free_target(&gl->tmp_tex, &gl->tmp_fbo);
-    free_target(&gl->out_tex, &gl->out_fbo);
+    psxgl__free_target(&gl->vram_tex, &gl->vram_fbo);
+    psxgl__free_target(&gl->tmp_tex, &gl->tmp_fbo);
+    psxgl__free_target(&gl->out_tex, &gl->out_fbo);
     GLuint progs[7] = {gl->prog_draw, gl->prog_down, gl->prog_up, gl->prog_disp, gl->prog_copy, gl->prog_fillu,
                        gl->prog_fillf};
     for (int i = 0; i < 7; i++)
@@ -1682,7 +1673,8 @@ void psxgl_destroy(PsxGl *gl) {
     glDeleteBuffers(1, &gl->qvbo);
     glDeleteVertexArrays(1, &gl->vao);
     glDeleteVertexArrays(1, &gl->qvao);
-    free(gl->v);
+    psxgl__wide_free(gl);
+    free(gl->hb.v);
     free(gl->rgba);
     free(gl->rowbuf);
     free(gl);
@@ -1706,6 +1698,8 @@ void psxgl_set_scale(PsxGl *gl, int scale) {
     gl->scale = scale;
     make_hi(gl);
     sync_up(gl, 0, 0, VW, VH);
+    if (gl->wide)
+        psxgl__wide_rescale(gl);
 }
 
 int psxgl_scale(const PsxGl *gl) { return gl->scale; }
@@ -1713,7 +1707,8 @@ int psxgl_max_scale(const PsxGl *gl) { return gl->max_scale; }
 void psxgl_flush(PsxGl *gl) { flush(gl); }
 const PsxGlStats *psxgl_stats(const PsxGl *gl) { return &gl->st; }
 
-int psxgl_display_size(const PsxGl *gl, int *w, int *h) {
+/* the 4:3 picture's size (the display area at the internal resolution) */
+static int display_size(const PsxGl *gl, int *w, int *h) {
     psxgpu_display_size(&gl->disp, w, h);
     if (*w > 640)
         *w = 640;
@@ -1728,10 +1723,28 @@ int psxgl_display_size(const PsxGl *gl, int *w, int *h) {
     return 1;
 }
 
-/* the display into out (sized w x h), top row at out's top */
-static int render_display(PsxGl *gl, int *wp, int *hp) {
+int psxgl_display_size(const PsxGl *gl, int *w, int *h) {
+    if (gl->wide)
+        return psxgl__wide_display_size(gl, w, h);
+    return display_size(gl, w, h);
+}
+
+void psxgl__out_size(PsxGl *gl, int w, int h) {
+    if (!gl->out_fbo || gl->out_w != w || gl->out_h != h) {
+        psxgl__free_target(&gl->out_tex, &gl->out_fbo);
+        psxgl__make_target(&gl->out_tex, &gl->out_fbo, GL_RGBA8, w, h);
+        glBindTexture(GL_TEXTURE_2D, gl->out_tex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        gl->out_w = w, gl->out_h = h;
+    }
+}
+
+/* the display into out, top row at out's top, pad pixels in from each side
+   (black there) */
+int psxgl__display_into(PsxGl *gl, int pad, int *wp, int *hp) {
     int w, h;
-    if (!psxgl_display_size(gl, &w, &h))
+    if (!display_size(gl, &w, &h))
         return 0;
     flush(gl);
     int mode = gl->disp.off ? 2 : (gl->disp.mode >> 4) & 1;
@@ -1740,34 +1753,39 @@ static int render_display(PsxGl *gl, int *wp, int *hp) {
     if (mode == 1)
         sync_down(gl, gl->disp.x, gl->disp.y, (nw * 3 + 1) / 2 + 1, nh);
     else
-        resolve(gl);
-    if (!gl->out_fbo || gl->out_w != w || gl->out_h != h) {
-        free_target(&gl->out_tex, &gl->out_fbo);
-        make_target(&gl->out_tex, &gl->out_fbo, GL_RGBA8, w, h);
-        glBindTexture(GL_TEXTURE_2D, gl->out_tex);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        gl->out_w = w, gl->out_h = h;
-    }
+        psxgl__resolve(gl);
+    psxgl__out_size(gl, w + 2 * pad, h);
     glBindFramebuffer(GL_FRAMEBUFFER, gl->out_fbo);
-    glViewport(0, 0, w, h);
+    glViewport(0, 0, w + 2 * pad, h);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
+    if (pad) {
+        float black[4] = {0, 0, 0, 1};
+        glClearBufferfv(GL_COLOR, 0, black);
+    }
     glUseProgram(gl->prog_disp);
-    set_vsize(gl->prog_disp, (float)w, (float)h);
+    psxgl__set_vsize(gl->prog_disp, (float)(w + 2 * pad), (float)h);
     glUniform1i(gl->u_disp_scale, gl->scale);
     glUniform2i(gl->u_disp_org, gl->disp.x, gl->disp.y);
     glUniform1i(gl->u_disp_mode, mode);
-    glUniform2i(gl->u_disp_size, w, h);
+    glUniform2i(gl->u_disp_size, w + 2 * pad, h);
+    glUniform1i(gl->u_disp_xpad, pad);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, gl->vram_tex);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, gl->hi_tex);
     static Quads q;
-    quad_add(&q, 0, 0, (float)w, (float)h);
-    quads_draw(gl, &q);
-    *wp = w, *hp = h;
+    psxgl__quad_add(&q, (float)pad, 0, (float)(pad + w), (float)h);
+    psxgl__quads_draw(gl, &q);
+    *wp = w + 2 * pad, *hp = h;
     return 1;
+}
+
+/* the display into out (sized *wp x *hp), top row at out's top */
+static int render_display(PsxGl *gl, int *wp, int *hp) {
+    if (gl->wide)
+        return psxgl__wide_display(gl, wp, hp);
+    return psxgl__display_into(gl, 0, wp, hp);
 }
 
 void psxgl_present(PsxGl *gl, unsigned fb, int x, int y, int w, int h) {

@@ -36,6 +36,20 @@ void port_idle(void);
    until the next: the host's in-between frames (--interpolate) tell the
    world's vertices from the moving things' by it.  Only looks. */
 void port_view(const void *view);
+/* Widescreen (port/host/wide.c; docs/PORT.md, "Widescreen"): the frame
+   being built has the 3D view, and the HUD's primitives taken from the
+   pools (the cursors at pools, game/display.h's UnkStruct_8001C088) from
+   now on are at the left (-1) or right (1) side, until a call with 0.
+   Neither changes anything of the game's. */
+void port_wide_world(void);
+void port_wide_hud(const void *pools, int side);
+/* The sky's ring past the quarter the game draws: how many more columns on
+   each side of it (0: none), a primitive of the host's for one (copied),
+   and the GTE's registers kept (1) and given back (0) around them. */
+int port_wide_sky_columns(int n);
+void port_wide_sky_first(const void *f4, const void *ft4); /* the pools' next */
+void port_wide_sky_prim(const void *prim);
+void port_wide_gte(int save);
 #else
 typedef u32 uintptr_t;
 #endif

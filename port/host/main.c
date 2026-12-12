@@ -143,6 +143,7 @@ void port_host_vblank(void) {
     if (hash_frames) {
         printf("%u %08x\n", port_vblanks, host_frame_hash());
     }
+    host_state_frame(port_vblanks);
     if (host_shot_dir && host_shot_every > 0 && port_vblanks % host_shot_every == 0 &&
         port_vblanks >= (uint32_t) host_shot_from) {
         char path[1024];
@@ -218,7 +219,14 @@ static void usage(void) {
             "                    display's refresh (the default with a window)\n"
             "  --no-interpolate  gl: only the game's frames\n"
             "  --fps N           headless --interpolate: N images a second (shots, --hash)\n"
+            "  --aspect A        gl: the picture's shape, window (the default with a window), 4:3\n"
+            "                    (headless's), 16:9, 21:9, W:H: wider shows more of the world\n"
+            "  --no-widescreen   gl: 4:3 (as --aspect 4:3)\n"
+            "  --hud edges       the HUD at the wide picture's sides (the default); centre: where\n"
+            "                    the game puts it\n"
             "  --wav FILE        the sound to a WAV file (44100 Hz stereo)\n"
+            "  --state-log FILE  a digest of the game's variables each frame (state.c)\n"
+            "  --state-dump N    and frame N's variables beside it\n"
             "  --no-sound        no audio device\n"
             "  --card1 FILE      slot 1's memory card: a 128 KiB image (or none, blank)\n"
             "  --card2 FILE      slot 2's (none by default)\n"
@@ -294,6 +302,24 @@ int main(int argc, char **argv) {
             }
         } else if (strcmp(a, "--no-hd-text") == 0) {
             hdtext_on = 0;
+        } else if (strcmp(a, "--aspect") == 0 && i + 1 < argc) {
+            host_aspect = argv[++i];
+            (void) host_aspect_parse(host_aspect);
+        } else if (strcmp(a, "--state-log") == 0 && i + 1 < argc) {
+            host_state_open(argv[++i]);
+        } else if (strcmp(a, "--state-dump") == 0 && i + 1 < argc) {
+            host_state_dump_at(atol(argv[++i]));
+        } else if (strcmp(a, "--no-widescreen") == 0) {
+            host_aspect = "4:3";
+        } else if (strcmp(a, "--hud") == 0 && i + 1 < argc) {
+            i++;
+            if (strcmp(argv[i], "centre") == 0 || strcmp(argv[i], "center") == 0) {
+                host_hud_centre = 1;
+            } else if (strcmp(argv[i], "edges") == 0) {
+                host_hud_centre = 0;
+            } else {
+                port_fatal("--hud %s: edges or centre\n", argv[i]);
+            }
         } else if (strcmp(a, "--wav") == 0 && i + 1 < argc) {
             wav = argv[++i];
         } else if (strcmp(a, "--no-sound") == 0) {

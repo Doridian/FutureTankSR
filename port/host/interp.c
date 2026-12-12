@@ -161,6 +161,12 @@ typedef struct {
     int fx, fy, fw, fh;   /* a fill */
     uint16_t fcolor;
     int32_t vtx[4];       /* the frame's Vtx of each corner, -1 none */
+    /* its hints (p.hint's chain, gpu.h) by kind, the chain itself gone by
+       the time it is drawn again: the wide picture's side, the glyph (a
+       static table's: hdtext.c) */
+    int8_t side;
+    uint8_t world, wide_only; /* the wide picture's draw call (psxgl_wide_state) */
+    const PsxGlGlyph *glyph;
 } RPrim;
 
 /* a frame: what is drawn into one buffer (a drawing area) between flips */
@@ -211,7 +217,7 @@ static const char *stack_ref;
 
 static struct {
     uint64_t images, cuts, none, frames_2d;
-    uint64_t verts, by_name, by_world, too_far, unknown, mismatch;
+    uint64_t verts, by_name, by_world, too_far, unknown, mismatch, clamped;
     uint64_t billboards, prims_moved, prims;
 } st;
 
@@ -420,6 +426,18 @@ static Frame *frame_for(int x0, int y0, int x1, int y1) {
     return f;
 }
 
+static void note_hints(RPrim *r, const PsxPrim *p) {
+    const PsxGlWideHint *w = psxhint_find(p->hint, PSXGL_WIDE_MAGIC);
+    int world = 0, only = 0;
+    r->side = (int8_t) (w ? w->side : 0);
+    r->glyph = psxhint_find(p->hint, PSXGL_GLYPH_MAGIC);
+    if (glr)
+        psxgl_wide_state(glr, &world, &only);
+    r->world = (uint8_t) world;
+    r->wide_only = (uint8_t) only;
+    r->p.hint = NULL;
+}
+
 static RPrim *add(Frame *f) {
     if (f->np == f->cap) {
         f->cap = f->cap ? f->cap * 2 : 1024;
@@ -465,6 +483,7 @@ static void r_polygon(void *ctx, const PsxPrim *p) {
     RPrim *r = add(f);
     r->kind = R_POLY;
     r->p = *p;
+    note_hints(r, p);
     find_vertices(r, p, 0);
     inner.polygon(inner.ctx, p);
 }
@@ -474,6 +493,7 @@ static void r_line(void *ctx, const PsxPrim *p) {
     RPrim *r = add(f);
     r->kind = R_LINE;
     r->p = *p;
+    note_hints(r, p);
     find_vertices(r, p, 1);
     inner.line(inner.ctx, p);
 }
@@ -483,6 +503,7 @@ static void r_rect(void *ctx, const PsxPrim *p) {
     RPrim *r = add(f);
     r->kind = R_RECT;
     r->p = *p;
+    note_hints(r, p);
     cur_prim = NULL;
     inner.rect(inner.ctx, p);
 }
@@ -503,6 +524,7 @@ static void r_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
     Frame *f = g ? frame_for(g->x0, g->y0, g->x1, g->y1) : frame_for(x, y, x + w - 1, y + h - 1);
     RPrim *r = add(f);
     r->kind = R_FILL;
+    r->side = 0, r->glyph = NULL, r->world = r->wide_only = 0;
     r->fx = x, r->fy = y, r->fw = w, r->fh = h, r->fcolor = color;
     cur_prim = NULL;
     inner.fill(inner.ctx, x, y, w, h, color);
@@ -646,15 +668,18 @@ static int previous(Frame *d, const Frame *n, const Vtx *x, double out[3]) {
 /* where the GTE puts camera-space c with x's projection, in floating point:
    IR1, IR2 saturated to 16 bits, SZ3 to 0..0xFFFF, H/SZ3 at most 0x1FFFF/0x10000
    (the divide's overflow), the screen position to -0x400..0x3FF */
-static void proj(const Vtx *x, const double c[3], double *sx, double *sy) {
+static int proj(const Vtx *x, const double c[3], double *sx, double *sy) {
+    int clamped = c[0] < -32768 || c[0] > 32767 || c[1] < -32768 || c[1] > 32767 || c[2] * 2 <= x->h;
     double X = c[0] < -32768 ? -32768 : c[0] > 32767 ? 32767 : c[0];
     double Y = c[1] < -32768 ? -32768 : c[1] > 32767 ? 32767 : c[1];
     double z = c[2] < 0 ? 0 : c[2] > 65535 ? 65535 : c[2];
     double q = z * 2 > x->h ? x->h / z : 131071.0 / 65536.0;
     *sx = x->ofx + X * q;
     *sy = x->ofy + Y * q;
+    clamped |= *sx <= -1024 || *sx >= 1023 || *sy <= -1024 || *sy >= 1023;
     *sx = *sx < -1024 ? -1024 : *sx > 1023 ? 1023 : *sx;
     *sy = *sy < -1024 ? -1024 : *sy > 1023 ? 1023 : *sy;
+    return clamped;
 }
 
 static int move_vertices(Frame *d, Frame *n, double t) {
@@ -673,10 +698,16 @@ static int move_vertices(Frame *d, Frame *n, double t) {
         if (!x->stored)
             continue;
         double px, py;
-        proj(x, x->c, &px, &py);
+        int clamped = proj(x, x->c, &px, &py);
         int16_t sx = (int16_t) x->sxy, sy = (int16_t) (x->sxy >> 16);
         if (fabs(px - sx) > 1.5 || fabs(py - sy) > 1.5) { /* (not this projection) */
             st.mismatch++;
+            continue;
+        }
+        /* where the GTE's clamps have it (too near, too far out), its
+           corners go with the primitive's others */
+        if (clamped) {
+            st.clamped++;
             continue;
         }
         tried++;
@@ -689,7 +720,10 @@ static int move_vertices(Frame *d, Frame *n, double t) {
         double c[3], qx, qy;
         for (int k = 0; k < 3; k++)
             c[k] = p[k] + (x->c[k] - p[k]) * t;
-        proj(x, c, &qx, &qy);
+        if (proj(x, c, &qx, &qy)) {
+            st.clamped++;
+            continue;
+        }
         m->dx = (float) (qx - px);
         m->dy = (float) (qy - py);
         double zn = x->c[2];
@@ -702,32 +736,62 @@ static int move_vertices(Frame *d, Frame *n, double t) {
 }
 
 static PsxGlPrecise *prec;
+static PsxGlWideHint *whint;
 static int preccap;
+
+/* r's hints again, after `first` (a precise one, or NULL) */
+static const void *hints(int i, const RPrim *r, PsxGlPrecise *first) {
+    const void *chain = r->glyph;
+    if (r->side) {
+        PsxGlWideHint *w = &whint[i];
+        w->h.magic = PSXGL_WIDE_MAGIC;
+        w->h.next = chain;
+        w->side = r->side;
+        chain = w;
+    }
+    if (first) {
+        first->h.magic = PSXGL_PRECISE_MAGIC;
+        first->h.next = chain;
+        chain = first;
+    }
+    return chain;
+}
 
 /* the next frame's primitives, moved, into the twin */
 static void replay(Frame *n) {
     if (n->np > preccap) {
         preccap = n->np + 1024;
         prec = realloc(prec, (size_t) preccap * sizeof *prec);
-        if (!prec)
+        whint = realloc(whint, (size_t) preccap * sizeof *whint);
+        if (!prec || !whint)
             port_fatal("interpolate: out of memory\n");
     }
     values_make(n);
+    int world = -1, only = -1;
     for (int i = 0; i < n->np; i++) {
         const RPrim *r = &n->prims[i];
         PsxPrim p;
         st.prims++;
+        if (r->kind != R_FILL && (r->world != world || r->wide_only != only)) {
+            if (r->world != world)
+                psxgl_wide_begin(glr, r->world);
+            psxgl_wide_only(glr, r->wide_only);
+            world = r->world, only = r->wide_only;
+        }
         switch (r->kind) {
         case R_FILL:
             inner.fill(inner.ctx, r->fx, r->fy, r->fw, r->fh, r->fcolor);
             continue;
         case R_RECT:
-            inner.rect(inner.ctx, &r->p);
+            p = r->p;
+            p.hint = hints(i, r, NULL);
+            inner.rect(inner.ctx, &p);
             continue;
         default:
             break;
         }
         p = r->p;
+        PsxGlPrecise *pq = NULL;
         float dx[4] = {0}, dy[4] = {0};
         int nok = 0, any = 0;
         float sdx = 0, sdy = 0;
@@ -747,7 +811,7 @@ static void replay(Frame *n) {
                 if (r->vtx[k] < 0 || !mv[r->vtx[k]].ok)
                     dx[k] = sdx / nok, dy[k] = sdy / nok;
         }
-        if (!any && r->kind == R_POLY && p.nverts == 4 && !p.hint) {
+        if (!any && r->kind == R_POLY && p.nverts == 4 && !r->glyph) {
             /* a billboard: its centre a vertex projected and stored apart */
             int cx2 = 0, cy2 = 0;
             for (int k = 0; k < 4; k++)
@@ -762,27 +826,23 @@ static void replay(Frame *n) {
             if (found >= 0 && mv[found].ok) {
                 const Move *m = &mv[found];
                 float cxf = cx2 / 4.0f, cyf = cy2 / 4.0f;
-                PsxGlPrecise *q = &prec[i];
-                q->magic = PSXGL_PRECISE_MAGIC;
+                PsxGlPrecise *q = pq = &prec[i];
                 for (int k = 0; k < 4; k++) {
                     float ox = p.v[k].x - p.st.ofs_x - cxf, oy = p.v[k].y - p.st.ofs_y - cyf;
                     q->x[k] = cxf + p.st.ofs_x + m->dx + ox * m->scale;
                     q->y[k] = cyf + p.st.ofs_y + m->dy + oy * m->scale;
                 }
-                p.hint = q;
                 st.billboards++;
                 st.prims_moved++;
             }
         } else if (nok) {
             st.prims_moved++;
-            if (r->kind == R_POLY && !p.hint) {
-                PsxGlPrecise *q = &prec[i];
-                q->magic = PSXGL_PRECISE_MAGIC;
+            if (r->kind == R_POLY && !r->glyph) {
+                PsxGlPrecise *q = pq = &prec[i];
                 for (int k = 0; k < 4; k++) {
                     q->x[k] = k < p.nverts ? p.v[k].x + dx[k] : 0;
                     q->y[k] = k < p.nverts ? p.v[k].y + dy[k] : 0;
                 }
-                p.hint = q;
             } else {
                 for (int k = 0; k < p.nverts; k++) {
                     p.v[k].x += (int32_t) lrintf(dx[k]);
@@ -790,6 +850,7 @@ static void replay(Frame *n) {
                 }
             }
         }
+        p.hint = hints(i, r, pq);
         if (r->kind == R_POLY)
             inner.polygon(inner.ctx, &p);
         else
@@ -877,11 +938,13 @@ void host_interp_report(void) {
     if (!attached)
         return;
     port_log("interpolate: %llu in-between images (%llu cuts, %llu times nothing newer, %llu of 2D frames); "
-             "vertices %llu: %llu by name, %llu holding still in the world, %llu too far, %llu unknown; "
+             "vertices %llu: %llu by name, %llu holding still in the world, %llu too far, %llu unknown "
+             "(%llu clamped, %llu not as projected); "
              "%llu of %llu primitives moved (%llu billboards)\n",
              (unsigned long long) st.images, (unsigned long long) st.cuts, (unsigned long long) st.none,
              (unsigned long long) st.frames_2d, (unsigned long long) st.verts, (unsigned long long) st.by_name,
              (unsigned long long) st.by_world, (unsigned long long) st.too_far, (unsigned long long) st.unknown,
+             (unsigned long long) st.clamped, (unsigned long long) st.mismatch,
              (unsigned long long) st.prims_moved, (unsigned long long) st.prims, (unsigned long long) st.billboards);
 }
 

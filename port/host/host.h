@@ -22,6 +22,8 @@ extern int host_gl_msaa;       /* --msaa N */
 extern int host_gl_dither;     /* --dither (1), --no-dither (0); -1: the GPU's at scale 1, none above */
 
 extern int host_no_sound;      /* --no-sound: no audio device (the sound is still made: --wav) */
+extern const char *host_aspect; /* --aspect (NULL: window with a window, 4:3 headless); --no-widescreen 4:3 */
+extern int host_hud_centre;    /* --hud centre */
 
 /* audio.c: the SPU's output to SDL and --wav's file; the CD drive's clock */
 void host_audio_init(const char *wav_path);
@@ -49,6 +51,20 @@ int host_gl_init(void);
 const uint32_t *host_gl_picture(int *w, int *h); /* RGBA bytes at the internal resolution */
 void host_gl_present(void);
 int host_gl_display_hz(void);      /* the window's display's refresh (0: unknown, headless) */
+
+/* wide.c: widescreen (--aspect's value: 0 for 4:3, -1 the window's; the
+   GL renderer's hooks) */
+double host_aspect_parse(const char *s);
+struct PsxGl;
+void host_wide_attach(struct PsxGl *gl);
+/* libgpu's hint hook: --hd-text's glyphs and the HUD's sides, chained */
+void host_hints_attach(void);
+
+/* state.c: --state-log, the game's variables digested each frame */
+void host_state_open(const char *path);
+void host_state_dump_at(long frame);
+void host_state_frame(uint32_t frame);
+void host_state_call(int hook, uint32_t value); /* rand(), srand() (port_timing_check) */
 
 /* input.c: the keyboard and game controllers as the two pads */
 void host_input_event(const void *sdl_event);
