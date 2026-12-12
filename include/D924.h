@@ -328,7 +328,7 @@ void func_8001D184(UnkStruct_8001D124 *p);
 s32 func_8001D210(UnkStruct_8001D124 *p);
 s32 func_8001D234(UnkStruct_8001D124 *p);
 s32 func_8001D27C(s32 id);
-void func_8001D310(void);
+UnkStruct_800219C4 *func_8001D310(void);
 s32 func_8001D388(SVECTOR pos);
 s32 func_8001D42C(UnkStruct_8001D42C *p, s32 dist);
 void func_8001D70C(UnkStruct_8001D7C4 *p);

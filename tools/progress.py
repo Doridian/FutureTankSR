@@ -9,7 +9,9 @@ file's INCLUDE_ASM lines; its size is the distance to the next symbol in
 the map.  The game's objects are those before the libraries
 (lib_objects.<v>.txt), less crt0 (32B4, Psy-Q's); 53BF0 is handwritten
 asm and stays asm.  The libraries' code is Psy-Q's, matched by signature
-(docs/LIBRARIES.md): not counted.
+(docs/LIBRARIES.md): not counted.  Last, the `/* fake:` markers in
+src/ (docs/DECOMPILING.md, "Fakes"): C that matches only so, to burn
+down.
 """
 import os
 import re
@@ -81,11 +83,30 @@ def progress(v, verbose):
         print(f"{v}: game data C: {sum(s for *_, s in data):#x} bytes in {len(data)} pieces")
 
 
+FAKE = re.compile(r"/\*\s*fake:")
+
+
+def fakes():
+    """{object: count} of the `/* fake:` markers in src/."""
+    out = {}
+    src = os.path.join(ROOT, "src")
+    for name in sorted(os.listdir(src)):
+        if name.endswith(".c"):
+            with open(os.path.join(src, name)) as f:
+                n = len(FAKE.findall(f.read()))
+            if n:
+                out[name[:-2]] = n
+    return out
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     verbose = "-v" in sys.argv[1:]
     for v in args or list(layout.VERSIONS):
         progress(v, verbose)
+    marks = fakes()
+    print(f"fakes: {sum(marks.values())} /* fake: markers to burn down"
+          + (" (" + ", ".join(f"{o} {n}" for o, n in marks.items()) + ")" if marks else ""))
 
 
 if __name__ == "__main__":

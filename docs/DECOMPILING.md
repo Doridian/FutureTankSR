@@ -137,6 +137,24 @@ A function that doesn't match yet keeps its C next to its asm:
 with `-DNON_MATCHING` and fails when a function differs in more words than
 its comment records for the version.
 
+## Fakes
+
+When a near miss only matches with C nobody would have written (a dead
+statement such as `if (x) {}` or `x = x;`, a variable used once just to
+move a register, a missing `return`, a statement order that makes no
+sense), it may go in as a match for now, with the oddity marked where it
+is:
+
+    /* fake: <what it does and why only it matches> */
+
+Fuse64 does the same.  `make progress` counts the markers per object;
+they are burned down later as each one is understood (a natural spelling
+found, or the original's shape explained), like Fuse64's.  A fake never
+changes behaviour on PC: when it would (a missing `return`, an
+uninitialised read), the port's correct code goes beside it under
+`#ifdef TARGET_PC`.  Prefer a natural spelling when one is found; a fake
+that only lowers a near miss's count, without matching, isn't worth it.
+
 ## Pitfalls
 
 - **Inline functions.**  `func_800584B8` matched only once the heap

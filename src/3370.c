@@ -145,9 +145,6 @@ extern UnkStruct_8002D324_4 *D_800851D0[3];
 extern UnkStruct_8002D324_4 *D_80085220[3];
 extern UnkStruct_8002D324_4 *D_80085270[3];
 
-/* D924's func_8001D310 returns func_8001D7C4's unit, but D924's C has it
-   void (it falls off its end when there is none) */
-typedef UnkStruct_800219C4 *(*UnitFn)(void);
 
 /* "\STEEL\TIM\BG.TIM;1" and "\STEEL\TIM\CHANT.TIM;1" */
 extern char D_8001004C[];
@@ -279,7 +276,7 @@ void func_80012D50(UnkStruct_8008527C *game) {
     }
     func_8002A4A8();
     if (D_801F8570 != 0) {
-        D_80101484.unk0[0] = ((UnitFn)func_8001D310)();
+        D_80101484.unk0[0] = func_8001D310();
     } else {
         i = 0;
         while (1) {

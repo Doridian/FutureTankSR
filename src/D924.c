@@ -95,15 +95,19 @@ s32 func_8001D27C(s32 id) {
     return n == 0;
 }
 
-void func_8001D310(void) {
+UnkStruct_800219C4 *func_8001D310(void) {
     s32 i;
 
     for (i = 0; i < D_8010148C; i++) {
         if (D_80101498[i].unk40 == 31) {
-            func_8001D7C4(&D_80101498[i]);
-            return;
+            return func_8001D7C4(&D_80101498[i]);
         }
     }
+    /* fake: no return when none is found (the original falls off its end
+       with v0 whatever the loop's test left; `return NULL` adds a move) */
+#ifdef TARGET_PC
+    return NULL;
+#endif
 }
 
 s32 func_8001D388(SVECTOR pos) {
