@@ -33,9 +33,9 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CUES = {"us": "disc/us/Steel Reign (USA).cue", "eu": "disc/eu/Steel Reign (Europe).cue"}
-WIN_FRAME = 2500
-SAVE_FRAMES = 4300
-LOAD_FRAMES = 1800
+# the frame the mission is won at, the save run's length, the load run's
+# (tools/inputs/save.<v>.txt's and load.<v>.txt's)
+FRAMES = {"us": (2500, 4300, 1800), "eu": (2200, 4000, 2000)}
 CARD = 128 * 1024
 
 
@@ -124,6 +124,7 @@ def main():
     p.add_argument("--keep", metavar="DIR")
     args = p.parse_args()
     v = args.version
+    WIN_FRAME, SAVE_FRAMES, LOAD_FRAMES = FRAMES[v]
     sym = symbols(v)
     save = f"tools/inputs/save.{v}.txt"
     load = f"tools/inputs/load.{v}.txt"
