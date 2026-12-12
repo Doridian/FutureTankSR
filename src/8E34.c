@@ -1052,17 +1052,19 @@ s32 func_8001A68C(UnkStruct_8001AED4 *menu, s32 i) {
 }
 
 /* A menu's text, before its title: the font, the size, the colour and where
-   (y, unless it is negative). */
-static inline void text_setup(UnkStruct_80062DA0 *t, s16 y) {
+   (y, as a short, unless it is negative). */
+static inline void text_setup(UnkStruct_80062DA0 *t, s32 arg) {
+    s16 y = arg;
+
     t->unk28 = &D_80085CD0;
     t->unk4 = 2;
     t->unk6 = 1;
     t->unk10 = 200;
     t->unk12 = 200;
     t->unk14 = 200;
-    t->unk8 = 0;
-    t->unkC = 0x20;
     t->unk0 = 0x20;
+    t->unkC = 0x20;
+    t->unk8 = 0;
     if (y >= 0) {
         t->unk2 = y;
         t->unkE = y;
@@ -1071,9 +1073,7 @@ static inline void text_setup(UnkStruct_80062DA0 *t, s16 y) {
 
 /* Draws a menu: its title at y (unless y has bit 15), then its items, the
    one at the cursor in red. */
-#ifdef NON_MATCHING
-/* 3 differing words (us 3, eu 3): &menu->unk10 is computed after the stores of x, the original's before them */
-void func_8001AED4(UnkStruct_8001AED4 *menu, s16 y) {
+void func_8001AED4(UnkStruct_8001AED4 *menu, s32 y) {
     char buf[16];
     s32 i;
     UnkStruct_80062DA0 *text;
@@ -1125,9 +1125,6 @@ void func_8001AED4(UnkStruct_8001AED4 *menu, s16 y) {
         i++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/8E34", func_8001AED4);
-#endif
 
 /* Shows the frame drawn. */
 void func_8001B0CC(UnkStruct_8001AED4 *menu) {

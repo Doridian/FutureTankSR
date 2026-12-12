@@ -202,11 +202,14 @@ void func_80012C48(s32 movie) {
 void func_80012D48(s32 *arg0) {
 }
 
+/* the level's spawn points (D_80101484.unk14) */
+static inline UnkStruct_8001D7C4 *lv_spawns(UnkStruct_80101484 *lv) {
+    return lv->unk14;
+}
+
 #ifdef NON_MATCHING
-/* 17 differing words (us 17, eu 17): the loop over D_80101484's spawn
-   points: the original keeps the count's address in a register, not the
-   array's (a do-while(0) keeps the objects' loop's apart); and it builds
-   the controls' address as (i * 0x60 + game) + 0xB4 */
+/* 2 differing words (us 2, eu 2): the original builds the controls'
+   address as (i * 0x60 + game) + 0xB4 */
 void func_80012D50(UnkStruct_8008527C *game) {
     s32 i;
     UnkStruct_800219C4 *unit;
@@ -246,13 +249,13 @@ void func_80012D50(UnkStruct_8008527C *game) {
             break;
             do { } while (0);
         }
-        sp = &D_80101484.unk14[k];
+        sp = lv_spawns(&D_80101484);
+        sp[k].unk0.unk2C = 0;
+        sp[k].unk0.unk28 = D_801F8538;
+        sp[k].unk0.unk32 = 0;
+        sp[k].unk0.unk30 = 0;
+        sp[k].unk58 = 0;
         k++;
-        sp->unk0.unk2C = 0;
-        sp->unk0.unk28 = D_801F8538;
-        sp->unk0.unk32 = 0;
-        sp->unk0.unk30 = 0;
-        sp->unk58 = 0;
     }
     k = 0;
     while (1) {
@@ -260,14 +263,14 @@ void func_80012D50(UnkStruct_8008527C *game) {
             break;
             do { } while (0);
         }
-        ob = &D_80101484.unk18[k];
-        ob->unk0.unk28 = D_801F8538;
-        ob->unk0.unk2C = 0;
-        ob->unk0.unk32 = 0;
-        ob->unk0.unk30 = 0;
-        ob->unk44 = 0;
-        ob->unk40 = 0;
-        ob->unk42 = 0x7F;
+        ob = D_80101484.unk18;
+        ob[k].unk0.unk28 = D_801F8538;
+        ob[k].unk0.unk2C = 0;
+        ob[k].unk0.unk32 = 0;
+        ob[k].unk0.unk30 = 0;
+        ob[k].unk44 = 0;
+        ob[k].unk40 = 0;
+        ob[k].unk42 = 0x7F;
         D_80101484.unk18[k].unk0.unk4.vy = func_8003DF10(&D_800D8DE8, D_80101484.unk18[k].unk0.unk4.vx, D_80101484.unk18[k].unk0.unk4.vz) - 0x5C;
         k++;
     }
@@ -2078,9 +2081,6 @@ void func_80015388(void) {
 }
 
 /* The game: set-up, the movie, the front end (func_80015388), shut-down. */
-#ifdef NON_MATCHING
-/* 13 differing words (us 13, eu 13): at the end the original keeps -1 in $v1 and
-   stores D_801F85B4[0] last; GCC hoists its store */
 s32 main(void) {
     s32 i;
 #if VERSION_EU
@@ -2152,11 +2152,11 @@ s32 main(void) {
     D_801F855C = 1;
     D_801F8558 = 1;
     D_801F8564 = 1;
-    D_801F8560 = 1;
     D_801F853C = 0;
     D_801F8538 = 0;
     D_801F8544 = 0;
     D_801F8580 = -1;
+    D_801F8560 = 1; /* fake: set after the -1, so the 1 stays in $v0 while the -1 is loaded (into $v1, early); the scheduler still stores it fourth */
     D_801F8588 = 0;
     D_801F85B4[0] = 2;
     func_8005B3C4(&D_801014A4);
@@ -2170,9 +2170,6 @@ s32 main(void) {
     DrawSync(0);
     return 0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", main);
-#endif
 
 /* Opens the memory card's events, software (func_800177A0) then hardware
    (func_800178A8), starts the card and enables them: 0 when one fails. */
@@ -2372,7 +2369,10 @@ s32 func_80017300(void) {
 /* The memory card's free blocks (of 15), or -1 without a card. */
 #ifdef NON_MATCHING
 /* 35 differing words (us 35, eu 35): the original keeps func_80017300's
-   result in $v1 (a copy GCC's combine removes here) and 1 in $v0 */
+   result in $v1 (a copy GCC's combine removes here) and 1 in $v0.  The
+   copy stays when the variable is still live after the test (tried: one
+   variable for the card's state and firstfile2's result, with the retries'
+   loop not known to run), but nothing found keeps it live without code */
 s32 func_80017500(void) {
     struct DIRENTRY dir;
     struct DIRENTRY *found;
@@ -2539,37 +2539,33 @@ void func_80017964(void) {
 
 /* Reads a memory card file ("bu00:" + name) into buf, trying 7 times: 1
    when it did, -1 when not. */
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): the original sets the -1 it compares
-   with before the 7 */
 s8 func_800179AC(char *name, void *buf, s32 size) {
     char path[32];
     s32 fd;
     s32 i;
+    s32 err;
     s32 tries;
 
     strcpy(path, "bu00:");
     strcat(path, name);
     i = 0;
+    err = -1; /* fake: -1 in a variable set before the 7, so its register is loaded first (a literal is hoisted out of the loop after it) */
     for (tries = 7; i < tries; i++) {
         fd = open(path, 1);
-        if (fd == -1) {
-            close(fd);
+        if (fd == err) {
+            close(-1); /* fake: the -1 itself, not fd (equal here): close(fd) keeps fd in a0 */
             continue;
         }
         if (read(fd, buf, size) != size) {
             close(fd);
             continue;
         }
-        if (close(fd) != -1) {
+        if (close(fd) != err) {
             return 1;
         }
     }
     return -1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_800179AC);
-#endif
 
 /* the ASCII of D_80085C60's first 32, by index (func_80017B98): " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".
    The string is 3370's last .rodata, after func_80015388's jump tables
@@ -2826,8 +2822,6 @@ s32 func_80018284(UnkStruct_8008E6AC *pads, s32 i, s32 byte) {
     return pads->unk68[i].unk0[byte];
 }
 
-#ifdef NON_MATCHING
-/* 6 differing words (us 6, eu 6): the pad's byte is loaded after the four limits, not before */
 s32 func_800182AC(UnkStruct_8008E6AC *pads, s32 i, s32 byte) {
     s32 v = pads->unk68[i].unk0[byte];
     s32 lo = pads->unk68[i].unk28[byte];
@@ -2836,28 +2830,24 @@ s32 func_800182AC(UnkStruct_8008E6AC *pads, s32 i, s32 byte) {
     s32 hi = pads->unk68[i].unk138[byte];
     s32 below = lo - dlo;
     s32 above = hi - dhi;
-    s32 r;
 
     if (below < -31 && above >= 32) {
         if (v < lo) {
-            r = -0x1000;
+            v = -0x1000;
         } else if (v < dlo) {
-            r = ((dlo - v) << 12) / below;
+            v = ((dlo - v) << 12) / below;
         } else if (hi < v) {
-            r = 0x1000;
+            v = 0x1000;
         } else if (dhi < v) {
-            r = ((v - dhi) << 12) / above;
+            v = ((v - dhi) << 12) / above;
         } else {
-            r = 0;
+            v = 0;
         }
     } else {
-        r = 0;
+        v = 0;
     }
-    return r;
+    return v;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_800182AC);
-#endif
 
 void func_800183C0(UnkStruct_8008E6AC *pads, s32 i) {
     pads->unk68[i].unk28[6] = pads->unk68[i].unk0[6];
