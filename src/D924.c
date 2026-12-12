@@ -1629,7 +1629,8 @@ void func_80021BA8(UnkStruct_800219C4 *unit, s32 kind, s32 scale) {
 }
 
 #ifdef NON_MATCHING
-/* 13 differing words (us 13, eu 13): register allocation (the first flag, the unkC count, the first limits) */
+/* 10 differing words (us 10, eu 10): the first stores' constants are
+   loaded in v0, the original's v1, and scheduled otherwise */
 static inline void func_80021D9C_tilt(UnkStruct_800219C4 *unit, s16 h) {
     if (h == -1) {
         unit->unk20C.unk0.unk2C = 0;
@@ -1666,7 +1667,7 @@ void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s16 x, s16 z, s
     unit->unk54C = 0;
     i = unit->unk8;
     unit->unk64 = arg5;
-    unit->unk540 = ((D_800D2190.unk0[i].unk8[0] & 1) << 4) | (unit->unk540 & ~0x10);
+    unit->unk540 = (unit->unk540 & ~0x10) | ((D_800D2190.unk0[i].unk8[0] & 1) << 4);
     unit->unk540 = (unit->unk540 & ~1) | (D_800D2190.unk0[i].unk8[1] & 1);
     unit->unk540 = (unit->unk540 & ~2) | ((D_800D2190.unk0[i].unk8[2] & 1) << 1);
     unit->unk540 = (unit->unk540 & ~4) | ((D_800D2190.unk0[i].unk8[3] & 1) << 2);
@@ -1705,11 +1706,12 @@ void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s16 x, s16 z, s
     unit->unk5AE = 0;
     unit->unk5B8 = 0;
     if (D_801F8578 == 1) {
-        n = 2;
+        s32 count = 2;
+
         if (D_801F8570 == 0) {
-            n = D_801F85B4[0];
+            count = D_801F85B4[0];
         }
-        unit->unkC = n;
+        unit->unkC = count;
     } else if (unit->unk568 == 0) {
         unit->unkC = 2;
     } else {
