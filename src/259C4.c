@@ -159,14 +159,15 @@ void func_800352C0(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 far) {
     }
 }
 
-/* the point d away from (x, z) at angle a, on the ground */
-static inline void func_80035BA8_at(DVECTOR *p, s16 x, s16 z, s16 a, s16 d) {
-    p->vx = x - ((d * trig_sin(a)) >> 12);
-    p->vy = z + ((d * trig_cos(a)) >> 12);
+/* the point d away from (x, z) at angle a, on the ground, into *px and
+   *pz */
+static inline void func_80035BA8_at(s16 *pz, s16 z, s16 x, s16 a, s16 *px, s16 d) {
+    *px = x - ((d * trig_sin(a)) >> 12);
+    *pz = z + ((d * trig_cos(a)) >> 12);
 }
 
 #ifdef NON_MATCHING
-/* 90 differing words (us 90, eu 90): the point behind the camera's registers, the first lowest's copy */
+/* 20 differing words (us 20, eu 20): registers: the eye's inline's and the camera's, the half-angle's and the reach's */
 /* The rows of cells the camera sees: a fan of five points out to f->unk8
    from a little behind it, in cells of 128 (two to a row). */
 void func_80035BA8(UnkStruct_80036720 *f) {
@@ -184,7 +185,7 @@ void func_80035BA8(UnkStruct_80036720 *f) {
     s32 hi;
 
     back = 0x40;
-    func_80035BA8_at(&eye, f->unk0->unk8.vx, f->unk0->unk8.vz, f->unk0->unk0.vy + 0x800, back);
+    func_80035BA8_at(&eye.vy, f->unk0->unk8.vz, f->unk0->unk8.vx, f->unk0->unk0.vy + 0x800, &eye.vx, back);
     cam = f->unk0;
     half = 0x200;
     r = f->unk8;
@@ -205,8 +206,9 @@ void func_80035BA8(UnkStruct_80036720 *f) {
         a += step;
         i++;
     }
-    eye.vx = lo = hi = eye.vx >> shift;
+    eye.vx >>= shift;
     eye.vy >>= shift;
+    lo = hi = eye.vx;
     for (i = 0; i < 5; i++) {
         if (fan[i].vx < lo) {
             lo = fan[i].vx;
@@ -239,14 +241,15 @@ INCLUDE_ASM("asm/nonmatchings/259C4", func_80035BA8);
 #endif
 
 #ifdef NON_MATCHING
-/* 215 differing words (us 215, eu 215): registers and the order of the differences' sign extensions */
+/* 92 differing words (us 92, eu 92): dx's sign extension is kept for its later uses (the original's makes it anew from the raw difference), and the registers that follow */
 /* Widens rows' rows along the line from a to b (Bresenham's). */
 void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b) {
     DVECTOR t;
     s16 dx;
     s16 dy;
-    s16 adx;
-    s16 step;
+    s16 ady;
+    s16 ax;
+    s16 ay;
     s16 err;
     s16 n;
 
@@ -257,65 +260,66 @@ void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b) {
     }
     dx = b.vx - a.vx;
     dy = b.vy - a.vy;
-    if ((dy < 0 ? -dy : dy) < dx) {
+    ady = dy < 0 ? -dy : dy;
+    if (ady < dx) {
         if (dy >= 0) {
-            step = dy * 2;
-            err = step - dx;
+            ay = dy * 2;
+            err = ay - ((s16) (dx * 2) >> 1);
             func_800362AC(rows, &a);
             n = dx;
             while (--n != -1) {
                 if (err >= 0) {
-                    err += step - dx * 2;
                     a.vy++;
+                    err += ay - dx * 2;
                 } else {
-                    err += step;
+                    err += ay;
                 }
                 a.vx++;
                 func_800362AC(rows, &a);
             }
         } else {
-            step = -dy * 2;
-            err = step - dx;
+            ay = -dy * 2;
+            err = ay - ((s16) (dx * 2) >> 1);
             func_800362AC(rows, &a);
             n = dx;
             while (--n != -1) {
                 if (err >= 0) {
-                    err += step - dx * 2;
                     a.vy--;
+                    err += ay - dx * 2;
                 } else {
-                    err += step;
+                    err += ay;
                 }
                 a.vx++;
                 func_800362AC(rows, &a);
             }
         }
     } else if (dy >= 0) {
-        step = dx * 2;
-        err = step - dy;
+        ax = dx * 2;
+        err = ax - ((s16) (dy * 2) >> 1);
         func_800362AC(rows, &a);
         n = dy;
         while (--n != -1) {
             if (err >= 0) {
-                err += step - dy * 2;
                 a.vx++;
+                err += ax - dy * 2;
             } else {
-                err += step;
+                err += ax;
             }
             a.vy++;
             func_800362AC(rows, &a);
         }
     } else {
-        adx = -dy;
-        step = dx * 2;
-        err = step - adx;
+        ax = dx * 2;
+        dy = -dy;
+        err = ax - ((s16) (dy * 2) >> 1);
         func_800362AC(rows, &a);
-        n = adx;
+        n = dy;
         while (--n != -1) {
             if (err >= 0) {
-                err += step - adx * 2;
                 a.vx++;
+                err += ax - dy * 2;
             } else {
-                err += step;
+                err += ax;
             }
             a.vy--;
             func_800362AC(rows, &a);
