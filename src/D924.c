@@ -1280,10 +1280,6 @@ static inline s32 func_8002092C_in_box(SVECTOR *half, SVECTOR c, SVECTOR *off, S
         && p->vy > c.vy - half->vy && p->vy < c.vy + half->vy;
 }
 
-#ifdef NON_MATCHING
-/* 15 differing words (us 15, eu 15): register allocation in the second
-   pair of boxes, and the first branch's delay slot (the original clears hit
-   there) */
 /* Whether p hits the unit: its position, or halfway between it and unk50,
    inside one of the unit's kind's two boxes. */
 static inline s32 func_8002092C_hits(UnkStruct_8001FADC *p, UnkStruct_800219C4 *unit, UnkStruct_80091304 *kind) {
@@ -1297,6 +1293,7 @@ static inline s32 func_8002092C_hits(UnkStruct_8001FADC *p, UnkStruct_800219C4 *
         mid.vx = (p->unk10.unk48.vx + p->unk10.unk50.vx) >> 1;
         mid.vy = (p->unk10.unk48.vy + p->unk10.unk50.vy) >> 1;
         mid.vz = (p->unk10.unk48.vz + p->unk10.unk50.vz) >> 1;
+        hit = 1; /* fake: a dead store, so that the || below still clears hit (known 0 here) where the original does, in the branch's delay slot */
         hit = func_8002092C_in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &mid)
            || func_8002092C_in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &mid);
     }
@@ -1342,6 +1339,7 @@ UnkStruct_800219C4 *func_8002092C(UnkStruct_8001FADC *p) {
             mid.vx = (p->unk10.unk48.vx + p->unk10.unk50.vx) >> 1;
             mid.vy = (p->unk10.unk48.vy + p->unk10.unk50.vy) >> 1;
             mid.vz = (p->unk10.unk48.vz + p->unk10.unk50.vz) >> 1;
+            hit = 1; /* fake: as in func_8002092C_hits */
             hit = func_8002092C_in_box(&kind->unkC, other->unk6C.unkBC, &kind->unk14, &mid)
                || func_8002092C_in_box(&kind->unk1C, other->unk6C.unkBC, &kind->unk24, &mid);
         }
@@ -1352,9 +1350,6 @@ UnkStruct_800219C4 *func_8002092C(UnkStruct_8001FADC *p) {
     }
     return NULL;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002092C);
-#endif
 
 void func_8002119C(UnkStruct_800219C4 *unit, s16 *pitch, s16 *yaw, SVECTOR *from, s16 h) {
     SVECTOR d;
