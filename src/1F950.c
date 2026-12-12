@@ -1206,14 +1206,16 @@ void func_80032534(UnkStruct_8002F184 *ctx, s32 id) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 7 differing words (us 7, eu 7): the original's loop has no test at its end (ours tests unit again), and unit is v0, D_80101484.unk8's address a2 (ours a2, a3) */
 void func_800325CC(UnkStruct_8002F184 *ctx, s32 id) {
     s32 i = 0;
     UnkStruct_800219C4 *spawned;
-    UnkStruct_800219C4 *unit = ctx->unk8;
 
-    while (unit != NULL) {
+    if (ctx->unk8 == NULL) {
+        return;
+    }
+    /* the found unit returns rather than breaks: a break would have GCC
+       move the spawn out of the loop */
+    while (1) {
         if (i >= D_80101484.unk8) {
             break;
         }
@@ -1222,14 +1224,11 @@ void func_800325CC(UnkStruct_8002F184 *ctx, s32 id) {
             if (spawned != NULL) {
                 spawned->unk6C.unk60.unk0.unk2C = ((ctx->unk8->unk6C.unk60.unk0.unk2C << 4) >> 16) << 12;
             }
-            break;
+            return;
         }
         i++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_800325CC);
-#endif
 
 void func_80032694(UnkStruct_8002F184 *ctx, s32 id) {
     s32 i;
