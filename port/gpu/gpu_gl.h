@@ -39,7 +39,7 @@ typedef struct PsxGlOptions {
    PsxPrim.hint's chain (gpu.h's PsxHint, magic PSXGL_PRECISE_MAGIC).  When
    a polygon has one, its coverage and plane come from these instead of the
    integer vertices (already offset by the drawing offset, as v[].x).
-   Nothing produces them yet. */
+   The host's --interpolate gives them to its in-between pictures. */
 #define PSXGL_PRECISE_MAGIC 0x56585350u /* "PSXV" */
 typedef struct PsxGlPrecise {
     PsxHint h;
@@ -82,6 +82,9 @@ void psxgl_wide_end(PsxGl *gl);
 /* the polygons drawn from now on (on: 1) go into the wide picture alone,
    past the 4:3 screen (the host's sky columns), not the target */
 void psxgl_wide_only(PsxGl *gl, int on);
+/* the draw call's world (psxgl_wide_begin's) and psxgl_wide_only's, as
+   they are now (--interpolate records them with each primitive) */
+void psxgl_wide_state(const PsxGl *gl, int *world, int *only);
 /* the columns each side of a picture `w` native pixels wide at the aspect */
 int psxgl_wide_off(const PsxGl *gl, int w);
 
@@ -156,6 +159,18 @@ const PsxGlStats *psxgl_stats(const PsxGl *gl);
    with every draw, transfer, fill and copy): what was read from there is
    still current while this stays the same */
 uint32_t psxgl_vram_serial(const PsxGl *gl, int x, int y, int w, int h);
+
+/* In-between images (FutureTankSR's --interpolate, port/host/interp.c).
+   psxgl_twin_begin() starts drawing into a second target, the twin, a copy
+   of the target's VRAM area x, y, w, h (native pixels) as it is, and shows
+   the display from disp_x, disp_y; every primitive and fill then goes into
+   the twin, VRAM transfers and copies are dropped, textures are read from
+   the native image as it is.  psxgl_present() and psxgl_display_rgba()
+   show the twin until psxgl_twin_end(), which puts the target, its dirty
+   blocks and the display back as they were: VRAM is never changed. */
+void psxgl_twin_begin(PsxGl *gl, int x, int y, int w, int h, int disp_x, int disp_y);
+void psxgl_twin_end(PsxGl *gl);
+int psxgl_twin_active(const PsxGl *gl);
 
 #ifdef __cplusplus
 }

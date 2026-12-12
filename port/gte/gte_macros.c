@@ -12,8 +12,16 @@
 #include <string.h>
 
 #include "gte_macros.h"
+#include "gte_watch.h"
 
 static PsxGte gte;
+
+/* the watcher (gte_watch.h), or NULL */
+const PortGteWatch *port_gtewatch;
+
+void port_gtewatch_set(const PortGteWatch *w) {
+    port_gtewatch = w;
+}
 
 PsxGte *port_gte(void) {
     return &gte;
@@ -49,6 +57,8 @@ static void sxy(void *p, size_t off, unsigned reg) {
     u32 v = psx_gte_read_data(&gte, reg);
     sh(p, off, (s16) v);
     sh(p, off + 2, (s16) (v >> 16));
+    if (port_gtewatch)
+        port_gtewatch->store((char *) p + off, reg);
 }
 
 /* the matrix as five words: halfwords in pairs, row by row */
@@ -101,15 +111,24 @@ static void ldv(unsigned reg, const void *p) {
 
 void port_gte_ldv0(const void *r0) {
     ldv(0, r0);
+    if (port_gtewatch)
+        port_gtewatch->load(0, r0);
 }
 
 void port_gte_ldv3(const void *r0, const void *r1, const void *r2) {
     ldv(0, r0);
     ldv(2, r1);
     ldv(4, r2);
+    if (port_gtewatch) {
+        port_gtewatch->load(0, r0);
+        port_gtewatch->load(1, r1);
+        port_gtewatch->load(2, r2);
+    }
 }
 
 void port_gte_ldlv0(const void *r0) {
+    if (port_gtewatch)
+        port_gtewatch->load(0, NULL);
     psx_gte_write_data(&gte, 0, pack((s16) lw(r0, 0), (s16) lw(r0, 4)));
     psx_gte_write_data(&gte, 1, (u32) lw(r0, 8));
 }
@@ -131,8 +150,16 @@ void port_gte_lddp(int32_t r0) {
 }
 
 /* the commands, as include/psyq/gte.h words them */
-void port_gte_rtps(void) { psx_gte_op(&gte, 0x4A180001); }
-void port_gte_rtpt(void) { psx_gte_op(&gte, 0x4A280030); }
+void port_gte_rtps(void) {
+    if (port_gtewatch)
+        port_gtewatch->rtp(&gte, 1);
+    psx_gte_op(&gte, 0x4A180001);
+}
+void port_gte_rtpt(void) {
+    if (port_gtewatch)
+        port_gtewatch->rtp(&gte, 3);
+    psx_gte_op(&gte, 0x4A280030);
+}
 void port_gte_nclip(void) { psx_gte_op(&gte, 0x4B400006); }
 void port_gte_avsz3(void) { psx_gte_op(&gte, 0x4B58002D); }
 void port_gte_avsz4(void) { psx_gte_op(&gte, 0x4B68002E); }

@@ -240,6 +240,19 @@ stores and all 64 GTE registers equal, for us and eu.
   disc (SCUS_949.02 / SCES_010.23) and call `port_libgte_load_tables()`;
   without it ratan2 is not exact.
 
+## The watcher (`gte_watch.h`)
+
+`port_gtewatch_set(&w)` gives the host an observer of the GTE (NULL, the
+default, turns it off, and then nothing is called): `load(slot, src)`
+where a vector register was loaded from (`gte_ldv0`, `gte_ldv3`'s three;
+NULL for a load from registers or the stack's copies), `rtp(gte, n)` before
+each RTPS (n 1) or RTPT (n 3) with the GTE's state (its inputs, the
+rotation, translation and projection), and `store(dst, reg)` for each
+SXY stored to memory.  The macros and LIBGTE's `RotAverageNclip3/4` call
+it; it only looks, so the results are what they were (`make gte-check`
+unchanged).  `--interpolate` (port/host/interp.c) uses it to know each
+vertex's camera-space position, name and primitive.
+
 ## Later
 
 The roadmap's precise path for rendering (sub-pixel screen coordinates

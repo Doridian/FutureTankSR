@@ -15,6 +15,7 @@ extern long host_max_frames;   /* --frames N: stop after N vertical blanks (0: n
 extern int host_no_pace;       /* --fast (headless's default): no waiting for the host's clock */
 extern const char *host_shot_dir; /* --shots DIR: a BMP of the picture every --shot-every frames */
 extern long host_shot_every;
+extern long host_shot_from;    /* --shot-from N: no shots before frame N */
 extern const char *host_renderer; /* --renderer soft|gl (default: gl with a window, soft headless) */
 extern int host_gl_scale;      /* --scale N (0: --scale window, the default) */
 extern int host_gl_msaa;       /* --msaa N */
@@ -39,6 +40,7 @@ void host_exe_fill(void);
    attaches the renderer to libgpu */
 void host_video_init(void);
 void host_video_frame(void);  /* the picture to the window; events */
+void host_video_inbetween(void); /* an in-between image (interp.c) to the window */
 int host_quit_requested(void);
 uint32_t host_frame_hash(void);
 void host_frame_shot(const char *path);
@@ -48,6 +50,7 @@ void host_frame_shot(const char *path);
 int host_gl_init(void);
 const uint32_t *host_gl_picture(int *w, int *h); /* RGBA bytes at the internal resolution */
 void host_gl_present(void);
+int host_gl_display_hz(void);      /* the window's display's refresh (0: unknown, headless) */
 
 /* wide.c: widescreen (--aspect's value: 0 for 4:3, -1 the window's; the
    GL renderer's hooks) */
@@ -84,7 +87,8 @@ void host_cards_init(void);
 /* web.c: the page's side (the WebAssembly build in a browser) */
 int host_web_file_open(const char *path, double *size); /* a .bin the player gave: its handle, 0: none */
 int host_web_file_read(int h, long off, void *buf, int n);
-void host_web_wait(double next);   /* main.c's pace: the browser's turn until `next` */
+int host_web_turn(double next);    /* main.c's pace: a browser's turn while `next` is ahead */
+int host_web_display_hz(void);     /* the display's rate, from the animation frames (0: unknown) */
 void host_web_cards_written(void); /* a card's file changed: to IndexedDB */
 #endif
 

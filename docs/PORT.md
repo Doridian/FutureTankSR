@@ -44,6 +44,7 @@ futuretanksr [options] DISC.cue
   --hash            each frame's picture hash on stdout
   --shots DIR       a BMP of the picture every --shot-every frames (60)
   --shot-every N
+  --shot-from N     no shots before frame N
   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)
   --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)
   --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE, below)
@@ -63,6 +64,10 @@ futuretanksr [options] DISC.cue
   --no-widescreen   gl: 4:3 (as --aspect 4:3)
   --hud edges       the HUD at the wide picture's sides (the default); centre: where
                     the game puts it
+  --interpolate     gl: in-between pictures between the game's frames, up to the
+                    display's refresh (the default with a window: "Frame rate")
+  --no-interpolate  gl: only the game's frames
+  --fps N           headless --interpolate: N pictures a second (shots, --hash)
   --state-log FILE  a digest of the game's variables each frame (a
                     PORT_STATE_SECTIONS build: "Widescreen", below)
   --state-dump N    and frame N's variables beside it
@@ -688,6 +693,118 @@ mission1's 7800 frames (the menus, the briefing, the mission played and
 lost; 59263 `rand()` calls) give the same log, line for line, at 4:3,
 16:9, 21:9 and with the software renderer.
 
+### Frame rate
+
+**How the game paces itself.**  The vertical blank's callback (3370's
+`func_800141DC`, `VSyncCallback`) counts vertical blanks in `D_801F8538`
+(eu counts two every fifth, so the count runs at 60 a second at 50 Hz
+too).  The mission loop (3370) takes the count since its last frame as
+the frame's step, `D_801F8540` (and `D_801F8542`), capped at 4: movement,
+the camera and timers are scaled by it, so the game is a variable time
+step in sixtieths of a second.  Each frame of the loop is, in order: the
+simulation, the camera (`func_80043310`), the ordering table's and the
+pools' flips (`func_8001B2A8`, `func_8001CABC`), the rendering (259C4's
+`func_80037164` the 3D view, 34B68's `func_800547B8` and `func_80055514`
+the HUD), `DrawSync(0)`, `VSync(0)`, the display and drawing
+environments' flip (`func_8001B248`) and `DrawOTag` of the table just
+built.  So when the display shows a frame, the next one is already built
+and drawn into the other buffer.
+
+In the emulator (mission1.us.txt's trace, `make port-check`'s), the
+menus draw every vertical blank (4B16C's `DrawOTag`, 346 of them, one
+vertical blank each), and the mission every two or three: 955 of its
+frames take two vertical blanks and 866 three (frames 2200-6000, the
+mission proper: 955 and 606), so the game runs at 20 to 30 frames a
+second there.  The port takes no time of the PlayStation's: without
+`--timing` the mission's step is 1 and it draws every vertical blank
+(59.94 Hz, 50 in eu); with `--timing` it follows the emulator's steps
+(`port_timing_now`).  Either way, the frames are the simulation's own,
+and the frame rate above the game's is in-between pictures only.
+
+**`--interpolate`** (the default with a window and the GL renderer;
+`--no-interpolate`; headless with `--fps N`) draws pictures between the
+displayed frame and the next one, which is already drawn: no frame of
+latency is added.  The model is DozerEncore's `--interpolate` (its
+docs/PORT.md, "Frame rate"), redone for this game's renderer
+(port/host/interp.c, which explains it at length):
+
+- Every vertex of Steel Reign's world goes through the GTE (RTPS, RTPT,
+  `RotAverageNclip3/4` for the sky), and its screen position is nearly
+  always stored straight into a primitive.  The GTE's watcher
+  (port/gte/gte_watch.h) gives the host each projection's camera-space
+  position (TR + R·V, in floating point), the projection (H, OFX, OFY),
+  where V was loaded from and where each SXY is stored; 259C4 tells it the
+  camera's view matrix (`port_view`, under `TARGET_PC`).
+- libgpu's primitive watcher (`libgpu_port_set_prim_watch`) says which
+  primitive the renderer gets next, so each corner of a recorded polygon
+  finds its vertex: by the address of its word in the primitive, else by
+  its value (positions copied from a temporary: the beams, the sky's wide
+  columns).  The renderer wrapper records each frame's primitives (what
+  is drawn into one display buffer between two flips) with their hints by
+  kind (the HUD's side, `--hd-text`'s glyph) and the wide picture's state.
+- A vertex is named by its SVECTOR's address and how many times that
+  address was projected before in the frame (a model drawn twice).  Its
+  position in the displayed frame is that name's; a vertex without a name
+  (the land, built on the stack each frame) or not found holds still in
+  the world: the displayed frame's view applied to the world position the
+  next one's view gives.  A sprite (its corners its projected centre plus
+  a size, no corner projected) moves with the vertex its centre is and
+  scales with its depth.
+- The picture at t (0 the displayed frame, 1 the next) replays the next
+  frame's primitives into the GL renderer's twin target
+  (`psxgl_twin_begin`), each corner moved to where lerp(previous, next, t)
+  projects, as the GTE would (its saturations and clamps), as sub-pixel
+  `PsxGlPrecise` hints.  The twin is a copy of the target (and of the wide
+  picture's screens) that VRAM transfers don't touch: the game's VRAM is
+  never changed by an in-between picture.
+- Cuts and teleports: a vertex that moved more than a quarter of its
+  distance (plus 32) is a different one and stays where the next frame
+  has it; when more than half of at least 16 do, the frame is a cut and
+  no in-between is drawn (9 in mission1).  A corner the GTE's clamps hold
+  (too near the eye, too far out) moves with its primitive's others.
+- The 2D overlay (the HUD, text, menus, movies, pictures) has no GTE
+  vertices and stays where the next frame draws it; a frame with no 3D
+  (the menus) gets no in-between, and nor does one with a VRAM transfer
+  into it.
+- t is the vertical blanks since the displayed frame was first shown,
+  plus the picture's phase in the current one, over how long frames stay
+  up (the shorter of the last two holds, 1 to 4).
+
+**Pacing.**  With a window the simulation keeps the PlayStation's clock
+(59.94 or 50 Hz); between two vertical blanks, while a display refresh's
+time is left, an in-between picture is presented with vsync, at the phase
+it will be shown (the display's refresh from SDL's display mode; at 60 Hz
+or less, none).  Headless, `--fps N` draws N pictures a second of the
+PlayStation's clock (60000/1001 vertical blanks a second for us, 50 for
+eu): `--shots` writes them as NNNNNN_K.bmp beside the frame's NNNNNN.bmp,
+`--hash` as lines `N.K hash`, and `--shot-from N` starts the shots at
+frame N.
+
+**The proof.**  The simulation is untouched: with `setarch -R`, the
+PORT_STATE_SECTIONS build's `--state-log` (every variable of the game's
+C, the GTE's registers, `rand()`, "Widescreen" above) and `--wav` give
+the same files with `--no-interpolate` as with `--fps 120` and `--fps
+144`, at 4:3 and 16:9, at scale 2 and at scale 4 with 4 samples
+(mission1's 7800 frames).  The game's own frames' picture hashes are
+unchanged too, and `make port-check` (the software renderer, no
+interpolation) is as before.
+
+**Results.**  mission1 at `--fps 144`: 15229 in-between pictures, 47
+million corners moved (8.6 million by name, 38 million holding still in
+the world, 38 thousand too far), 15.3 of 16.5 million primitives moved,
+390 thousand of them sprites.  At scale 4 (headless, Radeon RX 7900 XTX),
+an in-between picture costs about 0.5 ms at 4:3 and 1.3 ms at 16:9 (a
+frame of the game's 1.1 ms there), so the renderer can draw some 2000
+pictures a second at 4:3 and 750 at 16:9: any display's refresh.
+
+**Limits.**  Corners whose screen position isn't their projection's
+(about 1 in 10: positions the game computes or adjusts on the CPU after the GTE)
+aren't moved and go with their primitive's other corners; a primitive
+with none moved stays where the next frame has it.  The HUD's 3D parts
+(the radar's compass ring, the target's reticle) move as sprites or not
+at all.  The hold is a guess from the last two, so a frame that comes
+sooner or later than the last ones is reached early or late.
+
 ## Planned
 
 ### Renderers
@@ -704,7 +821,8 @@ higher resolution and HD text are written; docs/ROADMAP.md, Phase 6, has
 them in full):
 
 - `--interpolate` (`--no-interpolate`): rendering interpolated between
-  the simulation's frames up to the display's refresh;
+  the simulation's frames up to the display's refresh (written: "Frame
+  rate", above);
 - `--aspect window` (and `--aspect W:H`): a wider
   picture to the window's shape, the HUD at the edges, full-screen
   pictures pillarboxed (written: "Widescreen", above);
@@ -763,10 +881,12 @@ them in full):
   21:9's outer 4.4 degrees past about 0x250 units; widening it means
   drawing cells the game's map state hasn't prepared (their fog, CLUT and
   light are kept in the cells), so it needs that state computed on the
-  host's side.  `--interpolate` will need the wide picture's screens
-  kept per frame.
+  host's side.
 - **eu**: runs mission1.eu.txt to its end; checked against the emulator
   to frame 4546 (`make port-check`, above).
 - **Determinism**: a gameplay digest against the emulator's, committed
   references for headless runs, a big-endian and a 32-bit host.
+- **Frame rate**: the corners whose screen position the game changes on
+  the CPU after the GTE (about 1 in 10) moved from what it does to them; the
+  holds read from the game's step instead of guessed ("Frame rate").
 - The enhancements above; WebAssembly (phase 7).

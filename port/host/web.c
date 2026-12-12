@@ -89,7 +89,17 @@ EM_ASYNC_JS(void, web_wait, (double ms), {
         if (document.hidden)
             setTimeout(r, Math.max(0, ms));
         else
-            requestAnimationFrame(function () { r(); });
+            requestAnimationFrame(function (ts) {
+                /* (the spacing of consecutive frames: the display's rate) */
+                var d = Module.__rafDt = Module.__rafDt || [];
+                if (Module.__rafLast && ts - Module.__rafLast < 40) {
+                    d.push(ts - Module.__rafLast);
+                    if (d.length > 31)
+                        d.shift();
+                }
+                Module.__rafLast = ts;
+                r();
+            });
     });
 });
 
@@ -123,19 +133,38 @@ static double now_s(void) {
    slow machine doesn't hold the page */
 static double waited; /* the time in the browser's turns, s */
 
-void host_web_wait(double next) {
+/* one of the browser's turns while the next vertical blank (`next`) is more
+   than 5 ms away: 1, and main.c may draw an in-between image (--interpolate)
+   before the next; else 0, after a turn anyway if the last was 50 ms ago */
+int host_web_turn(double next) {
     static double last_turn;
     double t = now_s(), t0 = t;
+    int more = 0;
 
-    while (t < next - 0.005) {
+    if (t < next - 0.005) {
         web_wait((next - t) * 1000);
         last_turn = t = now_s();
-    }
-    if (t - last_turn > 0.05) {
+        more = 1;
+    } else if (t - last_turn > 0.05) {
         web_wait(0);
         last_turn = t = now_s();
     }
     waited += t - t0;
+    return more;
+}
+
+/* the display's refresh rate, from the animation frames' spacing (the
+   median of the last 31; SDL can't tell in a browser), 0 while unknown */
+EM_JS(int, web_display_hz, (void), {
+    var d = Module.__rafDt;
+    if (!d || d.length < 31)
+        return 0;
+    var s = d.slice().sort(function (a, b) { return a - b; });
+    return Math.round(1000 / s[15]);
+});
+
+int host_web_display_hz(void) {
+    return web_display_hz();
 }
 
 /* for the page's scripts (port/tools/web_check.mjs): the vertical blanks

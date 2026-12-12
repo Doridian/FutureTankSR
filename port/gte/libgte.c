@@ -24,6 +24,7 @@
 #include <string.h>
 
 #include "gte_macros.h"
+#include "gte_watch.h"
 #include "libgte_port.h"
 
 #define RCOSSIN_N 4096
@@ -181,6 +182,8 @@ s32 RotAverageNclip3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, s32 *sxy0, s32 *sxy1
     s32 opz;
 
     port_gte_ldv3(v0, v1, v2);
+    if (port_gtewatch)
+        port_gtewatch->rtp(g, 3);
     psx_gte_op(g, 0x4A280030); /* RTPT */
     *flag = (s32) psx_gte_read_ctrl(g, 31);
     psx_gte_op(g, 0x4B400006); /* NCLIP */
@@ -189,6 +192,11 @@ s32 RotAverageNclip3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, s32 *sxy0, s32 *sxy1
         *sxy0 = (s32) psx_gte_read_data(g, 12);
         *sxy1 = (s32) psx_gte_read_data(g, 13);
         *sxy2 = (s32) psx_gte_read_data(g, 14);
+        if (port_gtewatch) {
+            port_gtewatch->store(sxy0, 12);
+            port_gtewatch->store(sxy1, 13);
+            port_gtewatch->store(sxy2, 14);
+        }
         *p = (s32) psx_gte_read_data(g, 8);
         psx_gte_op(g, 0x4B58002D); /* AVSZ3 */
         *otz = (s32) psx_gte_read_data(g, 7);
@@ -203,6 +211,8 @@ s32 RotAverageNclip4(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, s32 *sx
     s32 opz;
 
     port_gte_ldv3(v0, v1, v2);
+    if (port_gtewatch)
+        port_gtewatch->rtp(g, 3);
     psx_gte_op(g, 0x4A280030); /* RTPT */
     flag3 = psx_gte_read_ctrl(g, 31);
     *flag = (s32) flag3;
@@ -212,9 +222,18 @@ s32 RotAverageNclip4(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, s32 *sx
         *sxy0 = (s32) psx_gte_read_data(g, 12);
         *sxy1 = (s32) psx_gte_read_data(g, 13);
         *sxy2 = (s32) psx_gte_read_data(g, 14);
+        if (port_gtewatch) {
+            port_gtewatch->store(sxy0, 12);
+            port_gtewatch->store(sxy1, 13);
+            port_gtewatch->store(sxy2, 14);
+        }
         port_gte_ldv0(v3);
+        if (port_gtewatch)
+            port_gtewatch->rtp(g, 1);
         psx_gte_op(g, 0x4A180001); /* RTPS */
         *sxy3 = (s32) psx_gte_read_data(g, 14);
+        if (port_gtewatch)
+            port_gtewatch->store(sxy3, 14);
         *p = (s32) psx_gte_read_data(g, 8);
         *flag = (s32) (psx_gte_read_ctrl(g, 31) | flag3);
         psx_gte_op(g, 0x4B68002E); /* AVSZ4 */

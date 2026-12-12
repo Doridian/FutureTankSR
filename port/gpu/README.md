@@ -205,6 +205,20 @@ the 4:3 screen pillarboxed (`psxgl__display_into`'s `u_xpad`).  The
 target and `vram` are not touched: at scale 1 the target is what it was,
 and `make gl-check` doesn't see the wide picture.
 
+**The twin** (`psxgl_twin_begin(gl, x, y, w, h, disp_x, disp_y)`,
+`psxgl_twin_end`; the host's `--interpolate`, docs/PORT.md "Frame
+rate"): a second target the size of the first (and of its multisampled
+one), which the rectangle x, y, w, h of the target is copied into, and
+which primitives and fills then go into in place of the target; VRAM
+uploads and copies are dropped, textures come from `vram` as it is, and
+the display set while it is up (and the dirty blocks) are put back at the
+end.  The wide picture's screens in the rectangle get a twin image the
+same way (`psxgl__wide_twin`; no screen is made or freed meanwhile), and
+`psxgl_wide_state()` gives the draw call's world and wide-only state for
+a recorder to put back.  So an in-between picture can be drawn from a
+recorded frame's primitives and shown without changing VRAM or the
+target.
+
 **HD text** (`--hd-text`, docs/FONTS.md): a polygon whose `hint` is a
 `PsxGlGlyph` (`PSXGL_GLYPH_MAGIC`, the font, the character, its cell's
 size: the host's hdtext.c recognizes the game's characters) is, above
@@ -290,6 +304,12 @@ The host side (`libgpu_port.h`): `libgpu_port_init(renderer)` attaches a
 renderer (NULL: the software one; the first libgpu call does that on its
 own), `libgpu_port_gpu()` and `libgpu_port_soft()` give the front end and
 the software renderer, `libgpu_port_set_prim_hint()` sets the hint hook.
+`libgpu_port_set_prim_watch()` sets an observer beside it: called with
+each primitive after the hint hook (which may send primitives of its own
+first, `libgpu_port_send_direct()`'s, which it sees too), just before its
+words, and with NULL at the end of each `DrawOTag` (`--interpolate`'s
+recorder: which primitive the renderer gets next, where a frame's table
+ends).
 
 ### The primitive tag (TARGET_PC)
 

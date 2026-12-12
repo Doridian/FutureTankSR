@@ -26,6 +26,7 @@ static PsxGpu gpu;
 static PsxSoft soft;
 static int attached, soft_attached;
 static LibgpuPrimHint prim_hint;
+static LibgpuPrimWatch prim_watch;
 static void (*draw_hook)(int begin);
 
 static DRAWENV draw_env; /* the last PutDrawEnv()'s */
@@ -72,12 +73,16 @@ PsxSoft *libgpu_port_soft(void) {
 }
 
 void libgpu_port_set_prim_hint(LibgpuPrimHint hook) { prim_hint = hook; }
+void libgpu_port_set_prim_watch(LibgpuPrimWatch hook) { prim_watch = hook; }
 void libgpu_port_set_draw_hook(void (*fn)(int begin)) { draw_hook = fn; }
 
 /* a primitive's words (its OTTag first) straight to the GPU: not recorded,
-   without a hint (wide.c's sky, drawn only in the wide picture) */
+   without a hint (wide.c's sky, drawn only in the wide picture); the
+   watcher sees it */
 void libgpu_port_send_direct(const void *prim) {
     const OTTag *p = prim;
+    if (prim_watch)
+        prim_watch(prim);
     if (p->len)
         psxgpu_gp0_words(g(), (const u32 *) ((const char *) p + sizeof(OTTag)), (size_t) p->len);
 }
@@ -249,7 +254,12 @@ static void send_prim(const OTTag *p) {
     if (!len)
         return;
     PsxGpu *gp = g();
-    psxgpu_set_hint(gp, prim_hint ? prim_hint(p) : NULL);
+    /* (the hint hook may send primitives of its own first: the watcher
+       hears of this one just before its words) */
+    const void *hint = prim_hint ? prim_hint(p) : NULL;
+    if (prim_watch)
+        prim_watch(p);
+    psxgpu_set_hint(gp, hint);
     gp0_words((const u32 *) ((const char *) p + sizeof(OTTag)), len);
     psxgpu_set_hint(gp, NULL);
 }
@@ -455,6 +465,8 @@ void DrawOTag(OTTag *p) {
     if (draw_hook)
         draw_hook(1);
     draw_otag(p);
+    if (prim_watch)
+        prim_watch(NULL);
     if (draw_hook)
         draw_hook(0);
 }

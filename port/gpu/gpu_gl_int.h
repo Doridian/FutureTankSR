@@ -102,6 +102,17 @@ struct PsxGl {
     GlWide *wide;                 /* the wide picture (gl_wide.c), NULL when off */
     int wide_only;                /* primitives drawn into the wide picture alone */
     double aspect;                /* psxgl_set_aspect's (0: off) */
+
+    /* --interpolate's in-between images (psxgl_twin_begin): a second target
+       drawn into in place of the first, and the state put back after */
+    int twin;                     /* drawing into the twin */
+    GLuint tw_hi_tex, tw_hi_fbo, tw_ms_rb, tw_ms_fbo;
+    int tw_w, tw_h, tw_msaa;
+    int tw_ms_dirty;
+    GLuint prog_twin;
+    uint64_t tw_dirty[BH];
+    unsigned tw_dirty_gen;
+    PsxDisplay tw_disp;
 };
 
 /* quads for the copy programs (native or hi positions) */
@@ -143,5 +154,9 @@ void psxgl__wide_rescale(PsxGl *gl);
 /* the display, wide: 1 if done (out as render_display leaves it) */
 int psxgl__wide_display(PsxGl *gl, int *wp, int *hp);
 int psxgl__wide_display_size(const PsxGl *gl, int *w, int *h);
+/* psxgl_twin_begin's (begin 1) and end's: the screens in x, y, w, h get a
+   twin image drawn into in place of theirs, the others none (nothing is
+   drawn into them), and no screen is made or freed until the end */
+void psxgl__wide_twin(PsxGl *gl, int begin, int x, int y, int w, int h);
 
 #endif /* PORT_GPU_GL_INT_H */

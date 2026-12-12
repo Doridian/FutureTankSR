@@ -179,7 +179,7 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
     VERBATIM)
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
-    host/cards.c host/wide.c host/state.c host/hdtext.c ${GEN}/hdtext_font.c
+    host/cards.c host/wide.c host/state.c host/hdtext.c host/interp.c ${GEN}/hdtext_font.c
     ${GEN}/exe_fill.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
@@ -187,7 +187,7 @@ target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host
     ${CMAKE_CURRENT_SOURCE_DIR}/gte ${CMAKE_CURRENT_SOURCE_DIR}/gpu ${CMAKE_CURRENT_SOURCE_DIR}/spu)
 target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
 # hdtext.c reads the game's font tables through the game's headers
-set_source_files_properties(host/hdtext.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include)
+set_source_files_properties(host/hdtext.c host/interp.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include)
 # the game's C and the libraries call each other both ways
 target_link_libraries(futuretanksr PRIVATE -Wl,--start-group sr_psyq ${PSYQ_LIBS} -Wl,--end-group)
 # the port's run against an emulator's, frame by frame (make port-check,
