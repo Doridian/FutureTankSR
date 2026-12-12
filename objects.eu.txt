@@ -16,7 +16,7 @@ D924                 8001D28C 800108C0 -        -        -        -         # gr
 1C4B8                8002BE20 80010C30 -        -        -        -         # rdata: string 80010C18 after jump table 80010BD0; graph: link 9.30, chance 9.69
 1CCE8                8002C650 80010C48 -        -        -        -         # graph: link 0.26, chance 1.30
 1F950                8002F2B8 80010C60 -        -        -        -         # graph: link 3.91, chance 8.59
-259C4                8003532C 80011274 -        -        -        -         # rdata: jump tables 800111E0 and 8001125C differ mod 8; graph: link 0.95, chance 9.26
+259C4                8003532C 8001125C -        -        -        -         # rdata: jump tables 800111E0 and 8001125C differ mod 8; graph: link 0.95, chance 9.26
 28D28                80038684 800113E8 -        -        801F8F70 -         # rdata: string 800113D0 after jump table 8001125C; graph: link 1.04, chance 3.40
 2E710                8003E06C 80011474 -        -        -        -         # rdata: jump tables 80011448 and 8001145C differ mod 8; graph: link 4.68, chance 4.50
 33060                800429BC 800114E4 -        -        -        -         # rdata: string 800114CC after jump table 800114B4; graph: link 4.55, chance 1.08
