@@ -47,8 +47,17 @@ futuretanksr [options] DISC.cue
   --renderer soft   the renderer (soft: port/gpu's; gl: planned)
   --wav FILE        the sound to a WAV file (44100 Hz stereo, 16 bits)
   --no-sound        no audio device (the sound is still made, for --wav)
+  --card1 FILE      slot 1's memory card: a 128 KiB card image (or none, blank)
+  --card2 FILE      slot 2's (none by default)
   -q                no log
 ```
+
+The memory cards are card image files (below, "Memory cards"): with a
+window, slot 1's is `card1.mcd` in the user's data directory
+(`$XDG_DATA_HOME/futuretanksr`, else `~/.local/share/futuretanksr`;
+`%APPDATA%\FutureTankSR` on Windows) unless `--card1` names another;
+headless, slot 1 holds a blank card that isn't kept (as psx_run's
+emulator runs), so a test never depends on the user's saves.
 
 With a window: the arrow keys, X or Space (cross), C (circle), Z
 (square), S (triangle), Q W A D (L1 R1 L2 R2), Return (start), Right
@@ -80,8 +89,21 @@ ground is not drawn on the first mission's first frames (it is later).
 The run is the same every time, picture and sound (`--hash`, `--wav`);
 the sanitizer build (`PORT_SANITIZE`) runs it to the end too, with no AddressSanitizer error, and the
 UndefinedBehaviorSanitizer reports below ("Left to do"), which is also
-why its picture at frame 7800 isn't the plain build's.  eu has not been
-run yet.
+why its picture at frame 7800 isn't the plain build's.
+
+eu (`-DPORT_VERSION=eu`), headless, with mission1.eu.txt (7000 frames): the
+anti-piracy screen (PIRACY.TIM, eu's own), the intro movie (with its
+sound), the logos, the title, the main menu, the prototype selection, the
+first mission loaded and played and lost, as us's, at 50 Hz (882 samples
+a vertical blank, libsnd's 6 ticks every 5), the display 256 lines high
+(512x256 in the menus and the mission, 320x256 for the movie and the
+anti-piracy screen: the emulator's sizes).  The port runs about 200 frames
+ahead of the emulator there (the intro movie's text at the port's 700 is
+the emulator's 900).  Its run is the same every time too.
+
+Saving and loading work in both versions: tools/card_check.py (below,
+"Memory cards") saves a game in the port and in the emulator, and each
+loads the other's.
 
 ## How it works
 
@@ -152,7 +174,12 @@ the game's bytes, so `port/tools/exe_data.py` (run by the build) writes:
 
 At startup `port/host/exefill.c` reads the disc's executable (SYSTEM.CNF's
 boot file), checks the checksum and fills the variables; LIBGTE's tables
-(ratan2's) come from it too.  us: 108 variables, 85 KB, 141 pointers.
+(ratan2's) come from it too.  us: 108 variables, 85 KB, 141 pointers;
+eu: 109, 85 KB, 141.  Where the executable's data ends (what follows is
+the .sbss and .bss: zeros) is the link's `main_SBSS_START`, each
+version's own; of the link's names for one address the C's is the one a
+pointer resolves to (eu's link also has `D_801F8E84_eu`, us's
+`D_801F8968`).
 
 ### Primitives and ordering tables
 
@@ -185,14 +212,14 @@ the BIOS, from their documented interfaces.  A stub logs its first call
 
 | Library | Written | Stubs |
 | --- | --- | --- |
-| libapi | critical sections, `SetMem`/`InitHeap` (no-ops), root counter 1 (`GetRCnt`: the lines of the frames so far), events (opened, delivered, tested), the pads' buffers (`InitPAD`), the scratchpad | other counters, `WaitEvent`'s wait, the BIOS's files (`open` ... fail: no files but the disc's) |
+| libapi | critical sections, `SetMem`/`InitHeap` (no-ops), root counter 1 (`GetRCnt`: the lines of the frames so far), events (opened, delivered, tested), the pads' buffers (`InitPAD`), the scratchpad; the BIOS's files on the memory cards (`open`, `read`, `write`, `close`, `erase`, `firstfile2`, `nextfile` on "bu00:", port/psyq/bu.c: below, "Memory cards") | other counters, `WaitEvent`'s wait |
 | libetc | `VSync` (the frame: below), `VSyncCallback`, `ResetCallback`, `PadInit`/`PadRead` | `VSyncCallbacks`, `InterruptCallback`, `DMACallback` |
 | libcd | `CdSearchFile` over the disc's ISO 9660, `CdRead` (synchronous, also 2340-byte sectors), `CdReadSync`, `CdGetToc`, `CdIntToPos`/`CdPosToInt`; a drive with its own clock for the rest (below, "Sound and movies"): `CdControl` (`Setloc`, `SeekL`, `Setmode`, `Setfilter`, `Play`, `ReadN`/`ReadS`, `Pause`, `Stop`, `Mute`, ...), `CdRead2`, `CdReadyCallback`, `CdGetSector`, `CdMix`, the streaming ring (`StSetRing`, `StSetStream`, `StGetNext`, `StFreeRing`, `StClearRing`, `StUnSetRing`) | `CdlForward`/`Backward`, `CdlGetloc*`, `CdlGetTN`/`TD` (the game doesn't send them), `CdSyncCallback`'s and `CdReadCallback`'s calls |
 | libsnd/libspu | port/spu (P4's: port/spu/README.md), translated from the game's copy, over an SPU in software | |
 | libpress | port/mdec (P5's: port/mdec/README.md), over an MDEC in software | |
-| libcard | no card in either slot: every operation ends at once with EvSpTIMOUT | `InitCARD`, `_card_format` |
+| libcard | the cards as files (below, "Memory cards"): `_card_info`, `_card_load`, `_card_read`, `_card_write`, `_card_clear`, `_new_card`, `_card_status`, `_card_format` (FORMAT.OBJ's, from its asm) | `InitCARD`, `StartCARD`, `StopCARD`, `_bu_init` (nothing to do) |
 | libc (BIOS) | `rand`/`srand` (the BIOS's generator) | |
-| unnamed | `func_80071CC8` (624C8: LIBSND's SsInit) and `func_80072BB4` (633B4: LIBSND's shut-down) are port/spu's | `func_8007987C` (6A07C: code no signature explains; 0, no card) |
+| unnamed | `func_80071CC8` (624C8: LIBSND's SsInit) and `func_80072BB4` (633B4: LIBSND's shut-down) are port/spu's; `func_8007987C` (6A07C, after FORMAT.OBJ: "buXY:" formatted by `_card_format`, from its asm) is libcard.c's | |
 
 The port has no interrupts: `VSync()` is the frame boundary.  Each
 vertical blank the host shows the picture, reads the input, keeps the
@@ -299,6 +326,88 @@ port's `--shots` and `--wav`):
   or CD-DA sector is dropped.  The SPU's voices alone (without the CD)
   are heard throughout: the menus' music and the mission's effects.
 
+### Memory cards
+
+A card is a file: the card's 128 KiB as the card stores them, 1024 frames
+of 128 bytes (psx-spx, "Memory Card Data Format"), the raw image
+emulators use (.mcd, .mcr, PCSX-ReARMed's .srm), so saves go back and
+forth between the port and an emulator.  DexDrive's .gme (a 3904-byte
+header) and the .mem/.vgs images (64 bytes) are read too, their header
+kept.  `port/host/cards.c` has the files: one image per slot in memory; a
+file that isn't there is created, formatted as PCSX-ReARMed formats a new
+card (frame 0 "MC", the 15 directory frames free, the 20 broken-sector
+frames empty, the rest zeros); and at the end of each operation that
+changed the card the whole image is written to `FILE.tmp`, synced, and
+renamed over the card's file, so a card is never left half written.
+
+The game (3370's `func_80016ED0` on, 4B16C) uses the card in slot 1
+through two layers, both over the image:
+
+- **libcard** (`port/psyq/libcard.c`), on frames: `_card_info` (is a card
+  there), `_card_load` (the directory: here only whether the card is
+  formatted, its frame 0 "MC"), `_card_read` and `_card_write` (a frame),
+  `_card_clear` (a write of frame 63 from address 0: on the PlayStation
+  the kernel's first 128 bytes, the port leaves the frame as it is),
+  `_new_card`, and FORMAT.OBJ's `_card_format` as its asm does it (each
+  frame written and read back until its checksum reads right; the
+  directory free, the broken-sector frames' first word 0xFFFFFFFF, their
+  next-block field 0, unlike PCSX-ReARMed's blank card's 0xFFFF, then frame
+  0), called by 6A07C's `func_8007987C("bu00:")` when the player agrees to
+  format.  Each delivers its event, software (SwCARD: `_card_info`,
+  `_card_load`) or hardware (HwCARD: `_card_read`, `_card_write`): EvSpIOE
+  when done, EvSpTIMOUT with no card, EvSpERROR for a frame past the end,
+  EvSpNEW for a new card: the card's flag, set when it is inserted (at
+  startup) and cleared by its first write, which `_card_info`,
+  `_card_read` and `_card_write` report unless `_new_card()` came just
+  before; `_card_load` reports EvSpNEW for an unformatted card.
+- **the BIOS's files** (`port/psyq/bu.c`) on "bu00:" (slot 1) and "bu10:":
+  the directory in block 0's frames 1-15 (frame i for block i: its state,
+  0x51 a file's first block, 0x52 a middle one, 0x53 its last, 0xA0 free,
+  0xA1-0xA3 a deleted file's; the size in the first; the next block,
+  0xFFFF in the last; the name in the first; a checksum).
+  `open(name, FCREAT | blocks << 16)` takes the first free directory
+  frames in order (a deleted file's too) and fails when the file exists
+  or there is no room; `open` without FCREAT finds the file; `read` and
+  `write` go through its blocks from where the last left off, in
+  multiples of 128 bytes, up to its size; `close` returns the descriptor
+  (the game checks); `erase` marks the frames deleted; `firstfile2` and
+  `nextfile` list the files a pattern matches ('?' a character, '*' the
+  rest; an empty name is "*"), the DIRENTRY's size the file's, `head` its
+  first frame, and `firstfile2` delivers a hardware EvSpIOE (it reads the
+  card, as PCSX-ReARMed's HLE BIOS has it).
+
+**The timing**: every operation finishes within its call and its event is
+delivered before it returns, so the game's busy waits on `TestEvent`
+(3370's `func_800177A0`, `func_800178A8`) end at once and no vertical
+blank passes during a card operation.  The PlayStation's card takes some
+milliseconds a frame (a save writes 17: the directory's and 0x800 bytes; lag
+frames there, none here).  That keeps the run the same every time
+and the card's state machine (4B16C's `func_8005B208`, once a frame)
+seeing the card on the same frames; the async BIOS mode (FASYNC) isn't
+modelled (the game doesn't use it).
+
+**Against the emulator** (`make VERSION=<v> card-check`,
+tools/card_check.py, both versions): the port (gdb winning the first
+mission at the script's frame: D_801F8548 5, D_801F8544 14, what the level
+script's "won" opcode does) and PCSX-ReARMed through psx_run
+(`$PSX_RUN_CARD1`, `$PSX_RUN_POKE`) each play tools/inputs/save.<v>.txt
+from a blank card: the results screen, SAVE GAME, the first slot.  The
+two cards' directories and the save file's header (title "STEEL REIGN
+ALPHA", the icon) are the same bytes (BASCUS-94902A for us, BESCES-01023A
+for eu); the saved games differ in 2 bytes, the mission's state when it
+was won (a gauge and the sum), since the two runs aren't the same frame
+for frame; frame 63 differs too (the HLE BIOS's `_card_clear` writes its
+RAM's first 128 bytes there).  Then each loads the other's card with
+tools/inputs/load.<v>.txt (LOAD, the first file): both go on at the saved
+level, 2, Occupied City.  By hand, also: a second save (BASCUS-94902B,
+directory frame 2), an overwrite ("OVERWRITE YES": the file erased, frame
+1 taken again by BASCUS-94902C) the same bytes in both, and an
+unformatted card (all zeros): the port's game offers to format it and
+formats it as FORMAT.OBJ does.  The emulator's HLE BIOS reports every card
+formatted (its `_card_load` always ends in EvSpIOE), so there the game
+says "NO SAVED GAMES" instead; a real BIOS (`$PSX_BIOS`, none here)
+would be the check.
+
 ### The host
 
 `port/host`: `main.c` (the options, the frame, the log, `port_stub`'s
@@ -307,7 +416,7 @@ vertical blank's sound and CD drive), `disc.c` (the cue sheet, raw and data sect
 9660, SYSTEM.CNF), `exefill.c` (the executable's data), `video.c` (the
 picture from port/gpu's software renderer, `psxsoft_display_rgba()`, to
 an SDL window, BMP shots and a hash per frame), `input.c` (keyboard,
-controllers, `--input`'s scripts).
+controllers, `--input`'s scripts), `cards.c` (the memory cards' files).
 
 ## Planned
 
@@ -352,7 +461,11 @@ none written; docs/ROADMAP.md, Phase 6, has them in full):
   (port/spu); `--no-hq-audio` with it.  The libspu waits' samples
   (`LIBSPU_WAIT_SAMPLES`) take the CD audio a few samples early, so a
   movie's XA can be a few samples short before its next sector.
-- **Memory cards** as files.
+- **Memory cards**: checked against PCSX-ReARMed's HLE BIOS only (a real
+  BIOS's `_card_load` on an unformatted card, the BIOS's FCREAT on a file
+  that exists, a 20-character name's NUL); the card's own timing (none
+  here); swapping cards while the game runs (a window's menu, the flag
+  set again).
 - **Aliases the port can't make**: `exe_data.py` warns where a variable
   the C declares lies inside another's data but spans several of its
   parts, so the two are separate objects on the port.  The one that shows:
@@ -374,7 +487,8 @@ none written; docs/ROADMAP.md, Phase 6, has them in full):
   allocations are word-aligned (the sanitizer build leaves alignment
   out).  1C4B8's one allocation of an array of pointers is sized by
   `sizeof`; others may need the same.
-- **eu**: built and run once its tree is extracted (50 Hz pacing is in).
+- **eu**: compared with the emulator only by eye (its screens, the movie's
+  pace); the frame-for-frame work being done for us is still to do for it.
 - **Determinism**: a gameplay digest against the emulator's, committed
   references for headless runs, a big-endian and a 32-bit host.
 - The renderers and enhancements above; WebAssembly (phase 7).

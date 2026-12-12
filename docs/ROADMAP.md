@@ -245,10 +245,16 @@ in NOTICES.md.
         browser's upload), by name; streaming, XA and CD-DA on a drive
         with its own clock (done for bin/cue).
       - libpad and memory cards: SDL input (keyboard, gamepads, mouse
-        where the game can use it) and card files.
+        where the game can use it) and card files.  (Card files done: raw
+        128 KiB images, the format emulators use, libcard and the BIOS's
+        "bu" files over them; `make card-check` saves in the port and the
+        emulator and loads each in the other, us and eu.  Left: a real
+        BIOS's check, the card's timing, swapping cards in a window.)
       - libapi/libetc: threads, events, VSync and the root counters on the
         host clock.
-- [ ] **Every version** runs: us and eu (50 Hz).
+- [x] **Every version** runs: us and eu (50 Hz).  (eu to the same point
+      as us: the movie, the menus, the first mission, saves; its frames
+      against the emulator's, as for us, still to do.)
 - [ ] **Deterministic from the start**: headless runs against committed
       references, the gameplay state's digest equal to an emulator's
       (the shift check's harness, phase 2), sanitizers, a big-endian and

@@ -11,7 +11,7 @@
    _card_write's), EvSpIOE when done, EvSpTIMOUT with no card, EvSpERROR for
    a frame past the card's end, EvSpNEW for a new card (below).  No time
    passes: the port's card is as fast as the host's file, where the
-   PlayStation's takes about 1/128 s a frame.
+   PlayStation's takes some milliseconds a frame (lag frames there).
 
    The new card: a card's FLAG bit is set when it is inserted (here, at
    startup) and cleared by its first write.  While it is set, _card_info,
