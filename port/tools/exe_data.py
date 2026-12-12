@@ -46,7 +46,7 @@ import sys
 
 T_ADDR = 0x80010000
 HEADER = 0x800
-BSS = 0x801F8A48  # (the executable's file ends here: what is after is zeros)
+BSS = None  # the .sbss and .bss: zeros (the link's main_SBSS_START, set in main)
 
 # Arrays the C declares without a size whose code reaches further than the
 # data the original gives them: the port defines them with this many.
@@ -361,6 +361,7 @@ def merge(leaves):
 
 
 def main():
+    global BSS
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--root', required=True)
     ap.add_argument('--version', required=True)
@@ -389,6 +390,9 @@ def main():
     exe_path = args.exe or os.path.join(root, 'assets', 'disc', 'files', 'SCUS_949.02' if v == 'us' else 'SCES_010.23')
     exe = open(exe_path, 'rb').read()
     syms = elf_symbols(args.nm, elf)
+    if 'main_SBSS_START' not in syms:
+        sys.exit('exe_data.py: no main_SBSS_START in %s' % elf)
+    BSS = syms['main_SBSS_START'][0]
 
     # the declarations, and every record and typedef
     types = Types()
@@ -663,8 +667,10 @@ def main():
                 sys.exit('exe_data.py: no PlayStation size for %s (%s)' % (n, probe))
 
     # each pointer: the symbol its word points into, and the offset there
-    by_addr = sorted((a, s, n) for n, (a, s, fn) in syms.items())
-    addrs = [a for a, s, n in by_addr]
+    # (of the symbols at one address, a name the C knows last, so it is the
+    # one found: eu's link also has its own names, "D_801F8E84_eu", for us's)
+    by_addr = sorted((a, n in all_c, s, n) for n, (a, s, fn) in syms.items())
+    addrs = [a for a, c, s, n in by_addr]
     targets = []
     target_index = {}
     unresolved = 0
@@ -711,7 +717,7 @@ def main():
             i = bisect.bisect_right(addrs, w) - 1
             tgt = None
             while i >= 0:
-                a, s, name = by_addr[i]
+                a, _, s, name = by_addr[i]
                 if a == w or a <= w < a + s:
                     tgt = name
                     break
