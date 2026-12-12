@@ -331,11 +331,10 @@ s32 func_80038CA8(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
 INCLUDE_ASM("asm/nonmatchings/28D28", func_80038D54);
 
 #ifdef NON_MATCHING
-/* 70 differing words (us 70, eu 70): the chunk pointer and the size go in other registers, the early return is a branch over a jump, and the halfwords aren't zero-extended where they are used */
+/* 54 differing words (us 54, eu 54): the chunk pointer and the bits go in other registers, the early return is a branch over a jump, and the bits and the row are zero-extended where they are used (as if they were halfword registers) */
 s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
     RECT rect;
     u16 bits;
-    u16 y;
     s16 page;
 
     chunk_u16(chunk);
@@ -348,11 +347,10 @@ s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
     chunk_u16(chunk);
     page = D_800D8DE8.unk4[D_801F857C];
     rect.x = D_801F8A54[page];
-    y = D_801F8A58[page];
+    rect.y = D_801F8A58[page];
     if (D_800D8DE8.unk8[D_801F857C] == 0) {
-        y += 0x80;
+        rect.y += 0x80;
     }
-    rect.y = y;
     rect.w = 0x100 >> (2 - (bits >> 3));
     rect.h = 0x80;
     LoadImage(&rect, (u32 *) chunk->unk4);
