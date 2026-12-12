@@ -175,7 +175,34 @@ pass 2.
 **Sub-pixel vertices**: a polygon whose `hint` is a `PsxGlPrecise`
 (`PSXGL_PRECISE_MAGIC`, then its vertices in floating point) is covered
 and planed from those.  Nothing produces them yet (the GTE's precise path
-is to come).
+is to come).  `PsxPrim.hint` is a chain: each hint starts with a
+`PsxHint` (its magic, the next one), `psxhint_find()` walks it, so a
+primitive can carry more than one kind (the wide picture's side, precise
+vertices, a glyph).
+
+**The wide picture** (`gl_wide.c`; docs/PORT.md, "Widescreen"):
+`psxgl_set_aspect()` wider than 4:3 gives each screen (a drawing area of
+the display's width and height at the display's column, made on its first
+draw, at most four, the least recently used dropped) an image of its own,
+`off` = w (3A/4 - 1) / 2 native columns wider on each side, at the scale,
+with batches of its own (`GlBatch`: `gpu_gl.c`'s batching, planes and
+passes take the batch to draw into; the target's is `hb`).  Everything
+drawn into the screen is drawn into the image too, moved by `off`:
+primitives (the same planes, the dither index kept the screen's by
+`u_dorg`), fills (one as wide as the screen fills the sides too) and
+uploads and copies (mirrored from the target after they are done; an
+upload that reaches the screen's edge blacks out that side).  The host
+says, around each draw call (`psxgl_wide_begin(gl, world)`,
+`psxgl_wide_end`), whether it is the 3D view's: there a primitive whose
+drawing area is the whole screen is clipped by the whole image, so the
+projection goes on into the sides, and one whose hint is a
+`PsxGlWideHint` (side -1 or 1) is moved by `off` to that edge.  A
+full-width 2D quad is widened.  `psxgl_wide_only()` draws polygons into
+the image alone (the host's sky columns).  The display shows the image of
+the screen it shows when that screen's last draw call was a 3D one, else
+the 4:3 screen pillarboxed (`psxgl__display_into`'s `u_xpad`).  The
+target and `vram` are not touched: at scale 1 the target is what it was,
+and `make gl-check` doesn't see the wide picture.
 
 **What it costs**: mission1's 2.39 million primitives in 179,000
 batches, two draws for those with semi-transparency; at scale 1 the

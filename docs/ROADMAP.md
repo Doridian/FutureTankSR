@@ -275,11 +275,14 @@ in NOTICES.md.
         included), rendering interpolated between its frames (cameras,
         objects, the GTE's inputs, the 2D overlay where it moves) up to
         the display's refresh (`--interpolate`);
-      - **widescreen**: a wider projection (the GTE's `H` and screen
-        offsets) to the window's shape (`--aspect window`), with the 2D
-        overlay (HUD, radar, menus) kept in 4:3 or anchored to the edges,
-        full-screen pictures (TIMs) pillarboxed, and culling widened so
-        nothing pops in at the sides;
+      - [x] **widescreen**: a wider picture to the window's shape
+        (`--aspect window`, `W:H`), the game's projection going on past
+        the 4:3 edges in the GL renderer (the GTE and the game's SX
+        values left as they are: the lock-on reads them), the HUD
+        anchored to the edges, menus, the briefing, TIMs and movies
+        pillarboxed, the sky's ring extended; the simulation's state the
+        same at 4:3, 16:9 and 21:9 (`--state-log`).  Left: the land's
+        fan past 45 degrees for 21:9 (docs/PORT.md, "Widescreen");
       - **higher resolution**: the renderer at the window's resolution,
         with multisampling (`PORT_GL_MSAA`);
       - **real fonts in place of the bitmap ones** (`--hd-text [FONT]`):

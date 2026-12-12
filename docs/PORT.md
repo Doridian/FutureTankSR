@@ -55,6 +55,14 @@ futuretanksr [options] DISC.cue
   --msaa N          gl: N-sample multisampling
   --no-dither       gl: no dithering (the default above scale 1)
   --dither          gl: the GPU's dithering at any scale
+  --aspect A        gl: the picture's shape, window (the default with a window), 4:3
+                    (headless's), 16:9, 21:9, W:H: wider shows more of the world
+  --no-widescreen   gl: 4:3 (as --aspect 4:3)
+  --hud edges       the HUD at the wide picture's sides (the default); centre: where
+                    the game puts it
+  --state-log FILE  a digest of the game's variables each frame (a
+                    PORT_STATE_SECTIONS build: "Widescreen", below)
+  --state-dump N    and frame N's variables beside it
   --wav FILE        the sound to a WAV file (44100 Hz stereo, 16 bits)
   --no-sound        no audio device (the sound is still made, for --wav)
   --card1 FILE      slot 1's memory card: a 128 KiB card image (or none, blank)
@@ -97,14 +105,12 @@ interrupts and the drive's seek times it diverges from the emulator's
 frame numbers (the script's comments) are only a guide.
 
 With the emulator's timing (`make port-check`, below) it is frame for
-frame the emulator's: us's frames 8 to 2042 are the emulator's pictures,
+frame the emulator's: us's frames 8 to 2483 are the emulator's pictures,
 pixel for pixel (the intro movie, the logos, the title, the menus with
 their cursor, the prototype selection, the loads, and the first mission's
-first 40 frames); from 2043 a few small polygons of the mission's models
-are missing on the port, more and more until 2085 (where they are all
-gone and the pictures are the same again, to 2150), and so on, 2778 of
-the 7793 frames compared the same.  `rand()`'s numbers are the
-emulator's until frame 3152, where the emulator's game makes a call the
+first 480 frames); from 2484 a few pixels of a model differ, and 2862 of
+the 7793 frames compared are the same.  `rand()`'s numbers are the
+emulator's until frame 4035, where the emulator's game makes a call the
 port's doesn't: the game's state has left the emulator's by then.  eu's
 frames 8 to 1523 are the emulator's (to the first mission's loading
 screen, where the CD-wait loop's polls fall one frame later on the
@@ -192,7 +198,13 @@ player's camera an unknown mode and nothing 3D was drawn (exe_data's
 menus' cursor (4B16C's `D_80102CFC`, below); the map's and radar's frame
 colours (`D_8008EE84`, an alias of `D_8008EE4C.unk38` now:
 `ALIAS_FIELD`); eu's .sdata past us's `.bss` start, which wasn't filled
-(the eu port crashed loading its first level).
+(the eu port crashed loading its first level); `D_800B8C3C`'s objects
+(the vehicles of D_800B803C's pool in use) typed as a second struct with
+the PlayStation's offsets, whose kind 34B68's `func_8004CD4C` read from
+the upper half of a pointer on the host (0x5555) and looked up far past
+`D_80091304`: their models weren't drawn (the polygons missing from frame
+2043), and once the variables' layout changed (`--state-log`'s build,
+below) it crashed.
 
 ## How it works
 
@@ -507,7 +519,9 @@ picture from port/gpu's software renderer, `psxsoft_display_rgba()`, or
 the GL renderer's, to an SDL window, BMP shots and a hash per frame),
 `video_gl.c` (`--renderer gl`: the window's OpenGL context, or
 headless an offscreen one, and the renderer), `input.c` (keyboard,
-controllers, `--input`'s scripts), `cards.c` (the memory cards' files).
+controllers, `--input`'s scripts), `cards.c` (the memory cards' files),
+`wide.c` (widescreen's options and hooks, below), `state.c`
+(`--state-log`).
 
 ### The renderers
 
@@ -531,11 +545,107 @@ front end libgpu feeds (port/gpu/README.md):
   headless run hashes the same with either.  Above it the polygons'
   edges, textures and lines are drawn at the target's resolution, with
   `--msaa`, without dithering by default; the window shows the display
-  area 4:3, filtered.  `--scale window` follows the window's height.  If
+  area at the picture's aspect (4:3, or wider: "Widescreen", below),
+  filtered.  `--scale window` follows the window's height.  If
   the context can't be had (no GL 3.3, no SDL, a build with `PORT_GL`
   off), the port says so and draws with the software renderer.
   Sub-pixel vertices have their hook (`PsxGlPrecise` in `PsxPrim.hint`),
   nothing fills it yet.
+
+### Widescreen
+
+```
+futuretanksr --aspect window DISC.cue  # the window's shape (the default with a window)
+futuretanksr --aspect 16:9 ...         # or 21:9, W:H, a number; 4:3 (headless's default)
+futuretanksr --no-widescreen ...       # 4:3
+futuretanksr --hud centre ...          # the HUD where the game puts it (default: edges)
+```
+
+As DozerEncore's ("Widescreen", "The HUD at the sides"), in the GL
+renderer only: the software renderer and `--scale 1`'s exactness are
+4:3 as before, and `make gl-check` and `make port-check` don't see it.
+
+**What the game does with screen coordinates.**  The GTE projects to
+the 4:3 screen (H = 0x40 with D_8008EE2C's scale, a half-angle of 33.7
+degrees across); the polygons' SX values run past 0..511 and the GPU's
+drawing area clips them.  So the game is left as it is, GTE and all: its
+SX values are the original's, and the one the simulation reads keeps its
+4:3 meaning: 34B68's `func_80049128` stores a unit's projected position
+(`unk538`) and whether it is on the 4:3 screen (`unk53C`, x <= 0x200,
+y <= 0xF0), which the radar (`func_8005292C`) uses to choose the
+lock-on target.  A unit in the wide picture's sides is drawn but can't
+be locked on, as on a PlayStation.  The renderer widens instead: each
+screen the game draws into (a drawing area of the display's size at its
+column) has a wide image `off` = w x (3A/4 - 1) / 2 columns wider on
+each side (85 native columns at 16:9, 192 at 21:9), that every primitive,
+fill, upload and copy into the screen is drawn into too, moved by `off`
+(port/gpu/README.md, "The wide picture").  In a draw call of the 3D view
+the primitives clipped by the whole screen are clipped by the wide image
+instead, so the game's own projection goes on into the sides; in other
+draw calls (menus, the briefing, the loads, the movie) the screen is
+shown pillarboxed, black at the sides.  The target and VRAM are the 4:3
+ones, untouched.
+
+**The HUD.**  The game C tells the host two things under `TARGET_PC`,
+neither changing anything of the game's (common.h, port/host/wide.c):
+`port_wide_world()` in 259C4's `func_80037164` (this frame's draw call is
+a 3D one), and `port_wide_hud(pools, side)` around 34B68's
+`func_80055514`'s left half (gauges, weapon, radar: -1) and right half
+(gauges, compass: 1) and `func_80053FF4`'s corner messages: the ranges
+of the game's primitive pools (`D_8008E5C0.unkA4`'s cursors, read) the
+HUD's primitives come from.  Those primitives carry a `PsxGlWideHint`
+(libgpu's hint hook) and are moved by `off` to the wide picture's edges.
+The centre's reticle (world-anchored), the centre messages, the text and
+the menus stay where the game puts them.
+
+**Culling.**  What the game draws of the world is decided by angles and
+distances, not by the screen's edges, and none of it is widened (each
+decision is the simulation's or its map's state):
+- the land (259C4's `func_80035BA8`): a fan of cells from 0x40 units
+  behind the eye, 45 degrees on each side (0x355 of 0x1000 looking down),
+  0xC00 units out (0x733 with `D_801F8578` >= 2).  At 16:9 (41.6 degrees)
+  the fan covers the whole picture to the full distance.  At 21:9 (49.4)
+  the outer 4.4 degrees on each side have land only within about 0x250
+  units of the eye (where the fan's edge crosses them); past that the
+  dome shows through, as a band at the sides' horizon;
+- models (34B68's units, things, wrecks): by distance alone (0xC00), all
+  of them in every direction;
+- the sky's dome (`func_80045D74`): every face, culled only by its
+  winding;
+- the sky's ring of columns (`func_800467B8`): a quarter of them, 45
+  degrees on each side, short of 21:9 and of 16:9's upper corners once
+  the camera looks down.  Under `TARGET_PC` it makes 22.5 degrees more on
+  each side as it makes its own, into primitives on its stack handed to
+  the host (`port_wide_sky_prim`) with the GTE's registers given back
+  after; the host draws them into the wide picture alone, just before the
+  game's first column (after the dome).
+- No game pool is used for anything wide-only: some of the game's
+  decisions read its pools' cursors (the radar returns early when its
+  POLY_F4s run out), so the wide picture takes nothing from them.
+
+**The proof.**  `--state-log FILE` (port/host/state.c) writes, at each
+vertical blank, digests of every variable of the game's C, of the GTE's
+registers, and of the frame's `rand()` results and `srand()` seeds.  It
+needs the build with the game's variables in sections of their own
+(`cmake -DPORT_STATE_SECTIONS=ON`, port/include/game_sections.h), which
+lays them out apart from the host's; it is a build of its own, because
+that layout differs from the default build's.  Pointers are among the
+bytes, so the runs compared are of one binary without ASLR:
+
+```
+cmake -S port -B build/port-state -G Ninja -DCMAKE_C_COMPILER=clang -DPORT_STATE_SECTIONS=ON
+cmake --build build/port-state
+for a in 4:3 16:9 21:9; do
+  setarch -R build/port-state/futuretanksr --headless --renderer gl --scale 2 --aspect $a \
+    --frames 7800 --input tools/inputs/mission1.us.txt --state-log state.$a.txt DISC.cue
+done
+setarch -R build/port-state/futuretanksr --headless --frames 7800 \
+  --input tools/inputs/mission1.us.txt --state-log state.soft.txt DISC.cue
+```
+
+mission1's 7800 frames (the menus, the briefing, the mission played and
+lost; 59263 `rand()` calls) give the same log, line for line, at 4:3,
+16:9, 21:9 and with the software renderer.
 
 ## Planned
 
@@ -554,8 +664,8 @@ higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
 - `--interpolate` (`--no-interpolate`): rendering interpolated between
   the simulation's frames up to the display's refresh;
 - `--aspect window` (and `--aspect W:H`): a wider
-  projection to the window's shape, the 2D overlay kept in 4:3 or at the
-  edges, full-screen pictures pillarboxed;
+  picture to the window's shape, the HUD at the edges, full-screen
+  pictures pillarboxed (written: "Widescreen", above);
 - higher resolution: the renderer at the window's, with multisampling
   (written: `--scale`, `--msaa`, above);
 - `--hd-text [FONT]` (`--no-hd-text`): the game's text from an outline
@@ -589,8 +699,8 @@ higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
   `D_800CFFC4`, `D_8010171C`) need the same look; D924's reach from
   `D_800CFFC4[500..]` into `D_800D1EFC` already has a `TARGET_PC` branch.
 - **The frames that still differ from the emulator's** (`make
-  port-check`): us's from 2043 (a few of the mission's models' polygons
-  missing on the port), the game's state apart by frame 3152 (`rand()`);
+  port-check`): us's from 2484 (a few pixels of a model), the game's
+  state apart by frame 4035 (`rand()`);
   eu's from 1524 (the CD-wait loop's polls a frame late), its state apart
   by 1892.
 - **Out-of-bounds reads UBSan reports** that read a neighbouring field on
@@ -604,6 +714,12 @@ higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
   allocations are word-aligned (the sanitizer build leaves alignment
   out).  1C4B8's one allocation of an array of pointers is sized by
   `sizeof`; others may need the same.
+- **Widescreen**: the land's fan (259C4's `func_80035BA8`) short of
+  21:9's outer 4.4 degrees past about 0x250 units; widening it means
+  drawing cells the game's map state hasn't prepared (their fog, CLUT and
+  light are kept in the cells), so it needs that state computed on the
+  host's side.  `--interpolate` will need the wide picture's screens
+  kept per frame.
 - **eu**: runs mission1.eu.txt to its end; checked against the emulator
   to frame 1523 (`make port-check`, above).
 - **Determinism**: a gameplay digest against the emulator's, committed

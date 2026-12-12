@@ -18,6 +18,7 @@ and from what the game's own copies of them do (docs/LIBRARIES.md).
 | DozerEncore (a PC port of Blast Corps) and Fuse64: the port's architecture (one CMake build over the decompilation's C, `TARGET_PC`, the host's options and their names, the planned renderers and enhancements) | `port/`, docs/PORT.md | AGPL-3.0, same author |
 | Fuse64's `cdata.py`: laying a structure out as the original does with an i386 compile | the idea, in `port/tools/exe_data.py` | AGPL-3.0, same author |
 | DozerEncore's OpenGL renderer (`port/host/gfx_gl.c`): its structure (an OpenGL 3.3 core context from SDL, or SDL's offscreen driver headless; GLSL that is also GLSL ES 3.00; the window's picture with its aspect kept) | the idea and the context code, in `port/gpu/gpu_gl.c`, `port/host/video_gl.c` | AGPL-3.0, same author |
+| DozerEncore's widescreen (its docs/PORT.md, "Widescreen" and "The HUD at the sides"): the approach (the game's projection left as it is and drawn past the 4:3 edges, the HUD's primitives marked by the game's C and moved to the edges, everything else pillarboxed) | the idea, in `port/gpu/gl_wide.c`, `port/host/wide.c` | AGPL-3.0, same author |
 | SDL2 | the native build links it when `PORT_SDL` is on (the default) | zlib |
 | libepoxy | the native build links it when `PORT_GL` is on (the default), for OpenGL's functions | MIT |
 
