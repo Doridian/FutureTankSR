@@ -205,7 +205,8 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
     /* 0x00054 */ u8 unk54[4];
     /* 0x00058 */ s16 unk58[4];   /* a brightness per layer of a cell (53F38) */
-    /* 0x00060 */ u8 unk60[0x10];
+    /* 0x00060 */ u8 unk60[4];
+    /* 0x00064 */ u16 unk64[6];   /* a brightness per side of a thing on a cell (34B68's func_80044F7C) */
     /* 0x00070 */ s16 unk70[16];  /* images (D_801F85A4) the menus draw, or negative (4B16C); a
                                      form's pictures index on into unk90 */
     /* 0x00090 */ s16 unk90[3];   /* images (D_801F85A4), or negative; unk5AC says where they are in VRAM */
