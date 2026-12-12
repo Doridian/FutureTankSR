@@ -240,6 +240,15 @@ in NOTICES.md.
       - higher-resolution text and the 2D art scaled cleanly.
 - [ ] **Resource packs** (replacement textures, as DozerEncore's) and
       later mod support.
+- [ ] **Multiplayer: every player sees their own full view.**  The
+      game's two-player mode is split-screen on one PlayStation.  In the
+      port, each player gets a view of their own, the same as
+      single-player's (the whole window, the single-player HUD and
+      camera), with each player on their own instance.  Split-screen
+      stays only for local multiplayer: two players at one machine,
+      as on the PlayStation.  The simulation stays the game's, the same
+      for every player (deterministic, phase 6's checks), so only what
+      is drawn and heard differs per player.
 
 ## Phase 7 — WebAssembly and packages
 
@@ -253,8 +262,9 @@ in NOTICES.md.
 
 ## Out of scope, for now
 
-- Online play.  Fuse64 has it because Bomberman is a party game; whether
-  it is worth it for Steel Reign (and what multiplayer the game itself
-  has) is a question for after the port plays.
+- How the players' instances talk to each other (online play, as Fuse64
+  has, or a LAN): a question for after the port plays.  The goal it
+  serves is phase 6's: each player gets their own full view, and
+  split-screen is only for local play.
 - Other releases (a Japanese one, demos, prototypes): none in this
   directory.
