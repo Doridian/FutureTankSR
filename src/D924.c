@@ -1368,18 +1368,19 @@ void func_8002119C(UnkStruct_800219C4 *unit, s16 *pitch, s16 *yaw, SVECTOR *from
     }
 }
 
-#ifdef NON_MATCHING
-/* 4 differing words (us 4, eu 4): the original loads the position into
-   the register of its address (unit + i), after the row's address */
 void func_800212DC(UnkStruct_800219C4 *unit, SVECTOR *out, s32 i) {
-    u8 *row = D_800D2F60[i];
-
-    i = unit->unk478[i];
-    *out = unit->unk490[row[i]];
-}
+#ifdef TARGET_PC
+    *out = unit->unk490[D_800D2F60[i][unit->unk478[i]]];
 #else
-INCLUDE_ASM("asm/nonmatchings/D924", func_800212DC);
+    /* fake: D_800D2F60 again, as the rows of structs the original indexes
+       (UnkStruct_800D2F60, include/D924.h): as a u8[18][4] GCC loads the
+       row's address before unit->unk478[i], in other registers.  Drop it
+       once game/tun.h declares D_800D2F60 as UnkStruct_800D2F60[18]. */
+    extern UnkStruct_800D2F60 rows[] __asm__("D_800D2F60");
+
+    *out = unit->unk490[rows[i].unk0[unit->unk478[i]]]; /* fake: D_800D2F60, see above */
 #endif
+}
 
 s32 func_80021330(UnkStruct_800219C4 *unit) {
     s32 kind = unit->unk568;
@@ -1393,25 +1394,27 @@ s32 func_80021330(UnkStruct_800219C4 *unit) {
     return D_801F8590[kind];
 }
 
-#ifdef NON_MATCHING
-/* 16 differing words (us 16, eu 16): the row's address is loaded first
-   (the original's comes after unit + i, in v1) and the vector's halves
-   take a3 and t0 for v1 and a3 */
 void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i, UnkStruct_80043310 *view) {
-    u8 *row = D_800D2F60[i];
-    s32 j = row[unit->unk478[i]];
+#ifdef TARGET_PC
+    s32 j = D_800D2F60[i][unit->unk478[i]];
+#else
+    /* fake: D_800D2F60 as rows of structs, as in func_800212DC */
+    extern UnkStruct_800D2F60 rows[] __asm__("D_800D2F60");
+    s32 j = rows[i].unk0[unit->unk478[i]]; /* fake: D_800D2F60, see above */
+#endif
 
     *out = unit->unk490[j];
     *arg2 = unit->unk510[j];
     unit->unk478[i] = (unit->unk478[i] + 1) & 3;
-    j = row[unit->unk478[i]];
+#ifdef TARGET_PC
+    j = D_800D2F60[i][unit->unk478[i]];
+#else
+    j = rows[i].unk0[unit->unk478[i]]; /* fake: D_800D2F60, see above */
+#endif
     if (!((unit->unk48C >> j) & 1)) {
         unit->unk478[i] = 0;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_80021380);
-#endif
 
 void func_80021420(UnkStruct_8001FADC *p, UnkStruct_800219C4 *by, s32 kind, UnkStruct_80043310 *view, s32 arg4) {
     SVECTOR from;
@@ -1634,9 +1637,19 @@ void func_80021BA8(UnkStruct_800219C4 *unit, s32 kind, s32 scale) {
     unit->unk6C.unk8.unk1C = scale * unit->unk6C.unk8.unk1C * D_800D38B0.unk0[kind].unk6 / 100;
 }
 
-#ifdef NON_MATCHING
-/* 10 differing words (us 10, eu 10): the first stores' constants are
-   loaded in v0, the original's v1, and scheduled otherwise */
+/* Sets unk540's flag `bit` to `on` (already shifted into place).  The
+   original's unk540 is likely a struct of 1-bit bitfields: GCC stores one
+   by reading the word into a register, clearing and setting the bit there
+   and writing it back, and only a flags variable read, changed and written
+   (not one expression) schedules the same way. */
+static inline void func_80021D9C_flag(UnkStruct_800219C4 *unit, s32 bit, s32 on) {
+    s32 flags = unit->unk540;
+
+    flags &= ~bit;
+    flags |= on;
+    unit->unk540 = flags;
+}
+
 static inline void func_80021D9C_tilt(UnkStruct_800219C4 *unit, s16 h) {
     if (h == -1) {
         unit->unk20C.unk0.unk2C = 0;
@@ -1673,16 +1686,16 @@ void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s16 x, s16 z, s
     unit->unk54C = 0;
     i = unit->unk8;
     unit->unk64 = arg5;
-    unit->unk540 = (unit->unk540 & ~0x10) | ((D_800D2190.unk0[i].unk8[0] & 1) << 4);
-    unit->unk540 = (unit->unk540 & ~1) | (D_800D2190.unk0[i].unk8[1] & 1);
-    unit->unk540 = (unit->unk540 & ~2) | ((D_800D2190.unk0[i].unk8[2] & 1) << 1);
-    unit->unk540 = (unit->unk540 & ~4) | ((D_800D2190.unk0[i].unk8[3] & 1) << 2);
-    unit->unk540 = (unit->unk540 & ~8) | ((D_800D2190.unk0[i].unk8[4] & 1) << 3);
-    unit->unk540 = (unit->unk540 & ~0x80) | ((D_800D2190.unk0[i].unk8[5] & 1) << 7);
-    unit->unk540 = (unit->unk540 & ~0x20) | ((D_800D2190.unk0[i].unkE & 1) << 5);
-    unit->unk540 = (unit->unk540 & ~0x40) | ((D_800D2190.unk0[i].unkF & 1) << 6);
-    unit->unk540 = (unit->unk540 & ~0x100) | ((D_800D2190.unk0[i].unk10 & 1) << 8);
-    unit->unk540 = (unit->unk540 & ~0x200) | ((D_800D2190.unk0[i].unk14 & 1) << 9);
+    func_80021D9C_flag(unit, 0x10, (D_800D2190.unk0[i].unk8[0] & 1) << 4);
+    func_80021D9C_flag(unit, 1, D_800D2190.unk0[i].unk8[1] & 1);
+    func_80021D9C_flag(unit, 2, (D_800D2190.unk0[i].unk8[2] & 1) << 1);
+    func_80021D9C_flag(unit, 4, (D_800D2190.unk0[i].unk8[3] & 1) << 2);
+    func_80021D9C_flag(unit, 8, (D_800D2190.unk0[i].unk8[4] & 1) << 3);
+    func_80021D9C_flag(unit, 0x80, (D_800D2190.unk0[i].unk8[5] & 1) << 7);
+    func_80021D9C_flag(unit, 0x20, (D_800D2190.unk0[i].unkE & 1) << 5);
+    func_80021D9C_flag(unit, 0x40, (D_800D2190.unk0[i].unkF & 1) << 6);
+    func_80021D9C_flag(unit, 0x100, (D_800D2190.unk0[i].unk10 & 1) << 8);
+    func_80021D9C_flag(unit, 0x200, (D_800D2190.unk0[i].unk14 & 1) << 9);
     unit->unk2B6 = D_800D2190.unk0[i].unk11;
     unit->unk550 = D_800D2190.unk0[i].unk16;
     for (i = 0; i < 18; i++) {
@@ -1957,9 +1970,6 @@ void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s16 x, s16 z, s
     unit->unk5C0[3].unk10.vx = x + unit->unk5C0[3].unk0.vx;
     unit->unk5C0[3].unk10.vz = z + unit->unk5C0[3].unk0.vz;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_80021D9C);
-#endif
 
 void func_80023044(UnkStruct_800219C4 *unit) {
     s32 i;

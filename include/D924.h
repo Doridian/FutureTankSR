@@ -44,6 +44,17 @@ extern s32 D_801F85B4[]; /* by player (unk568), 1 for one player: the last unkC 
 
 /* --- D924's own --- */
 
+/* A row of D_800D2F60 (game/tun.h): indices into a unit's unk490, stepped
+   through by its unk478.  func_800212DC and func_80021380 only match
+   indexing the rows as structs (an array of arrays computes the row's
+   address before the index, a struct's field after it), so the original's
+   D_800D2F60 was likely an array of these; until tun.h's declaration says
+   so, those two reach it through an alias (see them). */
+typedef struct UnkStruct_800D2F60 {
+    /* 0x0 */ u8 unk0[4];
+} UnkStruct_800D2F60;
+SIZE_CHECK(UnkStruct_800D2F60, 0x4);
+
 /* what D_8010149C points at, D_80101490 of them (3370's; game/level.h's
    D_80101484.unk18; 1F950's scripts name them by unk0.unk0) */
 typedef struct UnkStruct_8001DB40 {
