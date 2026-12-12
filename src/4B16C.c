@@ -1237,16 +1237,11 @@ void func_8005CD3C(UnkStruct_8005C79C *item) {
     func_8005CC60(item, (item->unk10 + item->unk45) * item->unk44);
 }
 
-#ifdef NON_MATCHING
-/* 124 differing words (us 124, eu 124): loop.c doesn't hoist &D_8008E5C0.unkA4.unk1C, which the
-   original keeps in a register (D_8008E5C0's address derived from it, lit on the stack).  The
-   register lives from its set to the limit's load, too short a life for a loop this long; with
-   the cursor copied through a second variable in between (p = q = ...unk1C) it lives one insn
-   longer and the function matches. */
 /* Draws a bar item: unk44 boxes, the first ones (its value's share) in its
    first colour, the others in its second. */
 void func_8005CD84(UnkStruct_8005C79C *item) {
     POLY_F4 *p;
+    POLY_F4 *q; /* fake: see the limit test */
     u32 *ot;
     s32 lit;
     s32 i;
@@ -1257,7 +1252,10 @@ void func_8005CD84(UnkStruct_8005C79C *item) {
     x = item->unkC.vx;
     y = item->unkC.vy;
     for (i = 0; i < item->unk44; i++) {
-        if ((p = D_8008E5C0.unkA4.unk1C) >= D_8008E5C0.unkC8.unk1C) {
+        /* fake: q, never read, makes the cursor's address live one insn longer, so
+           loop.c hoists &D_8008E5C0.unkA4.unk1C out of the loop as the original does
+           (the original keeps it in a register, lit on the stack) */
+        if ((p = (q = D_8008E5C0.unkA4.unk1C)) >= D_8008E5C0.unkC8.unk1C) {
             return;
         }
         SetSemiTrans(p, item->unk20_10);
@@ -1273,9 +1271,6 @@ void func_8005CD84(UnkStruct_8005C79C *item) {
         D_8008E5C0.unkA4.unk1C++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005CD84);
-#endif
 
 /* Draws an item's box, shaded from its four colours. */
 void func_8005CF9C(UnkStruct_8005C79C *item) {
