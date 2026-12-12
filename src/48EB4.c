@@ -277,6 +277,11 @@ void func_80058ECC(s32 movie) {
     if (D_8008E6AC_48EB4.unk0 & 0x40) {
         D_801F88FA = 1;
     }
+#ifdef TARGET_PC
+    if (movie == 0 && port_skip_intro(2)) { /* --skip-intro: as CROSS held at its start */
+        D_801F88FA = 1;
+    }
+#endif
     pad2 = pad;
     while (1) {
         if (D_801F88FA != 0) {
