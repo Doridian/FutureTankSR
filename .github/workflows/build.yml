@@ -1,0 +1,175 @@
+name: Build
+
+# The port, FutureTankSR (a port of Steel Reign), for Linux (x86-64) and the
+# WebAssembly page, on every push and pull request, built from the
+# repository alone: port/snapshot/<v> stands in for the extract and the
+# PlayStation build (docs/PORT.md, "The snapshot"), so no disc is needed and
+# none of its bytes is in any artifact; the player gives the port their own
+# disc at run time.  A push to main also deploys the page to GitHub Pages; a
+# tag v* publishes the builds on the tag's release (docs/PORT.md,
+# "Packages").  After Fuse64's and DozerEncore's build.yml; their AppImage,
+# Windows and macOS packages are still to come here ("Packages").
+
+on:
+  push:
+    branches: ['main']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  EMSDK_VERSION: 6.0.12
+
+jobs:
+  # the snapshots against the C: a C file whose data changed since a
+  # snapshot was written fails here (port/tools/snapshot.py --check), and
+  # the snapshots' files hold names, addresses, booleans and one checksum
+  # each (disc_free_check.py)
+  snapshot:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y clang
+
+      - name: The snapshots are current and hold no data
+        run: |
+          python3 port/tools/snapshot.py --check
+          for v in us eu; do
+              python3 port/tools/disc_free_check.py --version $v --snapshot port/snapshot/$v
+          done
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [us, eu]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          # (libepoxy's pkg-config file wants x11's)
+          sudo apt-get install -y cmake ninja-build pkg-config clang lld libsdl2-dev libepoxy-dev libx11-dev
+
+      - name: Build
+        run: |
+          cmake -S port -B build/port -G Ninja -DPORT_SNAPSHOT=ON -DPORT_VERSION=${{ matrix.version }} \
+              -DCMAKE_C_COMPILER=clang -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld
+          # a window and the OpenGL renderer, not a headless build
+          grep -q PORT_HAVE_SDL build/port/compile_commands.json
+          grep -q PORT_HAVE_GL build/port/compile_commands.json
+          cmake --build build/port
+          # (it starts)
+          { build/port/futuretanksr --help 2>&1 || true; } | grep "usage:"
+
+      - name: The libraries' tests
+        run: |
+          for m in gpu spu mdec xa; do
+              cmake -S port/$m -B build/$m -G Ninja -DCMAKE_C_COMPILER=clang
+              cmake --build build/$m
+              ctest --test-dir build/$m --output-on-failure
+          done
+
+      - name: Package
+        run: |
+          d=futuretanksr-${{ matrix.version }}-linux-x86_64
+          mkdir -p $d
+          cp build/port/futuretanksr LICENSE NOTICES.md $d/
+          tar czf $d.tar.gz $d
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: futuretanksr-${{ matrix.version }}-linux-x86_64
+          path: futuretanksr-${{ matrix.version }}-linux-x86_64.tar.gz
+
+  # the page (us's: docs/PORT.md, "The page")
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build zip
+
+      - uses: mymindstorm/setup-emsdk@v16
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+          actions-cache-folder: emsdk-cache
+
+      - name: Build the WebAssembly page
+        run: |
+          emcmake cmake -S port -B build/web -G Ninja -DPORT_SNAPSHOT=ON -DPORT_VERSION=us -DPORT_WASM_TARGET=web
+          grep -q PORT_HAVE_GL build/web/compile_commands.json
+          cmake --build build/web
+
+      - name: Assemble the site
+        run: |
+          mkdir _site
+          cp build/web/futuretanksr.{html,js,wasm} _site/
+          cp build/web/futuretanksr.html _site/index.html
+          # only the page's files, none of the disc's (no disc here to scan
+          # for its bytes: docs/PORT.md, "The page")
+          python3 port/tools/disc_free_check.py --page _site
+          d=futuretanksr-web
+          mkdir -p $d
+          cp _site/* $d/
+          cp LICENSE NOTICES.md $d/
+          zip -r $d.zip $d
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: futuretanksr-web
+          path: futuretanksr-web.zip
+
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [snapshot, web]
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  release:
+    if: ${{ !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/v') }}
+    needs: [snapshot, linux, web]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -l dist
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes --title "$TAG"
+          gh release upload "$TAG" dist/* --clobber
