@@ -817,7 +817,7 @@ s32 func_80064E7C(UnkStruct_800D8DE8 *map, s32 row, UnkStruct_80064D30 *cmds) {
                         p->unk8.vx = (D_801F8A38[q] + x) << 8;
                         p->unk8.vz = (D_801F8A3C[q] + z) << 8;
                         p->unk8.pad = D_801F8A40[q];
-                        img = layers->unk4[0];
+                        img = layers->unk4[0].unk0;
                         pq = p->unk14[0];
                         pr = p->unk14[1];
                         n = layers->unk0;
@@ -1158,7 +1158,7 @@ void func_80065A10(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
     p = func_80065C38(&map->unk285F8);
     if (p != NULL) {
         q = p->unk8[0];
-        img = c->unk4->unk10.unk53F38->unk4[c->unk3];
+        img = c->unk4->unk10.unk53F38->unk4[c->unk3].unk0;
         r = p->unk8[1];
         switch (c->unk2) {
         case 1:
@@ -1258,7 +1258,7 @@ void func_80065D54(UnkStruct_800D8DE8 *map, UnkStruct_80064D30_4 *c) {
     p = func_80065EF4(&map->unk285F8);
     if (p != NULL) {
         q = p->unk8[0];
-        img = c->unk4->unk10.unk53F38->unk4[c->unk3];
+        img = c->unk4->unk10.unk53F38->unk4[c->unk3].unk0;
         r = p->unk8[1];
         switch (c->unk2) {
         case 1:
@@ -2446,7 +2446,7 @@ void func_80069730(UnkStruct_800D8DE8 *map) {
             if (i < 0) {
                 break;
             }
-            c->unk5C = c->unk60->unk4[i];
+            c->unk5C = c->unk60->unk4[i].unk0;
             c->unk68 = &D_801F85D4[c->unk5C[c->unk64]];
             g = p->unk21C[D_801F8654][i];
             if (g != NULL) {

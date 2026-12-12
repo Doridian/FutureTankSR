@@ -38,13 +38,18 @@ SIZE_CHECK(UnkStruct_8003E0FC_2000, 0x1);
 
 /* A cell's layers, which 53F38 draws over its ground: unk0 of them, each
    with an image (D_801F85D4's index) per brightness */
+/* One layer of a cell: its images, one per D_800D8DE8.unk58 */
+typedef struct UnkStruct_80064E7C_4 {
+    /* 0x0 */ s16 unk0[4];
+} UnkStruct_80064E7C_4;
+SIZE_CHECK(UnkStruct_80064E7C_4, 0x8);
 typedef struct UnkStruct_80064E7C {
     /* 0x0 */ u8 unk0;       /* how many */
     /* 0x1 */ u8 unk1;
     /* 0x2 */ s16 unk2;      /* three bits a layer, the first's lowest */
-    /* 0x4 */ s16 unk4[1][4]; /* [unk0]: a layer's images, one per D_800D8DE8.unk58 */
+    /* 0x4 */ UnkStruct_80064E7C_4 unk4[0]; /* [unk0]: the layers (28D28's func_8003C5EC fills them) */
 } UnkStruct_80064E7C;
-SIZE_CHECK(UnkStruct_80064E7C, 0xC);
+SIZE_CHECK(UnkStruct_80064E7C, 0x4);
 
 /* A thing on a cell of kind 0x4000: a kind of D_800927FC's, drawn as its
    sprites (34B68's func_8004F540); 28D28's func_8003C5EC reads it (its
