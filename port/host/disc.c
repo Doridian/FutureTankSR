@@ -168,6 +168,14 @@ uint32_t port_disc_track_start(int track) {
     return track >= 1 && track <= ntracks ? tracks[track].start : 0;
 }
 
+uint32_t port_disc_track_end(int track) {
+    return track >= 1 && track <= ntracks ? tracks[track].start + tracks[track].count : 0;
+}
+
+int port_disc_track_audio(int track) {
+    return track >= 1 && track <= ntracks && tracks[track].audio;
+}
+
 /* ---- ISO 9660 (the first track's) ---- */
 
 static uint32_t le32(const uint8_t *p) {

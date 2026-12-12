@@ -24,6 +24,7 @@ const char *host_shot_dir;
 long host_shot_every = 60;
 const char *host_renderer = "soft";
 uint32_t port_vblanks;
+int host_no_sound;
 
 static int hash_frames;      /* --hash: each frame's picture hash on stdout */
 
@@ -129,12 +130,15 @@ static void usage(void) {
             "  --shot-every N\n"
             "  --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)\n"
             "  --renderer soft   the renderer (soft: port/gpu's; gl: planned)\n"
+            "  --wav FILE        the sound to a WAV file (44100 Hz stereo)\n"
+            "  --no-sound        no audio device\n"
             "  -q                no log\n");
     exit(2);
 }
 
 int main(int argc, char **argv) {
     const char *disc = NULL;
+    const char *wav = NULL;
     int pace = -1;
     int i;
 
@@ -165,6 +169,10 @@ int main(int argc, char **argv) {
             if (strcmp(host_renderer, "soft") != 0) {
                 port_fatal("--renderer %s: only soft is written yet\n", host_renderer);
             }
+        } else if (strcmp(a, "--wav") == 0 && i + 1 < argc) {
+            wav = argv[++i];
+        } else if (strcmp(a, "--no-sound") == 0) {
+            host_no_sound = 1;
         } else if (strcmp(a, "-q") == 0) {
             host_quiet = 1;
         } else if (a[0] == '-') {
@@ -189,6 +197,7 @@ int main(int argc, char **argv) {
     host_exe_fill();
     libgpu_port_init(NULL); /* the software renderer (--renderer soft) */
     host_video_init();
+    host_audio_init(wav); /* the SPU, before the game's first sound call */
     /* crt0: InitHeap (the game's own arena is its .data: port/psyq/libapi.c
        does nothing), then main; main's return is the end */
     sr_main();
