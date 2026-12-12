@@ -32,6 +32,13 @@ typedef double f64;
    blank's callback steps) calls this on the port, which has no interrupts:
    it runs the next vertical blank (port/psyq/libetc.c). */
 void port_idle(void);
+/* Widescreen (port/host/wide.c; docs/PORT.md, "Widescreen"): the frame
+   being built has the 3D view, and the HUD's primitives taken from the
+   pools (the cursors at pools, game/display.h's UnkStruct_8001C088) from
+   now on are at the left (-1) or right (1) side, until a call with 0.
+   Neither changes anything of the game's. */
+void port_wide_world(void);
+void port_wide_hud(const void *pools, int side);
 #else
 typedef u32 uintptr_t;
 #endif

@@ -3336,7 +3336,13 @@ static inline void func_80053FF4_draw(UnkStruct_80062DA0 *t, char *s, s32 right)
         t->unk2 = y;
         t->unkE = y;
     }
+#ifdef TARGET_PC
+    port_wide_hud(&D_8008E5C0.unkA4, right ? 1 : -1);
+#endif
     func_800628CC(t, s, -1, -1);
+#ifdef TARGET_PC
+    port_wide_hud(&D_8008E5C0.unkA4, 0);
+#endif
 }
 
 void func_80053FF4(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
@@ -3767,6 +3773,9 @@ void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1, s32 arg2)
             D_801F8A7C = D_801F8A78 >> 1;
         }
         if (arg1->unkC != 4) {
+#ifdef TARGET_PC
+            port_wide_hud(&D_8008E5C0.unkA4, -1);
+#endif
             D_801F8A70 = 0x18;
             if (arg2 != 0) {
 #if VERSION_EU
@@ -3797,6 +3806,9 @@ void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1, s32 arg2)
             func_80052024(0, arg0->unkDA[arg1->unk7A4][0], arg1->unk7A8[arg1->unk7A4].unk0);
             D_801F8A74 -= 2;
             func_8005292C(arg0, arg1);
+#ifdef TARGET_PC
+            port_wide_hud(&D_8008E5C0.unkA4, 1);
+#endif
             D_801F8A70 = D_801F85DC - 0x18;
             if (arg2 != 0) {
 #if VERSION_EU
@@ -3825,6 +3837,9 @@ void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1, s32 arg2)
             func_80052024(1, arg0->unkDA[arg1->unk7A0][0], arg1->unk7A8[arg1->unk7A0].unk0);
             D_801F8A74 -= 2;
             func_80054820(arg0, arg1);
+#ifdef TARGET_PC
+            port_wide_hud(&D_8008E5C0.unkA4, 0);
+#endif
         }
     }
 }
