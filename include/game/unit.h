@@ -54,7 +54,7 @@ SIZE_CHECK(UnkStruct_8003EC44, 0xC);
 
 /* one of a unit's four wheels (33060) */
 typedef struct UnkStruct_800219C4_5C0 {
-    /* 0x00 */ u8 unk0[0x10];
+    /* 0x00 */ VECTOR unk0;   /* where, in the unit's frame (34B68's func_8004B3CC) */
     /* 0x10 */ SVECTOR unk10; /* where: vy the ground's height under it */
     /* 0x18 */ UnkStruct_8003EC44 unk18; /* what it is against (D924 compares how far in) */
     /* 0x24 */ s16 unk24; /* non-zero: D924's func_800259C8 and the like turn the unit about it */
@@ -192,7 +192,7 @@ typedef struct UnkStruct_800219C4 {
     /* 0x536 */ u8 unk536[0x2];
     /* 0x538 */ s16 unk538;       /* on the screen: x (34B68) */
     /* 0x53A */ s16 unk53A;       /* on the screen: y */
-    /* 0x53C */ u8 unk53C[0x2];
+    /* 0x53C */ s16 unk53C;       /* 1 while unk538, unk53A are on the screen (34B68) */
     /* 0x53E */ s16 unk53E;
     /* 0x540 */ s32 unk540;       /* flags */
     /* 0x544 */ u32 unk544;       /* a frame count (D_801F8538): D924's func_8002411C sets unk55C's 300 ahead */

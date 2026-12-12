@@ -29,6 +29,9 @@
 #include "game/text.h"
 #include "game/model.h"
 #include "2E710.h"
+#include "1F950.h"
+#include "4B16C.h"
+#include "5DD08.h"
 
 /* the models' trees (.data, the 3370 piece): 34B68 draws [0] */
 extern UnkStruct_8003D178 *D_800926FC[0x40];
@@ -225,6 +228,18 @@ typedef struct UnkStruct_8004E47C {
     /* 0xC4 */ MATRIX unkC4;      /* the view's translation, kept */
 } UnkStruct_8004E47C;
 SIZE_CHECK(UnkStruct_8004E47C, 0xE4);
+
+/* func_800470DC's work area: 0xAA words taken off the word stack
+   (game/stack.h), or off D_80085C50's when that one has none */
+typedef struct UnkStruct_800470DC {
+    /* 0x000 */ UnkStruct_8003D178 *unk0[16]; /* the walk's nodes, one a depth */
+    /* 0x040 */ MATRIX unk40[16];             /* the frame at each depth */
+    /* 0x240 */ MATRIX unk240;                /* the view */
+    /* 0x260 */ MATRIX unk260;                /* the frame being drawn */
+    /* 0x280 */ u8 unk280[0x20];
+    /* 0x2A0 */ SVECTOR unk2A0;               /* a node's offset */
+} UnkStruct_800470DC;
+SIZE_CHECK(UnkStruct_800470DC, 0x2A8);
 
 /* 53BF0's (handwritten, no header): the square root of n */
 s32 func_800634E4(s32 n);

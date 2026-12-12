@@ -73,7 +73,7 @@ typedef struct UnkStruct_8002A88C {
     /* 0x36 */ u8 unk36[0x2];
     /* 0x38 */ s32 unk38; /* the unit's unk540 & 0x400 */
     /* 0x3C */ s32 unk3C; /* non-zero: its kind's first box, else its second (5DD08's func_8006E708) */
-    /* 0x40 */ u8 unk40[0x4];
+    /* 0x40 */ DVECTOR unk40; /* unk28 on the screen (34B68's func_8004D5AC) */
 } UnkStruct_8002A88C;
 SIZE_CHECK(UnkStruct_8002A88C, 0x44);
 

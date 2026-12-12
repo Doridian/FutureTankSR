@@ -692,9 +692,9 @@ s32 func_80038D54(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
             if (!(i < level->unk2869C.unk10)) {
                 break;
             }
-            level->unk2869C.unk1C[i].unk0 = chunk_u16(chunk);
-            level->unk2869C.unk1C[i].unk2 = chunk_u16(chunk);
-            level->unk2869C.unk1C[i].unk4 = chunk_u16(chunk);
+            level->unk2869C.unk1C[i].unk0.vx = chunk_u16(chunk);
+            level->unk2869C.unk1C[i].unk0.vy = chunk_u16(chunk);
+            level->unk2869C.unk1C[i].unk0.vz = chunk_u16(chunk);
             level->unk2869C.unk1C[i].unk8 = chunk_u16(chunk);
             level->unk2869C.unk1C[i].unkA = 0;
             i++;

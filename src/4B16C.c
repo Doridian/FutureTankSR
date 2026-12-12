@@ -2083,8 +2083,8 @@ void func_8005E528(UnkStruct_8005C79C *item) {
             s32 cx;
             s32 cy;
 
-            cx = (place->unk0 >> 7) + x;
-            cy = y + h - (place->unk4 >> 8);
+            cx = (place->unk0.vx >> 7) + x;
+            cy = y + h - (place->unk0.vz >> 8);
             p = D_8008E5C0.unkA4.unk10;
             p->r0 = p->r1 = p->r2 = (D_801F8538 & 0x3F) * 4;
             p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;

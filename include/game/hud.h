@@ -21,10 +21,17 @@ typedef struct UnkStruct_8008EE4C {
     /* 0x24 */ CVECTOR unk24;
     /* 0x28 */ CVECTOR unk28;
     /* 0x2C */ CVECTOR unk2C;
-    /* 0x30 */ u8 unk30[0x38];
+    /* the radar's colours, by D_801F8A8C (blinking: 34B68's func_8005292C) */
+    /* 0x30 */ CVECTOR unk30[2]; /* the mark at its centre */
+    /* 0x38 */ CVECTOR unk38[2]; /* its box's sides, its top and bottom (4B16C's D_8008EE84) */
+    /* 0x40 */ CVECTOR unk40[2]; /* the units on it */
+    /* 0x48 */ CVECTOR unk48[2]; /* arrows to the units from spawn points 500 to 505 */
+    /* 0x50 */ CVECTOR unk50[2]; /* D_80101484.unk18's that went off */
+    /* 0x58 */ CVECTOR unk58[2]; /* arrows to the places (one player) */
+    /* 0x60 */ CVECTOR unk60[2]; /* the places */
     /* 0x68 */ CVECTOR unk68;
     /* 0x6C */ CVECTOR unk6C;
-    /* 0x70 */ u8 unk70[4];
+    /* 0x70 */ CVECTOR unk70; /* the radar's ring (34B68's func_8005292C) */
     /* 0x74 */ CVECTOR unk74;
     /* 0x78 */ CVECTOR unk78; /* the radar's colours (34B68's func_80054820) */
     /* 0x7C */ CVECTOR unk7C;

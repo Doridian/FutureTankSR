@@ -255,7 +255,7 @@
 /* OTZ (the average depth) into a word */
 #define gte_stotz(r0) __asm__ volatile("swc2\t$7, 0(%0)" : : "r"(r0) : "memory")
 
-/* SXY0-SXY2 into a POLY_G4's (or POLY_F4's) first three corners */
+/* SXY0-SXY2 into a POLY_G4's (or POLY_G3's) first three corners */
 #define gte_stsxy3_g4(r0)                                                           \
     __asm__ volatile("swc2\t$12, 8(%0)\n\t"                                         \
                      "swc2\t$13, 16(%0)\n\t"                                        \
@@ -277,6 +277,15 @@
 /* the same into a POLY_FT3's or POLY_FT4's (their corners are as far apart) */
 #define gte_stsxy3_ft3(r0) gte_stsxy3_g4(r0)
 #define gte_stsxy3_ft4(r0) gte_stsxy3_g4(r0)
+
+/* SXY0-SXY2 into a POLY_F3's or POLY_F4's first three corners */
+#define gte_stsxy3_f4(r0)                                                           \
+    __asm__ volatile("swc2\t$12, 8(%0)\n\t"                                         \
+                     "swc2\t$13, 12(%0)\n\t"                                        \
+                     "swc2\t$14, 16(%0)"                                            \
+                     :                                                              \
+                     : "r"(r0)                                                      \
+                     : "memory")
 
 #else /* M2CTX or TARGET_PC: no GTE (the port will need its own) */
 
@@ -317,6 +326,7 @@
 #define gte_stsxy3_gt3(r0)
 #define gte_stsxy3_ft3(r0)
 #define gte_stsxy3_ft4(r0)
+#define gte_stsxy3_f4(r0)
 
 #endif
 

@@ -151,10 +151,7 @@ SIZE_CHECK(UnkStruct_800D8DE8_158, 0x208);
 
 /* One of D_80101484.unk1C: a place (1F950). */
 typedef struct UnkStruct_801014A0 {
-    /* 0x0 */ s16 unk0; /* x */
-    /* 0x2 */ s16 unk2;
-    /* 0x4 */ s16 unk4; /* z */
-    /* 0x6 */ s16 unk6;
+    /* 0x0 */ SVECTOR unk0; /* where (34B68's radar passes it whole) */
     /* 0x8 */ s16 unk8; /* its id, which the scripts name it by */
     /* 0xA */ s16 unkA; /* set and cleared by the scripts */
 } UnkStruct_801014A0;
