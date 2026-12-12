@@ -1280,10 +1280,6 @@ static inline s32 func_8002092C_in_box(SVECTOR *half, SVECTOR c, SVECTOR *off, S
         && p->vy > c.vy - half->vy && p->vy < c.vy + half->vy;
 }
 
-#ifdef NON_MATCHING
-/* 15 differing words (us 15, eu 15): register allocation in the second
-   pair of boxes, and the first branch's delay slot (the original clears hit
-   there) */
 /* Whether p hits the unit: its position, or halfway between it and unk50,
    inside one of the unit's kind's two boxes. */
 static inline s32 func_8002092C_hits(UnkStruct_8001FADC *p, UnkStruct_800219C4 *unit, UnkStruct_80091304 *kind) {
@@ -1297,6 +1293,7 @@ static inline s32 func_8002092C_hits(UnkStruct_8001FADC *p, UnkStruct_800219C4 *
         mid.vx = (p->unk10.unk48.vx + p->unk10.unk50.vx) >> 1;
         mid.vy = (p->unk10.unk48.vy + p->unk10.unk50.vy) >> 1;
         mid.vz = (p->unk10.unk48.vz + p->unk10.unk50.vz) >> 1;
+        hit = 1; /* fake: a dead store, so that the || below still clears hit (known 0 here) where the original does, in the branch's delay slot */
         hit = func_8002092C_in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &mid)
            || func_8002092C_in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &mid);
     }
@@ -1342,6 +1339,7 @@ UnkStruct_800219C4 *func_8002092C(UnkStruct_8001FADC *p) {
             mid.vx = (p->unk10.unk48.vx + p->unk10.unk50.vx) >> 1;
             mid.vy = (p->unk10.unk48.vy + p->unk10.unk50.vy) >> 1;
             mid.vz = (p->unk10.unk48.vz + p->unk10.unk50.vz) >> 1;
+            hit = 1; /* fake: as in func_8002092C_hits */
             hit = func_8002092C_in_box(&kind->unkC, other->unk6C.unkBC, &kind->unk14, &mid)
                || func_8002092C_in_box(&kind->unk1C, other->unk6C.unkBC, &kind->unk24, &mid);
         }
@@ -1352,9 +1350,6 @@ UnkStruct_800219C4 *func_8002092C(UnkStruct_8001FADC *p) {
     }
     return NULL;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002092C);
-#endif
 
 void func_8002119C(UnkStruct_800219C4 *unit, s16 *pitch, s16 *yaw, SVECTOR *from, s16 h) {
     SVECTOR d;
@@ -1374,11 +1369,13 @@ void func_8002119C(UnkStruct_800219C4 *unit, s16 *pitch, s16 *yaw, SVECTOR *from
 }
 
 #ifdef NON_MATCHING
-/* 7 differing words (us 7, eu 7): register allocation */
+/* 4 differing words (us 4, eu 4): the original loads the position into
+   the register of its address (unit + i), after the row's address */
 void func_800212DC(UnkStruct_800219C4 *unit, SVECTOR *out, s32 i) {
-    u8 j = D_800D2F60[i][unit->unk478[i]];
+    u8 *row = D_800D2F60[i];
 
-    *out = unit->unk490[j];
+    i = unit->unk478[i];
+    *out = unit->unk490[row[i]];
 }
 #else
 INCLUDE_ASM("asm/nonmatchings/D924", func_800212DC);
@@ -1397,14 +1394,18 @@ s32 func_80021330(UnkStruct_800219C4 *unit) {
 }
 
 #ifdef NON_MATCHING
-/* 19 differing words (us 19, eu 19): register allocation */
+/* 16 differing words (us 16, eu 16): the row's address is loaded first
+   (the original's comes after unit + i, in v1) and the vector's halves
+   take a3 and t0 for v1 and a3 */
 void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i, UnkStruct_80043310 *view) {
-    u8 j = D_800D2F60[i][unit->unk478[i]];
+    u8 *row = D_800D2F60[i];
+    s32 j = row[unit->unk478[i]];
 
     *out = unit->unk490[j];
     *arg2 = unit->unk510[j];
     unit->unk478[i] = (unit->unk478[i] + 1) & 3;
-    if (!((unit->unk48C >> D_800D2F60[i][unit->unk478[i]]) & 1)) {
+    j = row[unit->unk478[i]];
+    if (!((unit->unk48C >> j) & 1)) {
         unit->unk478[i] = 0;
     }
 }
@@ -1634,7 +1635,8 @@ void func_80021BA8(UnkStruct_800219C4 *unit, s32 kind, s32 scale) {
 }
 
 #ifdef NON_MATCHING
-/* 13 differing words (us 13, eu 13): register allocation (the first flag, the unkC count, the first limits) */
+/* 10 differing words (us 10, eu 10): the first stores' constants are
+   loaded in v0, the original's v1, and scheduled otherwise */
 static inline void func_80021D9C_tilt(UnkStruct_800219C4 *unit, s16 h) {
     if (h == -1) {
         unit->unk20C.unk0.unk2C = 0;
@@ -1671,7 +1673,7 @@ void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s16 x, s16 z, s
     unit->unk54C = 0;
     i = unit->unk8;
     unit->unk64 = arg5;
-    unit->unk540 = ((D_800D2190.unk0[i].unk8[0] & 1) << 4) | (unit->unk540 & ~0x10);
+    unit->unk540 = (unit->unk540 & ~0x10) | ((D_800D2190.unk0[i].unk8[0] & 1) << 4);
     unit->unk540 = (unit->unk540 & ~1) | (D_800D2190.unk0[i].unk8[1] & 1);
     unit->unk540 = (unit->unk540 & ~2) | ((D_800D2190.unk0[i].unk8[2] & 1) << 1);
     unit->unk540 = (unit->unk540 & ~4) | ((D_800D2190.unk0[i].unk8[3] & 1) << 2);
@@ -1710,11 +1712,12 @@ void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s16 x, s16 z, s
     unit->unk5AE = 0;
     unit->unk5B8 = 0;
     if (D_801F8578 == 1) {
-        n = 2;
+        s32 count = 2;
+
         if (D_801F8570 == 0) {
-            n = D_801F85B4[0];
+            count = D_801F85B4[0];
         }
-        unit->unkC = n;
+        unit->unkC = count;
     } else if (unit->unk568 == 0) {
         unit->unkC = 2;
     } else {
@@ -3177,12 +3180,6 @@ static inline s32 func_80026A58_diff(s16 *a) {
     return r;
 }
 
-#ifdef NON_MATCHING
-/* 4 differing words (us 4, eu 4): the last branch's turn angle is
-   computed in s1, the original's v1. It goes through f so that f's
-   allocation priority beats unit's (f gets s1 and unit s2, as in the
-   original); with its own variable the angle gets v1 but f falls below
-   unit and the two swap (70 words) */
 void func_80026A58(UnkStruct_800219C4 *unit) {
     s16 ang[2];
     s32 d1;
@@ -3253,13 +3250,15 @@ void func_80026A58(UnkStruct_800219C4 *unit) {
                 func_80026A58_turn(unit, t);
             } else {
                 SVECTOR pos;
+                s32 turn;
 
-                f = side - h;
-                f <<= 20;
-                f >>= 21;
+                f = h; /* fake: f, otherwise the speed factor, as a copy of h raises f's allocation priority above unit's (f in s1, unit in s2, as in the original) */
+                turn = side - f;
+                turn <<= 20;
+                turn >>= 21;
                 unit->unk6C.unk60.unk0.unk0.unk24 = 0;
                 unit->unk6C.unk60.unk0.unk0.unk20 = 0;
-                func_80026A58_turn(unit, f);
+                func_80026A58_turn(unit, turn);
                 func_80025370(unit, (side + 0x800) & 0xFFF);
                 pos = unit->unk6C.unkBC;
                 func_80026A58_push(unit, &pos, unit->unk5C0[0].unk18.unkA + 5, (side + 0x800) & 0xFFF);
@@ -3288,9 +3287,6 @@ void func_80026A58(UnkStruct_800219C4 *unit) {
         func_80025A70(unit);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_80026A58);
-#endif
 
 static inline void func_80027120_turn(UnkStruct_80057DE8 *a) {
     a->unk0.unk2C += D_801F8540 * a->unk0.unk0.unk24;
@@ -3342,12 +3338,6 @@ void func_80027120(UnkStruct_800219C4 *unit) {
     func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk1C);
 }
 
-#ifdef NON_MATCHING
-/* 51 differing words (us 51, eu 51): register allocation. The original
-   keeps sp in s1 and reuses it for the scaled speed (sp * f >> 12, with
-   the clamp's two mults), and side in s0, reused for the turned angle;
-   written that way here, unit takes s1 and the sine's parameter is
-   masked again (105 words) */
 void func_800272DC(UnkStruct_800219C4 *unit) {
     s16 ang[2];
     s32 d1;
@@ -3408,18 +3398,21 @@ void func_800272DC(UnkStruct_800219C4 *unit) {
                     f = 0x1000;
                 }
                 k = h - 0x410;
-                t = (((side - k) & 0xFFF) >> 2) + 5;
-                f = sp * f;
-                f >>= 12;
+                t = (side - k) & 0xFFF;
+                t >>= 2;
+                t += 5;
+                sp = (sp * f) >> 12;
                 func_80025370(unit, (side + 0x800) & 0xFFF);
-                unit->unk6C.unk8.unk24 = f;
+                unit->unk6C.unk8.unk24 = sp;
                 pos = unit->unk6C.unkBC;
                 func_80026A58_push(unit, &pos, unit->unk5C0[1].unk18.unkA + 5, (side + 0x800) & 0xFFF);
-                func_80026A58_turn(unit, t);
+                sp = t; /* fake: sp (dead here) as a copy of t, with the copy of h below, raises sp's allocation priority above unit's (sp in s1, unit in s2, as in the original) */
+                func_80026A58_turn(unit, sp);
             } else {
                 SVECTOR pos;
 
-                dir = side - h;
+                sp = h; /* fake: sp (dead here) as a copy of h: see the copy of t above */
+                dir = side - sp;
                 dir <<= 20;
                 dir >>= 21;
                 unit->unk6C.unk60.unk0.unk0.unk24 = 0;
@@ -3453,16 +3446,11 @@ void func_800272DC(UnkStruct_800219C4 *unit) {
         func_80025A70(unit);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_800272DC);
-#endif
 
 void func_80027968(UnkStruct_800219C4 *unit) {
     func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk18);
 }
 
-#ifdef NON_MATCHING
-/* 4 differing words (us 4, eu 4): as func_80026A58's */
 void func_80027B24(UnkStruct_800219C4 *unit) {
     s16 ang[2];
     s32 d1;
@@ -3527,13 +3515,15 @@ void func_80027B24(UnkStruct_800219C4 *unit) {
                 func_80026A58_turn(unit, t);
             } else {
                 SVECTOR pos;
+                s32 turn;
 
-                f = side - h;
-                f <<= 20;
-                f >>= 21;
+                f = h; /* fake: f, otherwise the speed factor, as a copy of h raises f's allocation priority above unit's (f in s1, unit in s2, as in the original) */
+                turn = side - f;
+                turn <<= 20;
+                turn >>= 21;
                 unit->unk6C.unk60.unk0.unk0.unk24 = 0;
                 unit->unk6C.unk60.unk0.unk0.unk20 = 0;
-                func_80026A58_turn(unit, f);
+                func_80026A58_turn(unit, turn);
                 func_80025370(unit, (side + 0x800) & 0xFFF);
                 pos = unit->unk6C.unkBC;
                 func_80026A58_push(unit, &pos, unit->unk5C0[3].unk18.unkA + 5, (side + 0x800) & 0xFFF);
@@ -3562,16 +3552,11 @@ void func_80027B24(UnkStruct_800219C4 *unit) {
         func_80025E94(unit);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_80027B24);
-#endif
 
 void func_800281C0(UnkStruct_800219C4 *unit) {
     func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk1C);
 }
 
-#ifdef NON_MATCHING
-/* 4 differing words (us 4, eu 4): as func_80026A58's */
 void func_8002837C(UnkStruct_800219C4 *unit) {
     s16 ang[2];
     s32 d1;
@@ -3636,13 +3621,15 @@ void func_8002837C(UnkStruct_800219C4 *unit) {
                 func_80026A58_turn(unit, t);
             } else {
                 SVECTOR pos;
+                s32 turn;
 
-                f = side - h;
-                f <<= 20;
-                f >>= 21;
+                f = h; /* fake: f, otherwise the speed factor, as a copy of h raises f's allocation priority above unit's (f in s1, unit in s2, as in the original) */
+                turn = side - f;
+                turn <<= 20;
+                turn >>= 21;
                 unit->unk6C.unk60.unk0.unk0.unk24 = 0;
                 unit->unk6C.unk60.unk0.unk0.unk20 = 0;
-                func_80026A58_turn(unit, f);
+                func_80026A58_turn(unit, turn);
                 func_80025370(unit, (side + 0x800) & 0xFFF);
                 pos = unit->unk6C.unkBC;
                 func_80026A58_push(unit, &pos, unit->unk5C0[2].unk18.unkA + 5, (side + 0x800) & 0xFFF);
@@ -3671,9 +3658,6 @@ void func_8002837C(UnkStruct_800219C4 *unit) {
         func_80025E94(unit);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002837C);
-#endif
 
 void func_80028A14(UnkStruct_800219C4 *unit) {
     func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk18);
@@ -4060,25 +4044,17 @@ static inline void func_80029944_flash(UnkStruct_800219C4 *unit, u16 side) {
 static inline s32 func_80029944_side(s16 *dir, UnkStruct_800219C4 *unit, s16 heading) {
     u16 d = (unit->unk6C.unkB4.vy - heading + 0xA00) & 0xFFF;
 
-    s32 s = d >> 10;
-
     *dir = d;
-    if (s < 0) {
-        return 0;
-    } else if (s >= 4) {
-        return 3;
-    }
-    return s;
+    return d >> 10;
 }
 
-#ifdef NON_MATCHING
-/* 7 differing words (us 7, eu 7): the side's clamp tests a copy, and the angle's store is scheduled after the copy */
 void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s16 heading) {
     UnkStruct_800D20E8_0 *hit;
     s16 dir;
     s32 side;
     s32 i;
     s16 left;
+    s32 s;
 
     unit->unk584 &= ~0x40;
     if (unit->unk2B6 != 0) {
@@ -4100,7 +4076,13 @@ void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s
     } else {
         func_80025410(unit);
     }
-    side = func_80029944_side(&dir, unit, heading);
+    s = func_80029944_side(&dir, unit, heading);
+    side = s;
+    if (s < 0) {
+        side = 0;
+    } else if (s >= 4) {
+        side = 3;
+    }
     if (kind == 7 && by != NULL && by->unk568 != 0) {
         hit = &D_800D48DC.unk0[by->unk8];
     } else {
@@ -4142,10 +4124,8 @@ void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s
     if (unit->unk2B6 == 0) {
         func_8002911C(unit, kind, by, dir);
     }
+    left = s; /* fake: a dead use of s after side's last, so that CSE keeps testing s, not its copy in side (s is 0..3 anyway) */
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_80029944);
-#endif
 
 static inline s32 func_80029CC0_dist(s16 dx, s16 dz) {
     return SquareRoot0(dx * dx + dz * dz);
