@@ -57,10 +57,10 @@ static const struct {
        CdReadyCallback): made by the emulator's interrupts */
     [PORT_T_DRAWSYNC_CB] = {"DrawSyncCallback", "func_800141C8", "I"},
     [PORT_T_CDREADY_CB] = {"CdReadyCallback", "func_8005666C", "I"},
-    /* 48EB4's movie player, the port's call of which isn't seen: for the
-       end of a movie the port skips (port_timing_resume_movie) */
-    [PORT_T_MOVIE] = {"Movie", "func_80058ECC", "R"},
     [PORT_T_CDSEARCHFILE] = {"CdSearchFile", "CdSearchFile", "R"},
+    /* checked, not replayed (port_timing_check) */
+    [PORT_T_RAND] = {"rand", "rand", "R"},
+    [PORT_T_SRAND] = {"srand", "srand", "E"},
 };
 
 typedef struct Event {
@@ -76,7 +76,6 @@ static uint32_t *words; /* M's */
 static size_t nwords;
 static int active;
 static uint32_t log_from = 1, log_to; /* $PORT_TIMING_LOG=A-B: each call in frames A-B */
-static int suspended;
 static void (*deliver[PORT_TIMING_HOOKS])(uint32_t a0, uint32_t a1);
 static const uint32_t *mem_last[PORT_TIMING_HOOKS];
 static uint32_t mem_last_n[PORT_TIMING_HOOKS];
@@ -234,56 +233,30 @@ static void callbacks(size_t upto, uint32_t frame) {
 }
 
 void port_timing_vblank(uint32_t frame) {
-    if (active && !suspended) {
+    if (active) {
         callbacks(0, frame);
     }
 }
 
+void port_timing_check(int hook, uint32_t value) {
+    static int differ;
+    uint32_t v;
+    char kind = strchr(hooks[hook].flags, 'R') ? 'R' : 'E';
+
+    if (port_timing_call(hook, kind, -1, &v) && v != value && differ++ < 10) {
+        fprintf(stderr, "timing: frame %u: %s gives 0x%X on the port, 0x%X in the emulator%s\n", port_vblanks + 1,
+                hooks[hook].name, value, v, differ == 1 ? " (the first to differ)" : "");
+    }
+}
+
 int port_timing_following(void) {
-    return active && !suspended;
-}
-
-void port_timing_suspend(void) {
-    if (active && !suspended) {
-        suspended = 1;
-        libgpu_port_set_timing(NULL); /* (the port's own DrawSync callbacks meanwhile) */
-        report("frame %u: a movie: the port's calls not followed until its end\n", port_vblanks + 1);
-    }
-}
-
-void port_timing_resume_movie(void) {
-    size_t m, i;
-
-    if (!active || !suspended) {
-        return;
-    }
-    for (m = cur; m < nev && !(ev[m].hook == PORT_T_MOVIE && ev[m].kind == 'R'); m++) {
-    }
-    if (m == nev) {
-        report("frame %u: the emulator's movie doesn't end\n", port_vblanks + 1);
-        suspended = 0;
-        libgpu_port_set_timing(gpu_drawsync);
-        return;
-    }
-    /* back to the CdControlB(CdlPause) before it (func_80058784's last):
-       the port's frame brought to its, the emulator's callbacks before it
-       passed over (the port's own were made) */
-    for (i = m; i > cur && !(ev[i].hook == PORT_T_CDCONTROLB && ev[i].kind == 'R'); i--) {
-    }
-    report("frame %u: the movie ends at the emulator's frame %u\n", port_vblanks + 1, ev[i].frame);
-    sync_to(ev[i].frame);
-    if (icur < i) {
-        icur = i;
-    }
-    cur = i;
-    suspended = 0;
-    libgpu_port_set_timing(gpu_drawsync);
+    return active;
 }
 
 int port_timing_call(int hook, char kind, long key, uint32_t *value) {
     size_t i;
 
-    if (!active || suspended) {
+    if (!active) {
         return 0;
     }
     if (port_vblanks + 1 >= log_from && port_vblanks + 1 <= log_to) {

@@ -88,13 +88,19 @@ enum {
     PORT_T_TESTEVENT,
     PORT_T_DRAWSYNC_CB,
     PORT_T_CDREADY_CB,
-    PORT_T_MOVIE,
     PORT_T_CDSEARCHFILE,
+    PORT_T_RAND,
+    PORT_T_SRAND,
     PORT_TIMING_HOOKS
 };
+/* A call whose value the port works out itself, checked against the
+   emulator's next (rand()'s return, srand()'s seed): the first that
+   differs is reported. */
+void port_timing_check(int hook, uint32_t value);
 /* whether --timing is on */
 int port_timing_active(void);
-/* whether it is on and following the port's calls (not in a movie) */
+/* whether it is on: the emulator's CdReadyCallback calls in place of the
+   port's drive's (libcd) */
 int port_timing_following(void);
 /* A call of a hooked library function, its entry ('E', key its first
    argument, or -1 for any) or its return ('R'): the emulator's next such
@@ -111,12 +117,5 @@ const uint32_t *port_timing_words(int hook, uint32_t *n);
 void port_timing_set_callback(int hook, void (*fn)(uint32_t a0, uint32_t a1));
 /* the vertical blank that ends frame `frame`: the callbacks due by then */
 void port_timing_vblank(uint32_t frame);
-/* A movie (its pace is the port's drive's): from port_timing_suspend()
-   (libcd's CdSearchFile of a .STR) the port's calls aren't followed, until port_timing_resume_movie() (48EB4's func_80058784, which
-   stops the movie: its CdDataCallback(NULL)) takes the emulator's run to
-   the end of its movie (48EB4's func_80058ECC returning), before the
-   CdControlB(CdlPause) that comes after. */
-void port_timing_suspend(void);
-void port_timing_resume_movie(void);
 
 #endif /* PORT_H */

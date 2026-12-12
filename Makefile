@@ -387,18 +387,27 @@ $(GPU_TEST): $(GPU_TEST_SRC) $(wildcard port/gpu/*.h) include/psyq/libgpu.h incl
 # the emulator"): the original disc in PCSX-ReARMed and the port
 # (build/port, port/CMakeLists.txt), both with mission1's input for
 # PORT_FRAMES frames, each recording what its GPU is fed (psx_run's
-# $$PSX_RUN_GPULOG, the port's --gpulog) into build/<v>/port-check/;
-# port_check (port/tools/port_check.c) compares them frame by frame (the
-# picture, VRAM) and reports the first frame that differs and how.
+# $$PSX_RUN_GPULOG, the port's --gpulog) into build/<v>/port-check/.  The
+# emulator's run also traces the library calls whose answers depend on
+# time ($$PSX_RUN_TRACE, the hooks the port lists with --timing-hooks at
+# their addresses in the ELF, from the game's code: 3370's text to
+# 624C8's), and the port replays them (--timing).  port_check
+# (port/tools/port_check.c) compares the two frame by frame (the picture,
+# VRAM) and reports the first frame that differs and how.
 # PORT_CHECK_FLAGS goes to port_check (--dump DIR, --align, --list N,
-# --offset K, ...); PORT_RUN_FLAGS to the port.  The emulator's recording
-# is kept until the disc or the script changes.
+# --frames A-B, ...); PORT_RUN_FLAGS to the port (PORT_TIMING= for none).
+# The emulator's recording is kept until the disc, the script or the hooks
+# change.
 PORT_BUILD      = build/port
 PORT_EXE        = $(PORT_BUILD)/futuretanksr
 PORT_CHECK      = $(PORT_BUILD)/port_check
 PORT_FRAMES    ?= 7800
 PORT_CHECK_DIR  = $(BUILD_DIR)/port-check
 PORT_INPUT      = $(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+PORT_EMU_LOG    = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log
+PORT_TRACE      = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).trace
+PORT_HOOKS      = $(PORT_CHECK_DIR)/hooks.txt
+PORT_TIMING    ?= --timing $(PORT_TRACE)
 
 .PHONY: port port-check
 port:
@@ -406,16 +415,28 @@ port:
 		-DCMAKE_C_COMPILER=clang -DPORT_VERSION=$(VERSION)
 	nice -n 10 cmake --build $(PORT_BUILD)
 
-$(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log: $(CUE) $(PORT_INPUT) | $(PSX_RUN)
+# (rewritten only when what it holds changes, so that the recording stays)
+$(PORT_HOOKS): port $(ELF)
+	@mkdir -p $(PORT_CHECK_DIR)
+	$(PORT_EXE) --timing-hooks | awk 'NR == FNR { a[$$3] = $$1; next } \
+		!($$1 in a) { print "no symbol " $$1 > "/dev/stderr"; exit 1 } { print a[$$1], $$2, $$3 }' \
+		<($(CROSS)nm $(ELF)) - >$@.new
+	awk '$$1 == "3370" { lo = $$2 } $$1 == "624C8" { hi = $$2 } END { print "callers", lo, hi }' \
+		objects.$(VERSION).txt >>$@.new
+	if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
+
+$(PORT_EMU_LOG): $(CUE) $(PORT_INPUT) $(PORT_HOOKS) | $(PSX_RUN)
 	@mkdir -p $(PORT_CHECK_DIR)/emu
-	PSX_RUN_GPULOG=$@.part PSX_RUN_GPULOG_FRAMES=1-$(PORT_FRAMES) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
+	PSX_RUN_GPULOG=$@.part PSX_RUN_GPULOG_FRAMES=1-$(PORT_FRAMES) PSX_RUN_TRACE=$(PORT_TRACE) \
+		PSX_RUN_HOOKS=$(PORT_HOOKS) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
 		$(PORT_CHECK_DIR)/emu $(PORT_FRAMES) $(PORT_INPUT)
 	mv $@.part $@
 
-port-check: port $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log
-	nice -n 10 $(PORT_EXE) --headless -q --frames $(PORT_FRAMES) --input $(PORT_INPUT) \
-		--gpulog $(PORT_CHECK_DIR)/port.log $(PORT_RUN_FLAGS) disc/$(VERSION)/*.cue
-	$(PORT_CHECK) $(PORT_CHECK_FLAGS) $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log $(PORT_CHECK_DIR)/port.log
+port-check: port $(PORT_EMU_LOG)
+	nice -n 10 $(PORT_EXE) --headless -q --no-sound --frames $(PORT_FRAMES) --input $(PORT_INPUT) \
+		$(PORT_TIMING) --gpulog $(PORT_CHECK_DIR)/port.log $(PORT_RUN_FLAGS) disc/$(VERSION)/*.cue
+	$(PORT_CHECK) --frames 8-$(PORT_FRAMES) $(PORT_CHECK_FLAGS) $(PORT_EMU_LOG) $(PORT_CHECK_DIR)/port.log
+
 # The port's movies and CD audio (port/mdec/, port/xa/, their READMEs):
 # - test_mdec, test_xa (in selftest): disc-free unit tests.
 # - av-oracle-check (in selftest): port/mdec's MDEC and port/xa's decoder

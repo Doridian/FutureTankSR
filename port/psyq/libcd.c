@@ -350,9 +350,6 @@ void (*CdDataCallback(void (*func)(void)))(void) {
     void (*old)(void) = data_cb;
 
     data_cb = func;
-    if (func == NULL) {
-        port_timing_resume_movie(); /* (48EB4's func_80058784: a movie's end) */
-    }
     return old;
 }
 
