@@ -2,6 +2,7 @@
 #include "common.h"
 #include "psyq/libapi.h"
 #include "psyq/libc.h"
+#include "psyq/libetc.h"
 #include "4B16C.h"
 #include "game/display.h"
 #include "game/text.h"
@@ -73,6 +74,8 @@ const char D_80011D64[] = "\\STEEL\\MENU\\MENUGAME.MNU;1";
 extern char D_801F89D8[]; /* "(Empty)" */
 extern char D_801F89E0[]; /* "Saving" */
 extern char D_801F89E8[]; /* "Loading" */
+extern char D_801F89F0[]; /* "Yes" */
+extern char D_801F89F4[]; /* "No" */
 
 /* The next word of a stream. */
 static inline s32 stream_word(UnkStruct_800593A0 *stream) {
@@ -2234,7 +2237,86 @@ void func_8006031C(void) {
 void func_80060324(void) {
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006032C);
+/* Sets the form up from def: its items, texts and pictures, its
+   background (read off the heap's top unless it is the one there), the
+   players' pad timers, and the greatest of the 16 vehicles' values. */
+void func_8006032C(UnkStruct_800609B8 *form, UnkStruct_800600A8 *def) {
+    char *name;
+    s32 size;
+    s32 i;
+
+    form->unk0 = NULL;
+    form->unk4 = NULL;
+    form->unk8 = NULL;
+    for (i = 1; i >= 0; i--) {
+        form->unkC[i] = NULL;
+    }
+    form->unk0 = def->unkC;
+    form->unk4 = def->unk10;
+    form->unk8 = def->unk14;
+    form->unk38 = 0;
+    form->unk34 = 0;
+    form->unk24 = 0xFFFF;
+    form->unk28 = 0xFFFF;
+    if (def->unk18 != NULL) {
+        form->unk38 = 1;
+        name = def->unk1C;
+        if (def->unk18 != NULL && name != NULL) {
+            func_8002C348(def->unk18, name);
+            if (strcmp(name, form->unk3C) != 0 || form->unk68 == NULL) {
+                size = func_80058244(&D_801F88F0, def->unk1C);
+                if (size != 0 && heap_free(&D_8010304C) >= size) {
+                    form->unk68 = heap_alloc_top(&D_8010304C, size);
+                    if (func_800583C4(&D_801F88F0, def->unk1C, form->unk68) == 0) {
+                        D_8010304C.unk0 = form->unk64;
+                        form->unk68 = NULL;
+                    } else if (OpenTIM(form->unk68) == 0) {
+#if VERSION_EU
+                        func_8001BEEC(&D_80085CE8.unk0[0], 0, 0, 0);
+#endif
+                        ReadTIM(&form->unk50);
+                        strcpy(form->unk3C, name);
+                    } else {
+                        form->unk68 = NULL;
+                        D_8010304C.unk0 = form->unk64;
+                    }
+                }
+            }
+        }
+    }
+    for (i = 0; i < D_801F8578; i++) {
+        form->unk6C[i][0] = 0;
+        form->unk6C[i][1] = 0;
+        form->unk6C[i][2] = 0;
+        form->unk6C[i][3] = 0;
+    }
+    form->unk8C = 20;
+    form->unk90 = 4;
+    form->unkA4 = 0;
+#if VERSION_EU
+    form->unkA8 = 0;
+    form->unkAC = 0;
+#endif
+    D_801DED1C.unk4A8 = 0;
+    form->unk94 = 1;
+    form->unk98 = 1;
+    form->unk9C = 1;
+    form->unkA0 = 1;
+    for (i = 0; i < 16; i++) {
+        if (form->unk94 < D_800D38B0.unk0[i].unk4) {
+            form->unk94 = D_800D38B0.unk0[i].unk4;
+        }
+        if (form->unk98 < D_800D38B0.unk0[i].unk24) {
+            form->unk98 = D_800D38B0.unk0[i].unk24;
+        }
+        if (form->unk9C < D_800D38B0.unk0[i].unk2C) {
+            form->unk9C = D_800D38B0.unk0[i].unk2C;
+        }
+        if (form->unkA0 < D_800D38B0.unk0[i].unk36) {
+            form->unkA0 = D_800D38B0.unk0[i].unk36;
+        }
+    }
+}
 
 #ifdef NON_MATCHING
 /* 10 differing words (us 10, eu 10): its D_801F8A28 and D_801F8A2C are reached with lui, func_800628CC's through $gp (two of the original's files?) */
@@ -2798,7 +2880,79 @@ void func_80061A38(UnkStruct_800609B8 *form) {
     func_800608F8(form);
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061AF8);
+/* Asks player 1 the question till cross or start (the answer: 1 for
+   yes) or triangle (0); left or right switches it, from no. */
+s32 func_80061AF8(UnkStruct_800609B8 *form, const char *question) {
+    UnkStruct_80062DA0 t;
+    s32 yes;
+    s32 ret;
+    s32 turn;
+    s32 x;
+    s32 c;
+    UnkStruct_80062DA0 *tp;
+
+    yes = 0;
+    form->unk34 = 1;
+    form->unk2C[1] = 5;
+    form->unk2C[0] = 5;
+    func_80062DA0(&t, 0);
+    t.unk28 = &D_80085CD0;
+    t.unk4 = 1;
+    t.unk6 = 1;
+    t.unk8 = 0;
+    while (1) {
+        func_8005A14C(&D_8008EBD0, 26, 540);
+        func_8001B2A8(&D_80085CE8);
+        func_8001CABC(&D_80085CE8);
+        func_80017EEC(&D_8008E6AC);
+        if (func_80018F6C(&D_8008E6AC, 0)) {
+            func_8005A1CC(&D_8008EBD0, 29, 255, 255);
+            ret = yes;
+            break;
+        }
+        if (func_8001906C(&D_8008E6AC, 0)) {
+            func_8005A1CC(&D_8008EBD0, 29, 255, 255);
+            ret = 0;
+            break;
+        }
+        turn = 0;
+        if (func_80018C8C(&D_8008E6AC, 0) || func_80018DFC(&D_8008E6AC, 0)) {
+            turn = 1;
+        }
+        if (turn) {
+            func_8005A1CC(&D_8008EBD0, 29, 255, 255);
+            yes = !yes;
+        }
+        x = (448 - func_80062660(&t, (char *) question)) >> 1;
+        func_80062DDC(&t);
+        tp = &t;
+        c = 200;
+        tp->unk10 = c;
+        tp->unk12 = c;
+        tp->unk14 = c;
+        func_800628CC(tp, (char *) question, x, 120);
+        if (yes) {
+            tp->unk10 = c;
+            tp->unk12 = 92;
+            tp->unk14 = 92;
+            func_800628CC(tp, D_801F89F0, -1, -1);
+        } else {
+            tp->unk10 = 92;
+            tp->unk12 = c;
+            tp->unk14 = 92;
+            func_800628CC(tp, D_801F89F4, -1, -1);
+        }
+        func_80062DFC(&t);
+        func_8006078C(form);
+        VSync(0);
+        DrawSync(0);
+        func_8001B248(&D_80085CE8);
+        D_801F8534 = 0;
+        DrawOTag(D_8008E5C0.unk4);
+    }
+    form->unk34 = 0;
+    return ret;
+}
 
 /* The id of the item player `player` (0 or 1: the first) has selected; -1 for none. */
 s32 func_80061D68(UnkStruct_800609B8 *form, s32 player) {
