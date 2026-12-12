@@ -235,9 +235,9 @@ void func_80035BA8(UnkStruct_80036720 *f) {
     func_80036344(f->unk10, f->unkC);
 }
 
-#ifdef NON_MATCHING
-/* 92 differing words (us 92, eu 92): dx's sign extension is kept for its later uses (the original's makes it anew from the raw difference), and the registers that follow */
-/* Widens rows' rows along the line from a to b (Bresenham's). */
+/* Widens rows' rows along the line from a to b (Bresenham's: err
+   starts at the minor axis's step less half the major's, each step's
+   doubled). */
 void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b) {
     DVECTOR t;
     s16 dx;
@@ -256,16 +256,17 @@ void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b) {
     dx = b.vx - a.vx;
     dy = b.vy - a.vy;
     ady = dy < 0 ? -dy : dy;
-    if (ady < dx) {
+    if (dx > ady) {
         if (dy >= 0) {
-            ay = dy * 2;
-            err = ay - ((s16) (dx * 2) >> 1);
+            ay = dy << 1;
+            err = ay - ((s16) (dx << 1) >> 1);
             func_800362AC(rows, &a);
             n = dx;
+            ax = dx << 1;
             while (--n != -1) {
                 if (err >= 0) {
                     a.vy++;
-                    err += ay - dx * 2;
+                    err += ay - ax;
                 } else {
                     err += ay;
                 }
@@ -274,13 +275,14 @@ void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b) {
             }
         } else {
             ay = -dy * 2;
-            err = ay - ((s16) (dx * 2) >> 1);
+            err = ay - ((s16) (dx << 1) >> 1);
             func_800362AC(rows, &a);
             n = dx;
+            ax = dx << 1;
             while (--n != -1) {
                 if (err >= 0) {
                     a.vy--;
-                    err += ay - dx * 2;
+                    err += ay - ax;
                 } else {
                     err += ay;
                 }
@@ -289,14 +291,15 @@ void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b) {
             }
         }
     } else if (dy >= 0) {
-        ax = dx * 2;
-        err = ax - ((s16) (dy * 2) >> 1);
+        ax = dx << 1;
+        err = ax - ((s16) (dy << 1) >> 1);
         func_800362AC(rows, &a);
         n = dy;
+        ay = dy << 1;
         while (--n != -1) {
             if (err >= 0) {
                 a.vx++;
-                err += ax - dy * 2;
+                err += ax - ay;
             } else {
                 err += ax;
             }
@@ -304,15 +307,16 @@ void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b) {
             func_800362AC(rows, &a);
         }
     } else {
-        ax = dx * 2;
-        dy = -dy;
-        err = ax - ((s16) (dy * 2) >> 1);
+        ax = dx << 1;
+        dy *= -1;
+        err = ax - ((s16) (dy << 1) >> 1);
         func_800362AC(rows, &a);
         n = dy;
+        ay = dy << 1;
         while (--n != -1) {
             if (err >= 0) {
                 a.vx++;
-                err += ax - dy * 2;
+                err += ax - ay;
             } else {
                 err += ax;
             }
@@ -321,9 +325,6 @@ void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/259C4", func_80035F34);
-#endif
 
 static inline s16 func_800362AC_min(s16 a, s16 b) {
     return (a < b) ? a : b;
