@@ -1,0 +1,38 @@
+/* FutureTankSR: the host's own interfaces (port/host), between main.c, the
+   disc, the executable's data, the window and the input. */
+#ifndef HOST_H
+#define HOST_H
+
+#include <stdint.h>
+
+#include "port.h"
+
+/* the options (main.c) */
+extern int host_headless;      /* --headless, or no SDL: no window */
+extern int host_quiet;         /* -q */
+extern long host_max_frames;   /* --frames N: stop after N vertical blanks (0: never) */
+extern int host_no_pace;       /* --fast (headless's default): no waiting for the host's clock */
+extern const char *host_shot_dir; /* --shots DIR: a BMP of the picture every --shot-every frames */
+extern long host_shot_every;
+extern const char *host_renderer; /* --renderer soft (the only one yet; gl planned) */
+
+/* disc.c */
+void host_disc_open(const char *path);
+uint8_t *host_disc_load(const char *name, uint32_t *size);
+
+/* exefill.c: the executable's data the C declares and the asm defined
+   (gen/exe_fill.c's table), from the disc's executable */
+void host_exe_fill(void);
+
+/* video.c: the window (SDL), the picture from VRAM's display area */
+void host_video_init(void);
+void host_video_frame(void);  /* the picture to the window; events */
+int host_quit_requested(void);
+uint32_t host_frame_hash(void);
+void host_frame_shot(const char *path);
+
+/* input.c: the keyboard and game controllers as the two pads */
+void host_input_event(const void *sdl_event);
+void host_input_poll(void);
+
+#endif /* HOST_H */

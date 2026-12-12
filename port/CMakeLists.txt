@@ -1,0 +1,151 @@
+# FutureTankSR, a port of Steel Reign (Chantemar Creations / Sony, 1997)
+# built from this decompilation.  See docs/PORT.md.
+#
+# Needs the version's extract and build (make VERSION=us extract && make
+# VERSION=us: port/tools/exe_data.py reads the link's symbols and the
+# executable), then
+#   cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang
+#   cmake --build build/port
+#   build/port/futuretanksr "disc/us/Steel Reign (USA).cue"
+#
+# The game's C (src/), the port's Psy-Q libraries (port/psyq, port/gte,
+# port/gpu) and the host (port/host) are compiled as ordinary C by the
+# host's compiler, in the host's byte order and pointer size, into one
+# program.
+cmake_minimum_required(VERSION 3.20)
+project(futuretanksr C)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "the build type" FORCE)
+endif()
+
+set(PORT_VERSION us CACHE STRING "the version to build: us or eu")
+set_property(CACHE PORT_VERSION PROPERTY STRINGS us eu)
+if(NOT PORT_VERSION MATCHES "^(us|eu)$")
+    message(FATAL_ERROR "PORT_VERSION is us or eu, not ${PORT_VERSION}")
+endif()
+string(TOUPPER "VERSION_${PORT_VERSION}" PORT_VERSION_DEFINE)
+option(PORT_SDL "a window and input (SDL2); off: headless only" ON)
+option(PORT_SANITIZE "AddressSanitizer and UndefinedBehaviorSanitizer, for the game and the host" OFF)
+
+get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+set(GEN ${CMAKE_CURRENT_BINARY_DIR}/gen)
+file(MAKE_DIRECTORY ${GEN}/tu)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "the port needs clang (port/tools/exe_data.py reads the C through clang's AST)")
+endif()
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(WARNING "a host with ${CMAKE_SIZEOF_VOID_P}-byte pointers: the port is written for 64-bit (LP64) hosts first")
+endif()
+
+# the extract this build reads (asm/, assets/, build/<v>/: one version at a time)
+if(NOT EXISTS ${ROOT}/.version)
+    message(FATAL_ERROR "no extract: make VERSION=${PORT_VERSION} extract && make VERSION=${PORT_VERSION} first")
+endif()
+file(READ ${ROOT}/.version EXTRACTED)
+string(STRIP "${EXTRACTED}" EXTRACTED)
+if(NOT EXTRACTED STREQUAL PORT_VERSION)
+    message(FATAL_ERROR "the tree is extracted for ${EXTRACTED}, not ${PORT_VERSION}")
+endif()
+set(PSX_ELF ${ROOT}/build/${PORT_VERSION}/sr.${PORT_VERSION}.elf)
+if(NOT EXISTS ${PSX_ELF})
+    message(FATAL_ERROR "no ${PSX_ELF}: make VERSION=${PORT_VERSION} first (the port takes where the "
+        "executable has its data from the link)")
+endif()
+
+# ---- the game's C: each src/<object>.c through gen/tu/<object>.c, which
+# adds the executable's data the C declares and no C defines yet, and the
+# table of where its bytes are (docs/PORT.md, "The executable's data") ----
+file(GLOB GAME_SRCS CONFIGURE_DEPENDS ${ROOT}/src/*.c)
+file(GLOB_RECURSE GAME_HEADERS CONFIGURE_DEPENDS ${ROOT}/include/*.h)
+set(GAME_TUS)
+foreach(src ${GAME_SRCS})
+    get_filename_component(name ${src} NAME)
+    list(APPEND GAME_TUS ${GEN}/tu/${name})
+endforeach()
+find_program(NM NAMES llvm-nm nm REQUIRED)
+add_custom_command(
+    OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c ${GEN}/exe_fill_sizes.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py --root ${ROOT}
+        --version ${PORT_VERSION} --gen ${GEN} --clang ${CMAKE_C_COMPILER} --nm ${NM}
+        --port-include ${CMAKE_CURRENT_SOURCE_DIR}/include
+    DEPENDS ${GAME_SRCS} ${GAME_HEADERS} ${PSX_ELF} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/psx_gte_api.h
+    COMMENT "port/tools/exe_data.py: the executable's data the C declares"
+    VERBATIM)
+
+# for everything: the version, the host's C
+set(PORT_DEFS TARGET_PC ${PORT_VERSION_DEFINE}=1 PORT_VERSION_NAME="${PORT_VERSION}")
+set(PORT_C_FLAGS -fsigned-char -fno-strict-aliasing -fwrapv -ffp-contract=off -fno-common
+    -ftrivial-auto-var-init=zero)
+if(PORT_SANITIZE)
+    list(APPEND PORT_C_FLAGS -fsanitize=address,undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86|i[3-6]86|AMD64")
+    list(APPEND PORT_C_FLAGS -msse2 -mfpmath=sse)
+endif()
+
+# the game's C: as written for GCC 2.7.2 (gnu89), its near misses' C too
+# (NON_MATCHING: functionally the same as their asm), warnings for what a
+# host must not get wrong (pointers as integers, a missing prototype)
+add_library(sr_game OBJECT ${GAME_TUS})
+target_compile_definitions(sr_game PRIVATE ${PORT_DEFS} NON_MATCHING)
+target_include_directories(sr_game PRIVATE ${ROOT}/include ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_options(sr_game PRIVATE -std=gnu89 ${PORT_C_FLAGS}
+    -Wall -Wno-unused -Wno-missing-braces -Wno-uninitialized -Wno-sometimes-uninitialized
+    -Wno-parentheses -Wno-pointer-sign -Wno-incompatible-pointer-types-discards-qualifiers
+    -Wno-deprecated-non-prototype -Wno-visibility -Wno-tautological-compare -Wno-array-bounds
+    -Wno-return-type
+    -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=implicit-function-declaration
+    -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast
+    -Wno-error=incompatible-pointer-types-discards-qualifiers)
+
+# ---- the Psy-Q libraries the game calls (port/psyq; port/gte and port/gpu,
+# P2's and P3's, replace stub_gte.c and stub_gpu.c when they are there) ----
+# the headers they need (include/, port/include, the version): sr_psyq_headers
+add_library(sr_psyq_headers INTERFACE)
+target_compile_definitions(sr_psyq_headers INTERFACE ${PORT_DEFS})
+target_include_directories(sr_psyq_headers INTERFACE ${ROOT}/include ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set(PSYQ_SRCS
+    psyq/libapi.c psyq/libetc.c psyq/libcd.c psyq/libsnd.c psyq/libpress.c psyq/libcard.c
+    psyq/libc.c psyq/unnamed.c)
+set(PSYQ_LIBS)
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/gte/CMakeLists.txt)
+    add_subdirectory(gte)
+    list(APPEND PSYQ_LIBS psx_gte)
+else()
+    list(APPEND PSYQ_SRCS psyq/stub_gte.c)
+endif()
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/gpu/CMakeLists.txt)
+    add_subdirectory(gpu)
+    list(APPEND PSYQ_LIBS psx_gpu)
+else()
+    list(APPEND PSYQ_SRCS psyq/stub_gpu.c)
+endif()
+add_library(sr_psyq STATIC ${PSYQ_SRCS})
+target_link_libraries(sr_psyq PUBLIC sr_psyq_headers)
+target_compile_options(sr_psyq PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
+
+# ---- the host ----
+add_executable(futuretanksr
+    host/main.c host/disc.c host/exefill.c host/video.c host/input.c
+    ${GEN}/exe_fill.c ${GEN}/exe_fill_sizes.c
+    $<TARGET_OBJECTS:sr_game>)
+target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
+target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
+# the game's C and the libraries call each other both ways
+target_link_libraries(futuretanksr PRIVATE -Wl,--start-group sr_psyq ${PSYQ_LIBS} -Wl,--end-group)
+if(PORT_SDL)
+    find_package(SDL2 REQUIRED)
+    target_compile_definitions(futuretanksr PRIVATE PORT_HAVE_SDL)
+    if(TARGET SDL2::SDL2)
+        target_link_libraries(futuretanksr PRIVATE SDL2::SDL2)
+    else()
+        target_include_directories(futuretanksr PRIVATE ${SDL2_INCLUDE_DIRS})
+        target_link_libraries(futuretanksr PRIVATE ${SDL2_LIBRARIES})
+    endif()
+endif()

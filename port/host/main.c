@@ -1,0 +1,194 @@
+/* FutureTankSR, a port of Steel Reign (Chantemar Creations / Sony, 1997)
+   built from its decompilation: the program.  It opens the player's disc
+   image, fills the executable's data from it, and calls the game's main
+   (src/3370.c's, as Psy-Q's crt0 does after InitHeap) on this thread; the
+   game's VSync() is the frame (port_host_vblank).  docs/PORT.md. */
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "host.h"
+#include "psx_gpu_host.h"
+
+#ifdef PORT_HAVE_SDL
+#include <SDL.h>
+#endif
+
+int host_headless;
+int host_quiet;
+long host_max_frames;
+int host_no_pace;
+const char *host_shot_dir;
+long host_shot_every = 60;
+const char *host_renderer = "soft";
+uint32_t port_vblanks;
+
+static int hash_frames;      /* --hash: each frame's picture hash on stdout */
+
+/* the game's main (src/3370.c, as sr_main on the port) */
+int sr_main(void);
+
+void port_log(const char *fmt, ...) {
+    va_list ap;
+
+    if (host_quiet) {
+        return;
+    }
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+}
+
+void port_fatal(const char *fmt, ...) {
+    va_list ap;
+
+    fprintf(stderr, "futuretanksr: ");
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+    exit(1);
+}
+
+/* each stub's first call, once */
+void port_stub(const char *name) {
+    static const char *seen[512];
+    static int n;
+    int i;
+
+    for (i = 0; i < n; i++) {
+        if (seen[i] == name || strcmp(seen[i], name) == 0) {
+            return;
+        }
+    }
+    if (n < 512) {
+        seen[n++] = name;
+    }
+    port_log("stub: %s (frame %u)\n", name, port_vblanks);
+}
+
+static double now_s(void) {
+    struct timespec ts;
+
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec + ts.tv_nsec / 1e9;
+}
+
+/* the end of a vertical blank (VSync, port/psyq/libetc.c): the picture,
+   the input, the pace (59.94 Hz NTSC, 50 Hz PAL), --frames' end */
+void port_host_vblank(void) {
+    static double next;
+#if VERSION_EU
+    const double period = 1.0 / 50.0;
+#else
+    const double period = 1.0 / 59.94;
+#endif
+
+    port_vblanks++;
+    host_video_frame();
+    host_input_poll();
+    if (hash_frames) {
+        printf("%u %08x\n", port_vblanks, host_frame_hash());
+    }
+    if (host_shot_dir && host_shot_every > 0 && port_vblanks % host_shot_every == 0) {
+        char path[1024];
+
+        snprintf(path, sizeof(path), "%s/%06u.bmp", host_shot_dir, port_vblanks);
+        host_frame_shot(path);
+    }
+    if (host_quit_requested() || (host_max_frames > 0 && port_vblanks >= (uint32_t) host_max_frames)) {
+        port_log("stopped at frame %u (picture %08x)\n", port_vblanks, host_frame_hash());
+        exit(0);
+    }
+    if (!host_no_pace) {
+        double t = now_s();
+
+        if (next == 0 || t > next + 0.25) {
+            next = t;
+        }
+        next += period;
+        while ((t = now_s()) < next) {
+            struct timespec ts = { 0, (long) ((next - t) * 1e9) };
+
+            nanosleep(&ts, NULL);
+        }
+    }
+}
+
+static void usage(void) {
+    fprintf(stderr,
+            "FutureTankSR (" PORT_VERSION_NAME "), a port of Steel Reign\n"
+            "usage: futuretanksr [options] DISC.cue\n"
+            "  --headless        no window (the default without SDL)\n"
+            "  --frames N        stop after N frames (vertical blanks)\n"
+            "  --fast            don't keep the PlayStation's pace (headless's default)\n"
+            "  --pace            keep it\n"
+            "  --hash            each frame's picture hash on stdout\n"
+            "  --shots DIR       a BMP of the picture every --shot-every frames (60)\n"
+            "  --shot-every N\n"
+            "  --renderer soft   the renderer (soft: port/gpu's; gl: planned)\n"
+            "  -q                no log\n");
+    exit(2);
+}
+
+int main(int argc, char **argv) {
+    const char *disc = NULL;
+    int pace = -1;
+    int i;
+
+#ifndef PORT_HAVE_SDL
+    host_headless = 1;
+#endif
+    for (i = 1; i < argc; i++) {
+        const char *a = argv[i];
+
+        if (strcmp(a, "--headless") == 0) {
+            host_headless = 1;
+        } else if (strcmp(a, "--frames") == 0 && i + 1 < argc) {
+            host_max_frames = atol(argv[++i]);
+        } else if (strcmp(a, "--fast") == 0) {
+            pace = 0;
+        } else if (strcmp(a, "--pace") == 0) {
+            pace = 1;
+        } else if (strcmp(a, "--hash") == 0) {
+            hash_frames = 1;
+        } else if (strcmp(a, "--shots") == 0 && i + 1 < argc) {
+            host_shot_dir = argv[++i];
+        } else if (strcmp(a, "--shot-every") == 0 && i + 1 < argc) {
+            host_shot_every = atol(argv[++i]);
+        } else if (strcmp(a, "--renderer") == 0 && i + 1 < argc) {
+            host_renderer = argv[++i];
+            if (strcmp(host_renderer, "soft") != 0) {
+                port_fatal("--renderer %s: only soft is written yet\n", host_renderer);
+            }
+        } else if (strcmp(a, "-q") == 0) {
+            host_quiet = 1;
+        } else if (a[0] == '-') {
+            usage();
+        } else if (!disc) {
+            disc = a;
+        } else {
+            usage();
+        }
+    }
+    if (!disc) {
+        usage();
+    }
+    host_no_pace = pace >= 0 ? !pace : host_headless;
+
+    host_disc_open(disc);
+    if (strcmp(port_disc_version(), PORT_VERSION_NAME) != 0) {
+        port_fatal("%s is %s's disc (%s); this is a build of %s\n", disc, port_disc_version(), port_disc_exe_name(),
+                   PORT_VERSION_NAME);
+    }
+    port_log("FutureTankSR: %s, %s's disc (%s)\n", disc, port_disc_version(), port_disc_exe_name());
+    host_exe_fill();
+    port_gpu_init();
+    host_video_init();
+    /* crt0: InitHeap (the game's own arena is its .data: port/psyq/libapi.c
+       does nothing), then main; main's return is the end */
+    sr_main();
+    port_log("main returned at frame %u\n", port_vblanks);
+    return 0;
+}
