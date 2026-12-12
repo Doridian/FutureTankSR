@@ -322,7 +322,205 @@ end:
     D_8008EBC8.unk0 = top;
 }
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80044F7C);
+/* The things on the cells of kinds 0x1000 and 0x3000 in the rows in view
+   (the level's unk28698): each drawn as rows of D_80102978's faces over
+   one of their sides (unk24), the farther the coarser, the ends of the
+   side raised by the thing's top (0x1000) or the heights of the two cells
+   beside it (0x3000, D_80102A10).  Its rows are halved (unk2C) or
+   quartered; when that leaves none, one row is drawn with its points'
+   heights halved or quartered.  The camera is at x, z (cells), y. */
+void func_80044F7C(UnkStruct_800D8DE8 *map, s32 x, s32 z, s32 y) {
+    UnkStruct_80044F7C *w;
+    s32 top;
+    s32 kind;
+    s32 j;
+
+    top = D_8008EBC8.unk0;
+    w = (UnkStruct_80044F7C *) &D_8008EBC4[D_8008EBC8.unk0 = top - 0x27];
+    w->unk78 = (SVECTOR *) &D_8008EBC4[D_8008EBC8.unk0 = top - 0x4B];
+    w->unk82 = map->unk28698->unk0;
+    w->unk18 = y;
+    w->unk20 = x;
+    w->unk1C = z;
+    w->unk40 = D_8008E5C0.unk0;
+    w->unk44 = D_8008E5C0.unkA4.unk4;
+    SetSemiTrans(w->unk44, 0);
+    w->unk0 = 0;
+    while (1) {
+        if (w->unk0 >= w->unk82) {
+            break;
+        }
+        w->unk84 = map->unk28698->unk4[w->unk0][1];
+        w->unk4 = map->unk28698->unk1 + w->unk0;
+        w->unk8 = map->unk28698->unk4[w->unk0][0];
+        while (1) {
+            if (w->unk8 > w->unk84) {
+                break;
+            }
+            w->unk4C = &map->unk5F8[w->unk4][w->unk8];
+            kind = w->unk4C->unk0 & 0x7000;
+            if (kind == 0x1000) {
+                w->unk7C = w->unk4C->unk10.unk1000;
+                if (w->unk7C->unk4 < 0) {
+                    goto next_cell;
+                }
+                w->unk24 = w->unk7C->unk8;
+                w->unk28 = w->unk7C->unk4;
+                w->unk2C = 0;
+                w->unk98 = w->unk9A = w->unk7C->unk0;
+            } else if (kind == 0x3000) {
+                w->unk24 = w->unk4C->unk10.unk3000->unk2;
+                w->unk28 = w->unk4C->unk10.unk3000->unk0;
+                w->unk2C = w->unk4C->unk10.unk3000->unk3 & 1;
+                if (w->unk24 >= 6) {
+                    goto next_cell;
+                }
+                w->unk98 = map->unk5F8[w->unk4 + D_80102A10[w->unk24].unk0][w->unk8 + D_80102A10[w->unk24].unk4].unk6;
+                w->unk9A = map->unk5F8[w->unk4 + D_80102A10[w->unk24].unk8][w->unk8 + D_80102A10[w->unk24].unkC].unk6;
+            } else {
+                goto next_cell;
+            }
+            if (w->unk44 + 166 >= D_8008E5C0.unkC8.unk4) {
+                goto end;
+            }
+            w->unk14 = w->unk4C->unkE;
+            w->unk92 = w->unk4 << 8;
+            w->unk94 = w->unk4C->unk8;
+            w->unk96 = w->unk8 << 8;
+            w->unk8A = w->unk4C->unkB >> 2;
+            w->unk58 = D_80102978;
+            w->unkC = 0;
+            while (1) {
+                if (w->unk8A <= w->unk58->unk0) {
+                    break;
+                }
+                w->unk58++;
+                w->unkC++;
+                if (w->unkC >= 3) {
+                    break;
+                }
+            }
+            w->unk80 = map->unk64[w->unk24];
+            light_fade(map, &w->unk80, w->unk4C->unkF);
+            w->unk74 = &D_801F85D4[w->unk28];
+            w->unk50 = w->unk58->unk10[w->unk24];
+            w->unk54 = w->unk58->unk8;
+            if (w->unk58->unk2 == 8) {
+                w->unk48 = w->unk74->unk0;
+            } else {
+                w->unk48 = w->unk58->unk2 == 4 ? w->unk74->unk80 : &w->unk74->unkA0;
+            }
+            w->unk88 = 1;
+            if (w->unk2C == 1) {
+                w->unk8E = w->unk58->unk4 >> 1;
+                if (w->unk8E == 0) {
+                    for (j = 0; j < w->unk58->unkC; j++) {
+                        w->unk78[j].vx = w->unk50[j].vx + w->unk92;
+                        w->unk78[j].vy = w->unk88 + (w->unk50[j].vy >> 1);
+                        w->unk78[j].vz = w->unk50[j].vz + w->unk96;
+                    }
+                    w->unk8C = 0;
+                    goto first;
+                }
+            } else {
+                w->unk8E = w->unk58->unk4 >> 2;
+                if (w->unk8E == 0) {
+                    for (j = 0; j < w->unk58->unkC; j++) {
+                        w->unk78[j].vx = w->unk50[j].vx + w->unk92;
+                        w->unk78[j].vy = w->unk88 + (w->unk50[j].vy >> 2);
+                        w->unk78[j].vz = w->unk50[j].vz + w->unk96;
+                    }
+                    w->unk8C = 0;
+                    goto first;
+                }
+            }
+            for (w->unk8C = 0; w->unk8C < w->unk8E;) {
+                for (j = 0; j < w->unk58->unkC; j++) {
+                    w->unk78[j].vx = w->unk50[j].vx + w->unk92;
+                    w->unk78[j].vy = w->unk50[j].vy + w->unk88;
+                    w->unk78[j].vz = w->unk50[j].vz + w->unk96;
+                }
+            first:
+                if (w->unk58->unkC == 4) {
+                    w->unk78[0].vy += w->unk98;
+                    w->unk78[1].vy += w->unk9A;
+                    w->unk78[2].vy += w->unk98;
+                    w->unk78[3].vy += w->unk9A;
+                } else if (w->unk58->unkC == 10) {
+                    w->unk78[0].vy += w->unk98;
+                    w->unk78[4].vy += w->unk9A;
+                    w->unk78[5].vy += w->unk98;
+                    w->unk78[9].vy += w->unk9A;
+                    w->unk78[2].vy = (w->unk78[0].vy + w->unk78[4].vy) >> 1;
+                    w->unk78[7].vy = (w->unk78[5].vy + w->unk78[9].vy) >> 1;
+                    w->unk78[1].vy = (w->unk78[0].vy + w->unk78[2].vy) >> 1;
+                    w->unk78[3].vy = (w->unk78[2].vy + w->unk78[4].vy) >> 1;
+                    w->unk78[6].vy = (w->unk78[5].vy + w->unk78[7].vy) >> 1;
+                    w->unk78[8].vy = (w->unk78[7].vy + w->unk78[9].vy) >> 1;
+                } else {
+                    w->unk78[0].vy += w->unk98;
+                    w->unk78[8].vy += w->unk9A;
+                    w->unk78[9].vy += w->unk98;
+                    w->unk78[17].vy += w->unk9A;
+                    w->unk78[4].vy = (w->unk78[0].vy + w->unk78[8].vy) >> 1;
+                    w->unk78[13].vy = (w->unk78[9].vy + w->unk78[17].vy) >> 1;
+                    w->unk78[2].vy = (w->unk78[0].vy + w->unk78[4].vy) >> 1;
+                    w->unk78[6].vy = (w->unk78[4].vy + w->unk78[8].vy) >> 1;
+                    w->unk78[11].vy = (w->unk78[9].vy + w->unk78[13].vy) >> 1;
+                    w->unk78[15].vy = (w->unk78[13].vy + w->unk78[17].vy) >> 1;
+                    w->unk78[1].vy = (w->unk78[0].vy + w->unk78[2].vy) >> 1;
+                    w->unk78[3].vy = (w->unk78[2].vy + w->unk78[4].vy) >> 1;
+                    w->unk78[5].vy = (w->unk78[4].vy + w->unk78[6].vy) >> 1;
+                    w->unk78[7].vy = (w->unk78[6].vy + w->unk78[8].vy) >> 1;
+                    w->unk78[10].vy = (w->unk78[9].vy + w->unk78[11].vy) >> 1;
+                    w->unk78[12].vy = (w->unk78[11].vy + w->unk78[13].vy) >> 1;
+                    w->unk78[14].vy = (w->unk78[13].vy + w->unk78[15].vy) >> 1;
+                    w->unk78[16].vy = (w->unk78[15].vy + w->unk78[17].vy) >> 1;
+                }
+                for (j = 0; j < w->unk58->unk2; j++) {
+                    gte_ldv3(&w->unk78[w->unk54[j].unk2[0]], &w->unk78[w->unk54[j].unk2[1]],
+                             &w->unk78[w->unk54[j].unk2[3]]);
+                    gte_rtpt();
+                    w->unk70 = &D_801F85A4[w->unk48[j]];
+                    w->unk44->u0 = w->unk70->unk24[0];
+                    gte_avsz3();
+                    gte_stotz(&w->unk3C);
+                    if (w->unk3C <= 0 || w->unk3C >= 0x800) {
+                        continue;
+                    }
+                    gte_stsxy3_gt4(w->unk44);
+                    gte_ldv0(&w->unk78[w->unk54[j].unk2[2]]);
+                    gte_rtps();
+                    w->unk44->clut = w->unk70->unk0[w->unk14];
+                    w->unk44->tpage = w->unk70->unk20;
+                    w->unk44->u1 = w->unk70->unk24[2];
+                    w->unk44->v1 = w->unk70->unk24[3];
+                    w->unk44->v0 = w->unk70->unk24[1];
+                    w->unk44->u2 = w->unk70->unk24[4];
+                    w->unk44->v2 = w->unk70->unk24[5];
+                    w->unk44->u3 = w->unk70->unk24[6];
+                    w->unk44->v3 = w->unk70->unk24[7];
+                    gte_stsxy(&w->unk44->x3);
+                    w->unk44->r0 = w->unk44->g0 = w->unk44->b0 = w->unk80;
+                    w->unk44->r1 = w->unk44->g1 = w->unk44->b1 = w->unk80;
+                    w->unk44->r2 = w->unk44->g2 = w->unk44->b2 = w->unk80;
+                    w->unk44->r3 = w->unk44->g3 = w->unk44->b3 = w->unk80;
+                    addPrim(w->unk40 + w->unk3C, w->unk44);
+                    w->unk44++;
+                }
+                w->unk8C++;
+                w->unk48 += w->unk58->unk2;
+                w->unk88 += w->unk58->unk6;
+            }
+        next_cell:
+            w->unk8++;
+        }
+        w->unk0++;
+    }
+end:
+    D_8008E5C0.unkA4.unk4 = w->unk44;
+    D_8008EBC8.unk0 = top;
+}
 
 #ifdef NON_MATCHING
 /* 12 differing words (us 12, eu 12): the triangles' primitive pointer loaded after their face, not before */

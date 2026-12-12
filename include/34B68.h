@@ -104,6 +104,64 @@ typedef struct UnkStruct_80044630 {
 } UnkStruct_80044630;
 SIZE_CHECK(UnkStruct_80044630, 0x94);
 
+/* the two cells beside a thing on a cell of kind 0x3000, by its unk2 (in
+   cells: x, z, then x, z) (.data, the 3370 piece) */
+typedef struct UnkStruct_80102A10 {
+    /* 0x0 */ s32 unk0;
+    /* 0x4 */ s32 unk4;
+    /* 0x8 */ s32 unk8;
+    /* 0xC */ s32 unkC;
+} UnkStruct_80102A10;
+SIZE_CHECK(UnkStruct_80102A10, 0x10);
+
+extern UnkStruct_80102A10 D_80102A10[6];
+
+/* func_80044F7C's work area: 0x27 words taken off the word stack
+   (game/stack.h), and 0x24 more for its points (unk78) */
+typedef struct UnkStruct_80044F7C {
+    /* 0x00 */ s32 unk0;                     /* the row of the level's unk28698 */
+    /* 0x04 */ s32 unk4;                     /* the cell's x */
+    /* 0x08 */ s32 unk8;                     /* its z */
+    /* 0x0C */ s32 unkC;                     /* D_80102978's index */
+    /* 0x10 */ u8 unk10[4];
+    /* 0x14 */ s32 unk14;                    /* the cell's unkE: the CLUT */
+    /* 0x18 */ s32 unk18;                    /* the camera's y */
+    /* 0x1C */ s32 unk1C;                    /* its z (cells) */
+    /* 0x20 */ s32 unk20;                    /* its x */
+    /* 0x24 */ u32 unk24;                    /* the thing's side (0-5): D_80102978's unk10, the level's unk64 */
+    /* 0x28 */ s32 unk28;                    /* its image: D_801F85D4's index */
+    /* 0x2C */ s32 unk2C;                    /* 1: its rows are halved, else quartered */
+    /* 0x30 */ u8 unk30[0xC];
+    /* 0x3C */ s32 unk3C;                    /* the face's depth */
+    /* 0x40 */ u32 *unk40;                   /* the ordering table */
+    /* 0x44 */ POLY_GT4 *unk44;              /* the next primitive */
+    /* 0x48 */ u16 *unk48;                   /* the faces' images (D_801F85A4's) */
+    /* 0x4C */ UnkStruct_800D8DE8_5F8 *unk4C; /* the cell */
+    /* 0x50 */ SVECTOR *unk50;               /* unk58's points for the side */
+    /* 0x54 */ UnkStruct_80102978_8 *unk54;  /* unk58's faces */
+    /* 0x58 */ UnkStruct_80102978 *unk58;
+    /* 0x5C */ u8 unk5C[0x14];
+    /* 0x70 */ UnkStruct_801F85A4 *unk70;    /* the face's image */
+    /* 0x74 */ UnkStruct_801F85D4 *unk74;
+    /* 0x78 */ SVECTOR *unk78;               /* the points, at the cell */
+    /* 0x7C */ UnkStruct_8003E0FC *unk7C;    /* the thing, kind 0x1000 */
+    /* 0x80 */ u16 unk80;                    /* the brightness */
+    /* 0x82 */ s16 unk82;                    /* how many rows */
+    /* 0x84 */ s16 unk84;                    /* the row's last z */
+    /* 0x86 */ u8 unk86[2];
+    /* 0x88 */ s16 unk88;                    /* the row's height */
+    /* 0x8A */ s16 unk8A;                    /* the cell's distance */
+    /* 0x8C */ s16 unk8C;                    /* the row */
+    /* 0x8E */ s16 unk8E;                    /* how many rows */
+    /* 0x90 */ u8 unk90[2];
+    /* 0x92 */ s16 unk92;                    /* the cell's x, height and z */
+    /* 0x94 */ s16 unk94;
+    /* 0x96 */ s16 unk96;
+    /* 0x98 */ s16 unk98;                    /* added to the height at the side's two ends */
+    /* 0x9A */ s16 unk9A;
+} UnkStruct_80044F7C;
+SIZE_CHECK(UnkStruct_80044F7C, 0x9C);
+
 /* func_80050B00's work area: 0x15 words taken off the word stack
    (game/stack.h). */
 typedef struct UnkStruct_80050B00 {
