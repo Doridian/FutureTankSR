@@ -148,7 +148,7 @@ typedef struct UnkStruct_800D4AB4 {
 } UnkStruct_800D4AB4;
 SIZE_CHECK(UnkStruct_800D4AB4, 0x120);
 typedef struct UnkStruct_800D50E0 {
-    /* 0x000 */ u8 unk0[0x1200];
+    /* 0x000 */ s16 unk0[48][48]; /* by height and distance, in 64ths: a pitch, 0x800 for none (D924's func_80021420) */
 } UnkStruct_800D50E0;
 SIZE_CHECK(UnkStruct_800D50E0, 0x1200);
 

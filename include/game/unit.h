@@ -67,11 +67,11 @@ typedef struct UnkStruct_8001FADC {
     /* 0x68 */ UnkStruct_80057DE8 unk68; /* its speed (1CCE8's func_8002D4C8 drives it) */
     /* 0xA4 */ s16 unkA4;
     /* 0xA6 */ s16 unkA6;
-    /* 0xA8 */ u8 unkA8[0x4];
+    /* 0xA8 */ s32 unkA8;
     /* 0xAC */ u32 unkAC; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
     /* 0xB0 */ struct UnkStruct_800219C4 *unkB0; /* the unit in it (2E710's func_800426F0) */
     /* 0xB4 */ struct UnkStruct_800219C4 *unkB4; /* a unit (D924's func_8002411C) */
-    /* 0xB8 */ u8 unkB8[0x8];
+    /* 0xB8 */ SVECTOR unkB8; /* where it started (D924's func_80021420) */
 } UnkStruct_8001FADC;
 SIZE_CHECK(UnkStruct_8001FADC, 0xC0);
 
