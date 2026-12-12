@@ -70,6 +70,15 @@ futuretanksr [options] DISC.cue
                     display's refresh (the default with a window: "Frame rate")
   --no-interpolate  gl: only the game's frames
   --fps N           headless --interpolate: N pictures a second (shots, --hash)
+  --no-subpixel     gl above scale 1: vertices at the GTE's whole pixels (the
+                    default: where the projection really is, "The precise GTE path")
+  --no-perspective  gl above scale 1: textures mapped affinely, as the GPU does
+                    (the default: perspective-correct, where the depths are known)
+  --filter F        gl above scale 1: the world's textures nearest (the default)
+                    or bilinear (after the CLUT lookup)
+  --no-true-color   gl above scale 1: shading cut to 5 bits a component, as the
+                    GPU does (the default: in full precision, no banding)
+  --precise-stats   the precise path's counts at the end (how its vertices were found)
   --state-log FILE  a digest of the game's variables each frame (a
                     PORT_STATE_SECTIONS build: "Widescreen", below)
   --state-dump N    and frame N's variables beside it
@@ -588,8 +597,9 @@ front end libgpu feeds (port/gpu/README.md):
   filtered.  `--scale window` follows the window's height.  If
   the context can't be had (no GL 3.3, no SDL, a build with `PORT_GL`
   off), the port says so and draws with the software renderer.
-  Sub-pixel vertices have their hook (`PsxGlPrecise` in `PsxPrim.hint`),
-  nothing fills it yet.  Above scale 1 the game's text is drawn from an
+  Above scale 1 the world's polygons get the GTE's precise vertices,
+  perspective-correct textures and optional filtering ("The precise GTE
+  path", below).  Above scale 1 the game's text is drawn from an
   outline font (`--hd-text`, docs/FONTS.md): the host's `hdtext.c`
   recognizes each character's `POLY_FT4` by its font's image and cell
   (from the port's side, src/ untouched) and hints it as a
@@ -808,6 +818,109 @@ with none moved stays where the next frame has it.  The HUD's 3D parts
 at all.  The hold is a guess from the last two, so a frame that comes
 sooner or later than the last ones is reached early or late.
 
+### The precise GTE path
+
+The GTE gives the game whole pixels, and the GPU maps textures affinely:
+the PlayStation's wobble and swimming textures.  Above scale 1 the GL
+renderer can do better without the game knowing: the simulation still
+sees only the bit-exact GTE.
+
+- **The projections.**  port/host/precise.c is a watcher of the GTE
+  (`port/gte/gte_watch.h`, shared with `--interpolate`: several watchers
+  through `port_gtewatch_add`).  Before each RTPS/RTPT it projects the
+  vertices again in floating point (`port/gte/gte_precise.c`: the same
+  rotation, translation, H and offsets, divided by the depth itself, not
+  by SZ3 through the UNR table) beside the GTE's screen FIFO.  A vertex the
+  GTE saturates, clamps (SX/SY out of -0x400..0x3FF) or whose divide
+  overflows (H >= 2 SZ3) has no precise projection: the integer is what
+  it is.  A projection is only taken where it agrees with the integer
+  the GTE gave (within a pixel of it divided by SZ3).
+- **The association.**  When the game stores an SXY (`gte_stsxy*`), the
+  offset of the precise position from the integer (dx = sx - 0.5 - SX:
+  the GPU draws a vertex at its pixel's corner, so the offsets stay
+  within half a pixel and the picture doesn't shift), and 1/depth, are
+  kept by the address stored to, in two tables of open addressing (one
+  per 4 vertical blanks, emptied when its turn comes: what is found
+  depends only on what was stored, so pictures are the same every run),
+  and by the integer pair (the value), for positions the game copies.
+  libgpu's primitive hint hook asks for each polygon (codes 0x20-0x3F):
+  each corner is looked for by the address of its x in the primitive,
+  checked by the integers still there, else by value.  A polygon with
+  every corner found, or with some by address and the others clamped
+  (they stay at their integers, as in every polygon that shares them),
+  gets one `PsxGlPrecise` in its hint chain (`world` set); one with none
+  is drawn as the GPU would.
+- **Coverage** (mission1, 7800 frames, `--precise-stats`): 6.53 million
+  polygons, 87.9% with every corner by address, 0.04% with some by
+  value, 5.6% with some by address and the others clamped (no
+  perspective for them: their depths aren't known), 6.4% none (2D: the
+  HUD, text, sprites, the sky's and the radar's quads, nearly all of them
+  `POLY_FT4`/`POLY_F4`).  Of 21.5 million SXY stores, 1.4 million had no
+  precise projection, 1.2 million of them clamped by the GTE.  Collisions
+  can only move a corner within its pixel: two different projections
+  stored with the same integers in a frame (858 thousand: the value table
+  is the fallback for that reason), a corner whose value lookup would
+  differ from its address's (191 thousand).
+- **With `--interpolate`**: its in-between pictures move the same hint:
+  P13's move (where lerp(previous, next) projects, minus where next
+  projects) is added to the precise offsets, `moved` set, so the two
+  compose in one `PsxGlPrecise` per primitive.
+
+What the renderer (port/gpu/gl_precise.c, `psxgl_set_enhance`) does with
+a `world` hint above scale 1, each separately:
+
+- **Sub-pixel vertices** (`--no-subpixel` off): the polygon is covered
+  and planed from the precise positions.  The wobble of the world's
+  polygons as the view turns is gone; edges between polygons that share
+  a vertex stay closed, since a shared vertex is one store and one
+  projection.
+- **Perspective-correct texturing** (`--no-perspective` off): planes of
+  u/z, v/z and 1/z per triangle (1/z scaled to the triangle's largest),
+  the coordinates clamped to the triangle's u/v range, then the texture
+  window and the CLUT as before.  The game subdivides its land into small
+  patches near the eye, so the difference there is small; it shows on
+  the large polygons near the eye (the tank's hull, buildings, the
+  bridge's sides), whose textures no longer bend along the quad's
+  diagonal.
+- **Filtering** (`--filter bilinear`): four texels, each through the
+  texture window and the CLUT first (palette indices are never mixed),
+  each texel's index clamped to the triangle's u/v range; transparent
+  texels (0) weigh nothing, the pixel is transparent when they outweigh
+  the others, and semi-transparency (bit 15) is the weightier side's.
+  Off by default: the game's textures are small and drawn for nearest
+  (the land's noise, the tank's panel lines and numbers, the buildings'
+  windows), and filtered at 4x they go soft and muddy rather than
+  smooth; the option is there for those who like it.
+- **True colour** (`--no-true-color` off): gouraud shading and blending
+  in full precision instead of 5 bits a component (the target is
+  RGB10_A2, so the copy back to VRAM is still 5 bits): the sky's bands
+  and the fog's steps are gone.  On by default, since without dithering
+  (off above scale 1) the bands are plain to see.
+
+**T-junctions and seams.**  Precise vertices don't open cracks between
+polygons that share vertices, and no cracks are seen in the shots at 4x.
+Where the land changes detail, a patch's edge midpoints are the game's
+own (its heights halved in integers), not on the coarser neighbour's
+edge: those T-junctions are the geometry's, and precise vertices neither
+close nor widen them (a fix would be the game's own mesh, not the
+renderer's).
+
+**The proof.**  The PORT_STATE_SECTIONS build's `--state-log` (`setarch
+-R`, mission1's 7800 frames) is the same file with the software renderer,
+gl at scale 1, and gl at scale 4 with the defaults, everything off,
+bilinear, affine, and bilinear with 16:9 and `--interpolate --fps 120`.
+At scale 1 nothing changes (`make gl-check`: every frame exact; the
+headless `--hash` with `--renderer gl --scale 1` is the software
+renderer's), `make port-check` is unchanged, and two runs at scale 4
+hash the same.  GLSL ES 3.00 compiles (`gl-check --es`).
+
+**Limits.**  The 2D overlay and sprites have no projections (as they
+should); corners with no precise projection (1 in 16 of the stores,
+nearly all clamped by the GTE, the rest positions the game adjusts after
+it) stay whole pixels, and their polygons get no perspective.  The cost
+is small: two tables of 1.5 MB, and the shader's extra work only for
+textured world polygons.
+
 ## WebAssembly
 
 The same build for wasm32 with emscripten (after DozerEncore's and
@@ -963,8 +1076,8 @@ share on a real laptop.
 
 ### Renderers
 
-The GL renderer's next steps: the GTE's precise vertices into its
-`PsxGlPrecise` hook, texture filtering after the CLUT lookup.
+The GL renderer's next steps: the 2D art scaled cleanly (an integer or
+sharp-bilinear scale, or replacements).
 
 ### Enhancements
 
@@ -984,8 +1097,9 @@ them in full):
 - `--hd-text [FONT]` (`--no-hd-text`): the game's text from an outline
   font fitted to its bitmap fonts' metrics (written, above; the debug
   menu's text not yet seen);
-- the PlayStation's artefacts optional (sub-pixel vertices, perspective-
-  correct texturing, dithering, filtering);
+- the PlayStation's artefacts optional: sub-pixel vertices, perspective-
+  correct texturing, filtering, true colour, dithering (written: "The
+  precise GTE path", above; filtering off by default);
 - `--draw-distance`, `--no-hq-audio`, `--skip-intro`.
 
 ## Left to do

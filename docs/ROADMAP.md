@@ -312,7 +312,15 @@ in NOTICES.md.
         wobble, from the precise GTE path), perspective-correct
         texturing, no affine seams or T-junction cracks, optional
         dithering, texture filtering (with the CLUT lookup first, so
-        filtering never mixes palette indices), 24-bit colour;
+        filtering never mixes palette indices), 24-bit colour.
+        *Written* (docs/PORT.md, "The precise GTE path"): the GTE
+        projected again in floating point through gte_watch.h, kept by
+        each SXY's address (88% of the polygons every corner, 6% the
+        others clamped), `PsxGlPrecise` hints composed with
+        `--interpolate`'s; sub-pixel vertices, perspective-correct
+        texturing, bilinear after the CLUT (`--filter`, off by default),
+        true colour, dithering off above scale 1; the land's LOD
+        T-junctions are its mesh's and stay;
       - the 2D art scaled cleanly (an integer or sharp-bilinear scale,
         or a resource pack's replacement).
       - **a longer draw distance** (`--draw-distance`): the fog and the
