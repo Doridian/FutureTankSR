@@ -1,7 +1,7 @@
 /* FutureTankSR: LIBAPI (the kernel's interface) for the port, written from
    the library's documented interface (include/psyq/libapi.h): the root
-   counters on the frame count, events, the pad buffers, the BIOS's files
-   (the memory card's: not yet, they fail). */
+   counters on the frame count, events, the pad buffers (the BIOS's files,
+   the memory cards', are port/psyq/bu.c). */
 #include "common.h"
 #include "psyq/libapi.h"
 #include "port.h"
@@ -70,8 +70,8 @@ s32 ResetRCnt(u32 spec) {
 /* ---- events: the memory card's (3370's func_80016ED0, 4B16C): an
    event is its descriptor (SwCARD, HwCARD) and spec (EvSpIOE: done,
    EvSpERROR, EvSpTIMOUT: no card, EvSpNEW: a new card).  The cards
-   (port/psyq/libcard.c) deliver them: with no card, every operation ends
-   in EvSpTIMOUT ---- */
+   (port/psyq/libcard.c, bu.c) deliver them, before the call that ends
+   in one returns ---- */
 #define MAX_EVENTS 32
 
 static struct {
@@ -154,48 +154,7 @@ void UnDeliverEvent(u32 ev1, u32 ev2) {
     }
 }
 
-/* ---- the BIOS's files ("bu00:...", the memory cards): no card yet ---- */
-s32 open(char *devname, s32 flag) {
-    port_log("open(\"%s\", 0x%X): no memory card yet\n", devname, (unsigned) flag);
-    return -1;
-}
-
-s32 close(s32 fd) {
-    (void) fd;
-    return -1;
-}
-
-s32 read(s32 fd, void *buf, s32 n) {
-    (void) fd;
-    (void) buf;
-    (void) n;
-    return -1;
-}
-
-s32 write(s32 fd, void *buf, s32 n) {
-    (void) fd;
-    (void) buf;
-    (void) n;
-    return -1;
-}
-
-s32 erase(char *name) {
-    (void) name;
-    PORT_STUB();
-    return 0;
-}
-
-struct DIRENTRY *firstfile2(char *name, struct DIRENTRY *dir) {
-    (void) name;
-    (void) dir;
-    PORT_STUB();
-    return NULL;
-}
-
-struct DIRENTRY *nextfile(struct DIRENTRY *dir) {
-    (void) dir;
-    return NULL;
-}
+/* (the BIOS's files, the memory cards' "bu00:": port/psyq/bu.c) */
 
 /* ---- the controllers: InitPAD's two buffers, which the BIOS fills at each
    vertical blank (port_libapi_vblank) as the pad answers: a status byte (0:

@@ -42,4 +42,9 @@ void host_input_poll(void);
 /* --input: controller 1 from a script (tools/src/psx_run.c's format) */
 void host_input_script(const char *path);
 
+/* cards.c: the memory cards' files; --card1/--card2 (1 when argv[*i] is
+   one, *i moved past its value) */
+int host_cards_option(int argc, char **argv, int *i);
+void host_cards_init(void);
+
 #endif /* HOST_H */
