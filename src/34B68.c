@@ -357,7 +357,7 @@ void func_800467B8(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
 /* A part of a model (UnkStruct_80050BA8) in Gouraud-shaded primitives, all
    its corners as bright as bright, with images from imgs and their CLUT
    clut. */
-void func_80046B68(UnkStruct_80050BA8 *model, s32 clut, s16 bright, UnkStruct_801F85A4 *imgs) {
+void func_80046B68(UnkStruct_80050BA8 *model, s32 clut, u16 bright, UnkStruct_801F85A4 *imgs) {
     s32 flip;
     s32 otz;
     UnkStruct_80050BA8_1C *q;
@@ -495,7 +495,120 @@ void func_8004B018(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit) {
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8004B3CC);
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_8004CD4C);
+/* the GTE's rotation and translation turned by m */
+static inline void func_8004CD4C_apply(MATRIX *m) {
+    gte_ldclmv(&m->m[0][0]);
+    gte_rtir();
+    gte_stclmv(&m->m[0][0]);
+    gte_ldclmv(&m->m[0][1]);
+    gte_rtir();
+    gte_stclmv(&m->m[0][1]);
+    gte_ldclmv(&m->m[0][2]);
+    gte_rtir();
+    gte_stclmv(&m->m[0][2]);
+    gte_SetRotMatrix(m);
+    gte_ldlv0(&m->t);
+    gte_rtv0tr();
+    gte_stlvl(&m->t);
+    gte_SetTransMatrix(m);
+}
+
+/* func_8004CD4C's turns: m's rotation made one about y, x or z by a, its
+   translation cleared */
+static inline void func_8004CD4C_y(MATRIX *m, s16 a) {
+    m->m[0][0] = m->m[2][2] = trig_cos(a);
+    m->m[2][0] = trig_sin(a);
+    m->m[0][2] = -m->m[2][0];
+    m->m[1][0] = m->m[1][2] = m->m[0][1] = m->m[2][1] = 0;
+    m->m[1][1] = 0x1000;
+    m->t[0] = m->t[1] = m->t[2] = 0;
+    func_8004CD4C_apply(m);
+}
+
+static inline void func_8004CD4C_x(MATRIX *m, s16 a) {
+    m->m[1][1] = m->m[2][2] = trig_cos(a);
+    m->m[2][1] = trig_sin(a);
+    m->m[1][2] = -m->m[2][1];
+    m->m[0][1] = m->m[0][2] = m->m[1][0] = m->m[2][0] = 0;
+    m->m[0][0] = 0x1000;
+    m->t[0] = m->t[1] = m->t[2] = 0;
+    func_8004CD4C_apply(m);
+}
+
+static inline void func_8004CD4C_z(MATRIX *m, s16 a) {
+    m->m[0][0] = m->m[1][1] = trig_cos(a);
+    m->m[1][0] = trig_sin(a);
+    m->m[0][1] = -m->m[1][0];
+    m->m[0][2] = m->m[1][2] = m->m[2][0] = m->m[2][1] = 0;
+    m->m[2][2] = 0x1000;
+    m->t[0] = m->t[1] = m->t[2] = 0;
+    func_8004CD4C_apply(m);
+}
+
+/* One of D_800B8C3C's things, when it is within 0xC00 of the camera: its
+   kind's model tree, turned about y, x and z, at its place. */
+void func_8004CD4C(UnkStruct_800D8DE8 *map, UnkStruct_800B8C3C *p, UnkStruct_80043310 *cam, MATRIX *view) {
+    MATRIX m;
+    VECTOR unused;
+    UnkStruct_80050BA8 *stack[16];
+    VECTOR pos;
+    UnkStruct_80050BA8 *node;
+    s32 depth;
+    s16 dx;
+    s16 dz;
+    s32 kind;
+    s16 d;
+    u16 bright;
+    s16 clut;
+
+    dx = p->unk58.vx - cam->unk8.vx;
+    dz = p->unk58.vz - cam->unk8.vz;
+    d = SquareRoot0(dx * dx + dz * dz);
+    kind = p->unk8;
+    if (d > 0xC00 || kind == 0x7A) {
+        return;
+    }
+    clut = 0;
+    bright = 0x80;
+    m = *view;
+    pos.vx = p->unk58.vx;
+    pos.vy = p->unk58.vy;
+    pos.vz = p->unk58.vz;
+    gte_ldlv0(&pos);
+    gte_rtv0tr();
+    gte_stlvl(&m.t);
+    gte_SetTransMatrix(&m);
+
+    func_8004CD4C_y(&m, p->unk54);
+
+    func_8004CD4C_x(&m, p->unk56);
+
+    func_8004CD4C_z(&m, p->unkA4);
+
+    depth = 0;
+    stack[0] = node = (UnkStruct_80050BA8 *) D_80091304[kind].unk8;
+    while (node != NULL) {
+        func_80046B68(node, clut, bright, D_801F85A4);
+        if (node->unk4 != NULL) {
+            stack[depth] = stack[depth]->unk0;
+            depth++;
+            node = stack[depth] = node->unk4;
+        } else if (node->unk0 != NULL) {
+            node = stack[depth] = stack[depth]->unk0;
+        } else {
+            depth--;
+            if (depth < 0) {
+                break;
+            }
+            while (depth > 0 && stack[depth] == NULL) {
+                depth--;
+            }
+            node = stack[depth];
+        }
+    }
+    gte_SetRotMatrix(view);
+    gte_SetTransMatrix(view);
+}
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8004D5AC);
 
