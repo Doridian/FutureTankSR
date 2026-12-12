@@ -917,7 +917,7 @@ loop:
 }
 
 #ifdef NON_MATCHING
-/* 421 differing words (us 421, eu 421): register allocation from the start (the chunk and the row count swap registers, the original spills more) and the CLUT loops' addressing */
+/* 411 differing words (us 411, eu 411): one word short, which shifts the rest; aligned, ~32 words differ: before the CLUTs' loop the magic constant and the spills schedule otherwise, clut's spill slot is 0x78 in the original (0x68 here: the original has two more spill slots before it, unused), and the fading's local registers rotate (a0-a2) */
 s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     RECT rect;
     u16 x0;
@@ -944,7 +944,6 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     s32 cg;
     s32 cb;
     u16 rows;
-    UnkStruct_801F85A4 *img;
     u16 m;
     s32 at;
     u16 rx;
@@ -986,8 +985,8 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
         b = D_800D8DE8.unk3C.b;
         LoadImage(&rect, (u32 *) data);
         *clut = GetClut(rect.x, rect.y);
-        j = 1;
         if (D_800D8DE8.unk40 == 0) {
+            j = 1;
             do {
                 k = 0;
                 dst = buf;
@@ -1027,13 +1026,17 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
         chunk->unk4 += 0x200;
         i++;
     }
-    k = 0;
-    while (1) {
-        if (k >= 6) {
-            break;
+    {
+        s32 half;
+
+        half = 0;
+        while (1) {
+            if (half >= 6) {
+                break;
+            }
+            half++;
+            chunk->unk4 += 2;
         }
-        k++;
-        chunk->unk4 += 2;
     }
     D_801F8610 = heap_bottom(&D_8010304C);
     m = chunk_u16(chunk);
@@ -1055,17 +1058,14 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
             D_801F85A8[D_801F857C][t].unk24[7] += 0x80;
         }
         if (D_800D8DE8.unk40 != 0) {
-            u = 1;
-            while (1) {
-                if (u >= 16) {
-                    break;
-                }
+            for (u = 1; u < 16; u++) {
                 D_801F85A8[D_801F857C][t].unk0[u] = D_801F85A8[D_801F857C][t].unk0[0];
-                u++;
             }
         } else {
+            i = D_801F85A8[D_801F857C][t].unk0[0];
             for (u = 1; u < 16; u++) {
-                D_801F85A8[D_801F857C][t].unk0[u] = n + D_801F85A8[D_801F857C][t].unk0[0] * 15 + u - 1;
+                at = n + i * 15 + u - 1;
+                D_801F85A8[D_801F857C][t].unk0[u] = at;
             }
         }
         for (u = 0; u < 16; u++) {
