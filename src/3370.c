@@ -505,14 +505,11 @@ void func_80014A0C(void) {
 /* A player's controls (form 100-102 with a digital pad, 200-202 or
    300-301 with an analog one, its value D_801F85C0's or D_801F85C8's):
    non-zero when it is done. */
-#ifdef NON_MATCHING
-/* 26 differing words (us 26, eu 26): player, again and D_801F85C0's
-   value in other registers ($s7, $s6 and $fp in the original) */
 s32 func_80014C30(s32 player) {
     s32 done = 0;
     s32 again = 1;
-    s32 a = D_801F85C8[player - 1];
     s32 d = D_801F85C0[player - 1];
+    s32 a = D_801F85C8[player - 1];
     s32 kind;
     s32 lo;
     s32 hi;
@@ -546,7 +543,11 @@ s32 func_80014C30(s32 player) {
         }
         form = func_8006213C(&D_801DF20C, id);
         if (form == NULL) {
-            again = 0;
+            /* (a do-while: GCC then ranks again above player, as the
+               original's registers have them) */
+            do {
+                again = 0;
+            } while (0);
         } else {
             func_80060C00(form, player);
             func_80061A38(form);
@@ -593,9 +594,6 @@ s32 func_80014C30(s32 player) {
     } while (again);
     return done;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_80014C30);
-#endif
 
 /* A player's analog calibration (form 0x5A): eight steps (func_800183C0
    to func_8001850C), checked by func_80018590.  Non-zero when it is done
