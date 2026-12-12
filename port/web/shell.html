@@ -1,0 +1,364 @@
+<!doctype html>
+<!--
+  FutureTankSR's page (emcc --shell-file; docs/PORT.md, "WebAssembly").
+  Adapted from DozerEncore's port/web/shell.html (the same author,
+  AGPL-3.0: NOTICES.md).
+
+  Nothing of the game is in this page or beside it: the player brings their
+  own Steel Reign disc image (a .cue with its .bin files, a single .bin of
+  the data track, or the Redump .zip), picked once.  Its files are kept in
+  the browser's storage (IndexedDB, as Blobs: read a piece at a time, never
+  loaded whole), so the next visit only needs "Play"; the memory card is a
+  file in IDBFS (/save), and the options are the page's settings.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FutureTankSR</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg: #111; --fg: #ddd; --dim: #888; --accent: #6fb0e8; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+               font: 14px/1.4 system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; }
+  #stage { flex: 1; width: 100%; min-height: 0; position: relative; background: #000; }
+  /* the canvas fills the stage: SDL makes its pixels the stage's (in the
+     display's pixels), and the picture takes the stage's shape (--aspect
+     window) or the one the settings ask for, in the middle */
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block;
+           background: #000; outline: none; touch-action: none; user-select: none; }
+  #intro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+           justify-content: center; text-align: center; padding: 1em; box-sizing: border-box; }
+  #intro h1 { margin: 0 0 0.3em; font-size: 28px; letter-spacing: 0.05em; }
+  #intro p { max-width: 42em; margin: 0.3em 0; color: var(--dim); }
+  #intro .note { color: var(--fg); border: 1px solid #444; border-radius: 6px; padding: 0.5em 1em; margin: 0.8em 0; }
+  #panel { padding: 0.6em 16px; text-align: center; }
+  #panel label { margin: 0 0.5em; white-space: nowrap; }
+  button, .file { background: var(--accent); color: #111; border: 0; border-radius: 4px;
+                  padding: 0.4em 1em; font: inherit; cursor: pointer; display: inline-block; margin: 0.2em; }
+  button.quiet { background: #333; color: var(--fg); }
+  .file input { display: none; }
+  select { font: inherit; background: #222; color: var(--fg); border: 1px solid #444; border-radius: 3px; }
+  #status { color: var(--dim); margin-top: 0.3em; min-height: 1.4em; }
+  #keys { color: var(--dim); font-size: 12px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+  <div id="intro">
+    <h1>FutureTankSR</h1>
+    <p>A port of Steel Reign (Chantemar Creations / Sony, PlayStation, 1997), built from its decompilation.</p>
+    <p class="note">Nothing of the game is in this page: bring your own disc.<br>
+      Choose your Steel Reign disc image: the <b>.cue</b> together with its <b>.bin</b> files (select them all),
+      a single <b>.bin</b> of the data track (no CD music then), or the Redump <b>.zip</b>.
+      It stays in this browser (its storage), and nothing is sent anywhere.</p>
+    <p id="disc"></p>
+  </div>
+</div>
+<div id="panel">
+  <div id="start">
+    <label class="file">Choose the disc (.cue + .bin, .bin or .zip)<input type="file" id="pick" multiple accept=".cue,.bin,.zip,.img"></label>
+    <button id="play" hidden>Play</button>
+    <button id="forget" class="quiet" hidden>Forget the disc</button>
+    <br>
+    <label>Resolution <select id="scale">
+      <option value="window">the window's</option><option value="1">1x (the PlayStation's)</option>
+      <option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
+    <label>Shape <select id="aspect">
+      <option value="window">the window's</option><option value="4:3">4:3</option>
+      <option value="16:9">16:9</option><option value="21:9">21:9</option></select></label>
+    <label>HUD <select id="hud"><option value="edges">at the edges</option><option value="centre">where the game puts it</option></select></label>
+    <label>Anti-aliasing <select id="msaa"><option value="0">off</option><option value="2">2x</option><option value="4">4x</option></select></label>
+    <label><input type="checkbox" id="hdtext" checked> high-res text</label>
+    <label><input type="checkbox" id="dither"> dithering</label>
+  </div>
+  <div id="status">Loading...</div>
+  <button id="full" class="quiet" hidden>Full screen</button>
+  <div id="keys">Arrows = d-pad, X or Space = &#x2715;, C = &#x25CB;, Z = &#x25A1;, S = &#x25B3;, Q W A D = L1 R1 L2 R2,
+    Enter = Start, Backspace or Right Shift = Select; a gamepad works too.  Click the picture for the keyboard.</div>
+</div>
+<script>
+  'use strict';
+  var statusEl = document.getElementById('status');
+  function status(s) { statusEl.textContent = s; }
+  var CARD = '/save/card1.mcd';
+  var ready = false, started = false, syncTimer = 0, disc = null;
+
+  var Module = {
+    canvas: document.getElementById('canvas'),
+    print: function (s) { console.log(s); },
+    printErr: function (s) { console.warn(s); if (/^futuretanksr:/.test(s)) status(s); },
+    setStatus: function (s) { if (!started && s) status(s); },
+    preRun: [function () {
+      /* ?env=NAME=VALUE,... for the port's environment */
+      var e = new URLSearchParams(location.search).get('env');
+      if (e) e.split(',').forEach(function (kv) {
+        var i = kv.indexOf('=');
+        if (i > 0) ENV[kv.slice(0, i)] = kv.slice(i + 1);
+      });
+    }],
+    onRuntimeInitialized: function () {
+      FS.mkdir('/save');
+      FS.mount(IDBFS, {}, '/save');
+      FS.mkdir('/disc');
+      FS.syncfs(true, function (err) {
+        if (err) console.warn('IndexedDB (the card):', err);
+        loadDisc().then(function (d) {
+          ready = true;
+          showDisc(d);
+        }).catch(function (e) { ready = true; status('The browser\'s storage: ' + e.message); });
+      });
+    },
+    /* the game wrote its memory card (port/host/web.c): to IndexedDB once
+       the burst of writes is over */
+    syncSave: function () {
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(function () {
+        FS.syncfs(false, function (err) { if (err) console.warn('saving the card:', err); });
+      }, 500);
+    },
+  };
+
+  /* ---- the settings (localStorage) ---- */
+  var SETTINGS = ['scale', 'aspect', 'hud', 'msaa', 'hdtext', 'dither'];
+  SETTINGS.forEach(function (id) {
+    var el = document.getElementById(id), v = localStorage.getItem('futuretanksr.' + id);
+    if (v !== null) { if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; }
+    el.onchange = function () {
+      localStorage.setItem('futuretanksr.' + id, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value);
+    };
+  });
+
+  /* ---- the disc in IndexedDB: 'meta' (the image's files) and each file's
+     parts, Blobs ('part:NAME:I') ---- */
+  function db() {
+    return new Promise(function (ok, fail) {
+      var r = indexedDB.open('futuretanksr-disc', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('disc'); };
+      r.onsuccess = function () { ok(r.result); };
+      r.onerror = function () { fail(r.error); };
+    });
+  }
+  function tx(mode, fn) {
+    return db().then(function (d) {
+      return new Promise(function (ok, fail) {
+        var t = d.transaction('disc', mode), s = t.objectStore('disc'), res;
+        res = fn(s);
+        t.oncomplete = function () { d.close(); ok(res instanceof IDBRequest ? res.result : res); };
+        t.onerror = t.onabort = function () { d.close(); fail(t.error || new Error('IndexedDB')); };
+      });
+    });
+  }
+  function put(key, value) { return tx('readwrite', function (s) { s.put(value, key); }); }
+  function get(key) { return tx('readonly', function (s) { return s.get(key); }); }
+  function clearDisc() { return tx('readwrite', function (s) { s.clear(); }); }
+
+  /* the kept image: { name, cue: NAME or null, cueText, files: [{ name, size, blob }] } */
+  function loadDisc() {
+    return get('meta').then(function (meta) {
+      if (!meta) return null;
+      return Promise.all(meta.files.map(function (f) {
+        var parts = [];
+        for (var i = 0; i < f.parts; i++) parts.push(get('part:' + f.name + ':' + i));
+        return Promise.all(parts).then(function (ps) {
+          if (ps.some(function (p) { return !p; })) throw new Error(f.name + ' is incomplete');
+          return { name: f.name, size: f.size, blob: new Blob(ps) };
+        });
+      })).then(function (files) {
+        return { name: meta.name, cue: meta.cue, cueText: meta.cueText, files: files };
+      });
+    }).catch(function (e) { console.warn('the kept disc:', e); return null; });
+  }
+  function showDisc(d) {
+    disc = d;
+    document.getElementById('play').hidden = !d;
+    document.getElementById('forget').hidden = !d;
+    var mb = d ? d.files.reduce(function (a, f) { return a + f.size; }, 0) / 1048576 : 0;
+    document.getElementById('disc').textContent = d ?
+      'Kept in this browser: ' + d.name + ' (' + d.files.length + ' file' + (d.files.length > 1 ? 's' : '') +
+      ', ' + mb.toFixed(0) + ' MB' + (d.cue ? '' : ', no cue sheet: no CD music') + ').' : '';
+    status(d ? 'Ready: press Play.' : 'Choose your disc image.');
+  }
+  document.getElementById('forget').onclick = function () {
+    clearDisc().then(function () { showDisc(null); });
+  };
+
+  /* the files the player picked, kept: a .zip (Redump's: the .cue and the
+     .bin files inside, inflated as they are read), or a .cue with its .bin
+     files, or one .bin */
+  function lower(n) { return n.toLowerCase(); }
+  function ext(n) { var i = n.lastIndexOf('.'); return i < 0 ? '' : lower(n.slice(i + 1)); }
+  function cueFiles(text) {
+    var re = /^\s*FILE\s+"([^"]+)"/gmi, m, out = [];
+    while ((m = re.exec(text))) out.push(m[1].replace(/^.*[\\/]/, ''));
+    return out;
+  }
+  function keep(picked) {
+    var zip = picked.find(function (f) { return ext(f.name) === 'zip'; });
+    if (zip) return unzip(zip).then(function (entries) { return keepFiles(entries, zip.name); });
+    return keepFiles(picked.map(function (f) {
+      return { name: f.name, size: f.size, blob: f, read: function () { return f.text(); } };
+    }), null);
+  }
+  /* entries: { name, size, read() (its text), and blob (kept as it is) or
+     parts(save) (kept in parts: their count) } */
+  function keepFiles(entries, label) {
+    var cueE = entries.find(function (e) { return ext(e.name) === 'cue'; });
+    return (cueE ? cueE.read() : Promise.resolve(null)).then(function (cueText) {
+      var want;
+      if (cueText) {
+        want = cueFiles(cueText).map(function (n) {
+          var e = entries.find(function (e) { return lower(e.name) === lower(n); });
+          if (!e) throw new Error('the .cue names "' + n + '": choose it too (select the .cue and all its .bin files)');
+          return e;
+        });
+        if (!want.length) throw new Error(cueE.name + ': not a cue sheet');
+      } else {
+        want = entries.filter(function (e) { return ext(e.name) === 'bin' || ext(e.name) === 'img'; });
+        if (want.length !== 1)
+          throw new Error(want.length ? 'several .bin files: choose the .cue with them' : 'no .cue or .bin among the files');
+      }
+      var meta = { name: label || (cueE ? cueE.name : want[0].name), cue: cueE ? cueE.name : null,
+                   cueText: cueText, files: [] };
+      return clearDisc().then(function () {
+        var p = Promise.resolve();
+        want.forEach(function (e, i) {
+          p = p.then(function () {
+            status('Keeping ' + e.name + ' (' + (i + 1) + ' of ' + want.length + ')...');
+            if (e.blob) return put('part:' + e.name + ':0', e.blob).then(function () { return 1; });
+            return e.parts(function (j, blob) { return put('part:' + e.name + ':' + j, blob); });
+          }).then(function (n) { meta.files.push({ name: e.name, size: e.size, parts: n }); });
+        });
+        return p.then(function () { return put('meta', meta); });
+      });
+    }).then(loadDisc);
+  }
+  /* entries of a zip (no zip64: a CD's files are under 4 GB): the stored
+     ones as slices, the deflated ones inflated (DecompressionStream) into
+     32 MB parts as they are kept */
+  function unzip(file) {
+    function u16(v, o) { return v.getUint16(o, true); }
+    function u32(v, o) { return v.getUint32(o, true); }
+    var tail = Math.min(file.size, 65557);
+    return file.slice(file.size - tail).arrayBuffer().then(function (b) {
+      var v = new DataView(b), e = -1;
+      for (var i = b.byteLength - 22; i >= 0; i--) if (u32(v, i) === 0x06054b50) { e = i; break; }
+      if (e < 0) throw new Error(file.name + ': not a zip');
+      var n = u16(v, e + 10), size = u32(v, e + 12), off = u32(v, e + 16);
+      return file.slice(off, off + size).arrayBuffer().then(function (cd) {
+        var c = new DataView(cd), p = 0, out = [];
+        for (var k = 0; k < n; k++) {
+          if (u32(c, p) !== 0x02014b50) throw new Error(file.name + ': a broken zip directory');
+          var method = u16(c, p + 10), csize = u32(c, p + 20), usize = u32(c, p + 24);
+          var nl = u16(c, p + 28), xl = u16(c, p + 30), cl = u16(c, p + 32), lho = u32(c, p + 42);
+          var name = new TextDecoder().decode(new Uint8Array(cd, p + 46, nl)).replace(/^.*\//, '');
+          if (name && method !== 0 && method !== 8) throw new Error(name + ': compressed in a way the page can\'t read');
+          if (name) out.push(zipEntry(file, name, method, csize, usize, lho));
+          p += 46 + nl + xl + cl;
+        }
+        return out;
+      });
+    });
+  }
+  function zipEntry(file, name, method, csize, usize, lho) {
+    function data() {
+      return file.slice(lho, lho + 30).arrayBuffer().then(function (b) {
+        var v = new DataView(b), start = lho + 30 + v.getUint16(26, true) + v.getUint16(28, true);
+        return file.slice(start, start + csize);
+      });
+    }
+    function stream(raw) {
+      return method === 8 ? raw.stream().pipeThrough(new DecompressionStream('deflate-raw')) : raw.stream();
+    }
+    return {
+      name: name, size: usize,
+      read: function () { return data().then(function (raw) { return new Response(stream(raw)).text(); }); },
+      parts: function (save) {
+        var PART = 32 << 20, j = 0, got = 0;
+        return data().then(function (raw) {
+          if (method === 0) return save(0, raw).then(function () { return 1; });
+          var r = stream(raw).getReader(), chunks = [], have = 0;
+          function flush() {
+            var blob = new Blob(chunks);
+            chunks = []; have = 0;
+            return save(j++, blob);
+          }
+          function step() {
+            return r.read().then(function (x) {
+              if (x.done) return (have ? flush() : Promise.resolve()).then(function () { return j; });
+              chunks.push(x.value); have += x.value.length; got += x.value.length;
+              status('Unpacking ' + name + ': ' + Math.floor(100 * got / usize) + '%');
+              return have >= PART ? flush().then(step) : step();
+            });
+          }
+          return step();
+        });
+      },
+    };
+  }
+  document.getElementById('pick').onchange = function (e) {
+    var picked = Array.prototype.slice.call(e.target.files);
+    if (!picked.length || !ready) return;
+    status('Reading...');
+    keep(picked).then(function (d) {
+      showDisc(d);
+      if (!d) status('The browser didn\'t keep the disc (its storage full?)');
+    }).catch(function (err) { status(err.message); });
+  };
+
+  /* ---- the game ---- */
+  function start() {
+    if (started || !ready || !disc) return;
+    started = true;
+    /* the .cue into the program's files (/disc), the .bin files the
+       browser's (port/host/web.c reads them a piece at a time) */
+    Module.discFiles = {};
+    disc.files.forEach(function (f) { Module.discFiles['/disc/' + f.name] = f; });
+    var image = '/disc/' + disc.files[0].name;
+    if (disc.cue) {
+      FS.writeFile('/disc/' + disc.cue, disc.cueText);
+      image = '/disc/' + disc.cue;
+    }
+    var v = function (id) { return document.getElementById(id).value; };
+    var args = ['--card1', CARD, '--scale', v('scale'), '--aspect', v('aspect'), '--hud', v('hud')];
+    if (v('msaa') !== '0') args.push('--msaa', v('msaa'));
+    if (!document.getElementById('hdtext').checked) args.push('--no-hd-text');
+    args.push(document.getElementById('dither').checked ? '--dither' : '--no-dither');
+    /* more from the address: ?args=--renderer%20soft */
+    var q = new URLSearchParams(location.search);
+    if (q.get('args')) args = args.concat(q.get('args').split(' ').filter(Boolean));
+    args.push(image);
+    document.getElementById('start').hidden = true;
+    document.getElementById('intro').hidden = true;
+    document.getElementById('full').hidden = !document.fullscreenEnabled;
+    status('Running. Click the picture for the keyboard.');
+    Module.canvas.focus();
+    Module.callMain(args);
+    dispatchEvent(new Event('resize'));
+  }
+  document.getElementById('play').onclick = start;
+  Module.canvas.addEventListener('click', function () { Module.canvas.focus(); });
+  /* the browser may start the sound suspended: any input resumes it */
+  function resumeAudio() {
+    var ac = Module.SDL2 && Module.SDL2.audioContext;
+    if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume();
+  }
+  ['keydown', 'pointerdown', 'touchstart'].forEach(function (e) { addEventListener(e, resumeAudio, true); });
+  /* SDL takes the canvas's size from its CSS size on the window's resize
+     events: any change of the stage (full screen, the panel) is passed on
+     as one */
+  if (window.ResizeObserver)
+    new ResizeObserver(function () { if (started) dispatchEvent(new Event('resize')); })
+      .observe(document.getElementById('stage'));
+  document.getElementById('full').onclick = function () {
+    document.getElementById('stage').requestFullscreen().then(function () {
+      Module.canvas.focus();
+    }).catch(function (e) { status('Full screen: ' + e.message); });
+  };
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>
