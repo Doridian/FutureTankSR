@@ -231,7 +231,7 @@ UnkStruct_800219C4 *func_8001D7C4(UnkStruct_8001D7C4 *p) {
     if (unit == NULL || brain == NULL) {
         return NULL;
     }
-    p->unk3C = D_801F8514[0];
+    p->unk3C = D_801F8514;
     func_80021D9C(unit, 1, p->unk3C, pos.vx, pos.vz, brain);
     unit->unk560 = -(p->unk50 == 0);
     unit->unk564 = p;

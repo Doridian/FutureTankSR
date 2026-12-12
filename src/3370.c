@@ -55,7 +55,8 @@ s32 D_801F8AF0;
 u32 D_801F8A24_eu = 0; /* eu's own (50 Hz): VSyncs since the counts last skipped one */
 #endif
 u32 D_801F8510 = 0; /* the frame count when the CD-wait squares blink next; 0: not shown */
-s32 D_801F8514[2] = { 0 }; /* (game/globals.h) */
+s32 D_801F8514 = 0; /* (game/globals.h) */
+s32 D_801F8518 = 0;
 s32 D_801F851C = 0; /* the squares lit */
 /* the memory card's files (func_80017500, only by its address: a literal
    there would be the same, but its function isn't C yet) */
@@ -82,20 +83,33 @@ s32 func_8007987C(char *device);
 
 void func_80017850(void);
 
-/* B9E8's func_8001B424 and func_8001BE0C take nothing, but 3370 calls
-   them with the display: its declarations of them had no prototypes. */
+/* B9E8's func_8001BE0C takes nothing (B9E8 calls it so), but us's
+   func_80012C48 passes it the display: its declaration of it had no
+   prototype. */
 typedef void (*UnprototypedDisplayFn)(UnkStruct_80085CE8 *s);
-/* 1C4B8's func_8002BDC8 takes nothing, but func_80015388 passes it the
-   slots (D_800D62E0) */
-typedef s32 (*UnprototypedSlotsFn)(UnkStruct_800D62E0 *slots);
 
 /* "\STEEL\L0\CF_DVLC.BIN;1", the first of 3370's .rodata strings */
 extern char D_80010000[];
-/* D_800D8DE8.unkC and the heap's unk4 (D_8010304C.unk4), which
-   func_8001482C reaches as symbols of their own (as 1F950 does): its
-   accesses don't share the structs' addresses */
-extern s32 D_800D8DF4;
-extern s32 D_80103050;
+/* D_800D8DE8.unkC and the heap's unk4 (D_8010304C.unk4), which most of
+   3370 reaches through small inline functions taking the struct's address
+   (as 8E34 does): each access gets its own lui, not one CSE shares with
+   the struct's other fields */
+static inline s32 level_bottom(UnkStruct_800D8DE8 *lvl) {
+    return lvl->unkC;
+}
+
+static inline void level_set_bottom(UnkStruct_800D8DE8 *lvl, s32 bottom) {
+    lvl->unkC = bottom;
+}
+
+/* D_8008EBD0.unkC0 (the track numbers' offset), as main reaches it */
+static inline void track_set_offset(UnkStruct_8008EBD0 *snd, s16 offset) {
+    snd->unkC0 = offset;
+}
+
+static inline void heap_set_bottom(UnkStruct_8010304C *heap, s32 bottom) {
+    heap->unk4 = bottom;
+}
 
 /* "\STEEL\L#\LMAP#A1.TIM;1": a level's map (1C4B8's patterns) */
 extern char D_80010018[];
@@ -121,9 +135,6 @@ extern s32 D_801F85C8[2];
 extern s32 D_801F8640;
 extern s32 D_801F8644;
 extern s32 D_801F8648;
-/* D_8008EBD0.unkC0 (the track numbers' offset), which main reaches as a
-   symbol of its own */
-extern s16 D_8008EC90;
 #if VERSION_EU
 /* eu's splash screen, before the movie */
 extern char D_80010078_eu[];
@@ -182,7 +193,7 @@ void func_80012C48(s32 movie) {
     }
     D_8008EBD0.unk12 = 0;
     SetDispMask(0);
-    ((UnprototypedDisplayFn)func_8001B424)(&D_80085CE8);
+    func_8001B424(&D_80085CE8);
     func_8001B248(&D_80085CE8);
 #if VERSION_EU
     func_8001BEEC(&D_80085CE8.unk0[0], 0, 0, 0);
@@ -219,10 +230,10 @@ void func_80012D50(UnkStruct_8008527C *game) {
         if (!(i < 2)) {
             break;
         }
-        if (D_801F8514[i] == 0x18) {
-            D_801F8514[i] = 0x76;
+        if ((&D_801F8514)[i] == 0x18) {
+            (&D_801F8514)[i] = 0x76;
         }
-        func_80012D48(&D_801F8514[i]);
+        func_80012D48(&(&D_801F8514)[i]);
         ctl = game->unkB4;
         ctl += i;
         ctl->unk18 = NULL;
@@ -278,7 +289,7 @@ void func_80012D50(UnkStruct_8008527C *game) {
             }
             unit = D_800934AC.unk24304;
             ctx = D_800D82D4;
-            func_80021D9C(unit, i + 1, D_801F8514[i], D_800D8DE8.unk5B8[i], D_800D8DE8.unk5BC[i], ctx);
+            func_80021D9C(unit, i + 1, (&D_801F8514)[i], D_800D8DE8.unk5B8[i], D_800D8DE8.unk5BC[i], ctx);
             if (ctx != NULL) {
                 func_8002F1B8(ctx, unit);
                 func_8002F218(ctx, NULL, 0x16);
@@ -290,8 +301,8 @@ void func_80012D50(UnkStruct_8008527C *game) {
         }
     }
     for (i = 0; i < 2; i++) {
-        if (D_801F8514[i] == 0x76) {
-            D_801F8514[i] = 0x18;
+        if ((&D_801F8514)[i] == 0x76) {
+            (&D_801F8514)[i] = 0x18;
         }
     }
     if (func_8005B37C(&D_801014A4) != 0) {
@@ -304,12 +315,6 @@ void func_80012D50(UnkStruct_8008527C *game) {
 INCLUDE_ASM("asm/nonmatchings/3370", func_80012D50);
 #endif
 
-#ifdef NON_MATCHING
-/* 1037 differing words (us 1037, eu 1037): 22 once aligned.  The first
-   loop: GCC strength-reduces &D_801F85C0[i] (the original indexes it with
-   i << 2, as the other arrays), which shifts everything after it; and
-   D_801DE738's address isn't kept in a register (it would be, were it
-   not small data: a field of the heap's struct, game/heap.h?) */
 void func_800130C8(UnkStruct_8008527C *game) {
     s32 i;
     s32 j;
@@ -334,7 +339,7 @@ void func_800130C8(UnkStruct_8008527C *game) {
     func_80059EFC(&D_8008EBD0);
     D_801F8588 = D_801F8580;
     D_801F8560 = func_8002BD74(&D_800D62E0, D_801F8580);
-    D_801F858C = D_801F8514[0];
+    D_801F858C = D_801F8514;
     if (game->unk17C != 0) {
         D_801F8544 = game->unk180;
     }
@@ -350,11 +355,10 @@ void func_800130C8(UnkStruct_8008527C *game) {
                 other = NULL;
             } else if (i == 0) {
                 other = D_80101484.unk0[1];
+            } else if (i == 1) {
+                other = D_80101484.unk0[0];
             } else {
                 other = NULL;
-                if (i == 1) {
-                    other = D_80101484.unk0[0];
-                }
             }
             func_8002D324(&game->unkB4[i], i != 0, D_800851D0[D_801F85C0[i]], D_80085220[D_801F85C8[i]],
                           D_80085270[D_801F85C8[i]], D_801F85C8[i], D_80101484.unk0[i], other);
@@ -702,26 +706,23 @@ void func_800130C8(UnkStruct_8008527C *game) {
                 game->unk180 = D_801F8544;
             }
         }
-        if (D_801DE738 != 0) {
+        if (D_8010304C.unkDB6EC != 0) {
             running = 0;
-            D_801DE738 = 0;
+            D_8010304C.unkDB6EC = 0;
             D_801F8544 = 0x2F;
         }
     }
-    if (D_801F8630 < (u32)(D_80103050 - D_801F861C)) {
-        D_801F8630 = D_80103050 - D_801F861C;
+    if (D_801F8630 < (u32)(heap_bottom(&D_8010304C) - D_801F861C)) {
+        D_801F8630 = heap_bottom(&D_8010304C) - D_801F861C;
     }
     if (D_801F8534 == 0) {
         DrawSync(0);
     }
     VSync(0);
-    ((UnprototypedDisplayFn)func_8001B424)(&D_80085CE8);
+    func_8001B424(&D_80085CE8);
     func_80037F38(&D_800D8DE8);
     game->unk174 = D_801F8538;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_800130C8);
-#endif
 
 
 void func_800141C8(void) {
@@ -772,9 +773,9 @@ void func_8001428C(void) {
     D_8008EBC8.unk0 = 0x100;
     D_8008EBC4 = (s32 *)0x1F800000;
     D_80103040.unk8 = D_801E7D08;
-    D_801DE738 = 0;
+    D_8010304C.unkDB6EC = 0;
     D_8010304C.unk4 = 0;
-    D_801DE734 = 0xC0C0C0C0;
+    D_8010304C.unkDB6E8 = 0xC0C0C0C0;
     D_8008EBC8.unk4 = 0;
     D_80103040.unk0 = 0x4000;
     D_80103040.unk4 = 0;
@@ -868,14 +869,14 @@ void func_800145CC(void) {
     func_80060624(form);
 }
 
-/* Takes words off the heap's top, NULL (and D_801DE738 set) when there
+/* Takes words off the heap's top, NULL (and unkDB6EC set) when there
    isn't room: game/heap.h's heap_alloc_top counted in words, with one
    return (as 28D28's). */
 static inline void *heap_alloc_top_words(UnkStruct_8010304C *heap, u32 words) {
     u32 *p;
 
     if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
+        heap->unkDB6EC = 1;
         p = NULL;
     } else {
         heap->unk0 -= words;
@@ -931,15 +932,14 @@ s32 func_80014688(char *name) {
     return loaded;
 }
 
-#ifdef NON_MATCHING
-/* 86 differing words (us 86, eu 86): the original keeps &D_8008EBD0 in a register only for the briefing */
-/* Plays a level's briefing (an XA channel), which a button may cut short:
-   an inline function, as the original's register use shows. */
-static inline void func_8001482C_briefing(UnkStruct_8008EBD0 *snd, s32 level) {
-    func_8005A408(snd);
-    func_8005A500(snd, level, 0);
-    func_8005A458(snd, 1, 0x1E0);
-    func_8005A438(snd);
+/* Plays one of the sound effects (an inline function: the original passes
+   &D_8008EBD0 as a constant each time, where calls of their own share a
+   register for it) */
+/* Plays one of the sound effects: an inline function, as the original's
+   code shows (it passes &D_8008EBD0 as a constant each time, where calls
+   of their own share one register for it, as the briefing's do). */
+static inline void play_sound(UnkStruct_8008EBD0 *snd, s32 id) {
+    func_8005A1CC(snd, id, 0xFF, 0xFF);
 }
 
 /* Shows the level's map (its TIM, LMAPDEMO.TIM in a demo) while the level
@@ -949,19 +949,23 @@ void func_8001482C(s32 level) {
 
     func_8002C43C(D_80010018, name, level, D_801F8584, 1);
     D_801F8580 = -1;
-    D_80103050 = D_800D8DF4;
+    heap_set_bottom(&D_8010304C, level_bottom(&D_800D8DE8));
     if (D_801F8570 != 0) {
         func_80014688(D_80010030);
     } else {
         func_80014688(name);
     }
     func_80014398();
-    func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    play_sound(&D_8008EBD0, 0x1A);
     func_800385B8(&D_800D8DE8, level, D_801F8578);
     if (D_801F856C == 0 && D_801F8570 == 0 && level >= 1 && level <= 13) {
-        func_8001482C_briefing(&D_8008EBD0, level);
+        /* the briefing (an XA channel), which a button may cut short */
+        func_8005A408(&D_8008EBD0);
+        func_8005A500(&D_8008EBD0, level, 0);
+        func_8005A458(&D_8008EBD0, 1, 0x1E0);
+        func_8005A438(&D_8008EBD0);
     }
-    func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    play_sound(&D_8008EBD0, 0x1A);
     func_800145CC();
     func_80059D40(&D_8008EBD0, D_800D62E0.unk30[D_801F8580], 1, 1);
     if (D_801F8570 == 0) {
@@ -969,14 +973,11 @@ void func_8001482C(s32 level) {
             VSync(0);
             func_80017EEC(&D_8008E6AC);
         } while (func_80018F6C(&D_8008E6AC, 0) == 0);
-        func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+        play_sound(&D_8008EBD0, 0x1B);
     }
     func_8001B218(&D_80085CE8);
     D_801F8510 = 0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_8001482C);
-#endif
 
 /* 1 when any of the pads' unk14, unk18, unk1C is set (they cut the
    title pictures short). */
@@ -1004,7 +1005,7 @@ void func_80014A0C(void) {
     }
     i = 0;
     func_80014688(D_8001004C);
-    func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    play_sound(&D_8008EBD0, 0x1A);
     while (1) {
         if (i >= time) {
             break;
@@ -1012,18 +1013,18 @@ void func_80014A0C(void) {
         VSync(0);
         func_80017EEC(&D_8008E6AC);
         if (func_80014A0C_pads()) {
-            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+            play_sound(&D_8008EBD0, 0x1B);
             return;
         }
         if (func_80018F6C(&D_8008E6AC, 0) != 0) {
-            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+            play_sound(&D_8008EBD0, 0x1B);
             break;
         }
         i++;
     }
     i = 0;
     func_80014688(D_80010060);
-    func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    play_sound(&D_8008EBD0, 0x1A);
     while (1) {
         if (i >= time) {
             break;
@@ -1031,11 +1032,11 @@ void func_80014A0C(void) {
         VSync(0);
         func_80017EEC(&D_8008E6AC);
         if (func_80014A0C_pads()) {
-            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+            play_sound(&D_8008EBD0, 0x1B);
             return;
         }
         if (func_80018F6C(&D_8008E6AC, 0) != 0) {
-            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+            play_sound(&D_8008EBD0, 0x1B);
             return;
         }
         i++;
@@ -1281,12 +1282,12 @@ s32 func_8001524C(s32 level, s32 show) {
             D_801F8560 = func_8002BD2C(&D_800D62E0);
         }
         D_801F8580 = -1;
-        D_80103050 = D_800D8DF4;
+        heap_set_bottom(&D_8010304C, level_bottom(&D_800D8DE8));
         if (show) {
             func_80014688(D_80010030);
             func_80014398();
         }
-        func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+        play_sound(&D_8008EBD0, 0x1A);
         if (func_800385B8(&D_800D8DE8, level, 1) == 0 || D_801F8580 != level) {
             D_801F8544 = 7;
             ok = 0;
@@ -1304,14 +1305,6 @@ s32 func_8001524C(s32 level, s32 show) {
 /* The front end: D_801F8544 is the state (the menus' forms, 4B16C; a
    level loaded and played, func_8001482C, func_80012D50, func_800130C8),
    until it is 0x15. */
-#ifdef NON_MATCHING
-/* 1230 differing words (us 1230, eu 1230): 171 once aligned (9 more
-   words).  The original keeps D_801F8514[1] apart (D_801F8518, through
-   $gp); case 10 keeps the last selection in save's first words (so
-   `show` is at 0x2A8; GCC 2.7.2 doesn't share block variables' slots,
-   and level's slot comes first); back and choice trade registers; some
-   cases' ends are laid out elsewhere, and n / 3's constant isn't
-   hoisted */
 void func_80015388(void) {
     s32 level;
     s32 show;
@@ -1319,7 +1312,6 @@ void func_80015388(void) {
     s32 choice;
     s32 i;
     s32 n;
-    s32 id;
     s32 loop;
     s32 apply;
     s32 players;
@@ -1335,7 +1327,7 @@ void func_80015388(void) {
         if (D_801F8544 == 0x15) {
             break;
         }
-        ((UnprototypedDisplayFn)func_8001B424)(&D_80085CE8);
+        func_8001B424(&D_80085CE8);
         switch (D_801F8544) {
         case 0:
             func_80014A0C();
@@ -1383,7 +1375,7 @@ void func_80015388(void) {
             D_801F8558 = 1;
             level = func_8002BE10(&D_800D62E0);
             D_801F8560 = level;
-            D_801F8514[0] = ((UnprototypedSlotsFn)func_8002BDC8)(&D_800D62E0);
+            D_801F8514 = func_8002BDC8(&D_800D62E0);
             if (level == 0) {
                 if (D_801F856C != 0) {
                     D_801F8544 = 0x15;
@@ -1408,12 +1400,12 @@ void func_80015388(void) {
                     while (1) {
                         func_80061A38(form);
                         if (func_80061E1C(form, 0) == 1) {
-                            if (D_801014A4.unk2C == 0) {
-                                level = func_8002BD2C(&D_800D62E0);
-                                D_801F8544 = 2;
-                            } else {
+                            if (D_801014A4.unk2C != 0) {
                                 D_801F8544 = 9;
                                 level = D_801014A4.unk2C;
+                            } else {
+                                level = func_8002BD2C(&D_800D62E0);
+                                D_801F8544 = 2;
                             }
                             break;
                         }
@@ -1441,21 +1433,21 @@ void func_80015388(void) {
                     while (1) {
                         func_80061A38(form);
                         if (func_80061E1C(form, 0) == 1) {
-                            if (D_801F8558 != 0) {
+                            if (D_801F8558 == 0) {
+                                D_801F8544 = 0x13;
+                            } else {
                                 D_801F8544 = 8;
                                 level = D_801014A4.unk2C;
                                 if (level == 0) {
                                     level = func_8002BD2C(&D_800D62E0);
                                     D_801F8544 = 2;
                                 }
-                            } else {
-                                D_801F8544 = 0x13;
                             }
                             break;
                         }
                         if (func_80061E1C(form, 0) == 2) {
-                            D_801F8544 = 0x12;
                             back = 0x14;
+                            D_801F8544 = 0x12;
                             break;
                         }
                     }
@@ -1525,11 +1517,7 @@ void func_80015388(void) {
             }
             loop = 1;
             apply = 0;
-            id = 0x33;
-            if (D_801F8578 == 2) {
-                id = 0x34;
-            }
-            form = func_8006213C(&D_801DF20C, id);
+            form = func_8006213C(&D_801DF20C, D_801F8578 == 2 ? 0x34 : 0x33);
             if (form == NULL) {
                 break;
             }
@@ -1577,7 +1565,7 @@ void func_80015388(void) {
                 if (func_80061E1C(form, D_801F8590[0] + 1) == 2) {
                     apply = 0;
                     D_801F8544 = 0x16;
-                    loop = 0;
+                    break;
                 }
             }
             if (apply) {
@@ -1589,13 +1577,20 @@ void func_80015388(void) {
             }
             func_80060624(form);
             break;
-        case 24:
+        case 24: {
+            /* This block runs on to case 10: case 24's saved game and case
+               10's last selections share one stack slot, after level's
+               (GCC 2.7.2 gives every block variable a slot of its own, and
+               level's comes when case 22 first takes its address). */
+            union {
+                UnkStruct_801014A4 save;
+                s32 sel[2];
+            } buf;
+
             form = func_8006213C(&D_801DF20C, 0x3C);
             if (form != NULL) {
-                UnkStruct_801014A4 save;
-
-                func_8005B4AC(&save);
-                func_8005BCE0(&save, form);
+                func_8005B4AC(&buf.save);
+                func_8005BCE0(&buf.save, form);
                 func_80060C00(form, D_801F8590[0] + 1);
                 while (1) {
                     func_80061A38(form);
@@ -1608,7 +1603,6 @@ void func_80015388(void) {
                 }
                 func_80060624(form);
             }
-        case 48:
             D_801F8544 = 0xD;
             break;
         case 17:
@@ -1646,13 +1640,16 @@ void func_80015388(void) {
                 break;
             }
             func_80060C00(form, 1);
-            do {
+            while (1) {
                 func_80061A38(form);
                 if (func_80061E1C(form, 1) == 1) {
                     func_8005C12C(&D_801014A4, func_80061D68(form, 1));
                 }
-            } while (func_80061DEC(form) != 2);
-            D_801F8544 = back;
+                if (func_80061DEC(form) == 2) {
+                    D_801F8544 = back;
+                    break;
+                }
+            }
             func_80060624(form);
             break;
         case 16:
@@ -1790,7 +1787,7 @@ void func_80015388(void) {
                 D_801F8544 = 7;
                 break;
             }
-            D_801F8514[0] = 0;
+            D_801F8514 = 0;
             func_80060720(form, 0xA, 0);
             func_80060C00(form, 1);
             if (D_801F8550 == 0) {
@@ -1808,7 +1805,7 @@ void func_80015388(void) {
                     break;
                 }
                 if (func_80061E1C(form, 1) == 1) {
-                    D_801F8514[0] = func_800606E0(form, 0xA);
+                    D_801F8514 = func_800606E0(form, 0xA);
                     D_801F8544 = 9;
                     break;
                 }
@@ -1824,7 +1821,7 @@ void func_80015388(void) {
             func_80060624(form);
             break;
         case 5:
-            D_801F8514[0] = 1;
+            D_801F8514 = 1;
             D_801F8578 = 1;
             level = 0xB;
             func_8001482C(0xB);
@@ -1845,11 +1842,9 @@ void func_80015388(void) {
             func_80012D50(&D_8008527C);
             D_801F8544 = 0xD;
             break;
-        case 10: {
-            s32 sel[2];
-
-            sel[1] = 0;
-            sel[0] = 0;
+        case 10:
+            buf.sel[1] = 0;
+            buf.sel[0] = 0;
             form = func_8006213C(&D_801DF20C, 0x15);
             if (form == NULL) {
                 D_801F8544 = 7;
@@ -1857,16 +1852,16 @@ void func_80015388(void) {
             }
             D_801F859C[1] = 0;
             D_801F859C[0] = 0;
-            D_801F8514[1] = 0;
-            D_801F8514[0] = 0;
+            D_801F8518 = 0;
+            D_801F8514 = 0;
             if (D_801F8550 == 0) {
                 form->unk24 = 0xA;
                 form->unk28 = 0x14;
             }
             players = D_801F8578;
             D_801F8578 = 2;
-            func_80060720(form, 0xA, D_801F8514[0]);
-            func_80060720(form, 0x14, D_801F8514[1]);
+            func_80060720(form, 0xA, D_801F8514);
+            func_80060720(form, 0x14, D_801F8518);
             func_80060C00(form, 0);
             while (1) {
                 func_80061E70(form, 0xA);
@@ -1874,14 +1869,14 @@ void func_80015388(void) {
                 func_80056914();
                 func_80057180();
                 func_80061A38(form);
-                if (form->unk18[0] != sel[0] || form->unk18[1] != sel[1]) {
-                    func_8005A1CC(&D_8008EBD0, 0x1F, 0xFF, 0xFF);
-                    sel[0] = form->unk18[0];
-                    sel[1] = form->unk18[1];
+                if (form->unk18[0] != buf.sel[0] || form->unk18[1] != buf.sel[1]) {
+                    play_sound(&D_8008EBD0, 0x1F);
+                    buf.sel[0] = form->unk18[0];
+                    buf.sel[1] = form->unk18[1];
                 }
                 if (func_80061DEC(form) == 1) {
-                    D_801F8514[0] = func_800606E0(form, 0xA);
-                    D_801F8514[1] = func_800606E0(form, 0x14);
+                    D_801F8514 = func_800606E0(form, 0xA);
+                    D_801F8518 = func_800606E0(form, 0x14);
                     choice = func_80061E3C(form) + 1;
                     D_801F8544 = 0xB;
                     break;
@@ -1894,7 +1889,7 @@ void func_80015388(void) {
             D_801F8578 = players;
             func_80060624(form);
             break;
-        }
+        } /* (case 24's block) */
         case 11:
             if (func_8001524C(0, 1) == 0) {
                 break;
@@ -1913,10 +1908,10 @@ void func_80015388(void) {
                     if (func_80061E1C(form, choice) == 1) {
                         if (D_800D6324.unk0[level] != 0) {
                             D_801F8544 = 0xC;
-                            func_8005A1CC(&D_8008EBD0, 0x1F, 0xFF, 0xFF);
+                            play_sound(&D_8008EBD0, 0x1F);
                             break;
                         }
-                        func_8005A1CC(&D_8008EBD0, 5, 0xFF, 0xFF);
+                        play_sound(&D_8008EBD0, 5);
                     }
                     if (func_80061E1C(form, choice) == 2) {
                         D_801F8544 = 0xA;
@@ -1941,7 +1936,7 @@ void func_80015388(void) {
         case 12:
             func_8005B434(&D_801014A4);
             D_801F8580 = -1;
-            D_80103050 = D_800D8DF4;
+            heap_set_bottom(&D_8010304C, level_bottom(&D_800D8DE8));
             func_80014398();
             func_800385B8(&D_800D8DE8, level, 2);
             func_8001B218(&D_80085CE8);
@@ -1961,15 +1956,20 @@ void func_80015388(void) {
                 D_801F8544 = 0x15;
             }
             break;
+        case 47:
+            D_801F8544 = 0xD;
+            break;
+        case 48:
+            break;
         case 14:
-            func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+            play_sound(&D_8008EBD0, 0x1A);
             n = 5;
             while (1) {
                 if (!(n < 0x28)) {
                     break;
                 }
-                func_8005A1CC(&D_8008EBD0, 3, 0xFF, 0xFF);
-                func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
+                play_sound(&D_8008EBD0, 3);
+                play_sound(&D_8008EBD0, 8);
                 for (i = 0; i < n; i++) {
                     VSync(0);
                 }
@@ -2080,9 +2080,6 @@ void func_80015388(void) {
         VSync(0);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_80015388);
-#endif
 
 /* The game: set-up, the movie, the front end (func_80015388), shut-down. */
 #ifdef NON_MATCHING
@@ -2106,11 +2103,11 @@ s32 main(void) {
     SetMem(2);
     func_8001428C();
     func_8001BA78(&D_80085CE8);
-    D_801F85E8 = D_80103050;
+    D_801F85E8 = heap_bottom(&D_8010304C);
     func_80059588(&D_8008EBD0);
     func_8006241C(&D_801DF20C);
-    D_801F85E8 = D_80103050 - D_801F85E8;
-    D_800D8DF4 = D_80103050;
+    D_801F85E8 = heap_bottom(&D_8010304C) - D_801F85E8;
+    level_set_bottom(&D_800D8DE8, heap_bottom(&D_8010304C));
     func_800599B0(&D_8008EBD0);
     func_80059A14(&D_8008EBD0);
     func_80059A14(&D_8008EBD0);
@@ -2118,7 +2115,7 @@ s32 main(void) {
     D_801F856C = 0;
     D_801F8570 = 0;
     D_801F8574 = -1;
-    D_8008EC90 = 0;
+    track_set_offset(&D_8008EBD0, 0);
 #if VERSION_EU
     SetDispMask(1);
     func_80014688(D_80010078_eu);
@@ -2150,7 +2147,7 @@ s32 main(void) {
     D_80085CA0[8] = 2;
     for (i = 0; i < 2; i++) {
         D_801F8594[i] = 1;
-        D_801F8514[i] = 0;
+        (&D_801F8514)[i] = 0;
         D_801F85C0[i] = 1;
         D_801F85C8[i] = 1;
         D_801F859C[i] = 0;
@@ -2731,7 +2728,7 @@ void func_80017EEC(UnkStruct_8008E6AC *pads) {
     pads->unk0 = ~pads->unk0;
     if (func_80017EEC_only(pads, 0xF)) {
         if (pads->unk60 != 0) {
-            func_8005A1CC(&D_8008EBD0, 0x1F, 0xFF, 0xFF);
+            play_sound(&D_8008EBD0, 0x1F);
         }
         func_800181AC(pads);
     }

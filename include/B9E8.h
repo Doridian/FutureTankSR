@@ -21,9 +21,6 @@ SIZE_CHECK(UnkStruct_80103040, 0xC);
 extern UnkStruct_80103040 D_80103040;
 /* the words D_80103040 hands out (in libpress's .data piece) */
 extern u32 D_801E7D08[];
-/* the word after the heap's arena (game/heap.h), 0xC0C0C0C0 while nothing
-   ran over it */
-extern u32 D_801DE734;
 /* D_801F8580 (its pool sizes), D_801F85D8, D_801F85DC: game/globals.h */
 
 void func_8001B1E8(UnkStruct_80085CE8 *s);
@@ -33,7 +30,7 @@ void func_8001B2A8(UnkStruct_80085CE8 *s);
 void func_8001B310(UnkStruct_80085CE8 *s);
 void func_8001B36C(UnkStruct_80085CE8 *s);
 void func_8001B3C8(UnkStruct_80085CE8 *s);
-void func_8001B424(void);
+void func_8001B424(UnkStruct_80085CE8 *s);
 void func_8001B468(UnkStruct_80085CE8 *s);
 void func_8001B4EC(UnkStruct_80085CE8 *s);
 void func_8001B570(UnkStruct_80085CE8 *s);

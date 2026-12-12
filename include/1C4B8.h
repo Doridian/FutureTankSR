@@ -215,7 +215,7 @@ s32 func_8002BCB8(UnkStruct_800D62E0 *slots);
 s32 func_8002BCFC(UnkStruct_800D62E0 *slots);
 s32 func_8002BD2C(UnkStruct_800D62E0 *slots);
 s32 func_8002BD74(UnkStruct_800D62E0 *slots, s32 slot);
-s32 func_8002BDC8(void);
+s32 func_8002BDC8(UnkStruct_800D62E0 *slots);
 s32 func_8002BE10(UnkStruct_800D62E0 *slots);
 s32 func_8002BEA0(s32 at, s32 percent);
 void func_8002C31C(void);

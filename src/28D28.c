@@ -74,13 +74,13 @@ static inline s32 chunk_s32(UnkStruct_80038878 *chunk) {
 }
 
 /* Takes n halfwords, in words, off the heap's bottom, NULL (and
-   D_801DE738 set) when there isn't room. */
+   unkDB6EC set) when there isn't room. */
 static inline void *heap_alloc_bottom_halves(UnkStruct_8010304C *heap, u16 n) {
     u32 words = (u32) (n + 1) >> 1;
     u32 *p;
 
     if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
+        heap->unkDB6EC = 1;
         p = NULL;
     } else {
         heap->unk4 += words;
@@ -89,14 +89,14 @@ static inline void *heap_alloc_bottom_halves(UnkStruct_8010304C *heap, u16 n) {
     return p;
 }
 
-/* Takes n halfwords, in words, off the heap's top, NULL (and D_801DE738
+/* Takes n halfwords, in words, off the heap's top, NULL (and unkDB6EC
    set) when there isn't room. */
 static inline void *heap_alloc_top_halves(UnkStruct_8010304C *heap, u32 n) {
     u32 words = (u32) (n + 1) >> 1;
     u32 *p;
 
     if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
+        heap->unkDB6EC = 1;
         p = NULL;
     } else {
         heap->unk0 -= words;
@@ -105,13 +105,13 @@ static inline void *heap_alloc_top_halves(UnkStruct_8010304C *heap, u32 n) {
     return p;
 }
 
-/* Takes words off the heap's top, NULL (and D_801DE738 set) when there
+/* Takes words off the heap's top, NULL (and unkDB6EC set) when there
    isn't room: heap_alloc_top counted in words, with one return. */
 static inline void *heap_alloc_top_words(UnkStruct_8010304C *heap, u32 words) {
     u32 *p;
 
     if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
+        heap->unkDB6EC = 1;
         p = NULL;
     } else {
         heap->unk0 -= words;
@@ -125,14 +125,14 @@ static inline void *heap_alloc_bottom_bytes(UnkStruct_8010304C *heap, u32 size) 
     return heap_alloc_bottom_words(heap, size >> 2);
 }
 
-/* Takes size bytes, in words, off the heap's bottom, NULL (and D_801DE738
+/* Takes size bytes, in words, off the heap's bottom, NULL (and unkDB6EC
    set) when there isn't room: heap_alloc_bottom with one return. */
 static inline void *heap_alloc_bottom_rounded(UnkStruct_8010304C *heap, s32 size) {
     u32 words = (u32) (size + 3) >> 2;
     u32 *p;
 
     if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
+        heap->unkDB6EC = 1;
         p = NULL;
     } else {
         heap->unk4 += words;
@@ -147,7 +147,7 @@ static inline void heap_release(UnkStruct_8010304C *heap, s32 mark) {
 }
 
 /* Gives the heap's top back to mark, then takes size bytes, in words, off
-   it: NULL (and D_801DE738 set) when there isn't room. */
+   it: NULL (and unkDB6EC set) when there isn't room. */
 static inline void *heap_realloc_top(UnkStruct_8010304C *heap, s32 mark, s32 size) {
     u32 words;
     u32 *p;
@@ -155,7 +155,7 @@ static inline void *heap_realloc_top(UnkStruct_8010304C *heap, s32 mark, s32 siz
     heap->unk0 = mark;
     words = (u32) (size + 3) >> 2;
     if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
+        heap->unkDB6EC = 1;
         p = NULL;
     } else {
         heap->unk0 -= words;
@@ -221,9 +221,9 @@ s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
     }
     if (D_801F8580 > 0) {
         for (D_801F857C = 0; D_801F857C < D_801F8578; D_801F857C++) {
-            if (D_80091304[D_801F8514[D_801F857C]].unk8 == NULL) {
-                func_80038528("\\STEEL\\VEHICLE\\V~~.LVL;1", name, D_801F8514[D_801F857C]);
-                D_801F8A6C = D_801F8514[D_801F857C];
+            if (D_80091304[(&D_801F8514)[D_801F857C]].unk8 == NULL) {
+                func_80038528("\\STEEL\\VEHICLE\\V~~.LVL;1", name, (&D_801F8514)[D_801F857C]);
+                D_801F8A6C = (&D_801F8514)[D_801F857C];
                 if (func_80038878(name) == 0) {
                     goto fail;
                 }
