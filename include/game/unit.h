@@ -69,7 +69,8 @@ typedef struct UnkStruct_8001FADC {
     /* 0xA8 */ u8 unkA8[0x4];
     /* 0xAC */ u32 unkAC; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
     /* 0xB0 */ struct UnkStruct_800219C4 *unkB0; /* the unit in it (2E710's func_800426F0) */
-    /* 0xB4 */ u8 unkB4[0xC];
+    /* 0xB4 */ struct UnkStruct_800219C4 *unkB4; /* a unit (D924's func_8002411C) */
+    /* 0xB8 */ u8 unkB8[0x8];
 } UnkStruct_8001FADC;
 SIZE_CHECK(UnkStruct_8001FADC, 0xC0);
 
@@ -172,7 +173,10 @@ typedef struct UnkStruct_800219C4 {
     /* 0x53C */ u8 unk53C[0x2];
     /* 0x53E */ s16 unk53E;
     /* 0x540 */ s32 unk540;       /* flags */
-    /* 0x544 */ u8 unk544[0xE];
+    /* 0x544 */ u32 unk544;       /* a frame count (D_801F8538): D924's func_8002411C sets unk55C's 300 ahead */
+    /* 0x548 */ s32 unk548;
+    /* 0x54C */ u32 unk54C;       /* a frame count (D_801F8538): D924's func_8002411C waits for it */
+    /* 0x550 */ u8 unk550[0x2];
     /* 0x552 */ s16 unk552;
     /* 0x554 */ s32 unk554;
     /* 0x558 */ struct UnkStruct_800219C4 *unk558; /* another unit: what it aims at, the nearest (34B68) */
@@ -190,7 +194,7 @@ typedef struct UnkStruct_800219C4 {
     /* 0x588 */ struct UnkStruct_801DFA34 *unk588; /* 5DD08's jagged lines it carries: to unk558 */
     /* 0x58C */ struct UnkStruct_801DFA34 *unk58C; /* another to unk558 */
     /* 0x590 */ struct UnkStruct_801DFA34 *unk590[4]; /* about its kind's first box, corner to corner */
-    /* 0x5A0 */ u8 unk5A0[0x4];
+    /* 0x5A0 */ u32 unk5A0;       /* a frame count (D_801F8538): D924's func_8002411C waits 7 past it */
     /* 0x5A4 */ s16 unk5A4;
     /* 0x5A6 */ s16 unk5A6;
     /* 0x5A8 */ s16 unk5A8;

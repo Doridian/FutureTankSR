@@ -50,7 +50,7 @@ segments:
       - [0x9FC, rodata, 9FC]
       - [0xA20, rodata, 8E34]
       - [0x10A8, rodata, D924]
-      - [0x1300, .rodata, D924]
+      - [0x1240, .rodata, D924]
       - [0x1418, .rodata, 1C4B8]
       - [0x1430, .rodata, 1CCE8]
       - [0x1444, rodata, 1CCE8_80010C44]

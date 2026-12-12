@@ -317,8 +317,8 @@ void func_8001E154(UnkStruct_8001E154 *p) {
     p->unkB8 = 0;
 }
 
-void func_8001E1C0(UnkStruct_800219C4 *unit, s32 arg1, s32 arg2) {
-    func_8001E1E4(unit, arg1, 0, arg2);
+void func_8001E1C0(UnkStruct_8001E154 *p, UnkStruct_800219C4 *by, s32 kind) {
+    func_8001E1E4(p, by, NULL, kind);
 }
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001E1E4);
@@ -332,8 +332,8 @@ void func_8001E62C(UnkStruct_8001E62C *p) {
     p->unk7A = 0x30;
 }
 
-void func_8001E688(UnkStruct_800219C4 *unit, s32 arg1, s32 arg2, s32 arg3) {
-    func_8001E6A8(unit, arg1, arg2, arg3, 0);
+void func_8001E688(UnkStruct_8001E62C *p, UnkStruct_800219C4 *by, s32 kind, UnkStruct_80102C9C *anim) {
+    func_8001E6A8(p, by, kind, anim, NULL);
 }
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8001E6A8);
@@ -700,7 +700,7 @@ s32 func_80021330(UnkStruct_800219C4 *unit) {
 
 #ifdef NON_MATCHING
 /* 19 differing words (us 19, eu 19): register allocation */
-void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i) {
+void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i, UnkStruct_80043310 *view) {
     u8 j = D_800D2F60[i][unit->unk478[i]];
 
     *out = unit->unk490[j];
@@ -863,7 +863,415 @@ void func_80023348(UnkStruct_800219C4 *unit, s32 k) {
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_80023388);
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002411C);
+/* The heading a unit's weapon points: its own plus its turret's. */
+static inline void func_8002411C_heading(s16 *out, UnkStruct_800219C4 *unit) {
+    *out = (unit->unk6C.unkB4.vy + (unit->unk20C.unk0.unk2C >> 12)) & 0xFFF;
+}
+
+void func_8002411C(UnkStruct_800219C4 *unit, s32 weapon, UnkStruct_80043310 *camera, s32 arg3) {
+    UnkStruct_8001D124 *w = &unit->unk7A8[weapon];
+    UnkStruct_800219C4 *t;
+    UnkStruct_800219C4 *to;
+    UnkStruct_8002BB90 *msg;
+    UnkStruct_8001E154 *beam;
+    UnkStruct_8001E62C *shot;
+    UnkStruct_8001FADC *obj;
+    s16 angle;
+    s16 pitch;
+    s32 i;
+
+    if (arg3 != 0) {
+        if (!func_8001D234(w)) {
+            return;
+        }
+        switch (weapon) {
+        case 0:
+        case 1:
+            t = unit->unk55C;
+            if (t != NULL) {
+                angle = ratan2((s16) (unit->unk6C.unkBC.vx - t->unk6C.unkBC.vx),
+                               -(s16) (unit->unk6C.unkBC.vz - t->unk6C.unkBC.vz));
+                func_8001D124(w);
+                func_80029944(unit->unk55C, unit, weapon, angle);
+                if (weapon == 0) {
+                    unit->unk584 |= 0x101;
+                } else {
+                    unit->unk584 |= 0x202;
+                }
+                msg = func_8002BB90_new();
+                if (msg != NULL) {
+                    s16 yaw;
+
+                    msg->unk4 = 4;
+                    func_8002411C_heading(&yaw, unit);
+                    pitch = (u32) unit->unk248.unk0.unk2C >> 12;
+                    msg->unk1C.vz = 0;
+                    msg->unk1C.vx = pitch;
+                    msg->unk1C.vy = yaw;
+                    msg->unk14 = unit->unk6C.unkBC;
+                    msg->unk6 = weapon;
+                }
+                msg = func_8002BB90_new();
+                if (msg != NULL) {
+                    msg->unk4 = 1;
+                    to = unit->unk55C;
+                    msg->unk14.vx = to->unk6C.unkBC.vx + to->unk530;
+                    msg->unk14.vy = to->unk6C.unkBC.vy + to->unk532;
+                    msg->unk14.vz = to->unk6C.unkBC.vz + to->unk534;
+                    msg->unk1C.vx = 0;
+                    msg->unk1C.vy = 0;
+                    msg->unk1C.vz = 0;
+                    msg->unk6 = weapon;
+                    msg->unk5 = 5;
+                    msg->unk8 = unit->unk55C->unk568;
+                    msg->unkC = ((u32) unit->unk55C->unk584 >> 6) & 1;
+                }
+            }
+            break;
+        case 4:
+            unit->unk584 |= 0x80;
+            if (unit->unk5A0 + 7 < D_801F8538) {
+                unit->unk5A0 = D_801F8538;
+                beam = func_8002AC7C_free(&D_800B8C44);
+                if (beam != NULL) {
+                    if (unit->unk568 != 0) {
+                        func_8001E1E4(beam, unit, camera, 15);
+                    } else {
+                        func_8001E1E4(beam, unit, camera, 4);
+                    }
+                    func_8002AC7C(&D_800B8C44, beam);
+                    func_8001D124(w);
+                }
+            }
+            break;
+        case 7:
+            switch (unit->unk8) {
+                case 0:
+                case 5:
+                case 7:
+                case 8:
+                case 9:
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                    break;
+                case 1:
+                    unit->unk584 |= 0x80;
+                    if (D_801F8538 > unit->unk54C) {
+                        unit->unk54C = D_801F8538 + 7;
+                        beam = func_8002AC7C_free(&D_800B8C44);
+                        if (beam != NULL) {
+                            if (unit->unk568 != 0) {
+                                func_8001E1E4(beam, unit, camera, 7);
+                            } else {
+                                func_8001E1E4(beam, unit, camera, weapon);
+                            }
+                            func_8002AC7C(&D_800B8C44, beam);
+                            func_8001D124(w);
+                        }
+                    }
+                    break;
+                case 2:
+                    unit->unk584 |= 8;
+                    unit->unk548 = D_801F8538 + 9;
+                    func_8001D124(w);
+                    if (*(s32 *) &unit->unk5A4 == 0) { /* unk5A4 and unk5A6 at once */
+                        unit->unk6C.unk8.unk2A = 0;
+                        if (unit->unk6C.unk8.unk20 >= 0) {
+                            unit->unk6C.unk8.unk20 = unit->unk6C.unk8.unkC;
+                            if (unit->unk6C.unk8.unk24 < 0) {
+                                unit->unk6C.unk8.unk24 = 0;
+                            }
+                        } else {
+                            unit->unk6C.unk8.unk20 = unit->unk6C.unk8.unk10;
+                            if (unit->unk6C.unk8.unk24 > 0) {
+                                unit->unk6C.unk8.unk24 = 0;
+                            }
+                        }
+                        unit->unk6C.unk8.unk2A = 9;
+                    }
+                    break;
+                case 3:
+                    shot = func_8002AEC4_free(&D_800BA84C);
+                    if (shot != NULL) {
+                        func_8001E6A8(shot, unit, weapon, &D_80102C9C[1], camera);
+                        func_8002AEC4(&D_800BA84C, shot);
+                        func_8005A1CC(&D_8008EBD0, 0, 0xFF, 0xFF);
+                        func_8001D124(w);
+                    }
+                    break;
+                case 4:
+                    i = 0;
+                    while (1) {
+                        if (i >= 4) {
+                            break;
+                        }
+                        if (D_8009344C[D_801F857C + 1][i] != NULL) {
+                            if (i == 0) {
+                                func_8001D124(w);
+                            }
+                            t = D_8009344C[D_801F857C + 1][i];
+                            func_80029944(D_8009344C[D_801F857C + 1][i], unit, weapon,
+                                          ratan2((s16) (unit->unk6C.unkBC.vx - t->unk6C.unkBC.vx),
+                                                 -(s16) (unit->unk6C.unkBC.vz - t->unk6C.unkBC.vz)));
+                            unit->unk584 |= 0x204;
+                            msg = func_8002BB90_new();
+                            if (msg != NULL) {
+                                s16 yaw;
+
+                                msg->unk4 = 4;
+                                func_8002411C_heading(&yaw, unit);
+                                pitch = (u32) unit->unk248.unk0.unk2C >> 12;
+                                msg->unk1C.vz = 0;
+                                msg->unk1C.vx = pitch;
+                                msg->unk1C.vy = yaw;
+                                msg->unk14 = unit->unk6C.unkBC;
+                                msg->unk6 = weapon;
+                            }
+                            msg = func_8002BB90_new();
+                            if (msg != NULL) {
+                                msg->unk4 = 1;
+                                to = D_8009344C[D_801F857C + 1][i];
+                                msg->unk14.vx = to->unk6C.unkBC.vx + to->unk530;
+                                msg->unk14.vy = to->unk6C.unkBC.vy + to->unk532;
+                                msg->unk14.vz = to->unk6C.unkBC.vz + to->unk534;
+                                msg->unk1C.vx = 0;
+                                msg->unk1C.vy = 0;
+                                msg->unk1C.vz = 0;
+                                msg->unk6 = weapon;
+                                msg->unk5 = 5;
+                                msg->unk8 = D_8009344C[D_801F857C + 1][i]->unk568;
+                                msg->unkC = ((u32) D_8009344C[D_801F857C + 1][i]->unk584 >> 6) & 1;
+                            }
+                        }
+                        i++;
+                    }
+                    break;
+                case 6:
+                    unit->unk584 |= 0x10;
+                    shot = func_8002AEC4_free(&D_800BA84C);
+                    if (shot != NULL) {
+                        func_8001E6A8(shot, unit, weapon, &D_80102C9C[4], camera);
+                        func_8002AEC4(&D_800BA84C, shot);
+                        func_8001D124(w);
+                    }
+                    shot = func_8002AEC4_free(&D_800BA84C);
+                    if (shot != NULL) {
+                        func_8001E6A8(shot, unit, weapon, &D_80102C9C[1], camera);
+                        func_8002AEC4(&D_800BA84C, shot);
+                        func_8001D124(w);
+                    }
+                    break;
+                case 10:
+                    shot = func_8002AEC4_free(&D_800BA84C);
+                    if (shot != NULL) {
+                        func_8001E6A8(shot, unit, weapon, &D_80102C9C[0], camera);
+                        func_8002AEC4(&D_800BA84C, shot);
+                        func_8005A1CC(&D_8008EBD0, 0, 0xFF, 0xFF);
+                        func_8001D124(w);
+                    }
+                    break;
+                case 11:
+                    if (unit->unk55C != NULL) {
+                        unit->unk55C->unk584 |= 0x20;
+                        unit->unk55C->unk544 = D_801F8538 + 300;
+                        t = unit->unk55C;
+                        ratan2((s16) (unit->unk6C.unkBC.vx - t->unk6C.unkBC.vx),
+                               -(s16) (unit->unk6C.unkBC.vz - t->unk6C.unkBC.vz));
+                        func_8001D124(w);
+                        if (weapon == 0) {
+                            unit->unk584 |= 0x101;
+                        } else {
+                            unit->unk584 |= 0x202;
+                        }
+                        msg = func_8002BB90_new();
+                        if (msg != NULL) {
+                            s16 yaw;
+
+                            msg->unk4 = 4;
+                            func_8002411C_heading(&yaw, unit);
+                            pitch = (u32) unit->unk248.unk0.unk2C >> 12;
+                            msg->unk1C.vz = 0;
+                            msg->unk1C.vx = pitch;
+                            msg->unk1C.vy = yaw;
+                            msg->unk14 = unit->unk6C.unkBC;
+                            msg->unk6 = weapon;
+                        }
+                        msg = func_8002BB90_new();
+                        if (msg != NULL) {
+                            msg->unk4 = 1;
+                            to = unit->unk55C;
+                            msg->unk14.vx = to->unk6C.unkBC.vx + to->unk530;
+                            msg->unk14.vy = to->unk6C.unkBC.vy + to->unk532;
+                            msg->unk14.vz = to->unk6C.unkBC.vz + to->unk534;
+                            msg->unk1C.vx = 0;
+                            msg->unk1C.vy = 0;
+                            msg->unk1C.vz = 0;
+                            msg->unk6 = weapon;
+                            msg->unk5 = 5;
+                            msg->unk8 = unit->unk55C->unk568;
+                            msg->unkC = ((u32) unit->unk55C->unk584 >> 6) & 1;
+                        }
+                    }
+                    break;
+            }
+            break;
+        }
+        return;
+    }
+    if (!func_8001D234(w)) {
+        func_8005A1CC(&D_8008EBD0, 5, 0xFF, 0xFF);
+        return;
+    }
+    switch (weapon) {
+        default:
+            return;
+        case 2:
+            shot = func_8002AEC4_free(&D_800BA84C);
+            if (shot != NULL) {
+                func_8001E6A8(shot, unit, weapon, &D_80102C9C[0], camera);
+                func_8002AEC4(&D_800BA84C, shot);
+                func_8005A1CC(&D_8008EBD0, 1, 0xFF, 0xFF);
+                func_8001D124(w);
+            }
+            return;
+        case 3:
+            shot = func_8002AEC4_free(&D_800BA84C);
+            if (shot != NULL) {
+                func_8001E6A8(shot, unit, weapon, &D_80102C9C[1], camera);
+                func_8002AEC4(&D_800BA84C, shot);
+                func_8005A1CC(&D_8008EBD0, 0, 0xFF, 0xFF);
+                func_8001D124(w);
+            }
+            return;
+        case 5:
+            unit->unk580 = func_8002AA74_free(&D_800B803C);
+            if (unit->unk580 != NULL) {
+                func_80021420(unit->unk580, unit, weapon, camera, 0);
+                func_8002AA74(&D_800B803C, unit->unk580);
+                func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                func_8001D124(w);
+            }
+            return;
+        case 6:
+        case 17:
+            obj = func_8002AA74_free(&D_800B803C);
+            if (obj != NULL) {
+                func_80021420(obj, unit, weapon, camera, unit->unk53E);
+                func_8002AA74(&D_800B803C, obj);
+                func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                func_8001D124(w);
+            }
+            return;
+        case 7:
+            switch (unit->unk8) {
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 6:
+                case 10:
+                case 11:
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                default:
+                    return;
+                case 0:
+                    i = 0;
+                    while (1) {
+                        if (i >= 4) {
+                            break;
+                        }
+                        obj = func_8002AA74_free(&D_800B803C);
+                        if (obj != NULL) {
+                            func_80021420(obj, unit, weapon, camera, unit->unk53E);
+                            if (D_8009344C[D_801F857C + 1][i] != NULL) {
+                                obj->unkB4 = D_8009344C[D_801F857C + 1][i];
+                            }
+                            func_8002AA74(&D_800B803C, obj);
+                            func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                            if (i == 0) {
+                                func_8001D124(w);
+                            }
+                        }
+                        i++;
+                    }
+                    return;
+                case 5:
+                    unit->unk580 = func_8002AA74_free(&D_800B803C);
+                    if (unit->unk580 != NULL) {
+                        func_80021420(unit->unk580, unit, 10, camera, 0);
+                        func_8002AA74(&D_800B803C, unit->unk580);
+                        func_8005A1CC(&D_8008EBD0, 2, 0xFF, 0xFF);
+                        break;
+                    }
+                    return;
+                case 7:
+                    obj = func_8002AA74_free(&D_800B803C);
+                    if (obj != NULL) {
+                        func_80021420(obj, unit, weapon, camera, unit->unk53E);
+                        func_8002AA74(&D_800B803C, obj);
+                        func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                        func_8001D124(w);
+                    }
+                    unit->unk54C = D_801F8538 + 30;
+                    return;
+                case 8:
+                    unit->unk548 = 1;
+                    unit->unk54C = D_801F8538 + 15;
+                    obj = func_8002AA74_free(&D_800B803C);
+                    if (obj != NULL) {
+                        func_80021420(obj, unit, weapon, camera, unit->unk53E);
+                        func_8002AA74(&D_800B803C, obj);
+                        func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                        func_8001D124(w);
+                    }
+                    unit->unk548 = 0;
+                    obj = func_8002AA74_free(&D_800B803C);
+                    if (obj != NULL) {
+                        func_80021420(obj, unit, weapon, camera, unit->unk53E);
+                        func_8002AA74(&D_800B803C, obj);
+                        func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                        func_8001D124(w);
+                    }
+                    return;
+                case 9:
+                    shot = func_8002AEC4_free(&D_800BA84C);
+                    if (shot != NULL) {
+                        func_8001E6A8(shot, unit, weapon, &D_80102C9C[1], camera);
+                        func_8002AEC4(&D_800BA84C, shot);
+                        func_8005A1CC(&D_8008EBD0, 0, 0xFF, 0xFF);
+                        func_8001D124(w);
+                    }
+                    return;
+            }
+            break;
+        case 9:
+            obj = func_8002AA74_free(&D_800B803C);
+            if (obj != NULL) {
+                func_80021420(obj, unit, weapon, camera, 0);
+                func_8002AA74(&D_800B803C, obj);
+                func_8005A1CC(&D_8008EBD0, 6, 0xFF, 0xFF);
+                func_8001D124(w);
+            }
+            return;
+        case 10:
+            obj = func_8002AA74_free(&D_800B803C);
+            if (obj != NULL) {
+                func_80025344(unit);
+                func_80021420(obj, unit, weapon, camera, 0);
+                func_8002AA74(&D_800B803C, obj);
+                func_8005A1CC(&D_8008EBD0, 2, 0xFF, 0xFF);
+                break;
+            }
+            return;
+    }
+    func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
+    func_8001D124(w);
+}
 
 void func_80024F7C(UnkStruct_800219C4 *unit) {
     func_8002411C(unit, unit->unk7A0, NULL, 0);
