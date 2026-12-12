@@ -51,6 +51,56 @@ static inline void cell_light(UnkStruct_800D8DE8 *map, u16 *v, s32 x, s32 z) {
     light_fade(map, v, src->unkF);
 }
 
+/* the GTE's rotation and translation turned by m */
+static inline void func_8004CD4C_apply(MATRIX *m) {
+    gte_ldclmv(&m->m[0][0]);
+    gte_rtir();
+    gte_stclmv(&m->m[0][0]);
+    gte_ldclmv(&m->m[0][1]);
+    gte_rtir();
+    gte_stclmv(&m->m[0][1]);
+    gte_ldclmv(&m->m[0][2]);
+    gte_rtir();
+    gte_stclmv(&m->m[0][2]);
+    gte_SetRotMatrix(m);
+    gte_ldlv0(&m->t);
+    gte_rtv0tr();
+    gte_stlvl(&m->t);
+    gte_SetTransMatrix(m);
+}
+
+/* func_8004CD4C's turns: m's rotation made one about y, x or z by a, its
+   translation cleared */
+static inline void func_8004CD4C_y(MATRIX *m, s16 a) {
+    m->m[0][0] = m->m[2][2] = trig_cos(a);
+    m->m[2][0] = trig_sin(a);
+    m->m[0][2] = -m->m[2][0];
+    m->m[1][0] = m->m[1][2] = m->m[0][1] = m->m[2][1] = 0;
+    m->m[1][1] = 0x1000;
+    m->t[0] = m->t[1] = m->t[2] = 0;
+    func_8004CD4C_apply(m);
+}
+
+static inline void func_8004CD4C_x(MATRIX *m, s16 a) {
+    m->m[1][1] = m->m[2][2] = trig_cos(a);
+    m->m[2][1] = trig_sin(a);
+    m->m[1][2] = -m->m[2][1];
+    m->m[0][1] = m->m[0][2] = m->m[1][0] = m->m[2][0] = 0;
+    m->m[0][0] = 0x1000;
+    m->t[0] = m->t[1] = m->t[2] = 0;
+    func_8004CD4C_apply(m);
+}
+
+static inline void func_8004CD4C_z(MATRIX *m, s16 a) {
+    m->m[0][0] = m->m[1][1] = trig_cos(a);
+    m->m[1][0] = trig_sin(a);
+    m->m[0][1] = -m->m[1][0];
+    m->m[0][2] = m->m[1][2] = m->m[2][0] = m->m[2][1] = 0;
+    m->m[2][2] = 0x1000;
+    m->t[0] = m->t[1] = m->t[2] = 0;
+    func_8004CD4C_apply(m);
+}
+
 void func_80044368(UnkStruct_800D8DE8 *map, s32 y) {
     SVECTOR v[4];
     s32 opz;
@@ -462,7 +512,67 @@ void func_80046B68(UnkStruct_8003D178 *model, s32 clut, u16 bright, UnkStruct_80
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_800470DC);
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80047FA0);
+/* the GTE's translation moved up the unit's unk3C4.unk24 (>> 12) in m's
+   frame, into m */
+static inline void func_80047FA0_move(MATRIX *m, VECTOR *up, UnkStruct_800219C4 *unit) {
+    up->vx = 0;
+    up->vy = (s16) (unit->unk3C4.unk24 >> 12);
+    up->vz = 0;
+    gte_ldlv0(up);
+    gte_rtv0tr();
+    gte_stlvl(&m->t);
+    gte_SetTransMatrix(m);
+}
+
+/* A unit's frame: its place turned by its angles (unk6C.unkB4); unless it
+   is a kind 0x13 or unk540's bit 10 is set, then moved up and turned by
+   unk3F0's and unk20C's and unk248's angles, unk474 and unk476 become the
+   angles a point 0x200 along its z makes there.  The view is set back. */
+void func_80047FA0(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, MATRIX *view) {
+    MATRIX m;
+    VECTOR v;
+    VECTOR a;
+    VECTOR b;
+    VECTOR up;
+    u32 ang;
+
+    m.m[0][0] = m.m[1][1] = m.m[2][2] = 0x1000;
+    m.m[0][1] = m.m[0][2] = m.m[1][0] = m.m[1][2] = m.m[2][0] = m.m[2][1] = 0;
+    m.t[0] = unit->unk6C.unkBC.vx;
+    m.t[1] = unit->unk6C.unkBC.vy;
+    m.t[2] = unit->unk6C.unkBC.vz;
+    gte_SetRotMatrix(&m);
+    gte_SetTransMatrix(&m);
+    func_8004CD4C_y(&m, unit->unk6C.unkB4.vy);
+    func_8004CD4C_x(&m, unit->unk6C.unkB4.vx);
+    func_8004CD4C_z(&m, unit->unk6C.unkB4.vz);
+    if ((unit->unk540 & 0x400) || unit->unk8 == 0x13) {
+        unit->unk474 = unit->unk476 = 0;
+    } else {
+        func_80047FA0_move(&m, &up, unit);
+        ang = (u32) unit->unk3F0[1].unk24 >> 12;
+        func_8004CD4C_y(&m, ang);
+        ang = (u32) unit->unk3F0[0].unk24 >> 12;
+        func_8004CD4C_x(&m, ang);
+        ang = (u32) unit->unk3F0[2].unk24 >> 12;
+        func_8004CD4C_z(&m, ang);
+        func_8004CD4C_y(&m, unit->unk20C.unk0.unk2C >> 12);
+        func_8004CD4C_x(&m, unit->unk248.unk0.unk2C >> 12);
+        v.vx = v.vy = v.vz = 0;
+        gte_ldlv0(&v);
+        gte_rtv0tr();
+        gte_stlvl(&a);
+        v.vx = v.vy = 0;
+        v.vz = 0x200;
+        gte_ldlv0(&v);
+        gte_rtv0tr();
+        gte_stlvl(&b);
+        unit->unk474 = ratan2(a.vy - b.vy, 0x200);
+        unit->unk476 = ratan2(a.vx - b.vx, b.vz - a.vz);
+    }
+    gte_SetRotMatrix(view);
+    gte_SetTransMatrix(view);
+}
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_80049128);
 
@@ -494,56 +604,6 @@ void func_8004B018(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit) {
 
 
 INCLUDE_ASM("asm/nonmatchings/34B68", func_8004B3CC);
-
-/* the GTE's rotation and translation turned by m */
-static inline void func_8004CD4C_apply(MATRIX *m) {
-    gte_ldclmv(&m->m[0][0]);
-    gte_rtir();
-    gte_stclmv(&m->m[0][0]);
-    gte_ldclmv(&m->m[0][1]);
-    gte_rtir();
-    gte_stclmv(&m->m[0][1]);
-    gte_ldclmv(&m->m[0][2]);
-    gte_rtir();
-    gte_stclmv(&m->m[0][2]);
-    gte_SetRotMatrix(m);
-    gte_ldlv0(&m->t);
-    gte_rtv0tr();
-    gte_stlvl(&m->t);
-    gte_SetTransMatrix(m);
-}
-
-/* func_8004CD4C's turns: m's rotation made one about y, x or z by a, its
-   translation cleared */
-static inline void func_8004CD4C_y(MATRIX *m, s16 a) {
-    m->m[0][0] = m->m[2][2] = trig_cos(a);
-    m->m[2][0] = trig_sin(a);
-    m->m[0][2] = -m->m[2][0];
-    m->m[1][0] = m->m[1][2] = m->m[0][1] = m->m[2][1] = 0;
-    m->m[1][1] = 0x1000;
-    m->t[0] = m->t[1] = m->t[2] = 0;
-    func_8004CD4C_apply(m);
-}
-
-static inline void func_8004CD4C_x(MATRIX *m, s16 a) {
-    m->m[1][1] = m->m[2][2] = trig_cos(a);
-    m->m[2][1] = trig_sin(a);
-    m->m[1][2] = -m->m[2][1];
-    m->m[0][1] = m->m[0][2] = m->m[1][0] = m->m[2][0] = 0;
-    m->m[0][0] = 0x1000;
-    m->t[0] = m->t[1] = m->t[2] = 0;
-    func_8004CD4C_apply(m);
-}
-
-static inline void func_8004CD4C_z(MATRIX *m, s16 a) {
-    m->m[0][0] = m->m[1][1] = trig_cos(a);
-    m->m[1][0] = trig_sin(a);
-    m->m[0][1] = -m->m[1][0];
-    m->m[0][2] = m->m[1][2] = m->m[2][0] = m->m[2][1] = 0;
-    m->m[2][2] = 0x1000;
-    m->t[0] = m->t[1] = m->t[2] = 0;
-    func_8004CD4C_apply(m);
-}
 
 /* One of D_800B8C3C's things, when it is within 0xC00 of the camera: its
    kind's model tree, turned about y, x and z, at its place. */

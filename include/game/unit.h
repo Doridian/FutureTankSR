@@ -161,7 +161,8 @@ typedef struct UnkStruct_800219C4 {
     /* 0x310 */ UnkStruct_80057DE8 unk310[3];
     /* 0x3C4 */ UnkStruct_80057A54 unk3C4;
     /* 0x3F0 */ UnkStruct_80057A54 unk3F0[3];
-    /* 0x474 */ u8 unk474[0x4];
+    /* 0x474 */ s16 unk474;       /* angles of its turned frame (34B68's func_80047FA0) */
+    /* 0x476 */ s16 unk476;
     /* 0x478 */ u8 unk478[0x4];   /* where each of D_800D2F60's rows is */
     /* 0x47C */ u8 unk47C[0x10];
     /* 0x48C */ s32 unk48C;       /* which of unk490 there are, a bit each */
