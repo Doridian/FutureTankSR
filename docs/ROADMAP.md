@@ -370,14 +370,19 @@ in NOTICES.md.
       as .cue + .bin, .bin or the Redump .zip, kept in IndexedDB; the card
       in IDBFS; the options as settings; full screen, keyboard, gamepads),
       node's and the page's pictures equal to native's over mission1, 60
-      frames/s in headless Chromium with every enhancement on.  Left:
-      GitHub Pages, the software renderer chosen by itself where WebGL 2
-      is the CPU's, an AudioWorklet for the sound, a real laptop's
-      numbers.
+      frames/s in headless Chromium with every enhancement on.  Deployed
+      to GitHub Pages by CI from the snapshot (docs/PORT.md, "The
+      snapshot", "The page"): the port builds without the disc.  Left:
+      the software renderer chosen by itself where WebGL 2 is the CPU's,
+      an AudioWorklet for the sound, a real laptop's numbers, eu's page.
 - [ ] Packages built by CI on every push and attached to `v*` releases:
       an AppImage for Linux (x86-64, arm64), an `.exe` for Windows, an app
       for macOS, and a zip of the page.  None of them carries any of the
       disc's data: the port reads everything from the player's disc.
+      *Started*: `.github/workflows/build.yml` builds Linux x86-64 (us,
+      eu) and the page's zip from the snapshot on every push and attaches
+      them to `v*` releases; the AppImage, Windows and macOS packages are
+      left (docs/PORT.md, "Packages").
 
 ## Out of scope, for now
 

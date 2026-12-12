@@ -33,7 +33,14 @@ cdata.py does).  Only their declarations are read, from clang's AST.
 
 Reads: the C (clang's AST), build/<v>/sr.<v>.elf's symbols (make
 VERSION=<v> first) and the executable (assets/disc/files/, make
-VERSION=<v> extract).
+VERSION=<v> extract); or, with --snapshot DIR, in place of those two,
+port/snapshot/<v>/ (docs/PORT.md, "The snapshot"): the link's symbols
+(symbols.txt) and what this reads of the executable's bytes (exe.json:
+which variables' bytes aren't all zeros, the words the pointers have,
+the fill's checksum), never a byte of the game's.  --record DIR writes
+those two files from the extract (port/tools/snapshot.py); --strict, with
+--snapshot, says the snapshot is stale when it holds a fact this run
+didn't ask for (the C's data changed since it was written).
 """
 import argparse
 import bisect
@@ -208,9 +215,17 @@ def probe_values(clang, flags, probe):
 
 def elf_symbols(nm, elf):
     """{name: (address, size, is_function)}"""
-    syms = {}
     out = subprocess.run([nm, '-S', elf], check=True, capture_output=True, text=True).stdout
+    return parse_symbols(out)
+
+
+def parse_symbols(out):
+    """nm -S's lines (or the snapshot's symbols.txt, the same format with
+    only what this keeps) as {name: (address, size, is_function)}"""
+    syms = {}
     for line in out.splitlines():
+        if line.startswith('#'):
+            continue
         f = line.split()
         if len(f) == 4:
             addr, size, t, name = int(f[0], 16), int(f[1], 16), f[2], f[3]
@@ -226,6 +241,97 @@ def elf_symbols(nm, elf):
         # (the link has one section: a function is what isn't named as data)
         syms[name] = (addr, size, not re.match(r'^(D_|jtbl_)', name))
     return syms
+
+
+def write_symbols(path, syms, version):
+    """the snapshot's symbols.txt: the link's symbols as this keeps them,
+    in nm -S's format"""
+    with open(path, 'w') as o:
+        o.write('# port/snapshot/%s/symbols.txt, written by port/tools/snapshot.py from\n'
+                '# build/%s/sr.%s.elf: the symbols port/tools/exe_data.py keeps, as nm -S\n'
+                '# gives them (address, size, T or D, name; docs/PORT.md, "The snapshot")\n'
+                % (version, version, version))
+        for name, (addr, size, fn) in sorted(syms.items(), key=lambda kv: (kv[1][0], kv[0])):
+            o.write('%08x %08x %s %s\n' % (addr, size, 'T' if fn else 'D', name))
+
+
+class Exe:
+    """What this reads of the executable's bytes: whether a run is all
+    zeros, a pointer's word, the checksum of the runs the host fills.
+    From the executable itself (recording each answer, for --record), or
+    from the snapshot's exe.json (the answers, without the bytes)."""
+
+    def __init__(self, data=None, facts=None, version=None):
+        self.data = data
+        self.facts = facts
+        self.version = version
+        self.rec = {'nonzero': {}, 'words': {}, 'fill': None}
+
+    def stale(self, what):
+        sys.exit('exe_data.py: the snapshot (port/snapshot/%s) has no %s: the C\'s data changed since it '
+                 'was written; regenerate it with the extract (make VERSION=%s port-snapshot, docs/PORT.md, '
+                 '"The snapshot")' % (self.version, what, self.version))
+
+    def nonzero(self, off, n):
+        key = '%X+%X' % (off, n)
+        if self.facts is None:
+            v = any(self.data[off:off + n])
+        elif key in self.facts['nonzero']:
+            v = bool(self.facts['nonzero'][key])
+        else:
+            self.stale('answer for whether the 0x%X bytes at 0x%X are zeros' % (n, off))
+        self.rec['nonzero'][key] = int(v)
+        return v
+
+    def word(self, off):
+        key = '%X' % off
+        if self.facts is None:
+            v = struct.unpack_from('<I', self.data, off)[0]
+        elif key in self.facts['words']:
+            v = int(self.facts['words'][key], 16)
+        else:
+            self.stale("word at 0x%X (a pointer's)" % off)
+        self.rec['words'][key] = '%08X' % v
+        return v
+
+    def fnv(self, runs):
+        """FNV-1a of the runs (offset, size), one after another"""
+        runs = [[off, n] for off, n in runs]
+        if self.facts is None:
+            h = 0x811C9DC5
+            for off, n in runs:
+                h = fnv1a(self.data[off:off + n], h)
+        elif self.facts['fill']['runs'] == runs:
+            h = int(self.facts['fill']['fnv'], 16)
+        else:
+            self.stale("checksum of these runs (the variables the host fills aren't the ones it was written for)")
+        self.rec['fill'] = {'runs': runs, 'fnv': '%08X' % h}
+        return h
+
+    def unused(self):
+        """the snapshot's facts this run didn't ask for"""
+        res = ['nonzero ' + k for k in self.facts['nonzero'] if k not in self.rec['nonzero']]
+        res += ['word ' + k for k in self.facts['words'] if k not in self.rec['words']]
+        return res
+
+    def write(self, path):
+        def hexkey(kv):
+            return [int(x, 16) for x in kv[0].split('+')]
+
+        with open(path, 'w') as o:
+            o.write('{\n "about": "port/tools/exe_data.py\'s answers from the executable\'s bytes, '
+                    'none of the bytes (docs/PORT.md, \\"The snapshot\\"): nonzero, for each variable '
+                    '(its offset+size in the file) whether its bytes are not all zeros; words, the word '
+                    '(an address) at each offset of a pointer it resolves; fill, the runs the host fills '
+                    '(offset, size) and their FNV-1a checksum",\n')
+            o.write(' "version": %s,\n' % json.dumps(self.version))
+            o.write(' "nonzero": {\n%s\n },\n' % ',\n'.join(
+                '  "%s": %d' % kv for kv in sorted(self.rec['nonzero'].items(), key=hexkey)))
+            o.write(' "words": {\n%s\n },\n' % ',\n'.join(
+                '  "%s": "%s"' % kv for kv in sorted(self.rec['words'].items(), key=hexkey)))
+            fill = self.rec['fill']
+            o.write(' "fill": {\n  "fnv": "%s",\n  "runs": [\n%s\n  ]\n }\n}\n' % (
+                fill['fnv'], ',\n'.join('   [%d, %d]' % tuple(r) for r in fill['runs'])))
 
 
 def addr_of(expr):
@@ -384,7 +490,12 @@ def main():
     ap.add_argument('--nm', default='nm')
     ap.add_argument('--exe', help="the executable (default: the extract's)")
     ap.add_argument('--port-include', action='append', required=True)
+    ap.add_argument('--snapshot', metavar='DIR', help="the symbols and the executable's facts from the snapshot")
+    ap.add_argument('--record', metavar='DIR', help="write them there (symbols.txt, exe.json), from the extract")
+    ap.add_argument('--strict', action='store_true', help="--snapshot: fail when it holds facts not asked for")
     args = ap.parse_args()
+    if args.snapshot and (args.record or args.exe):
+        sys.exit('exe_data.py: --snapshot reads no extract (no --record, no --exe)')
 
     root = os.path.abspath(args.root)
     args.gen = os.path.abspath(args.gen)
@@ -397,12 +508,23 @@ def main():
         '-I' + os.path.join(root, 'include')] + ['-I' + d for d in args.port_include]
     psx_flags = ['-m32', '-malign-double', '-std=gnu89', '-fsigned-char', '-DM2CTX', vdef, '-nostdinc',
                  '-I' + os.path.join(root, 'include')]
-    elf = os.path.join(root, 'build', v, 'sr.%s.elf' % v)
-    if not os.path.exists(elf):
-        sys.exit('exe_data.py: no %s: make VERSION=%s first (the link gives where the data is)' % (elf, v))
-    exe_path = args.exe or os.path.join(root, 'assets', 'disc', 'files', 'SCUS_949.02' if v == 'us' else 'SCES_010.23')
-    exe = open(exe_path, 'rb').read()
-    syms = elf_symbols(args.nm, elf)
+    if args.snapshot:
+        elf = os.path.join(args.snapshot, 'symbols.txt')
+        for p in (elf, os.path.join(args.snapshot, 'exe.json')):
+            if not os.path.exists(p):
+                sys.exit('exe_data.py: no %s (make VERSION=%s port-snapshot writes it)' % (p, v))
+        syms = parse_symbols(open(elf).read())
+        exe = Exe(facts=json.load(open(os.path.join(args.snapshot, 'exe.json'))), version=v)
+        if exe.facts.get('version') != v:
+            sys.exit('exe_data.py: %s is not %s\'s snapshot' % (args.snapshot, v))
+    else:
+        elf = os.path.join(root, 'build', v, 'sr.%s.elf' % v)
+        if not os.path.exists(elf):
+            sys.exit('exe_data.py: no %s: make VERSION=%s first (the link gives where the data is)' % (elf, v))
+        exe_path = args.exe or os.path.join(root, 'assets', 'disc', 'files',
+                                            'SCUS_949.02' if v == 'us' else 'SCES_010.23')
+        exe = Exe(data=open(exe_path, 'rb').read(), version=v)
+        syms = elf_symbols(args.nm, elf)
     if BSS is None:
         sys.exit('exe_data.py: %s: no main_bss_VRAM (where .bss starts)' % elf)
 
@@ -673,7 +795,7 @@ def main():
     for n, (f, qt) in cand.items():
         addr, size, _ = syms[n]
         off = addr - T_ADDR + HEADER
-        if addr < BSS and any(exe[off:off + extent(n)]):
+        if addr < BSS and exe.nonzero(off, extent(n)):
             fill[n] = (f, qt)
 
     # their layouts on both sides
@@ -749,7 +871,7 @@ def main():
                 continue
             if leaf[2] + 4 > psize:
                 continue
-            w = struct.unpack_from('<I', exe, off + leaf[2])[0]
+            w = exe.word(off + leaf[2])
             if w == 0:
                 continue
             i = bisect.bisect_right(addrs, w) - 1
@@ -779,9 +901,7 @@ def main():
         n = min(blobs[t], max(0, BSS - a))
         if n:
             tables.append((t, a - T_ADDR + HEADER, n, [(0, 0, n, -1, 0, '')], []))
-    h = 0x811C9DC5
-    for n, off, psize, rows, prob in tables:
-        h = fnv1a(exe[off:off + psize], h)
+    h = exe.fnv([(off, psize) for n, off, psize, rows, prob in tables])
     with open(os.path.join(args.gen, 'exe_fill.c'), 'w') as o:
         o.write('/* Generated by port/tools/exe_data.py: where the executable has the bytes of the\n'
                 '   variables the asm defines and the C reads, and how they map onto the host\'s\n'
@@ -832,6 +952,16 @@ def main():
           '%d pointers resolved, %d not, %d variables not wholly converted'
           % (len(want), len(tables), total, sum(1 for t in tables if t[0] in tentative),
              sum(1 for t in tables for r in t[3] if r[3] >= 0), unresolved, nprob))
+    if args.record:
+        os.makedirs(args.record, exist_ok=True)
+        write_symbols(os.path.join(args.record, 'symbols.txt'), syms, args.version)
+        exe.write(os.path.join(args.record, 'exe.json'))
+    if args.snapshot and args.strict:
+        extra = exe.unused()
+        if extra:
+            sys.exit('exe_data.py: the snapshot (port/snapshot/%s) has %d facts this C doesn\'t ask for (%s): '
+                     'the C\'s data changed since it was written; regenerate it with the extract (make '
+                     'VERSION=%s port-snapshot)' % (args.version, len(extra), ', '.join(extra[:5]), args.version))
 
 
 if __name__ == '__main__':

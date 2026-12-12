@@ -79,6 +79,9 @@ outlive the session belongs in either.
   `assets/disc/layout.yaml` comes from `tools/disc.py extract`.
   `lib_objects.<v>.txt` and everything below the marker in
   `symbol_addrs.<v>.txt` come from `tools/gen_symbols.py`.
+  `port/snapshot/<v>/` (what the port's build reads of the link and the
+  executable, no game bytes) comes from `make VERSION=<v> port-snapshot`,
+  for both versions whenever `make layout-check` says it's stale.
 - **Sony's code stays out.** No `.LIB`/`.OBJ` or signature files in the
   repo: `tools/get_psyq_sigs.sh` fetches the signatures into
   `tools/psyq_sigs/`, which git ignores.

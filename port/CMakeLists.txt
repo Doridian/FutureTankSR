@@ -1,9 +1,10 @@
 # FutureTankSR, a port of Steel Reign (Chantemar Creations / Sony, 1997)
 # built from this decompilation.  See docs/PORT.md.
 #
-# Needs the version's extract and build (make VERSION=us extract && make
+# Reads the version's extract and build (make VERSION=us extract && make
 # VERSION=us: port/tools/exe_data.py reads the link's symbols and the
-# executable), then
+# executable) or, without them, the snapshot of what it reads there
+# (port/snapshot/<v>, PORT_SNAPSHOT; docs/PORT.md, "The snapshot"):
 #   cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang
 #   cmake --build build/port
 #   build/port/futuretanksr "disc/us/Steel Reign (USA).cue"
@@ -62,19 +63,55 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT EMSCRIPTEN)
     message(WARNING "a host with ${CMAKE_SIZEOF_VOID_P}-byte pointers: the port is written for 64-bit (LP64) hosts first")
 endif()
 
-# the extract this build reads (asm/, assets/, build/<v>/: one version at a time)
-if(NOT EXISTS ${ROOT}/.version)
-    message(FATAL_ERROR "no extract: make VERSION=${PORT_VERSION} extract && make VERSION=${PORT_VERSION} first")
+# what exe_data.py reads: the extract (asm/, assets/, build/<v>/: one version
+# at a time) and the PlayStation build's link, or the snapshot of what it
+# reads there (port/snapshot/<v>: the link's symbols and facts about the
+# executable's bytes, none of them; docs/PORT.md, "The snapshot").  AUTO:
+# the extract when the tree is extracted and built for this version, else
+# the snapshot.
+set(PORT_SNAPSHOT AUTO CACHE STRING "build from port/snapshot/<v> in place of the extract: AUTO, ON or OFF")
+set_property(CACHE PORT_SNAPSHOT PROPERTY STRINGS AUTO ON OFF)
+if(NOT PORT_SNAPSHOT MATCHES "^(AUTO|ON|OFF)$")
+    message(FATAL_ERROR "PORT_SNAPSHOT is AUTO, ON or OFF, not ${PORT_SNAPSHOT}")
 endif()
-file(READ ${ROOT}/.version EXTRACTED)
-string(STRIP "${EXTRACTED}" EXTRACTED)
-if(NOT EXTRACTED STREQUAL PORT_VERSION)
-    message(FATAL_ERROR "the tree is extracted for ${EXTRACTED}, not ${PORT_VERSION}")
+set(EXTRACTED "")
+if(EXISTS ${ROOT}/.version)
+    file(READ ${ROOT}/.version EXTRACTED)
+    string(STRIP "${EXTRACTED}" EXTRACTED)
 endif()
 set(PSX_ELF ${ROOT}/build/${PORT_VERSION}/sr.${PORT_VERSION}.elf)
-if(NOT EXISTS ${PSX_ELF})
-    message(FATAL_ERROR "no ${PSX_ELF}: make VERSION=${PORT_VERSION} first (the port takes where the "
-        "executable has its data from the link)")
+set(SNAPSHOT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/snapshot/${PORT_VERSION})
+set(USE_SNAPSHOT ${PORT_SNAPSHOT})
+if(PORT_SNAPSHOT STREQUAL "AUTO")
+    if(EXTRACTED STREQUAL PORT_VERSION AND EXISTS ${PSX_ELF})
+        set(USE_SNAPSHOT OFF)
+    else()
+        set(USE_SNAPSHOT ON)
+    endif()
+endif()
+if(USE_SNAPSHOT)
+    if(NOT EXISTS ${SNAPSHOT_DIR}/symbols.txt OR NOT EXISTS ${SNAPSHOT_DIR}/exe.json)
+        message(FATAL_ERROR "no snapshot in ${SNAPSHOT_DIR}: make VERSION=${PORT_VERSION} extract && make "
+            "VERSION=${PORT_VERSION} first (or make VERSION=${PORT_VERSION} port-snapshot)")
+    endif()
+    message(STATUS "the executable's data: from the snapshot (port/snapshot/${PORT_VERSION})")
+    set(EXE_DATA_INPUT --snapshot ${SNAPSHOT_DIR} --strict)
+    set(EXE_DATA_DEPENDS ${SNAPSHOT_DIR}/symbols.txt ${SNAPSHOT_DIR}/exe.json)
+else()
+    if(NOT EXTRACTED)
+        message(FATAL_ERROR "no extract: make VERSION=${PORT_VERSION} extract && make VERSION=${PORT_VERSION} first")
+    endif()
+    if(NOT EXTRACTED STREQUAL PORT_VERSION)
+        message(FATAL_ERROR "the tree is extracted for ${EXTRACTED}, not ${PORT_VERSION}")
+    endif()
+    if(NOT EXISTS ${PSX_ELF})
+        message(FATAL_ERROR "no ${PSX_ELF}: make VERSION=${PORT_VERSION} first (the port takes where the "
+            "executable has its data from the link)")
+    endif()
+    message(STATUS "the executable's data: from the extract and build/${PORT_VERSION}")
+    find_program(NM NAMES llvm-nm nm REQUIRED)
+    set(EXE_DATA_INPUT --nm ${NM})
+    set(EXE_DATA_DEPENDS ${PSX_ELF})
 endif()
 
 # ---- the game's C: each src/<object>.c through gen/tu/<object>.c, which
@@ -87,13 +124,12 @@ foreach(src ${GAME_SRCS})
     get_filename_component(name ${src} NAME)
     list(APPEND GAME_TUS ${GEN}/tu/${name})
 endforeach()
-find_program(NM NAMES llvm-nm nm REQUIRED)
 add_custom_command(
     OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c ${GEN}/port_aliases.h
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py --root ${ROOT}
-        --version ${PORT_VERSION} --gen ${GEN} --clang ${CMAKE_C_COMPILER} --nm ${NM}
+        --version ${PORT_VERSION} --gen ${GEN} --clang ${CMAKE_C_COMPILER} ${EXE_DATA_INPUT}
         --port-include ${CMAKE_CURRENT_SOURCE_DIR}/include --port-include ${CMAKE_CURRENT_SOURCE_DIR}/gte
-    DEPENDS ${GAME_SRCS} ${GAME_HEADERS} ${PSX_ELF} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py
+    DEPENDS ${GAME_SRCS} ${GAME_HEADERS} ${EXE_DATA_DEPENDS} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py
         ${CMAKE_CURRENT_SOURCE_DIR}/gte/gte_macros.h
     COMMENT "port/tools/exe_data.py: the executable's data the C declares"
     VERBATIM)
