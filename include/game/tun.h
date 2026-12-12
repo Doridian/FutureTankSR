@@ -68,7 +68,17 @@ typedef struct UnkStruct_800D6368 {
 } UnkStruct_800D6368;
 SIZE_CHECK(UnkStruct_800D6368, 0x68);
 
-extern u8 D_800D2F60[18][4];                /* 0x48: rows D924's units step through (their unk478) */
+/* A row of D_800D2F60: indices into a unit's unk490, stepped through by
+   its unk478.  A struct, not a u8[4]: D924's func_800212DC and
+   func_80021380 only match indexing the rows as structs (an array of
+   arrays computes the row's address before the index, a struct's field
+   after it). */
+typedef struct UnkStruct_800D2F60 {
+    /* 0x0 */ u8 unk0[4];
+} UnkStruct_800D2F60;
+SIZE_CHECK(UnkStruct_800D2F60, 0x4);
+
+extern UnkStruct_800D2F60 D_800D2F60[18];   /* 0x48: rows D924's units step through (their unk478) */
 extern s32 D_800D45C8[5];                   /* 0x14: the last word has a label of its own, D_800D45D4 */
 extern UnkStruct_800D6368 D_800D4288[8];    /* 0x340 */
 extern UnkStruct_800D4BD4 D_800D4BD4[17];   /* 0x50C */
