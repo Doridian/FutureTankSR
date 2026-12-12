@@ -341,13 +341,100 @@ $(GPU_TEST): $(GPU_TEST_SRC) $(wildcard port/gpu/*.h) include/psyq/libgpu.h incl
 	$(CC) -std=c11 -O1 -g -Wall -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1 -I include -I port/gpu \
 		-o $@ $(GPU_TEST_SRC)
 
+# The port's movies and CD audio (port/mdec/, port/xa/, their READMEs):
+# - test_mdec, test_xa (in selftest): disc-free unit tests.
+# - av-oracle-check (in selftest): port/mdec's MDEC and port/xa's decoder
+#   and resampler against Mednafen's, on random input (tools/src/
+#   mdec_oracle.c, xa_oracle.c; the emulators' source fetched by
+#   tools/get_av_oracles.sh, test-only).
+# - mdec-check: the tables and DecDCTvlc against the executable's (the asm
+#   run in an R3000A interpreter), the MDEC against Mednafen's and
+#   PCSX-ReARMed's, for every frame of every movie; then the original disc
+#   run with nothing pressed, the GPU's input recorded over MDEC_FRAMES
+#   into build/<v>/mdec-gpu.log (never committed), and the intro's frames
+#   the emulator uploaded compared with the decoded ones (tools/src/mdec_check.c).
+# - xa-check: port/xa against Mednafen on every XA-ADPCM channel of the
+#   disc's movies and LEVELS.XA.
+MDEC_TEST     = build/tools/test_mdec
+XA_TEST       = build/tools/test_xa
+MDEC_SRC      = port/mdec/mdec.c port/mdec/vlc.c port/mdec/str.c port/mdec/libpress.c
+MDEC_DEPS     = $(MDEC_SRC) $(wildcard port/mdec/*.h) include/psyq/libpress.h include/common.h
+XA_DEPS       = port/xa/xa.c port/xa/xa.h
+AV_ORACLES    = build/tools/av_oracles
+AV_ORACLE_SRC = $(AV_ORACLES)/mednafen/cdc_xa.inc
+MDEC_ORACLE   = build/tools/mdec_oracle
+XA_ORACLE     = build/tools/xa_oracle
+MDEC_CHECK    = build/tools/mdec_check
+AV_CFLAGS     = -std=c11 -O2 -g -Wall -Wextra -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1
+MED_SHIM      = -I $(TOOLS_DIR)/src/mednafen_shim
+MDEC_FRAMES  ?= 1-3000
+MDEC_LOG      = $(BUILD_DIR)/mdec-gpu.log
+MOVIES        = $(sort $(wildcard assets/disc/files/STEEL/MOVIES/*.STR))
+INTRO_STR     = assets/disc/files/STEEL/MOVIES/STEEL.STR
+
+.PHONY: av-oracle-check mdec-check xa-check
+
+$(MDEC_TEST): port/mdec/tests/test_mdec.c $(MDEC_DEPS)
+	@mkdir -p $(dir $@)
+	$(CC) $(AV_CFLAGS) -fsanitize=undefined -fsanitize-trap=all -I include -I port/mdec -o $@ $< $(MDEC_SRC) -lm
+
+$(XA_TEST): port/xa/tests/test_xa.c $(XA_DEPS)
+	@mkdir -p $(dir $@)
+	$(CC) $(AV_CFLAGS) -fsanitize=undefined -fsanitize-trap=all -I port/xa -o $@ $< port/xa/xa.c
+
+$(AV_ORACLE_SRC): $(TOOLS_DIR)/get_av_oracles.sh
+	$(TOOLS_DIR)/get_av_oracles.sh
+
+$(MDEC_ORACLE): $(TOOLS_DIR)/src/mdec_oracle.c $(TOOLS_DIR)/src/mdec_oracle_mednafen.cpp \
+		$(wildcard $(TOOLS_DIR)/src/mednafen_shim/*.h) $(MDEC_DEPS) $(AV_ORACLE_SRC)
+	@mkdir -p $@.o
+	$(CXX) -O2 -w -c $(MED_SHIM) -I $(AV_ORACLES)/mednafen/src/psx -o $@.o/mednafen.o \
+		$(TOOLS_DIR)/src/mdec_oracle_mednafen.cpp
+	$(CC) $(AV_CFLAGS) -I port/mdec -o $@ $(TOOLS_DIR)/src/mdec_oracle.c port/mdec/mdec.c $@.o/mednafen.o -lstdc++ -lm
+
+$(XA_ORACLE): $(TOOLS_DIR)/src/xa_oracle.c $(TOOLS_DIR)/src/xa_oracle_mednafen.cpp \
+		$(wildcard $(TOOLS_DIR)/src/mednafen_shim/*.h) $(XA_DEPS) $(AV_ORACLE_SRC)
+	@mkdir -p $@.o
+	$(CXX) -O2 -w -c $(MED_SHIM) -I $(AV_ORACLES)/mednafen -o $@.o/mednafen.o $(TOOLS_DIR)/src/xa_oracle_mednafen.cpp
+	$(CC) $(AV_CFLAGS) -I port/xa -o $@ $(TOOLS_DIR)/src/xa_oracle.c port/xa/xa.c $@.o/mednafen.o -lstdc++ -lm
+
+$(MDEC_CHECK): $(TOOLS_DIR)/src/mdec_check.c $(TOOLS_DIR)/src/mdec_oracle_mednafen.cpp \
+		$(TOOLS_DIR)/src/mdec_oracle_pcsx.c $(wildcard $(TOOLS_DIR)/src/*_shim/*.h) $(TOOLS_DIR)/src/r3000_gte.h \
+		$(MDEC_DEPS) port/gpu/gpu.c port/gpu/gpu.h port/gte/gte.c port/gte/gte_macros.c $(AV_ORACLE_SRC)
+	@mkdir -p $@.o
+	$(CXX) -O2 -w -c $(MED_SHIM) -I $(AV_ORACLES)/mednafen/src/psx -o $@.o/mednafen.o \
+		$(TOOLS_DIR)/src/mdec_oracle_mednafen.cpp
+	$(CC) -O2 -w -c -I $(TOOLS_DIR)/src/pcsx_shim -I $(AV_ORACLES)/pcsx/libpcsxcore -o $@.o/pcsx.o \
+		$(TOOLS_DIR)/src/mdec_oracle_pcsx.c
+	$(CC) $(AV_CFLAGS) -Wno-unused-parameter -Wno-unused-function -I include -I port/gte -I port/mdec -I port/gpu -o $@ \
+		$(TOOLS_DIR)/src/mdec_check.c $(MDEC_SRC) port/gpu/gpu.c port/gte/gte.c port/gte/gte_macros.c \
+		$@.o/mednafen.o $@.o/pcsx.o -lstdc++ -lm
+
+av-oracle-check: $(MDEC_ORACLE) $(XA_ORACLE)
+	$(MDEC_ORACLE) 3000
+	$(XA_ORACLE) -n 32
+
+mdec-check: $(MDEC_CHECK) $(PSX_RUN)
+	@for m in $(filter-out $(INTRO_STR),$(MOVIES)); do \
+		$(MDEC_CHECK) assets/disc/files/$(EXE) symbol_addrs.$(VERSION).txt $$m || exit 1; done
+	PSX_RUN_GPULOG=$(MDEC_LOG) PSX_RUN_GPULOG_FRAMES=$(MDEC_FRAMES) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
+		$(BUILD_DIR)/mdec-run $(lastword $(subst -, ,$(subst $(comma), ,$(MDEC_FRAMES)))) \
+		$(TOOLS_DIR)/inputs/intro.$(VERSION).txt
+	$(MDEC_CHECK) assets/disc/files/$(EXE) symbol_addrs.$(VERSION).txt $(INTRO_STR) $(MDEC_LOG) $(MDEC_CHECK_FLAGS)
+
+xa-check: $(XA_ORACLE)
+	$(XA_ORACLE) assets/disc/files/STEEL/XA/LEVELS.XA $(MOVIES)
+
 # what CI checks without a disc
-selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin
+selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(MDEC_TEST) $(XA_TEST) \
+		av-oracle-check
 	$(PYTHON) $(TOOLS_DIR)/disc.py selftest
 	$(GTE_ORACLE) $(GTE_CASES)
 	$(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(GTE_MACROS).txt
 	$(PYTHON) -m py_compile $(TOOLS_DIR)/*.py
 	$(GPU_TEST)
+	$(MDEC_TEST)
+	$(XA_TEST)
 
 clean:
 	rm -rf asm assets build/us build/eu $(BASENAME).*.ld undefined_*_auto.*.txt .version
