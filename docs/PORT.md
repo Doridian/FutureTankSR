@@ -8,23 +8,30 @@ are the model for what is here and what is planned (NOTICES.md says what
 is adapted from them).
 
 The player gives the port their own disc: nothing of the game's code or
-data is in the repository or in a built port.
+data is in the repository or in a built port.  The page plays in the
+browser at <https://doridian.github.io/FutureTankSR/> (below, "The page").
 
 ## Building and running
 
-The port reads the decompilation's build, so the version's extract and
-build come first:
+The port builds from the repository alone (clang, CMake, SDL2 and
+libepoxy), from the snapshot of what it reads of the decompilation's
+build (below, "The snapshot"):
 
 ```
-make setup && make VERSION=us extract && make VERSION=us
 cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang
 cmake --build build/port
 build/port/futuretanksr "disc/us/Steel Reign (USA).cue"
 ```
 
+With the version's extract and build (`make setup && make VERSION=us
+extract && make VERSION=us`), it reads those instead: that is how the
+snapshot is made, and what a change to the game's C is built from.
+
 CMake's options: `PORT_GL` (on: the OpenGL renderer, which needs
-libepoxy and `PORT_SDL`), `PORT_VERSION` (`us`, the default, or `eu`: the tree must
-be extracted for it, `.version`), `PORT_SDL` (on: a window and input
+libepoxy and `PORT_SDL`), `PORT_VERSION` (`us`, the default, or `eu`),
+`PORT_SNAPSHOT` (`AUTO`, the default: the extract when the tree is
+extracted and built for `PORT_VERSION`, else `port/snapshot/<v>`; `ON`,
+`OFF`), `PORT_SDL` (on: a window and input
 through SDL2; off: headless only) and `PORT_SANITIZE` (AddressSanitizer
 and UndefinedBehaviorSanitizer, for the game's C and the host alike).
 The compiler must be clang (port/tools/exe_data.py reads the C through
@@ -327,6 +334,89 @@ the .sbss and .bss: zeros) is the link's `main_bss_VRAM`, each
 version's own; of the link's names for one address the C's is the one a
 pointer resolves to (eu's link also has `D_801F8E84_eu`, us's
 `D_801F8968`).
+
+### The snapshot
+
+The port builds without the disc from `port/snapshot/<v>` (committed, us
+and eu, 106 KB and 107 KB in two files each), as CI builds it. The build
+reads nothing else outside the repository: exe_data.py's two inputs from
+the extract, `build/<v>/sr.<v>.elf`'s symbols and the executable, are
+all it takes from there, and the snapshot holds what it reads of them
+and none of the disc's bytes; nothing in it depends on the host or the
+compiler:
+
+- `symbols.txt`: the link's symbols as exe_data.py keeps them (`nm -S`'s
+  format: address, size, code or data, name; about 2950, the names
+  `symbol_addrs.<v>.txt`'s and the asm's labels), `main_bss_VRAM` among
+  them.
+- `exe.json`: exe_data.py's answers from the executable's bytes, keyed by
+  where in the file it asked: for each variable it considers (offset and
+  size) whether its bytes are all zeros (174 for us); the word at each
+  offset of a pointer it resolves, an address (or NULL: 264); and the
+  runs the host fills from the player's disc (108, 85 KB) with their
+  FNV-1a checksum, the one exefill.c checks at startup (one 32-bit sum
+  over 85 KB: it tells this executable from another and says nothing of
+  a value). exe_data.py reads the executable through these three
+  questions only (its `Exe`), so the snapshot is everything it learns
+  from it.
+
+With the snapshot, gen/ (`tu/*.c`, `exe_fill.c`, `port_aliases.h`) is
+the same, byte for byte, as from the extract, and so is the program:
+`gen/exe_fill.c` holds names, offsets, sizes, symbol resolutions and the
+checksum, never the game's bytes (its pointers are symbols and offsets;
+a pointer it can't resolve would be the word, an address, and there are
+none).
+
+`port/tools/snapshot.py` writes it, after `make VERSION=<v> extract` and
+`make VERSION=<v>`: it runs exe_data.py from the extract for the host's
+clang and for emcc (wasm32, the other pointer size: `$EMSDK`'s or the
+PATH's emcc), checks the two read the same, writes the two files and runs
+`port/tools/disc_free_check.py` on them:
+
+```
+make VERSION=us port-snapshot   # then make clean, make VERSION=eu extract && make VERSION=eu port-snapshot
+make port-snapshot-check        # (in make layout-check)
+```
+
+**When to regenerate it**: whenever `make port-snapshot-check` fails,
+for both versions. It fails when a change to src/ or include/ changes the
+data the snapshot covers: a variable the C newly declares and no C
+defines (an `extern` of the asm's data), one it no longer reads, a type
+that puts pointers elsewhere or changes a variable's size or extent, or
+a change to the split or the link that moves the symbols. Its first part
+needs no disc and runs in CI: exe_data.py from each version's snapshot
+with `--strict`, which fails when the C asks for an answer the snapshot
+doesn't have or no longer asks for one it has (a CMake build from a
+stale snapshot fails the same way, at the generator). Its second part,
+for the version the tree is extracted and built for, writes the snapshot
+again from the extract into `build/snapshot/<v>/` and compares it with
+the committed one, and compares the generated C from the two.
+
+`disc_free_check.py --snapshot port/snapshot/<v>` checks the files' form
+without the disc (every line of `symbols.txt` an address, a size and a
+name; `exe.json`'s values booleans, NULL or addresses inside the 2 MB,
+and one checksum); `--disc FILES...` scans any files whole, with the
+extract, for runs of the disc's bytes: the executable's data the port
+leaves out (the snapshot's fill runs) and every other file of the data
+track (32 bytes or more with 6 or more distinct values, not a counting
+progression: a font's tables count up too). The game's C and its own
+initialized data are compiled in, as they are in the repository; those
+aren't the bytes looked for.
+
+Checked (2026-12-12, both versions): for native x86-64 (clang 21), the
+page and node's build (emcc 6.0.12), CMake's build from the extract and
+from the snapshot in one directory gives the same gen/ files and the same
+binary (`futuretanksr`, `futuretanksr.wasm`), so mission1's 7800 frames
+give the same `--hash` (us `9604c575...`, eu `6d55b1b3...`). A clone
+without the disc, the extract or `.version` builds the native port for
+both versions, the libraries' tests and the page from the snapshot
+alone, with the same `--hash` over mission1 for both versions, and the
+page plays from it in headless Chromium (web_check.mjs, the us disc: the
+executable's data filled, 60 frames/s). `disc_free_check.py --disc` finds
+nothing of the disc's in the snapshots, the native binary or the page's
+three files. A test declaration of an asm variable in src/ fails the check
+and the build ("no answer for whether the 0xCC bytes at 0x75904 are
+zeros").
 
 ### Primitives and ordering tables
 
@@ -930,7 +1020,7 @@ for the tests, or a page that plays in a browser.
 ```
 # emsdk anywhere (git clone https://github.com/emscripten-core/emsdk;
 # ./emsdk install latest && ./emsdk activate latest), then in its shell,
-# after the extract and build (above):
+# (from the snapshot, or after the extract and build: above):
 emcmake cmake -S port -B build/port-wasm -G Ninja
 cmake --build build/port-wasm
 node build/port-wasm/futuretanksr.js --headless --frames 7800 --hash \
@@ -1063,14 +1153,57 @@ SwiftShader (Chromium's CPU WebGL) keeps 60 in the menus but falls to
 page should use the software renderer (`?args=--renderer%20soft`), which
 the page doesn't yet choose by itself.
 
-Left to do: deployment (GitHub Pages) and the page's zip as a package
-(phase 7's second item); choosing the software renderer where WebGL 2 is
+Left to do: choosing the software renderer where WebGL 2 is
 the CPU's; the sound through an `AudioWorklet` of the port's own, as
 DozerEncore's and Fuse64's, in place of SDL's deprecated
 `ScriptProcessorNode`; in-between frames on a display above 60 Hz seen in
 a browser (headless Chromium's frames are 60 Hz); touch input; eu in the
-page (built and run the same way, not yet tried); the CPU's and GPU's
-share on a real laptop.
+page (built and run the same way, not yet tried; the deployed page is
+us's, and an eu disc is refused there); the CPU's and GPU's share on a
+real laptop.
+
+## The page and packages
+
+`.github/workflows/build.yml` (after Fuse64's and DozerEncore's), on
+every push and pull request, builds from the snapshot alone (no disc,
+none in any artifact):
+
+| job | runner | what |
+|---|---|---|
+| `snapshot` | `ubuntu-24.04` | `snapshot.py --check` (both versions' snapshots current against the C, no disc: "The snapshot") and `disc_free_check.py --snapshot` on each |
+| `linux` | `ubuntu-24.04`, us and eu | clang and lld, SDL2 and libepoxy from apt (libepoxy's pkg-config file wants `libx11-dev`), `PORT_SNAPSHOT=ON`; checked to have SDL and GL and to start (`--help`); port/gpu's, spu's, mdec's and xa's tests; `futuretanksr-<v>-linux-x86_64.tar.gz` (the binary, LICENSE, NOTICES.md) |
+| `web` | `ubuntu-24.04`, emsdk `EMSDK_VERSION` (6.0.12) | the page, us's (`PORT_WASM_TARGET=web`): `futuretanksr-web.zip`, and on `main` the Pages artifact (`futuretanksr.html` also as `index.html`, `.js`, `.wasm`), checked by `disc_free_check.py --page` to hold only those files |
+| `pages` | | on a push to `main`, once `snapshot` and `web` pass: deploys the page to GitHub Pages (`actions/deploy-pages`; the repository's Pages source is GitHub Actions) |
+| `release` | | on a `v*` tag, once the others pass: creates the tag's release if there is none (`gh release create --verify-tag --generate-notes`) and uploads every artifact to it (`--clobber`) |
+
+`ci.yml` (the decompilation's tools and the libraries' WebAssembly tests,
+without a disc) is unchanged. The actions are pinned to major versions as
+in the siblings (Renovate keeps them current).
+
+### The page
+
+<https://doridian.github.io/FutureTankSR/> is `main`'s page: the three
+files of the `web` job, served as they are (one thread, no special
+headers: "WebAssembly"). The player brings their own US disc (SCUS-94902)
+as the page asks; it is kept in the browser's storage, never uploaded.
+CI has no disc to scan the page's files for its bytes, so it checks the
+site's files are only the page's (no emscripten preload package, no file
+of the disc's names, nothing larger than the module could be); the scan
+itself (`disc_free_check.py --disc`) is run locally with the extract, on
+the page built from the snapshot ("The snapshot": nothing found).
+
+### Packages
+
+Left to do (phase 7's second item), after Fuse64's "Releases" and
+DozerEncore's "Packages": an AppImage for Linux x86-64 and arm64 (an
+`appimage.py` with linuxdeploy, on the oldest supported Ubuntu, for
+glibc), a Windows `.exe` (MSYS2 CLANG64 with SDL2 and libepoxy linked in:
+a `PORT_STATIC` option, and the host's POSIX calls, cards.c's directories
+among them, made portable first), a macOS app in a dmg (SDL2 built from
+source and linked in, libepoxy bundled with dylibbundler, an Info.plist
+and an icon), and `PORT_RELEASE` (the tag's name in `--help`). Until then
+the `linux` job's tarballs (a binary that needs the system's SDL2 and
+libepoxy) and the page's zip are what a release carries.
 
 ## Planned
 

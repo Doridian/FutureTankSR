@@ -45,7 +45,7 @@ target_link_libraries(gpu_replay PRIVATE psx_gpu_core)
 # which takes its offscreen context from SDL2
 # (WebAssembly: WebGL 2 through emscripten's GLES3 headers, no libepoxy)
 if(EMSCRIPTEN)
-    add_library(psx_gpu_gl STATIC gpu_gl.c gl_wide.c gl_text.c text_fit.c)
+    add_library(psx_gpu_gl STATIC gpu_gl.c gl_wide.c gl_precise.c gl_text.c text_fit.c)
     target_include_directories(psx_gpu_gl PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(psx_gpu_gl PUBLIC psx_gpu_core m)
 else()
