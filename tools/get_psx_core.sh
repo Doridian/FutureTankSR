@@ -10,7 +10,11 @@
 # And tools/pcsx_gpulog.patch: a recorder of the words the GPU is fed
 # (srcheck_set_gpu_log(), off unless set) and srcheck_gpu_sync()/
 # srcheck_gpu_state(), for psx_run's $PSX_RUN_GPULOG (port/gpu's replay
-# test).  None of it changes what the core does when the recorder is off.
+# test).  And tools/pcsx_pchook.patch: a hook on the instructions the
+# interpreter runs in a range (srcheck_set_pc_hook()), for psx_run's
+# $PSX_RUN_TRACE (the calls of the libraries the port's timing follows,
+# docs/PORT.md).  None of it changes what the core does when the recorder
+# and the hook are off.
 #
 # Needs: curl, a C compiler, make.  Output:
 # build/tools/pcsx_rearmed/{pcsx_rearmed_libretro.so,libretro.h}.
@@ -32,6 +36,7 @@ mkdir src
 tar xzf "$TAG.tar.gz" -C src --strip-components=1
 S=$B/src
 patch -s -p1 -d "$S" <"$ROOT/tools/pcsx_gpulog.patch"
+patch -s -p1 -d "$S" <"$ROOT/tools/pcsx_pchook.patch"
 cat >> "$S/plugins/gpulib/gpu.c" <<'EOC'
 
 void *srcheck_vram(void) { return gpu.vram; }
