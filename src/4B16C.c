@@ -36,8 +36,39 @@ char *D_801F8A00;
 s32 D_801F8A28;
 s32 D_801F8A2C;
 
-/* .rodata and .sdata, not C yet */
-extern char D_80011C70[]; /* "Overwrite? " */
+/* .rodata's strings, in the original's order (the compiler emits a file's
+   strings before its jump tables).  Global: the asm still refers to them
+   (.data's and .sdata's pointers, func_800618B4's messages). */
+#if VERSION_EU
+const char D_80011C48_eu[] = "BESCES-01023";
+#endif
+const char D_80011C30[] = "BASCUS-94902";
+const char D_80011C40[] = "STEEL REIGN";
+const char D_80011C4C[] = " CHARLIE";
+const char D_80011C58[] = " FOXTROT";
+const char D_80011C64[] = " NOVEMBER";
+const char D_80011C70[] = "Overwrite? ";
+const char D_80011C7C[] = "Format Memory Card? ";
+const char D_80011C94[] = "Formatting";
+const char D_80011CA0[] = "No Memory Card";
+const char D_80011CB0[] = "Accessing";
+const char D_80011CBC[] = "Unformatted Memory Card";
+#if VERSION_EU
+const char D_80011CFC_eu[] = "Save Successful";
+#endif
+const char D_80011CD4[] = "Load Failed - Reinsert Card";
+const char D_80011CF0[] = "Save Failed - Reinsert Card";
+#if VERSION_EU
+const char D_80011D0C[] = "No Steel Reign Saved Games";
+#else
+const char D_80011D0C[] = "No Saved Games";
+#endif
+const char D_80011D1C[] = "Couldn't find form #";
+const char D_80011D34[] = "\\STEEL\\MENU\\MENU0.MNU;1";
+const char D_80011D4C[] = "\\STEEL\\L{\\MENU{.MNU;1";
+const char D_80011D64[] = "\\STEEL\\MENU\\MENUGAME.MNU;1";
+
+/* .sdata, not C yet */
 extern char D_801F89D8[]; /* "(Empty)" */
 
 /* The next word of a stream. */

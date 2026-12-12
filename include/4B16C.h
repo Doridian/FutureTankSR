@@ -327,7 +327,7 @@ void func_8006126C(UnkStruct_800609B8 *form, s32 player);
 void func_80061804(UnkStruct_800609B8 *form);
 void func_800618B4(UnkStruct_800609B8 *form);
 void func_80061A38(UnkStruct_800609B8 *form);
-s32 func_80061AF8(UnkStruct_800609B8 *form, char *question);
+s32 func_80061AF8(UnkStruct_800609B8 *form, const char *question);
 s32 func_80061D68(UnkStruct_800609B8 *form, s32 player);
 void func_80061DA0(UnkStruct_800609B8 *form, s32 player, s32 id);
 s32 func_80061DEC(UnkStruct_800609B8 *form);
