@@ -32,7 +32,8 @@ UnkStruct_800609B8 *D_801F8AA8;
    with lui and func_800628CC through $gp: what an assembler reading the
    file once does with data defined between the two (48A24's D_801F88F0,
    its own .sdata defined after its uses, is reached with lui).  maspsx
-   decides for the whole file, so one of the two can't match. */
+   decides for the whole file, so func_80060624 reaches them under other
+   names (a fake, see there). */
 s32 D_801F8A28;
 s32 D_801F8A2C;
 
@@ -2663,10 +2664,18 @@ void func_8006032C(UnkStruct_800609B8 *form, UnkStruct_800600A8 *def) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 10 differing words (us 10, eu 10): its D_801F8A28 and D_801F8A2C are reached with lui, func_800628CC's through $gp (see their definitions) */
 /* Puts the units the items of kind 8 show back in D_800934AC's pool. */
 void func_80060624(UnkStruct_800609B8 *form) {
+#ifndef TARGET_PC
+    /* fake: D_801F8A28 and D_801F8A2C again, under the names "sym+0".  The original
+       reaches them with lui here and through $gp in func_800628CC (an assembler reading
+       the file once, the two defined between them: see their definitions); maspsx
+       decides per symbol for the whole file, but leaves a common's "sym+offset" to the
+       assembler, which expands it with lui.  Unsized, so GCC writes no `.extern
+       sym+0, 4` (which as rejects). */
+    extern s32 limit[] __asm__("D_801F8A28+0");
+    extern s32 count[] __asm__("D_801F8A2C+0");
+#endif
     UnkStruct_8005C79C *item;
 
     for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
@@ -2674,12 +2683,14 @@ void func_80060624(UnkStruct_800609B8 *form) {
             func_8002A6E4(&D_800934AC, item->unk48->unk10);
         }
     }
+#ifdef TARGET_PC
     D_801F8A2C = 0;
     D_801F8A28 = -1;
-}
 #else
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060624);
+    count[0] = 0;  /* fake: D_801F8A2C = 0, see above */
+    limit[0] = -1; /* fake: D_801F8A28 = -1, see above */
 #endif
+}
 
 /* The item `id`. */
 UnkStruct_8005C79C *func_800606B8(UnkStruct_800609B8 *form, s32 id) {
