@@ -428,8 +428,6 @@ s32 func_8003EC44(s32 side, s32 x, s32 z, UnkStruct_8003EC44 *out, s32 w) {
     return 0;
 }
 
-#ifdef NON_MATCHING
-/* 49 differing words (us 49, eu 49): the loops are while (1)s, as the original's aren't rotated; registers differ (the message queue taken through game/message.h's inline) */
 s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
     UnkStruct_800D8DE8_5F8 *cell;
     UnkStruct_8002BB90 *e;
@@ -440,9 +438,14 @@ s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
     u16 bits;
     s32 mask;
     s32 value;
+    u16 old;
+    s32 cx;
+    s32 cz;
 
     n = 0;
-    cell = &map->unk5F8[pos->vx >> 8][pos->vz >> 8];
+    cx = pos->vx >> 8;
+    cz = pos->vz >> 8;
+    cell = &map->unk5F8[cx][cz];
     i = 0;
     while (1) {
         if (i >= 2) {
@@ -477,15 +480,19 @@ s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
                     e->unk8 = 0;
                     e->unkC = 0;
                 }
+                /* the quarter's nibble becomes 0 (value, shifted as mask is) */
                 value = 0;
+                old = cell->unk2;
                 mask = 0xF;
                 if (i != 0) {
                     mask = 0xF00;
+                    value <<= 8;
                 }
                 if (j != 0) {
                     mask <<= 4;
+                    value <<= 4;
                 }
-                cell->unk2 = (cell->unk2 & ~mask) | value;
+                cell->unk2 = (old & ~mask) | value;
                 if (cell->unk8 - cell->unk6 < 0x80) {
                     cell->unk8 += 0x20;
                 }
@@ -499,9 +506,6 @@ s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
     }
     return n;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003ED90);
-#endif
 
 void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
     s32 cx;
