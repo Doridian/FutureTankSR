@@ -706,19 +706,30 @@ void func_8003F958(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
     }
 }
 
+/* |dx| and |dz|'s larger plus a quarter of the smaller: about the distance
+   (as 1F950's and D924's) */
+static inline s32 func_8003F9C0_dist(s16 dx, s16 dz) {
+    if (dx < 0) {
+        dx = -dx;
+    }
+    if (dz < 0) {
+        dz = -dz;
+    }
+    if (dx > dz) {
+        return dx + (dz >> 2);
+    }
+    return dz + (dx >> 2);
+}
+
 /* An explosion at pos (a message of kind 1): it hits the units near
    (D924's func_80029944, kind 0xD) but `by`, the things on the nine cells
    about it go, and the ground there takes it (func_8003F958). */
-#ifdef NON_MATCHING
-/* 15 differing words (us 15, eu 15): |dx| and |dz| in each other's registers */
 void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *by) {
     UnkStruct_8002BB90 *e;
     UnkStruct_800219C4 *unit;
     UnkStruct_800219C4 *next;
     UnkStruct_800D8DE8_5F8 *cell;
     SVECTOR p;
-    s16 dz;
-    s16 dx;
     s32 d;
     s32 x0;
     s32 x1;
@@ -746,19 +757,7 @@ void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *by
         }
         next = unit->next;
         if (unit->unk2B6 == 0) {
-            dx = pos->vx - unit->unk6C.unkBC.vx;
-            dz = pos->vz - unit->unk6C.unkBC.vz;
-            if (dx < 0) {
-                dx = -dx;
-            }
-            if (dz < 0) {
-                dz = -dz;
-            }
-            if (dz < dx) {
-                d = dx + (dz >> 2);
-            } else {
-                d = dz + (dx >> 2);
-            }
+            d = func_8003F9C0_dist(pos->vx - unit->unk6C.unkBC.vx, pos->vz - unit->unk6C.unkBC.vz);
             if (d < 0x300 && by != unit) {
                 func_80029944(unit, by, 0xD, (rand() << 13) >> 16);
             }
@@ -810,9 +809,6 @@ void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *by
         x++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003F9C0);
-#endif
 
 /* What a shot (body, of kind `kind`, from `unit`) at its position hits on
    the ground: 0 nothing, 1 the ground or what stands on it (which takes
