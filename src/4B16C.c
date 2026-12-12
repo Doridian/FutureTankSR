@@ -287,7 +287,87 @@ s32 func_8005B0CC(UnkStruct_801DED1C *card, char *name, void *buf, s32 size) {
     return ok;
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B208);
+/* The card's state machine, once a frame. */
+void func_8005B208(UnkStruct_801DED1C *card) {
+    if (card->unk4EC != 0 && card->unk0 > 0) {
+        card->unk0--;
+        return;
+    }
+    switch (func_80017300()) {
+    case 4:
+        card->unk4 = 3;
+        func_8005ACD0(card);
+        card->unk0 = 2;
+        break;
+    case 2:
+        func_8005ACD0(card);
+        switch (card->unk4) {
+        case 1:
+            func_800176E4();
+            card->unk4 = 3;
+            break;
+        case 0:
+        case 4:
+            break;
+        default:
+#if VERSION_EU
+            if (D_801F8AA8 == NULL || D_801F8AA8->unkAC != 0) {
+                card->unk4 = 4;
+            } else {
+                card->unk4 = 0;
+            }
+#else
+            card->unk4 = 0;
+#endif
+            break;
+        }
+        break;
+    case 1:
+        switch (card->unk4) {
+        case 0:
+        case 4:
+        case 6:
+        case 7:
+        case 8:
+        case 9:
+        case 10:
+#if VERSION_EU
+        case 11:
+#endif
+            break;
+        case 1:
+#if !VERSION_EU
+            func_800176E4();
+#endif
+            card->unk4 = 3;
+            break;
+        case 2:
+            func_8005ACD0(card);
+            break;
+        case 3:
+            func_8005AD24(card);
+            if (D_801F8AA8 != NULL) {
+                func_800609B8(D_801F8AA8);
+            }
+            card->unk4 = 5;
+            break;
+        case 5:
+            if (card->unk4A8 == 0) {
+                card->unk4 = 3;
+                card->unk0 = 2;
+            }
+            break;
+        }
+        break;
+    case -1:
+    case 0:
+    case 3:
+    default:
+        card->unk4 = 2;
+        func_8005ACD0(card);
+        break;
+    }
+}
 
 s32 func_8005B37C(UnkStruct_801014A4 *save) {
     return save->unk2C > 0;
@@ -403,11 +483,11 @@ s32 func_8005B9FC(UnkStruct_801014A4 *save) {
     return n;
 }
 
-u16 func_8005BA4C(UnkStruct_801014A4 *save) {
+s32 func_8005BA4C(UnkStruct_801014A4 *save) {
     return save->unk238[D_801F8588];
 }
 
-u16 func_8005BA6C(UnkStruct_801014A4 *save) {
+s32 func_8005BA6C(UnkStruct_801014A4 *save) {
     return save->unk258[D_801F8588];
 }
 
@@ -430,7 +510,103 @@ void func_8005BA8C(UnkStruct_801014A4 *save) {
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005BB38);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005BCE0);
+/* A form item's id: `n` of the block `base` (func_8005BCE0: as an inline,
+   base + n doesn't become an induction variable of its own). */
+static inline s32 item_id(s32 base, s32 n) {
+    return base + n;
+}
+
+/* Shows the saved game in a form: the percentages, the gauges, the
+   counts, and for each player the items 500 to 505 it holds. */
+void func_8005BCE0(UnkStruct_801014A4 *save, UnkStruct_800609B8 *form) {
+    s32 i;
+    s32 value;
+    s32 player;
+    s32 base;
+
+    for (i = 0; i < 4; i++) {
+        func_80060720(form, i + 100, save->unk84[i] != 0 ? save->unk7C[i] * 100 / save->unk84[i] : 0);
+        func_80060720(form, i + 200, save->unk74[i] != 0 ? save->unk6C[i] * 100 / save->unk74[i] : 0);
+    }
+    i = 0;
+    while (1) {
+        if (i >= 18) {
+            break;
+        }
+        value = 0;
+        if (save->unk94[i].unk0 != 0 && save->unk94[i].unkA > 0) {
+            value = save->unk94[i].unkC * 100 / save->unk94[i].unkA;
+        }
+        switch (i) {
+        case 0:
+            if (func_800606B8(form, 0x130) != NULL) {
+                func_800606B8(form, 0x130)->unk20_11 = 1;
+                func_80060720(form, 0x130, value);
+            }
+            break;
+        case 1:
+            if (func_800606B8(form, 0x131) != NULL) {
+                func_800606B8(form, 0x131)->unk20_11 = 1;
+                func_80060720(form, 0x131, value);
+            }
+            break;
+        case 5:
+            func_80060720(form, 0x12E, save->unk94[i].unkC);
+            break;
+        case 6:
+            func_80060720(form, 0x12D, save->unk94[i].unkC);
+            break;
+        case 9:
+            func_80060720(form, 0x12F, save->unk94[i].unkC);
+            break;
+        case 10:
+            func_80060720(form, 0x12C, save->unk94[i].unkC);
+            break;
+        case 7:
+            func_80060720(form, 0x132, save->unk94[i].unkC);
+            break;
+        case 2:
+        case 3:
+        case 4:
+        case 8:
+            break;
+        }
+        i++;
+    }
+    func_80060720(form, 400, func_8005BA4C(&D_801014A4));
+    func_80060720(form, 401, func_8005BA6C(&D_801014A4));
+    if (D_801F8588 == 9) {
+        func_80060720(form, 402, 1);
+    } else {
+        func_80060720(form, 402, func_8005B9FC(&D_801014A4));
+    }
+    player = 1;
+    while (1) {
+        if (player >= 17) {
+            break;
+        }
+        base = player * 1000;
+        for (i = 0; i < D_80101484.unk10; i++) {
+            if (D_80101484.unk1C[i].unkA != 0) {
+                func_80060720(form, item_id(base, 499), 1);
+                break;
+            }
+        }
+        for (i = 0; i < 6; i++) {
+            if (D_801F8588 != player) {
+                func_80060720(form, item_id(base, i + 500), 0);
+                func_80060720(form, item_id(base, i + 600), 0);
+            } else if (func_8005B8C4(&D_801014A4, i + 500) != 0 || D_801F8588 == 9) {
+                func_80060720(form, item_id(base, i + 500), 0);
+                func_80060720(form, item_id(base, i + 600), 1);
+            } else {
+                func_80060720(form, item_id(base, i + 500), 1);
+                func_80060720(form, item_id(base, i + 600), 0);
+            }
+        }
+        player++;
+    }
+}
 
 /* Writes `save` to the memory card in a new file, or over the list's file
    `slot` once the player says so; 0 when it doesn't (the card's state 9:
@@ -875,7 +1051,104 @@ void func_8005CF9C(UnkStruct_8005C79C *item) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005D15C);
+/* Draws a picture: kinds 12..23 one of the level's images, kinds 0..11
+   one sized as image 0, then image 0 over it. */
+void func_8005D15C(UnkStruct_8005C8D4 *pic) {
+    s32 one;
+    s32 sized;
+    s32 frame;
+    UnkStruct_801F85A4 *img;
+
+    one = -1;
+    sized = 53;
+    frame = 0;
+    switch (pic->unk8) {
+    case 12:
+        one = 7;
+        break;
+    case 13:
+        one = 8;
+        break;
+    case 14:
+        one = 6;
+        break;
+    case 15:
+        one = 5;
+        break;
+    case 16:
+        one = 10;
+        break;
+    case 17:
+        one = 11;
+        break;
+    case 18:
+        one = 12;
+        break;
+    case 19:
+        one = 9;
+        break;
+    case 20:
+        one = 1;
+        break;
+    case 21:
+        one = 2;
+        break;
+    case 22:
+        one = 3;
+        break;
+    case 23:
+        one = 4;
+        break;
+    case 0:
+        sized = 7;
+        break;
+    case 1:
+        sized = 8;
+        break;
+    case 2:
+        sized = 6;
+        break;
+    case 3:
+        sized = 5;
+        break;
+    case 4:
+        sized = 10;
+        break;
+    case 5:
+        sized = 11;
+        break;
+    case 6:
+        sized = 12;
+        break;
+    case 7:
+        sized = 9;
+        break;
+    case 8:
+        sized = 1;
+        break;
+    case 9:
+        sized = 2;
+        break;
+    case 10:
+        sized = 3;
+        break;
+    case 11:
+        sized = 4;
+        break;
+    }
+    if (one >= 0) {
+        func_8005D328(pic, D_800D8DE8.unk70[one]);
+    }
+    if (sized != 53) {
+        if (D_800D8DE8.unk70[0] >= 0) {
+            img = &D_801F85A4[D_800D8DE8.unk70[0]];
+            pic->unk10 = img->unk2C;
+            pic->unk12 = img->unk32;
+        }
+        func_8005D328(pic, D_800D8DE8.unk70[sized]);
+        func_8005D328(pic, D_800D8DE8.unk70[frame]);
+    }
+}
 
 /* Draws image `image` (D_801F85A4's) in a picture's box, centred. */
 void func_8005D328(UnkStruct_8005C8D4 *pic, s16 image) {

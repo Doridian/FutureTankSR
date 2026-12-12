@@ -65,7 +65,7 @@ segments:
       - [0x1D1C, .rodata, 48EB4]
       - [0x1DE0, .rodata, 49BA0]
       - [0x2430, .rodata, 4B16C]
-      - [0x2580, rodata, 4B16C_80011D80]
+      - [0x2658, rodata, 4B16C_80011E58]
       - [0x276C, rodata, libspu/spu]
       - [0x27B4, rodata, libspu/s_sca]
       - [0x27F4, rodata, libsnd/sstick]

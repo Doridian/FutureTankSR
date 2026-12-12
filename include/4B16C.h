@@ -13,6 +13,7 @@
 #include "game/text.h"
 #include "49BA0.h"
 #include "game/pad.h"
+#include "game/unit.h"
 
 /* the memory card's files (D_801DED1C, in .data of the 3370 piece) */
 typedef struct UnkStruct_801DED1C {
@@ -30,13 +31,6 @@ typedef struct UnkStruct_801DED1C {
 } UnkStruct_801DED1C;
 SIZE_CHECK(UnkStruct_801DED1C, 0x4F0);
 
-/* a record of the saved game (D_801014A4's unk94) */
-typedef struct UnkStruct_801014A4_94 {
-    /* 0x00 */ u8 unk0[16];
-    /* 0x10 */ s16 unk10;
-} UnkStruct_801014A4_94;
-SIZE_CHECK(UnkStruct_801014A4_94, 0x12);
-
 /* the saved game (D_801014A4): what a save file holds, with a sum of its
    words after them (func_8005B47C) */
 typedef struct UnkStruct_801014A4 {
@@ -53,10 +47,13 @@ typedef struct UnkStruct_801014A4 {
     /* 0x02C */ s32 unk2C;
     /* 0x030 */ s32 unk30;
     /* 0x034 */ s32 unk34[14];
-    /* 0x06C */ u8 unk6C[32];
+    /* 0x06C */ s16 unk6C[4];  /* unk6C[i] * 100 / unk74[i]: form item 200 + i (func_8005BCE0) */
+    /* 0x074 */ s16 unk74[4];
+    /* 0x07C */ s16 unk7C[4];  /* unk7C[i] * 100 / unk84[i]: form item 100 + i */
+    /* 0x084 */ s16 unk84[4];
     /* 0x08C */ s32 unk8C;
     /* 0x090 */ s32 unk90;
-    /* 0x094 */ UnkStruct_801014A4_94 unk94[18];
+    /* 0x094 */ UnkStruct_8001D124 unk94[18]; /* the player's unit's gauges (its unk7A8, func_8005B4AC) */
     /* 0x1D8 */ u8 unk1D8[16][6];  /* per player (D_801F8588): items 500..505 held */
     /* 0x238 */ u16 unk238[16];    /* per player: a count (func_8005B98C) */
     /* 0x258 */ u16 unk258[16];    /* per player: a count of 500..550 (func_8005B9C0) */
@@ -254,6 +251,7 @@ void func_8005AADC(UnkStruct_801DED1C *card, char *dst, s32 as_word);
 char *func_8005AC20(UnkStruct_801DED1C *card);
 char *func_8005AC80(UnkStruct_801DED1C *card);
 void func_8005ACD0(UnkStruct_801DED1C *card);
+void func_8005AD24(UnkStruct_801DED1C *card);
 #if VERSION_EU
 s32 func_8005ADA4_eu(UnkStruct_801DED1C *card, s32 file, char *prefix);
 #endif
@@ -269,8 +267,9 @@ s32 func_8005B8C4(UnkStruct_801014A4 *save, s32 item);
 void func_8005B98C(UnkStruct_801014A4 *save, s32 item);
 void func_8005B9C0(UnkStruct_801014A4 *save, s32 item);
 s32 func_8005B9FC(UnkStruct_801014A4 *save);
-u16 func_8005BA4C(UnkStruct_801014A4 *save);
-u16 func_8005BA6C(UnkStruct_801014A4 *save);
+s32 func_8005BA4C(UnkStruct_801014A4 *save);
+s32 func_8005BA6C(UnkStruct_801014A4 *save);
+void func_8005BCE0(UnkStruct_801014A4 *save, UnkStruct_800609B8 *form);
 void func_8005C6CC(s32 n, char *dst);
 void func_8005C79C(UnkStruct_8005C79C *item);
 void func_8005C8A0(UnkStruct_8005C79C *item);
