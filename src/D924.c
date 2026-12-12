@@ -1264,7 +1264,92 @@ void func_8001FBBC(UnkStruct_8001FADC *p) {
     }
 }
 
+/* Whether p is inside the box of half sizes *half about c moved by *off
+   (a vehicle kind's box: D_80091304's unkC and unk14, or unk1C and unk24,
+   about the unit's position; 5DD08's in_box). */
+static inline s32 func_8002092C_in_box(SVECTOR *half, SVECTOR c, SVECTOR *off, SVECTOR *p) {
+    c.vx += off->vx;
+    c.vy += off->vy;
+    c.vz += off->vz;
+    return p->vx > c.vx - half->vx && p->vx < c.vx + half->vx
+        && p->vz > c.vz - half->vz && p->vz < c.vz + half->vz
+        && p->vy > c.vy - half->vy && p->vy < c.vy + half->vy;
+}
+
+#ifdef NON_MATCHING
+/* 22 differing words (us 22, eu 22): register allocation, a delay slot,
+   where unkB4 is loaded */
+/* Whether p hits the unit: its position, or halfway between it and unk50,
+   inside one of the unit's kind's two boxes. */
+static inline s32 func_8002092C_hits(UnkStruct_8001FADC *p, UnkStruct_800219C4 *unit, UnkStruct_80091304 *kind) {
+    s32 hit;
+
+    hit = func_8002092C_in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &p->unk10.unk48)
+       || func_8002092C_in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &p->unk10.unk48);
+    if (!hit) {
+        SVECTOR mid;
+
+        mid.vx = (p->unk10.unk48.vx + p->unk10.unk50.vx) >> 1;
+        mid.vy = (p->unk10.unk48.vy + p->unk10.unk50.vy) >> 1;
+        mid.vz = (p->unk10.unk48.vz + p->unk10.unk50.vz) >> 1;
+        hit = func_8002092C_in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &mid)
+           || func_8002092C_in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &mid);
+    }
+    return hit;
+}
+
+/* The unit the thing p (D_800B803C's) runs into, which is told where
+   (its unk574): of kind 5 or 7, any unit but the one in it (unkB0);
+   otherwise only unkB4.  NULL for none. */
+UnkStruct_800219C4 *func_8002092C(UnkStruct_8001FADC *p) {
+    UnkStruct_800219C4 *unit;
+    UnkStruct_80091304 *kind;
+    UnkStruct_800219C4 *other;
+    s32 hit;
+
+    if (p->unkC == 5 || p->unkC == 7) {
+        unit = D_800B77AC;
+        while (1) {
+            if (unit == NULL) {
+                return NULL;
+            }
+            if (unit != p->unkB0) {
+                kind = &D_80091304[unit->unk8];
+                if (func_8002092C_hits(p, unit, kind)) {
+                    unit->unk574 = p->unk10.unk48;
+                    return unit;
+                }
+            }
+            unit = unit->next;
+        }
+    }
+    if (p->unkB0 == NULL) {
+        return NULL;
+    }
+    other = p->unkB4;
+    if (other != NULL && other != p->unkB0) {
+        kind = &D_80091304[other->unk8];
+        hit = func_8002092C_in_box(&kind->unkC, other->unk6C.unkBC, &kind->unk14, &p->unk10.unk48)
+           || func_8002092C_in_box(&kind->unk1C, other->unk6C.unkBC, &kind->unk24, &p->unk10.unk48);
+        if (!hit) {
+            SVECTOR mid;
+
+            mid.vx = (p->unk10.unk48.vx + p->unk10.unk50.vx) >> 1;
+            mid.vy = (p->unk10.unk48.vy + p->unk10.unk50.vy) >> 1;
+            mid.vz = (p->unk10.unk48.vz + p->unk10.unk50.vz) >> 1;
+            hit = func_8002092C_in_box(&kind->unkC, other->unk6C.unkBC, &kind->unk14, &mid)
+               || func_8002092C_in_box(&kind->unk1C, other->unk6C.unkBC, &kind->unk24, &mid);
+        }
+        if (hit) {
+            other->unk574 = p->unk10.unk48;
+            return other;
+        }
+    }
+    return NULL;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002092C);
+#endif
 
 void func_8002119C(UnkStruct_800219C4 *unit, s16 *pitch, s16 *yaw, SVECTOR *from, s16 h) {
     SVECTOR d;
