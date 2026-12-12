@@ -35,6 +35,14 @@ PsxSoft *libgpu_port_soft(void);
 typedef const void *(*LibgpuPrimHint)(const void *prim);
 void libgpu_port_set_prim_hint(LibgpuPrimHint hook);
 
+/* A watcher beside the hint: called with each primitive (its tag) before
+   the hint hook and its words, and with NULL at the end of each DrawOTag()
+   (FutureTankSR's --interpolate: which primitive the renderer is about to
+   get, and where a frame's ordering table ends).  It only looks; NULL (the
+   default) turns it off. */
+typedef void (*LibgpuPrimWatch)(const void *prim);
+void libgpu_port_set_prim_watch(LibgpuPrimWatch hook);
+
 /* The recorder: what libgpu feeds the GPU, written to a file in the format
    of tools/src/psx_run.c's $PSX_RUN_GPULOG (GP0 words, GP1 words, GPUREAD
    words, and at each frame's end its number and VRAM's changes), so that

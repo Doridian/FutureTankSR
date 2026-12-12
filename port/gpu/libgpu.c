@@ -26,6 +26,7 @@ static PsxGpu gpu;
 static PsxSoft soft;
 static int attached, soft_attached;
 static LibgpuPrimHint prim_hint;
+static LibgpuPrimWatch prim_watch;
 
 static DRAWENV draw_env; /* the last PutDrawEnv()'s */
 static DISPENV disp_env; /* the last PutDispEnv()'s */
@@ -71,6 +72,7 @@ PsxSoft *libgpu_port_soft(void) {
 }
 
 void libgpu_port_set_prim_hint(LibgpuPrimHint hook) { prim_hint = hook; }
+void libgpu_port_set_prim_watch(LibgpuPrimWatch hook) { prim_watch = hook; }
 
 /* ------------------------------------------------------------------ */
 /* the recorder (libgpu_port_log_open): tools/src/psx_run.c's format */
@@ -239,6 +241,8 @@ static void send_prim(const OTTag *p) {
     if (!len)
         return;
     PsxGpu *gp = g();
+    if (prim_watch)
+        prim_watch(p);
     psxgpu_set_hint(gp, prim_hint ? prim_hint(p) : NULL);
     gp0_words((const u32 *) ((const char *) p + sizeof(OTTag)), len);
     psxgpu_set_hint(gp, NULL);
@@ -437,6 +441,8 @@ static void draw_otag(OTTag *p) {
 void DrawOTag(OTTag *p) {
     timing_point(LIBGPU_T_DRAWOTAG);
     draw_otag(p);
+    if (prim_watch)
+        prim_watch(NULL);
 }
 
 DRAWENV *PutDrawEnv(DRAWENV *env) {
