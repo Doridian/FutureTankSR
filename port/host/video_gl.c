@@ -10,6 +10,8 @@
 
 #include "host.h"
 #include "hdtext.h"
+#include "precise.h"
+#include "interp.h"
 #include "libgpu_port.h"
 
 #if defined(PORT_HAVE_SDL) && defined(PORT_HAVE_GL)
@@ -114,7 +116,14 @@ int host_gl_init(void) {
         }
     }
     PsxRenderer r = psxgl_renderer(gl);
+    /* --interpolate: each frame's primitives recorded for the in-between
+       images (interp.c) */
+    if (interp_on)
+        r = host_interp_wrap(r, gl);
     libgpu_port_init(&r);
+    /* the precise GTE path's options, its watcher and hints (precise.c) */
+    host_precise_attach(gl);
+    host_hints_attach();
     aspect_opt = host_aspect_parse(host_aspect ? host_aspect : host_headless ? "4:3" : "window");
     if (aspect_opt < 0 && host_headless)
         aspect_opt = 0; /* (no window to follow) */
@@ -124,6 +133,14 @@ int host_gl_init(void) {
         port_log("gl: widescreen, %s\n", aspect_opt > 0 ? host_aspect : "the window's shape");
     }
     return 1;
+}
+
+/* the window's display's refresh rate (0: not known, or headless) */
+int host_gl_display_hz(void) {
+    SDL_DisplayMode m;
+    if (!win || host_headless || SDL_GetCurrentDisplayMode(SDL_GetWindowDisplayIndex(win), &m) != 0)
+        return 0;
+    return m.refresh_rate;
 }
 
 /* the picture at the internal resolution, RGBA bytes */
@@ -139,7 +156,7 @@ void host_gl_present(void) {
         psxgl_flush(gl);
         return;
     }
-    if (host_gl_scale <= 0)
+    if (host_gl_scale <= 0 && !psxgl_twin_active(gl)) /* (not while an in-between image is up) */
         psxgl_set_scale(gl, window_scale());
     if (aspect_opt < 0)
         psxgl_set_aspect(gl, window_aspect());
@@ -172,5 +189,7 @@ const uint32_t *host_gl_picture(int *w, int *h) {
 }
 
 void host_gl_present(void) {}
+
+int host_gl_display_hz(void) { return 0; }
 
 #endif

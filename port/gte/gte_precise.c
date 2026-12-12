@@ -1,43 +1,11 @@
-/* The GTE's precise path (gte_precise.h): observers of RTPS/RTPT and of
-   the screen positions' stores, and each vertex's projection in floating
-   point.  Host-side only: nothing here is read back by the game, so its
-   floating point can't reach the simulation. */
+/* The GTE's precise path (gte_precise.h): each vertex's projection in
+   floating point, and the screen FIFO followed with them.  Host-side only:
+   nothing here is read back by the game, so its floating point can't reach
+   the simulation. */
 #include "gte_precise.h"
 
 #include <math.h>
 #include <stddef.h>
-
-#define MAX_OBS 4
-
-int psx_gte_precise_on;
-
-static PsxGteRtpObserver rtp_fn[MAX_OBS];
-static void *rtp_ctx[MAX_OBS];
-static int n_rtp;
-static PsxGteStoreObserver store_fn[MAX_OBS];
-static void *store_ctx[MAX_OBS];
-static int n_store;
-
-/* the screen FIFO's projections, as SXY0-SXY2 hold their integers */
-static PsxGteProj fifo[3];
-
-int psx_gte_observe_rtp(PsxGteRtpObserver fn, void *ctx) {
-    if (n_rtp == MAX_OBS)
-        return 0;
-    rtp_fn[n_rtp] = fn;
-    rtp_ctx[n_rtp++] = ctx;
-    psx_gte_precise_on = 1;
-    return 1;
-}
-
-int psx_gte_observe_store(PsxGteStoreObserver fn, void *ctx) {
-    if (n_store == MAX_OBS)
-        return 0;
-    store_fn[n_store] = fn;
-    store_ctx[n_store++] = ctx;
-    psx_gte_precise_on = 1;
-    return 1;
-}
 
 /* RTPS's arithmetic (psx-spx: MAC = TR * 0x1000 + RT * V, shifted by 12 with
    sf set, as the game's RTPS/RTPT have it; IR saturated without lm; SZ3 the
@@ -52,9 +20,8 @@ void psx_gte_project(const PsxGte *g, const int16_t v[3], PsxGteProj *out) {
                  (double)m[i * 3 + 2] * v[2];
     double x = mac[0] / 4096.0, y = mac[1] / 4096.0, z = mac[2] / 4096.0;
     out->ok = 0;
-    out->sx = out->sy = 0;
+    out->sx = out->sy = out->hx = out->hy = 0;
     out->z = (float)z;
-    out->isx = out->isy = 0;
     /* where the GTE saturates or clamps, the integer is not the projection */
     if (floor(x) < -0x8000 || floor(x) > 0x7FFF || floor(y) < -0x8000 || floor(y) > 0x7FFF)
         return;
@@ -67,44 +34,30 @@ void psx_gte_project(const PsxGte *g, const int16_t v[3], PsxGteProj *out) {
         return;
     out->sx = (float)sx;
     out->sy = (float)sy;
-    out->isx = (int16_t)floor(sx);
-    out->isy = (int16_t)floor(sy);
+    out->hx = (float)(g->ofx / 65536.0 + x * g->h / sz);
+    out->hy = (float)(g->ofy / 65536.0 + y * g->h / sz);
     out->ok = 1;
 }
 
-void psx_gte_precise_rtp_(const PsxGte *g, int n) {
-    PsxGteRtp r;
-    r.gte = g;
-    r.n = n;
+void psx_gte_precise_rtp(PsxGtePreciseFifo *f, const PsxGte *g, int n) {
     if (n == 1) {
-        fifo[0] = fifo[1];
-        fifo[1] = fifo[2];
+        f->p[0] = f->p[1];
+        f->p[1] = f->p[2];
+        psx_gte_project(g, g->v[0], &f->p[2]);
+        return;
     }
-    for (int k = 0; k < n; k++) {
-        int slot = n == 1 ? 2 : k;
-        PsxGteProj *p = &fifo[slot];
-        for (int i = 0; i < 3; i++)
-            r.v[k][i] = g->v[k][i];
-        psx_gte_project(g, g->v[k], p);
-        /* the GTE's own integers; a vertex whose precise position isn't
-           within a pixel of them (the divider's rounding near the limits)
-           keeps them */
-        int16_t isx = g->sxy[slot][0], isy = g->sxy[slot][1];
-        if (p->ok && (fabsf(p->sx - 0.5f - isx) > 1.0f || fabsf(p->sy - 0.5f - isy) > 1.0f))
-            p->ok = 0;
-        p->isx = isx;
-        p->isy = isy;
-        r.p[k] = *p;
-    }
-    for (int i = 0; i < n_rtp; i++)
-        rtp_fn[i](&r, rtp_ctx[i]);
+    for (int k = 0; k < 3; k++)
+        psx_gte_project(g, g->v[k], &f->p[k]);
 }
 
-void psx_gte_precise_store_(const PsxGte *g, const void *addr, unsigned reg) {
+const PsxGteProj *psx_gte_precise_sxy(const PsxGtePreciseFifo *f, const PsxGte *g, unsigned reg) {
     int slot = reg == 15 ? 2 : (int)reg - 12;
-    const PsxGteProj *p = NULL;
-    if (slot >= 0 && slot < 3 && fifo[slot].isx == g->sxy[slot][0] && fifo[slot].isy == g->sxy[slot][1])
-        p = &fifo[slot];
-    for (int i = 0; i < n_store; i++)
-        store_fn[i](addr, p, store_ctx[i]);
+    if (slot < 0 || slot > 2)
+        return NULL;
+    const PsxGteProj *p = &f->p[slot];
+    /* the integer is floor(sx) but for the divider's rounding: a vertex not
+       within a pixel of it isn't this projection, or the GTE clamped it */
+    if (!p->ok || fabsf(p->hx - 0.5f - g->sxy[slot][0]) > 1.0f || fabsf(p->hy - 0.5f - g->sxy[slot][1]) > 1.0f)
+        return NULL;
+    return p;
 }

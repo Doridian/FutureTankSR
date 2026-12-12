@@ -280,7 +280,7 @@ GTE_MACROS_CHECK = build/tools/gte_macros_check
 EQUIV_LIBGTE  = build/tools/equiv_libgte
 GTE_CASES    ?= 1000000
 GTE_PCSX_INC  = -I $(GTE_ORACLES)/pcsx/libpcsxcore -I $(GTE_ORACLES)/pcsx/include
-GTE_PORT_SRC  = port/gte/gte.c port/gte/gte_macros.c port/gte/libgte.c port/gte/gte_precise.c
+GTE_PORT_SRC  = port/gte/gte.c port/gte/gte_macros.c port/gte/libgte.c
 GTE_DEPS      = $(wildcard port/gte/*.c port/gte/*.h) $(TOOLS_DIR)/src/r3000_gte.h include/psyq/libgte.h \
 		include/psyq/libgpu.h include/common.h
 GTE_TOOL_CC   = $(CC) $(EQUIV_CFLAGS) -Wextra -DTARGET_PC $(VERSION_DEFINE) -I include -I port/gte
@@ -541,14 +541,14 @@ $(XA_ORACLE): $(TOOLS_DIR)/src/xa_oracle.c $(TOOLS_DIR)/src/xa_oracle_mednafen.c
 
 $(MDEC_CHECK): $(TOOLS_DIR)/src/mdec_check.c $(TOOLS_DIR)/src/mdec_oracle_mednafen.cpp \
 		$(TOOLS_DIR)/src/mdec_oracle_pcsx.c $(wildcard $(TOOLS_DIR)/src/*_shim/*.h) $(TOOLS_DIR)/src/r3000_gte.h \
-		$(MDEC_DEPS) port/gpu/gpu.c port/gpu/gpu.h port/gte/gte.c port/gte/gte_macros.c port/gte/gte_precise.c $(AV_ORACLE_SRC)
+		$(MDEC_DEPS) port/gpu/gpu.c port/gpu/gpu.h port/gte/gte.c port/gte/gte_macros.c $(AV_ORACLE_SRC)
 	@mkdir -p $@.o
 	$(CXX) -O2 -w -c $(MED_SHIM) -I $(AV_ORACLES)/mednafen/src/psx -o $@.o/mednafen.o \
 		$(TOOLS_DIR)/src/mdec_oracle_mednafen.cpp
 	$(CC) -O2 -w -c -I $(TOOLS_DIR)/src/pcsx_shim -I $(AV_ORACLES)/pcsx/libpcsxcore -o $@.o/pcsx.o \
 		$(TOOLS_DIR)/src/mdec_oracle_pcsx.c
 	$(CC) $(AV_CFLAGS) -Wno-unused-parameter -Wno-unused-function -I include -I port/gte -I port/mdec -I port/gpu -o $@ \
-		$(TOOLS_DIR)/src/mdec_check.c $(MDEC_SRC) port/gpu/gpu.c port/gte/gte.c port/gte/gte_macros.c port/gte/gte_precise.c \
+		$(TOOLS_DIR)/src/mdec_check.c $(MDEC_SRC) port/gpu/gpu.c port/gte/gte.c port/gte/gte_macros.c \
 		$@.o/mednafen.o $@.o/pcsx.o -lstdc++ -lm
 
 av-oracle-check: $(MDEC_ORACLE) $(XA_ORACLE)

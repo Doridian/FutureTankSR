@@ -42,13 +42,18 @@ typedef struct PsxGlOptions {
    from the integer vertices moved by (dx, dy) (sub-pixel: each within a
    pixel); with perspective and w[] given, its texture coordinates are
    interpolated perspective-correctly; with a filter, its texels are
-   filtered.  The hint is read when the primitive is drawn (it needn't
-   outlive the renderer's polygon call). */
+   filtered.  --interpolate's in-between pictures (port/host/interp.c)
+   move a polygon's vertices with one too (moved: at any scale, whatever
+   the options), its offsets the move plus the precise path's.  The hint
+   is read when the primitive is drawn (it needn't outlive the renderer's
+   polygon call). */
 #define PSXGL_PRECISE_MAGIC 0x56585350u /* "PSXV" */
 typedef struct PsxGlPrecise {
     PsxHint h;
     float dx[4], dy[4];   /* added to the integer vertices (v[].x, v[].y) */
     float w[4];           /* each vertex's 1 / depth (any common scale, > 0), or w[0] 0: none */
+    uint8_t world;        /* from the GTE's precise path: the enhancements apply */
+    uint8_t moved;        /* the offsets include --interpolate's move */
 } PsxGlPrecise;
 
 /* the PlayStation's artefacts optional (docs/PORT.md, "The precise GTE
@@ -99,6 +104,9 @@ void psxgl_wide_end(PsxGl *gl);
 /* the polygons drawn from now on (on: 1) go into the wide picture alone,
    past the 4:3 screen (the host's sky columns), not the target */
 void psxgl_wide_only(PsxGl *gl, int on);
+/* the draw call's world (psxgl_wide_begin's) and psxgl_wide_only's, as
+   they are now (--interpolate records them with each primitive) */
+void psxgl_wide_state(const PsxGl *gl, int *world, int *only);
 /* the columns each side of a picture `w` native pixels wide at the aspect */
 int psxgl_wide_off(const PsxGl *gl, int w);
 
@@ -173,6 +181,18 @@ const PsxGlStats *psxgl_stats(const PsxGl *gl);
    with every draw, transfer, fill and copy): what was read from there is
    still current while this stays the same */
 uint32_t psxgl_vram_serial(const PsxGl *gl, int x, int y, int w, int h);
+
+/* In-between images (FutureTankSR's --interpolate, port/host/interp.c).
+   psxgl_twin_begin() starts drawing into a second target, the twin, a copy
+   of the target's VRAM area x, y, w, h (native pixels) as it is, and shows
+   the display from disp_x, disp_y; every primitive and fill then goes into
+   the twin, VRAM transfers and copies are dropped, textures are read from
+   the native image as it is.  psxgl_present() and psxgl_display_rgba()
+   show the twin until psxgl_twin_end(), which puts the target, its dirty
+   blocks and the display back as they were: VRAM is never changed. */
+void psxgl_twin_begin(PsxGl *gl, int x, int y, int w, int h, int disp_x, int disp_y);
+void psxgl_twin_end(PsxGl *gl);
+int psxgl_twin_active(const PsxGl *gl);
 
 #ifdef __cplusplus
 }

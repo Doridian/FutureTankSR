@@ -112,6 +112,17 @@ struct PsxGl {
     double aspect;                /* psxgl_set_aspect's (0: off) */
     PsxGlEnhance enh;             /* psxgl_set_enhance's */
     GLint u_draw_true, u_disp_true;
+
+    /* --interpolate's in-between images (psxgl_twin_begin): a second target
+       drawn into in place of the first, and the state put back after */
+    int twin;                     /* drawing into the twin */
+    GLuint tw_hi_tex, tw_hi_fbo, tw_ms_rb, tw_ms_fbo;
+    int tw_w, tw_h, tw_msaa;
+    int tw_ms_dirty;
+    GLuint prog_twin;
+    uint64_t tw_dirty[BH];
+    unsigned tw_dirty_gen;
+    PsxDisplay tw_disp;
 };
 
 /* quads for the copy programs (native or hi positions) */
@@ -143,14 +154,15 @@ int psxgl__display_into(PsxGl *gl, int pad, int *wp, int *hp);
 /* out (RGBA8, filtered) made w x h */
 void psxgl__out_size(PsxGl *gl, int w, int h);
 
-/* gl_precise.c's, for gpu_gl.c: the precise hint's use for a polygon
-   (NULL: none, at scale 1 or with every option off) */
+/* gl_precise.c's, for gpu_gl.c: the precise hint a polygon is drawn with
+   (NULL: none; --interpolate's moved ones always, the precise path's above
+   scale 1 with an option on) */
 const PsxGlPrecise *psxgl__precise(const PsxGl *gl, const PsxPrim *p);
-/* a triangle's perspective planes and flags into t (its core at t->cx,
-   t->cy): x, y its vertices' positions, u, v their texture coordinates,
-   w their 1 / depth (NULL: none) */
-void psxgl__precise_tri(const PsxGl *gl, GlVtx *t, const float x[3], const float y[3], const int u[3],
-                        const int v[3], const float *w);
+/* a textured triangle's perspective planes and flags into t (its core at
+   t->cx, t->cy), from its polygon's hint pr: x, y its vertices' positions,
+   u, v their texture coordinates, w their 1 / depth */
+void psxgl__precise_tri(const PsxGl *gl, GlVtx *t, const PsxGlPrecise *pr, const float x[3], const float y[3],
+                        const int u[3], const int v[3], const float w[3]);
 /* the true colour's uniform (u_true) for the programs that have it */
 int psxgl__true_color(const PsxGl *gl);
 
@@ -164,5 +176,9 @@ void psxgl__wide_rescale(PsxGl *gl);
 /* the display, wide: 1 if done (out as render_display leaves it) */
 int psxgl__wide_display(PsxGl *gl, int *wp, int *hp);
 int psxgl__wide_display_size(const PsxGl *gl, int *w, int *h);
+/* psxgl_twin_begin's (begin 1) and end's: the screens in x, y, w, h get a
+   twin image drawn into in place of theirs, the others none (nothing is
+   drawn into them), and no screen is made or freed until the end */
+void psxgl__wide_twin(PsxGl *gl, int begin, int x, int y, int w, int h);
 
 #endif /* PORT_GPU_GL_INT_H */

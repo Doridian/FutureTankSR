@@ -12,6 +12,8 @@
 #include "host.h"
 #include "libgpu_port.h"
 #include "hdtext.h"
+#include "precise.h"
+#include "interp.h"
 
 #ifdef PORT_HAVE_SDL
 #include <SDL.h>
@@ -23,6 +25,7 @@ long host_max_frames;
 int host_no_pace;
 const char *host_shot_dir;
 long host_shot_every = 60;
+long host_shot_from;
 const char *host_renderer;
 int host_gl_scale;
 int host_gl_msaa;
@@ -75,6 +78,47 @@ void port_stub(const char *name) {
     port_log("stub: %s (frame %u)\n", name, port_vblanks);
 }
 
+/* the in-between images after vertical blank port_vblanks's picture
+   (--interpolate, interp.c): headless with --fps N, those of a display
+   clock of N images a second on the PlayStation's (60000/1001 Hz for us,
+   50 for eu), each `phase` of a vertical blank after the picture; shots
+   NNNNNN_K.bmp beside the frame's NNNNNN.bmp */
+static void inbetweens_headless(void) {
+#if VERSION_EU
+    const int64_t ra = 50, rb = 1;
+#else
+    const int64_t ra = 60000, rb = 1001;
+#endif
+    static int64_t j;
+    int64_t den = rb * interp_fps, v = port_vblanks;
+    int k = 0;
+
+    if (interp_fps <= 0 || !host_interp_active())
+        return;
+    for (;; j++) {
+        int64_t num = j * ra - v * rb * interp_fps; /* the tick's time after the picture, in 1/den vertical blanks */
+        if (num >= den)
+            break;
+        if (num <= 0)
+            continue;
+        if (!host_interp_image((double) num / (double) den))
+            continue;
+        k++;
+        host_video_inbetween();
+        if (host_shot_dir && host_shot_every > 0 && port_vblanks % host_shot_every == 0 &&
+            port_vblanks >= (uint32_t) host_shot_from) {
+            char path[1024];
+
+            snprintf(path, sizeof(path), "%s/%06u_%d.bmp", host_shot_dir, port_vblanks, k);
+            host_frame_shot(path);
+        }
+        if (hash_frames) {
+            printf("%u.%d %08x\n", port_vblanks, k, host_frame_hash());
+        }
+        host_interp_done();
+    }
+}
+
 static double now_s(void) {
     struct timespec ts;
 
@@ -95,12 +139,14 @@ void port_host_vblank(void) {
     port_vblanks++;
     libgpu_port_log_frame(port_vblanks);
     host_video_frame();
+    host_interp_vblank();
     host_input_poll();
     if (hash_frames) {
         printf("%u %08x\n", port_vblanks, host_frame_hash());
     }
     host_state_frame(port_vblanks);
-    if (host_shot_dir && host_shot_every > 0 && port_vblanks % host_shot_every == 0) {
+    if (host_shot_dir && host_shot_every > 0 && port_vblanks % host_shot_every == 0 &&
+        port_vblanks >= (uint32_t) host_shot_from) {
         char path[1024];
 
         snprintf(path, sizeof(path), "%s/%06u.bmp", host_shot_dir, port_vblanks);
@@ -108,9 +154,15 @@ void port_host_vblank(void) {
     }
     if (host_quit_requested() || (host_max_frames > 0 && port_vblanks >= (uint32_t) host_max_frames)) {
         port_log("stopped at frame %u (picture %08x)\n", port_vblanks, host_frame_hash());
+        host_interp_report();
         exit(0);
     }
+    if (host_headless) {
+        inbetweens_headless();
+    }
     if (!host_no_pace) {
+        int hz = host_interp_active() && !host_headless ? host_gl_display_hz() : 0;
+
         double t = now_s();
 
         if (next == 0 || t > next + 0.25) {
@@ -120,6 +172,19 @@ void port_host_vblank(void) {
         while ((t = now_s()) < next) {
             struct timespec ts = { 0, (long) ((next - t) * 1e9) };
 
+            /* --interpolate with a window: in-between images while there
+               is a display refresh's time to the next vertical blank, each
+               at the time it will be shown (the next refresh: the swap
+               waits for it) */
+            if (hz > 61 && next - t > 0.5 / hz) {
+                double phase = 1.0 - (next - t - 1.0 / hz) / period;
+
+                if (phase > 0.0 && phase < 1.0 && host_interp_image(phase)) {
+                    host_gl_present();
+                    host_interp_done();
+                    continue;
+                }
+            }
             nanosleep(&ts, NULL);
         }
     }
@@ -136,6 +201,7 @@ static void usage(void) {
             "  --hash            each frame's picture hash on stdout\n"
             "  --shots DIR       a BMP of the picture every --shot-every frames (60)\n"
             "  --shot-every N\n"
+            "  --shot-from N     no shots before frame N\n"
             "  --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)\n"
             "  --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)\n"
             "  --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE: docs/PORT.md)\n"
@@ -150,6 +216,18 @@ static void usage(void) {
             "  --hd-text [FONT]  gl above scale 1: the game's text from an outline font (the\n"
             "                    default; FONT: a TrueType/OpenType file, else Rajdhani Bold)\n"
             "  --no-hd-text      gl: the game's text as its bitmap fonts draw it\n"
+            "  --no-subpixel     gl above scale 1: the 3D world's vertices on whole pixels, as the\n"
+            "                    GPU draws them (the default: sub-pixel, from the GTE's precise path)\n"
+            "  --no-perspective  gl above scale 1: the GPU's affine texturing (the default:\n"
+            "                    perspective-correct, the 3D world's)\n"
+            "  --filter F        gl above scale 1: the 3D world's texels nearest (the default) or\n"
+            "                    bilinear (after the CLUT)\n"
+            "  --true-color      gl above scale 1: shading not cut to 5 bits a component\n"
+            "  --precise-stats   the precise path's counts at the end\n"
+            "  --interpolate     gl: in-between images between the game's frames, up to the\n"
+            "                    display's refresh (the default with a window)\n"
+            "  --no-interpolate  gl: only the game's frames\n"
+            "  --fps N           headless --interpolate: N images a second (shots, --hash)\n"
             "  --aspect A        gl: the picture's shape, window (the default with a window), 4:3\n"
             "                    (headless's), 16:9, 21:9, W:H: wider shows more of the world\n"
             "  --no-widescreen   gl: 4:3 (as --aspect 4:3)\n"
@@ -191,6 +269,14 @@ int main(int argc, char **argv) {
             host_shot_dir = argv[++i];
         } else if (strcmp(a, "--input") == 0 && i + 1 < argc) {
             host_input_script(argv[++i]);
+        } else if (strcmp(a, "--shot-from") == 0 && i + 1 < argc) {
+            host_shot_from = atol(argv[++i]);
+        } else if (strcmp(a, "--interpolate") == 0) {
+            interp_on = 1;
+        } else if (strcmp(a, "--no-interpolate") == 0) {
+            interp_on = 0;
+        } else if (strcmp(a, "--fps") == 0 && i + 1 < argc) {
+            interp_fps = atoi(argv[++i]);
         } else if (strcmp(a, "--shot-every") == 0 && i + 1 < argc) {
             host_shot_every = atol(argv[++i]);
         } else if (strcmp(a, "--timing") == 0 && i + 1 < argc) {
@@ -225,6 +311,25 @@ int main(int argc, char **argv) {
             }
         } else if (strcmp(a, "--no-hd-text") == 0) {
             hdtext_on = 0;
+        } else if (strcmp(a, "--subpixel") == 0 || strcmp(a, "--no-subpixel") == 0) {
+            precise_subpixel = a[2] != 'n';
+        } else if (strcmp(a, "--perspective") == 0 || strcmp(a, "--no-perspective") == 0) {
+            precise_perspective = a[2] != 'n';
+        } else if (strcmp(a, "--true-color") == 0 || strcmp(a, "--no-true-color") == 0) {
+            precise_true_color = a[2] != 'n';
+        } else if (strcmp(a, "--precise-stats") == 0) {
+            precise_stats = 1;
+        } else if (strcmp(a, "--filter") == 0 && i + 1 < argc) {
+            i++;
+            if (strcmp(argv[i], "nearest") == 0) {
+                precise_filter = 0;
+            } else if (strcmp(argv[i], "bilinear") == 0) {
+                precise_filter = 1;
+            } else {
+                port_fatal("--filter %s: nearest or bilinear\n", argv[i]);
+            }
+        } else if (strcmp(a, "--no-filter") == 0) {
+            precise_filter = 0;
         } else if (strcmp(a, "--aspect") == 0 && i + 1 < argc) {
             host_aspect = argv[++i];
             (void) host_aspect_parse(host_aspect);
@@ -263,6 +368,9 @@ int main(int argc, char **argv) {
         usage();
     }
     host_no_pace = pace >= 0 ? !pace : host_headless;
+    if (interp_on < 0) {
+        interp_on = !host_headless || interp_fps > 0;
+    }
 
     host_disc_open(disc);
     if (strcmp(port_disc_version(), PORT_VERSION_NAME) != 0) {

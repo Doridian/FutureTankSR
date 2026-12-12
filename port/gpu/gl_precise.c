@@ -33,11 +33,16 @@ void psxgl_set_enhance(PsxGl *gl, const PsxGlEnhance *e) {
 int psxgl__true_color(const PsxGl *gl) { return gl->scale > 1 && gl->enh.true_color; }
 
 const PsxGlPrecise *psxgl__precise(const PsxGl *gl, const PsxPrim *p) {
-    if (gl->scale == 1 || !p->hint)
+    if (!p->hint)
+        return NULL;
+    const PsxGlPrecise *pr = psxhint_find(p->hint, PSXGL_PRECISE_MAGIC);
+    if (!pr || pr->moved)
+        return pr; /* (--interpolate's moves apply at any scale) */
+    if (gl->scale == 1 || !pr->world)
         return NULL;
     if (!gl->enh.subpixel && !gl->enh.perspective && gl->enh.filter == PSXGL_FILTER_NEAREST)
         return NULL;
-    return psxhint_find(p->hint, PSXGL_PRECISE_MAGIC);
+    return pr;
 }
 
 /* f's plane through the three vertices: its value at the core (cx, cy) and
@@ -51,8 +56,10 @@ static void plane(float out[3], const float x[3], const float y[3], const double
     out[2] = (float)b;
 }
 
-void psxgl__precise_tri(const PsxGl *gl, GlVtx *t, const float x[3], const float y[3], const int u[3],
-                        const int v[3], const float *w) {
+void psxgl__precise_tri(const PsxGl *gl, GlVtx *t, const PsxGlPrecise *pr, const float x[3], const float y[3],
+                        const int u[3], const int v[3], const float w[3]) {
+    if (gl->scale == 1 || !pr->world)
+        return;
     int lo_u = u[0], hi_u = u[0], lo_v = v[0], hi_v = v[0];
     for (int i = 1; i < 3; i++) {
         if (u[i] < lo_u) lo_u = u[i];
@@ -63,7 +70,7 @@ void psxgl__precise_tri(const PsxGl *gl, GlVtx *t, const float x[3], const float
     t->uvb[0] = (uint8_t)lo_u, t->uvb[1] = (uint8_t)hi_u, t->uvb[2] = (uint8_t)lo_v, t->uvb[3] = (uint8_t)hi_v;
     if (gl->enh.filter == PSXGL_FILTER_BILINEAR)
         t->c1[2] |= EF_FILTER;
-    if (!gl->enh.perspective || !w)
+    if (!gl->enh.perspective || !(pr->w[0] > 0))
         return;
     double den = (double)(x[1] - x[0]) * (y[2] - y[1]) - (double)(x[2] - x[1]) * (y[1] - y[0]);
     if (den == 0)

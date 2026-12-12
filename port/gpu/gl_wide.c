@@ -44,6 +44,13 @@ typedef struct {
     int live;                     /* its last draw call was a world one */
     int drawn;                    /* drawn into in this draw call */
     unsigned used_at;
+    /* --interpolate's twin (psxgl__wide_twin): drawn into in place of the
+       image while twinned, its handles swapped with the image's */
+    int twinned;
+    GLuint tw_tex, tw_fbo, tw_ms_rb, tw_ms_fbo;
+    int tw_ms_dirty;
+    int tw_live, tw_drawn;
+    unsigned tw_used_at;
 } Screen;
 
 struct GlWide {
@@ -55,6 +62,9 @@ struct GlWide {
     const PsxDrawState *last_st;  /* the last primitive's screen, for the next */
     PsxDrawState last_clip;
     Screen *last;
+    int twin;                     /* in psxgl__wide_twin: screens neither made nor freed */
+    int tw_world, tw_only;
+    unsigned tw_tick;
 };
 
 /* hi's pixels into the image: the image's pixel p is hi's p + u_delta */
@@ -68,11 +78,12 @@ static const char *FS_WCOPY =
 static const char *FS_WDISP =
     "uniform highp sampler2D u_img;\n"
     "uniform ivec2 u_size;\n"
+    "uniform int u_true;\n"
     "layout(location = 0) out vec4 o_col;\n"
     "void main() {\n"
     "    vec4 h = texelFetch(u_img, ivec2(int(gl_FragCoord.x), u_size.y - 1 - int(gl_FragCoord.y)), 0);\n"
     "    uvec3 c5 = uvec3(h.rgb * 1023.0 + 0.5) >> 5;\n"
-    "    o_col = vec4(vec3((c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
+    "    o_col = vec4(u_true != 0 ? min(h.rgb * (1023.0 * 33.0 / 32640.0), 1.0) : vec3((c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
     "}\n";
 
 static const char *FS_WFILL =
@@ -84,6 +95,11 @@ static const char *FS_WFILL =
 
 void psxgl_wide_only(PsxGl *gl, int on) { gl->wide_only = on && gl->wide; }
 
+void psxgl_wide_state(const PsxGl *gl, int *world, int *only) {
+    *world = gl->wide ? gl->wide->world : 0;
+    *only = gl->wide_only;
+}
+
 int psxgl_wide_off(const PsxGl *gl, int w) {
     if (!gl->wide || gl->aspect <= 4.0 / 3.0)
         return 0;
@@ -92,6 +108,11 @@ int psxgl_wide_off(const PsxGl *gl, int w) {
 
 static void screen_free(Screen *s) {
     psxgl__free_target(&s->tex, &s->fbo);
+    psxgl__free_target(&s->tw_tex, &s->tw_fbo);
+    if (s->tw_ms_fbo)
+        glDeleteFramebuffers(1, &s->tw_ms_fbo);
+    if (s->tw_ms_rb)
+        glDeleteRenderbuffers(1, &s->tw_ms_rb);
     psxgl__free_target(&s->copy_tex, &s->copy_fbo);
     if (s->ms_fbo)
         glDeleteFramebuffers(1, &s->ms_fbo);
@@ -220,7 +241,9 @@ static Screen *screen_for(PsxGl *gl, const PsxDrawState *st) {
             break;
         }
     }
-    if (!found) {
+    if (w->twin && found && !found->twinned)
+        found = NULL;
+    if (!found && !w->twin) {
         int dw, dh;
         psxgpu_display_size(&gl->disp, &dw, &dh);
         if (dw > 0 && dh > 0 && !((gl->disp.mode >> 4) & 1) && st->clip_x0 == gl->disp.x &&
@@ -265,6 +288,66 @@ void psxgl_wide_end(PsxGl *gl) {
         if (w->s[i].used && w->s[i].drawn)
             w->s[i].live = w->world;
     w->world = 0;
+}
+
+static int in_screen(const Screen *s, int x, int y, int w, int h, Box *b);
+
+/* the twin (--interpolate's in-between images, psxgl_twin_begin) */
+static void screen_swap(Screen *s) {
+    GLuint t;
+    int d;
+    t = s->tex, s->tex = s->tw_tex, s->tw_tex = t;
+    t = s->fbo, s->fbo = s->tw_fbo, s->tw_fbo = t;
+    t = s->ms_rb, s->ms_rb = s->tw_ms_rb, s->tw_ms_rb = t;
+    t = s->ms_fbo, s->ms_fbo = s->tw_ms_fbo, s->tw_ms_fbo = t;
+    d = s->ms_dirty, s->ms_dirty = s->tw_ms_dirty, s->tw_ms_dirty = d;
+}
+
+void psxgl__wide_twin(PsxGl *gl, int begin, int x, int y, int w, int h) {
+    GlWide *wd = gl->wide;
+    int S = gl->scale;
+    if (begin) {
+        wd->twin = 1;
+        wd->tw_world = wd->world, wd->tw_only = gl->wide_only, wd->tw_tick = wd->tick;
+        for (int i = 0; i < MAX_SCREENS; i++) {
+            Screen *s = &wd->s[i];
+            Box b;
+            if (!s->used || !in_screen(s, x, y, w, h, &b))
+                continue;
+            int pw = s->iw * S, ph = s->h * S;
+            if (!s->tw_fbo) {
+                psxgl__make_target(&s->tw_tex, &s->tw_fbo, GL_RGB10_A2, pw, ph);
+                if (s->ms_fbo)
+                    psxgl__make_ms(&s->tw_ms_rb, &s->tw_ms_fbo, gl->msaa, pw, ph);
+            }
+            screen_resolve(s, S);
+            glDisable(GL_SCISSOR_TEST);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, s->fbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s->tw_fbo);
+            glBlitFramebuffer(0, 0, pw, ph, 0, 0, pw, ph, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            if (s->tw_ms_fbo) {
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s->tw_ms_fbo);
+                glBlitFramebuffer(0, 0, pw, ph, 0, 0, pw, ph, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            }
+            s->tw_ms_dirty = 0;
+            s->tw_live = s->live, s->tw_drawn = s->drawn, s->tw_used_at = s->used_at;
+            screen_swap(s);
+            s->twinned = 1;
+        }
+    } else {
+        for (int i = 0; i < MAX_SCREENS; i++) {
+            Screen *s = &wd->s[i];
+            if (!s->twinned)
+                continue;
+            screen_swap(s);
+            s->twinned = 0;
+            s->live = s->tw_live, s->drawn = s->tw_drawn, s->used_at = s->tw_used_at;
+        }
+        wd->twin = 0;
+        wd->world = wd->tw_world, gl->wide_only = wd->tw_only, wd->tick = wd->tw_tick;
+    }
+    wd->last_st = NULL; /* (the primitives' draw states it points to are gone) */
+    wd->last = NULL;
 }
 
 /* ------------------------------------------------------------------ */
@@ -324,7 +407,7 @@ void psxgl__wide_prim(PsxGl *gl, const PsxPrim *p, int kind) {
     q.st.clip_y0 = (int16_t)(st->clip_y0 + dy);
     q.st.clip_y1 = (int16_t)(st->clip_y1 + dy);
     if (kind == 0)
-        psxgl__poly_into(gl, &s->b, &q, (float)(dx + shift), (float)dy);
+        psxgl__poly_into(gl, &s->b, &q);
     else if (kind == 1)
         psxgl__line_into(gl, &s->b, &q);
     else
@@ -481,6 +564,7 @@ int psxgl__wide_display(PsxGl *gl, int *wp, int *hp) {
     glUseProgram(wd->prog_disp);
     psxgl__set_vsize(wd->prog_disp, (float)w, (float)h);
     glUniform2i(wd->u_disp_size, w, h);
+    glUniform1i(glGetUniformLocation(wd->prog_disp, "u_true"), psxgl__true_color(gl));
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, s->tex);
     static Quads q;
