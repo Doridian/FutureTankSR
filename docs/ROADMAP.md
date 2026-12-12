@@ -151,6 +151,9 @@ model):
       meter), C and data, matching in us and eu.
 - [ ] The rest of the game's 19 objects (`53BF0` is handwritten asm and
       stays asm), leaves first (docs/DECOMPILING.md, "The loop").
+- [x] `53BF0`'s C for the port (`src/53BF0.c`, TARGET_PC only), equal to
+      the asm on every case `make port-equiv-check` runs, us and eu
+      (docs/DECOMPILING.md, "Handwritten code").
 
 Rules for the C, from the start, so it ports cleanly (CLAUDE.md, "Rules"):
 

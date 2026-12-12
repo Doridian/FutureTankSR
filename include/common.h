@@ -58,8 +58,14 @@ typedef double f64;
 
 #define ARRAY_COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
-/* After every struct of the game's: fails to compile if a field moved. */
+/* After every struct of the game's: fails to compile if a field moved.
+   The sizes are the PlayStation's, with 4-byte pointers: a port build on a
+   host with other pointers (TARGET_PC, LP64) doesn't check them. */
+#if defined(TARGET_PC) && defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#define SIZE_CHECK(type, size) typedef char SIZE_CHECK_##type[1]
+#else
 #define SIZE_CHECK(type, size) \
     typedef char SIZE_CHECK_##type[(sizeof(type) == (size)) ? 1 : -1]
+#endif
 
 #endif /* COMMON_H */

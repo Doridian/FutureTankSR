@@ -8,11 +8,6 @@
 #include "2E710.h"
 #include "game/camera.h"
 
-/* Others' (not C yet), declared here until their owners are. */
-/* 53BF0's (handwritten): func_800351E4's work with the division done
-   beforehand, scale = 0x10000 / (far - near) */
-void func_80063420(s16 dist, UnkStruct_800D8DE8_5F8 *cell, s32 near, s32 scale);
-
 /* What D_800B8C3C lists (34B68's func_8004CD4C draws each), as far as
    259C4 knows */
 typedef struct UnkStruct_800B8C3C {

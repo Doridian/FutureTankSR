@@ -160,6 +160,17 @@ def c_source(name):
     return os.path.join(ROOT, "src", name + ".c")
 
 
+# Handwritten objects (docs/LAYOUT.md, "Handwritten code"): the PlayStation
+# build keeps their asm, and their src/<name>.c is the port's alone (all
+# under TARGET_PC, docs/DECOMPILING.md "Handwritten code").
+PORT_ONLY_C = ("53BF0",)
+
+
+def has_c(name):
+    """Whether the PlayStation build takes the object from its C."""
+    return name not in PORT_ONLY_C and os.path.exists(c_source(name))
+
+
 DATA_SPLIT = os.path.join(ROOT, "data_split.txt")
 
 
@@ -213,7 +224,7 @@ def subsegments(a, objs, placed=()):
         assert all(x[0] < y[0] for x, y in zip(pieces[s], pieces[s][1:])), f"{s}: two pieces start together"
     ends = {"rdata": a["text"], "data": a["sdata"], "sdata": a["bss_start"],
             "sbss": pieces["bss"][0][0], "bss": a["bss_end"]}
-    c_objs = {name for _, name in texts if os.path.exists(c_source(name))}
+    c_objs = {name for _, name in texts if has_c(name)}
     kinds = {s: cut_placed(s, pieces[s], ends[s], [p for p in placed if p[1] == s], c_objs)
              for s in SECTIONS}
     lines = []

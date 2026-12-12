@@ -16,6 +16,7 @@
 #include "game/message.h"
 #include "game/globals.h"
 #include "5DD08.h"
+#include "53BF0.h"
 #include "259C4.h"
 
 s32 D_801F8880 = 0;

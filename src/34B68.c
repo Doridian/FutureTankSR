@@ -6,6 +6,7 @@
 #include "game/text.h"
 #include "3370.h"
 #include "34B68.h"
+#include "53BF0.h"
 
 /* The HUD's pen: where the next gauge is drawn, and its sizes. */
 static s32 D_801F8A70; /* x */

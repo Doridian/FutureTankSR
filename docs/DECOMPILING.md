@@ -162,6 +162,34 @@ its block, so GNU as (not maspsx) expands it with `lui` where the file
 otherwise uses `$gp`, with the plain assignment under `#ifdef TARGET_PC`.
 It names the same variable, so it isn't an extern standing in for a field.
 
+## Handwritten code
+
+`53BF0` is handwritten asm (docs/LAYOUT.md, "Handwritten code"): GCC
+can't match it, and the PlayStation build keeps `asm/53BF0.s`.  The port
+gets C for it all the same, in `src/53BF0.c`, the whole file under
+`#ifdef TARGET_PC`; its prototypes are `include/53BF0.h`'s, as for any
+object.  `tools/layout.py` (`PORT_ONLY_C`) doesn't count such a file as
+the object's C, so splat, the link and `tools/data_split.py` never see it.
+
+Nothing matches against a sha1 there, so the C is checked against the asm
+instead: `make VERSION=<v> port-equiv-check` builds
+`tools/src/equiv_53BF0.c` with the host's compiler (UBSan, trapping) and
+`src/53BF0.c`, loads the version's original executable from
+`assets/disc/files/` (so it isn't in `make selftest`: it skips without an
+extracted tree), runs 53BF0 in a small R3000A interpreter (only the
+instructions 53BF0 has, with both delay slots and add/sub's overflow
+traps), and compares each case's results with the C's: about 6.9 million
+cases, random and the edges (every distance for 48 fogs, every root from
+-0x20000 to 0x20000 and around each square, lists of every kind up to 700
+entries, equal keys among them), and every instruction of the object must
+have run.  The C reproduces the asm's quirks rather than fixing them: the
+quicksort's saved word keeps 8 bits of each end, so a list of 256 entries
+or more comes back partly unsorted, as on the PlayStation;
+func_800634AC's root is of 2b² (a² is dropped).  Its stack switch
+(func_800633F0, onto the scratchpad, for speed) is a plain call in the
+port: nothing yields, reads the stack or checks its depth (the two stack
+gauges, func_8006369C and func_800636C4, have no caller).
+
 ## Pitfalls
 
 - **Inline functions.**  `func_800584B8` matched only once the heap
