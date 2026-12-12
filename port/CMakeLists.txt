@@ -16,7 +16,12 @@ cmake_minimum_required(VERSION 3.20)
 project(futuretanksr C)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "the build type" FORCE)
+    # (WebAssembly: Release, as DWARF limits what wasm-opt does)
+    if(EMSCRIPTEN)
+        set(CMAKE_BUILD_TYPE Release CACHE STRING "the build type" FORCE)
+    else()
+        set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "the build type" FORCE)
+    endif()
 endif()
 
 set(PORT_VERSION us CACHE STRING "the version to build: us or eu")
@@ -26,6 +31,21 @@ if(NOT PORT_VERSION MATCHES "^(us|eu)$")
 endif()
 string(TOUPPER "VERSION_${PORT_VERSION}" PORT_VERSION_DEFINE)
 option(PORT_SDL "a window and input (SDL2); off: headless only" ON)
+# WebAssembly (emcmake cmake ...; docs/PORT.md, "WebAssembly"): node, headless
+# for the tests (node's files, no SDL), or web, the page (port/web/shell.html:
+# SDL2's canvas, WebGL 2, the disc and the cards in the browser's storage)
+if(EMSCRIPTEN)
+    set(PORT_WASM_TARGET node CACHE STRING "the WebAssembly build's host: node or web")
+    set_property(CACHE PORT_WASM_TARGET PROPERTY STRINGS node web)
+    if(NOT PORT_WASM_TARGET MATCHES "^(node|web)$")
+        message(FATAL_ERROR "PORT_WASM_TARGET is node or web, not ${PORT_WASM_TARGET}")
+    endif()
+    if(PORT_WASM_TARGET STREQUAL "node")
+        set(PORT_SDL OFF CACHE BOOL "" FORCE)
+    else()
+        set(PORT_SDL ON CACHE BOOL "" FORCE)
+    endif()
+endif()
 option(PORT_GL "the OpenGL renderer (--renderer gl: libepoxy, with PORT_SDL)" ON)
 option(PORT_SANITIZE "AddressSanitizer and UndefinedBehaviorSanitizer, for the game and the host" OFF)
 option(PORT_STATE_SECTIONS "the game's variables in sections of their own, for --state-log (port/host/state.c)" OFF)
@@ -38,7 +58,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
     message(FATAL_ERROR "the port needs clang (port/tools/exe_data.py reads the C through clang's AST)")
 endif()
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT EMSCRIPTEN)
     message(WARNING "a host with ${CMAKE_SIZEOF_VOID_P}-byte pointers: the port is written for 64-bit (LP64) hosts first")
 endif()
 
@@ -88,7 +108,7 @@ if(PORT_SANITIZE)
     list(APPEND PORT_C_FLAGS -fsanitize=address,undefined -fno-sanitize=alignment -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address,undefined)
 endif()
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86|i[3-6]86|AMD64")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86|i[3-6]86|AMD64" AND NOT EMSCRIPTEN)
     list(APPEND PORT_C_FLAGS -msse2 -mfpmath=sse)
 endif()
 
@@ -176,13 +196,17 @@ add_executable(port_check tools/port_check.c)
 target_link_libraries(port_check PRIVATE psx_gpu_core)
 
 if(PORT_SDL)
-    find_package(SDL2 REQUIRED)
     target_compile_definitions(futuretanksr PRIVATE PORT_HAVE_SDL)
-    if(TARGET SDL2::SDL2)
-        target_link_libraries(futuretanksr PRIVATE SDL2::SDL2)
+    if(EMSCRIPTEN)
+        # (emscripten's SDL2 port: -sUSE_SDL=2, below)
     else()
-        target_include_directories(futuretanksr PRIVATE ${SDL2_INCLUDE_DIRS})
-        target_link_libraries(futuretanksr PRIVATE ${SDL2_LIBRARIES})
+        find_package(SDL2 REQUIRED)
+        if(TARGET SDL2::SDL2)
+            target_link_libraries(futuretanksr PRIVATE SDL2::SDL2)
+        else()
+            target_include_directories(futuretanksr PRIVATE ${SDL2_INCLUDE_DIRS})
+            target_link_libraries(futuretanksr PRIVATE ${SDL2_LIBRARIES})
+        endif()
     endif()
     # the GL renderer (port/gpu/gpu_gl.c), its context from SDL
     if(PORT_GL)
@@ -191,5 +215,49 @@ if(PORT_SDL)
         endif()
         target_compile_definitions(futuretanksr PRIVATE PORT_HAVE_GL)
         target_link_libraries(futuretanksr PRIVATE psx_gpu_gl)
+    endif()
+endif()
+
+# ---- WebAssembly (docs/PORT.md, "WebAssembly") ----
+if(EMSCRIPTEN)
+    # host/web.c: the page's side (the disc from the browser's storage, the
+    # frame's wait for the display, the cards synced to IndexedDB).  -O2 at
+    # the link too: without it emcc runs no wasm-opt.  The game is one
+    # blocking loop (VSync waits for the next vertical blank): in the page
+    # Asyncify unwinds it at each wait to give the browser its turn; under
+    # node nothing waits, and it is left out (PORT_ASYNCIFY).
+    target_sources(futuretanksr PRIVATE host/web.c)
+    if(PORT_WASM_TARGET STREQUAL "web")
+        set(PORT_ASYNCIFY_DEFAULT ON)
+    else()
+        set(PORT_ASYNCIFY_DEFAULT OFF)
+    endif()
+    option(PORT_ASYNCIFY "WebAssembly: the loop unwound at each wait (Asyncify; the page needs it)"
+        ${PORT_ASYNCIFY_DEFAULT})
+    target_link_options(futuretanksr PRIVATE -O2 -sINITIAL_MEMORY=64MB -sALLOW_MEMORY_GROWTH=1
+        -sSTACK_SIZE=8MB --profiling-funcs)
+    if(PORT_ASYNCIFY)
+        # (Binaryen's inlining of one-caller functions capped, as DozerEncore
+        # does: an unwind walks every frame on the stack.  No remove list:
+        # the instrumentation costs 5% under node, docs/PORT.md)
+        target_compile_definitions(futuretanksr PRIVATE PORT_HAVE_ASYNCIFY)
+        target_link_options(futuretanksr PRIVATE -sASYNCIFY -sASYNCIFY_STACK_SIZE=65536
+            -sBINARYEN_EXTRA_PASSES=--one-caller-inline-max-function-size=200)
+    endif()
+    if(PORT_WASM_TARGET STREQUAL "node")
+        target_link_options(futuretanksr PRIVATE -sNODERAWFS=1 -sEXIT_RUNTIME=1 -sENVIRONMENT=node)
+        set_target_properties(futuretanksr PROPERTIES SUFFIX ".js")
+    else()
+        # the page: main() once the disc is there (shell.html), SDL2's canvas,
+        # keyboard, game controllers and WebAudio; WebGL 2 (OpenGL ES 3.0,
+        # GLSL ES 3.00: the GL renderer's ES path)
+        target_compile_definitions(futuretanksr PRIVATE PORT_WASM_WEB)
+        target_compile_options(futuretanksr PRIVATE -sUSE_SDL=2)
+        target_link_options(futuretanksr PRIVATE -sUSE_SDL=2 -sENVIRONMENT=web -lidbfs.js -sFORCE_FILESYSTEM
+            -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
+            -sEXPORTED_RUNTIME_METHODS=callMain,FS,IDBFS,ENV
+            --shell-file ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
+        set_target_properties(futuretanksr PROPERTIES SUFFIX ".html")
+        set_property(TARGET futuretanksr APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
     endif()
 endif()
