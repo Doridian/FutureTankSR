@@ -46,7 +46,7 @@ import sys
 
 T_ADDR = 0x80010000
 HEADER = 0x800
-BSS = 0x801F8A48  # (the executable's file ends here: what is after is zeros)
+BSS = None  # where .bss starts, the link's main_bss_VRAM (us 0x801F8A48): what is after is zeros
 
 # Arrays the C declares without a size that are an array field of another
 # variable, its extent (to the next symbol) running on past that field: the
@@ -221,6 +221,9 @@ def elf_symbols(nm, elf):
             addr, size, t, name = int(f[0], 16), 0, f[1], f[2]
         else:
             continue
+        if name == 'main_bss_VRAM':
+            global BSS
+            BSS = addr
         if name.endswith('.NON_MATCHING') or t in 'aAU' or not re.match(r'^[A-Za-z_]\w*$', name):
             continue
         # (the link has one section: a function is what isn't named as data)
@@ -403,6 +406,8 @@ def main():
     exe_path = args.exe or os.path.join(root, 'assets', 'disc', 'files', 'SCUS_949.02' if v == 'us' else 'SCES_010.23')
     exe = open(exe_path, 'rb').read()
     syms = elf_symbols(args.nm, elf)
+    if BSS is None:
+        sys.exit('exe_data.py: %s: no main_bss_VRAM (where .bss starts)' % elf)
 
     # the declarations, and every record and typedef
     types = Types()
