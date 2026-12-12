@@ -7,7 +7,7 @@
 extern int precise_subpixel;    /* --subpixel, --no-subpixel (default on) */
 extern int precise_perspective; /* --perspective, --no-perspective (default on) */
 extern int precise_filter;      /* --filter nearest|bilinear (default nearest): PSXGL_FILTER_* */
-extern int precise_true_color;  /* --true-color, --no-true-color (default off) */
+extern int precise_true_color;  /* --true-color, --no-true-color (default on) */
 extern int precise_stats;       /* --precise-stats: the association's counts at the end */
 
 struct PsxGl;

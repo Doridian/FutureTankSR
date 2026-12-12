@@ -402,7 +402,7 @@ gl-check: $(GL_REPLAY)
 	nice -n 10 $(GL_REPLAY) --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
 	nice -n 10 $(GL_REPLAY) --es --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
 
-GL_REPLAY_SRC  = port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gl_wide.c port/gpu/gl_text.c port/gpu/text_fit.c \
+GL_REPLAY_SRC  = port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gl_wide.c port/gpu/gl_precise.c port/gpu/gl_text.c port/gpu/text_fit.c \
 		port/gpu/gpu.c port/gpu/gpu_soft.c
 
 $(GL_REPLAY): $(GL_REPLAY_SRC) $(wildcard port/gpu/*.h)

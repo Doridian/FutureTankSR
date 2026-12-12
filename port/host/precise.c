@@ -56,17 +56,27 @@ int precise_stats;
 
 /* ---- the tables ---- */
 
-#define ADDR_BITS 17
+#define ADDR_BITS 16
+#define ADDR_FULL (3u << (ADDR_BITS - 2)) /* a table's entries at most (3/4) */
+#define EPOCH 4      /* vertical blanks a table of addresses is written: one epoch's and the
+                        last's are looked in (the projections checked by their integers) */
 #define VALUE_BITS 15
-#define ADDR_AGE 8   /* vertical blanks an address's projection is kept (checked by its integers) */
-#define VALUE_AGE 4  /* and a value's (unchecked: a frame or two of the game's) */
+#define VALUE_AGE 4  /* vertical blanks a value is kept (unchecked: a frame or two of the game's) */
 
+/* The addresses: two open-addressed tables, one written in each epoch,
+   emptied when its turn comes again, so that what is found depends only
+   on what was stored (not on where the host's memory is: the same picture
+   every run) */
 typedef struct {
-    uintptr_t addr;
-    uint32_t stamp;
+    uintptr_t addr;  /* 0: empty */
     int16_t isx, isy;
     float dx, dy, w;
 } AddrEntry;
+
+typedef struct {
+    AddrEntry *e;
+    uint32_t epoch, n;
+} AddrTable;
 
 typedef struct {
     uint32_t key;    /* isx | isy << 16 */
@@ -74,7 +84,7 @@ typedef struct {
     float dx, dy, w;
 } ValueEntry;
 
-static AddrEntry *addrs;
+static AddrTable addrs[2];
 static ValueEntry *values;
 static PsxGtePreciseFifo fifo;
 static int on;
@@ -84,11 +94,31 @@ static struct {
     uint64_t polys, by_addr, with_value, partial, none;
     uint64_t value_collisions;   /* a value stored twice in a frame with different projections */
     uint64_t value_disagree;     /* a corner found by address whose value lookup gives another projection */
+    uint64_t addr_full;          /* stores dropped: an epoch's table full */
 } st;
 
 static inline uint32_t hash_ptr(uintptr_t a) {
     uint64_t x = (uint64_t) a * 0x9E3779B97F4A7C15ull;
     return (uint32_t) (x >> (64 - ADDR_BITS));
+}
+
+/* the table of addresses written now (emptied when its epoch begins) */
+static AddrTable *addr_now(void) {
+    uint32_t ep = port_vblanks / EPOCH + 1;
+    AddrTable *t = &addrs[ep & 1];
+    if (t->epoch != ep) {
+        memset(t->e, 0, sizeof *t->e << ADDR_BITS);
+        t->epoch = ep;
+        t->n = 0;
+    }
+    return t;
+}
+
+static AddrEntry *addr_slot(AddrTable *t, uintptr_t a) {
+    uint32_t m = (1u << ADDR_BITS) - 1;
+    for (uint32_t i = hash_ptr(a);; i = (i + 1) & m)
+        if (t->e[i].addr == a || t->e[i].addr == 0)
+            return &t->e[i];
 }
 
 static inline uint32_t hash_val(uint32_t k) {
@@ -118,11 +148,16 @@ static void w_store(void *dst, unsigned reg) {
     int16_t isx = g->sxy[slot][0], isy = g->sxy[slot][1];
     float dx = p->sx - 0.5f - isx, dy = p->sy - 0.5f - isy, w = 1.0f / p->z;
     uint32_t now = port_vblanks + 1; /* (never 0) */
-    AddrEntry *a = &addrs[hash_ptr((uintptr_t) dst)];
-    a->addr = (uintptr_t) dst;
-    a->stamp = now;
-    a->isx = isx, a->isy = isy;
-    a->dx = dx, a->dy = dy, a->w = w;
+    AddrTable *t = addr_now();
+    AddrEntry *a = addr_slot(t, (uintptr_t) dst);
+    if (a->addr || t->n < ADDR_FULL) {
+        t->n += !a->addr;
+        a->addr = (uintptr_t) dst;
+        a->isx = isx, a->isy = isy;
+        a->dx = dx, a->dy = dy, a->w = w;
+    } else {
+        st.addr_full++;
+    }
     uint32_t key = (uint16_t) isx | (uint32_t) (uint16_t) isy << 16;
     ValueEntry *v = &values[hash_val(key)];
     if (v->stamp && v->key == key && now - v->stamp <= 1 && (fabsf(v->dx - dx) > 0.01f || fabsf(v->dy - dy) > 0.01f))
@@ -145,11 +180,14 @@ static unsigned ring_next;
    address, 2 by value */
 static int find(const void *addr, int16_t x, int16_t y, float *dx, float *dy, float *w) {
     uint32_t now = port_vblanks + 1;
-    const AddrEntry *a = &addrs[hash_ptr((uintptr_t) addr)];
+    AddrTable *t = addr_now(), *o = &addrs[(t - addrs) ^ 1];
+    const AddrEntry *a = addr_slot(t, (uintptr_t) addr);
+    if (!a->addr && o->epoch + 1 == t->epoch)
+        a = addr_slot(o, (uintptr_t) addr);
     uint32_t key = (uint16_t) x | (uint32_t) (uint16_t) y << 16;
     const ValueEntry *v = &values[hash_val(key)];
     int vok = v->stamp && v->key == key && now - v->stamp <= VALUE_AGE;
-    if (a->stamp && a->addr == (uintptr_t) addr && a->isx == x && a->isy == y && now - a->stamp <= ADDR_AGE) {
+    if (a->addr && a->isx == x && a->isy == y) {
         *dx = a->dx, *dy = a->dy, *w = a->w;
         if (vok && (v->dx != a->dx || v->dy != a->dy))
             st.value_disagree++;
@@ -237,26 +275,27 @@ static void report(void) {
             "precise: %llu vertices projected, %llu stored (%llu stores of positions not known, %llu of them clamped by the GTE); "
             "%llu polygons drawn: %llu (%.1f%%) every corner by address, %llu (%.1f%%) with some by value, "
             "%llu (%.1f%%) some corners by address, the others clamped, %llu (%.1f%%) none; value collisions %llu, "
-            "corners whose value lookup would differ from their address's %llu\n",
+            "corners whose value lookup would differ from their address's %llu; stores dropped (table full) %llu\n",
             (unsigned long long) st.projected, (unsigned long long) st.stored, (unsigned long long) st.unknown_store,
             (unsigned long long) st.clamped_store,
             (unsigned long long) st.polys, (unsigned long long) st.by_addr, st.by_addr * p,
             (unsigned long long) st.with_value, st.with_value * p, (unsigned long long) st.partial, st.partial * p,
             (unsigned long long) st.none, st.none * p, (unsigned long long) st.value_collisions,
-            (unsigned long long) st.value_disagree);
+            (unsigned long long) st.value_disagree, (unsigned long long) st.addr_full);
 }
 
 void host_precise_attach(PsxGl *gl) {
-    /* the defaults: everything on but the filter (docs/PORT.md says why) */
+    /* the defaults: everything on but the filter (docs/PORT.md, "The precise GTE path", says why) */
     PsxGlEnhance e = {precise_subpixel != 0, precise_perspective != 0,
-                      precise_filter > 0 ? precise_filter : PSXGL_FILTER_NEAREST, precise_true_color > 0};
+                      precise_filter > 0 ? precise_filter : PSXGL_FILTER_NEAREST, precise_true_color != 0};
     precise_subpixel = e.subpixel;
     psxgl_set_enhance(gl, &e);
     if (!e.subpixel && !e.perspective && e.filter == PSXGL_FILTER_NEAREST)
         return;
-    addrs = calloc((size_t) 1 << ADDR_BITS, sizeof *addrs);
+    addrs[0].e = calloc((size_t) 1 << ADDR_BITS, sizeof *addrs[0].e);
+    addrs[1].e = calloc((size_t) 1 << ADDR_BITS, sizeof *addrs[1].e);
     values = calloc((size_t) 1 << VALUE_BITS, sizeof *values);
-    if (!addrs || !values)
+    if (!addrs[0].e || !addrs[1].e || !values)
         port_fatal("precise: out of memory\n");
     if (!port_gtewatch_add(&watch))
         port_fatal("precise: no room for another GTE watcher\n");
