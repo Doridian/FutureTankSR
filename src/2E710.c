@@ -99,15 +99,12 @@ s16 func_8003E0FC(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
     return h;
 }
 
-#ifdef NON_MATCHING
-/* 63 differing words (us 63, eu 63): the map and the height in each other's saved registers, and the height plus y not computed ahead of the test */
 s16 func_8003E214(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, UnkStruct_800219C4 *unit) {
     s16 h;
     s32 cx;
     s32 cz;
     s32 n;
     UnkStruct_800D8DE8_5F8 *cell;
-    SVECTOR unused;
 
     h = func_8003DF10(map, x, z);
     cx = x >> 8;
@@ -126,26 +123,24 @@ s16 func_8003E214(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, UnkStruct_800219
     if ((cell->unk0 & 0x7000) == 0x1000 && cell->unk10.unk1000->unk0 < h) {
         n = unit->unk5C0[0].unk36 + unit->unk5C0[1].unk36 + unit->unk5C0[3].unk36 + unit->unk5C0[2].unk36;
         if (n > 0) {
-            return cell->unk10.unk1000->unk0 + y;
-        }
-        h = y + func_8003DF10(map, x, z);
-        if (h < cell->unk10.unk1000->unk0 + 0x20) {
-            h = cell->unk10.unk1000->unk0 + 0x20;
-        }
-        if (n != 0) {
-            return h;
+            h = cell->unk10.unk1000->unk0 + y;
+        } else {
+            h = y + func_8003DF10(map, x, z);
+            if (h < cell->unk10.unk1000->unk0 + 0x20) {
+                h = cell->unk10.unk1000->unk0 + 0x20;
+            }
+            if (n == 0 && h > unit->unk6C.unkBC.vy + y) {
+                h = unit->unk6C.unkBC.vy + y;
+            }
         }
     } else {
         h += y;
-    }
-    if (unit->unk6C.unkBC.vy + y < h) {
-        return unit->unk6C.unkBC.vy + y;
+        if (h > unit->unk6C.unkBC.vy + y) {
+            h = unit->unk6C.unkBC.vy + y;
+        }
     }
     return h;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003E214);
-#endif
 
 s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
     s32 cx;
