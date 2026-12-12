@@ -164,6 +164,12 @@ static inline void *heap_realloc_top(UnkStruct_8010304C *heap, s32 mark, s32 siz
     return p;
 }
 
+/* Copies the chunk's next n bytes to dst. */
+static inline void chunk_read(UnkStruct_80038878 *chunk, void *dst, s32 n) {
+    memcpy(dst, chunk->unk4, n);
+    chunk->unk4 += n;
+}
+
 /* Copies a file name's pattern, its first ~ replaced by n's tens and the
    others by its units. */
 void func_80038528(char *pattern, char *dst, s32 n) {
@@ -1075,8 +1081,9 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
 INCLUDE_ASM("asm/nonmatchings/28D28", func_8003B38C);
 #endif
 
-#ifdef NON_MATCHING
-/* 398 differing words (us 398, eu 398): the loops' registers (the original keeps the images' table in one) and the slots' arithmetic */
+/* A .LVL file's CLUTs, loaded into VRAM (two of them kept in the level),
+   then the images (D_801F85A4), where the level's and the animations' are
+   in VRAM, and D_801F85D4's records. */
 s32 func_8003BB30(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *size) {
     RECT rect;
     u16 n;
@@ -1084,6 +1091,7 @@ s32 func_8003BB30(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     u16 *clut;
     s32 i;
     s32 j;
+    s32 k;
     u16 x0;
     u16 y0;
     u16 rx;
@@ -1093,6 +1101,7 @@ s32 func_8003BB30(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     s32 shift;
     UnkStruct_80102C9C *anim;
     UnkStruct_801F85A4 *img;
+    UnkStruct_801F85A4 *images;
     UnkStruct_801F85D4 *rec;
 
     n = chunk_u16(chunk);
@@ -1144,16 +1153,15 @@ s32 func_8003BB30(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     level->unk158[1].unk200 = rect.x;
     level->unk158[1].unk202 = rect.y;
     StoreImage(&rect, (u32 *) level->unk158[1].unk0);
-    i = 0;
     if (level->unkBA >= 0) {
-        i = 0;
+        k = 0;
         while (1) {
-            if (i >= 15) {
+            if (k >= 15) {
                 break;
             }
-            level->unk568[i][0] = x0 + chunk_s16(chunk);
-            level->unk568[i][1] = y0 + chunk_s16(chunk);
-            i++;
+            level->unk568[k][0] = x0 + chunk_s16(chunk);
+            level->unk568[k][1] = y0 + chunk_s16(chunk);
+            k++;
         }
     }
     if (level->unk90[0] >= 0) {
@@ -1171,9 +1179,8 @@ s32 func_8003BB30(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     if (D_801F85A4 == NULL) {
         return 0;
     }
-    memcpy(D_801F85A4, chunk->unk4, D_801F85B0 * sizeof(UnkStruct_801F85A4));
-    chunk->unk4 += D_801F85B0 * sizeof(UnkStruct_801F85A4);
-    i = 0;
+    chunk_read(chunk, D_801F85A4, D_801F85B0 * sizeof(UnkStruct_801F85A4));
+    k = 0;
     if (level->unk24 >= 0) {
         level->unk26 = x0;
         level->unk28 = y0 + D_801F85A4[level->unk24].unk0[0];
@@ -1182,93 +1189,97 @@ s32 func_8003BB30(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
         level->unk2C.w = D_801F85A4[level->unk24].unk2C + 1;
         level->unk2C.h = D_801F85A4[level->unk24].unk32 + 1;
     }
+    images = D_801F85A4;
     while (1) {
-        if (i >= 0x16) {
+        if (k >= 0x16) {
             break;
         }
-        anim = &D_80102C9C[i];
+        anim = &D_80102C9C[k];
         if (anim->unk0 != 0 && anim->unk4 != 0 && anim->unk10 != NULL) {
             for (j = 0; j < anim->unk0; j++) {
-                img = &D_801F85A4[anim->unkC[j]];
-                shift = 2 - (D_801F8A5C[img->unk20] >> 3);
-                anim->unk10[j].unk0.x = D_801F8A54[img->unk20] + (img->unk24[0] >> shift);
-                anim->unk10[j].unk0.y = D_801F8A58[img->unk20] + img->unk24[1];
-                anim->unk10[j].unk0.w = (img->unk2C + 1) >> shift;
-                anim->unk10[j].unk0.h = img->unk32 + 1;
+                s32 at = anim->unkC[j];
+
+                shift = 2 - (D_801F8A5C[images[at].unk20] >> 3);
+                anim->unk10[j].unk0.x = D_801F8A54[images[at].unk20] + (images[at].unk24[0] >> shift);
+                anim->unk10[j].unk0.y = D_801F8A58[images[at].unk20] + images[at].unk24[1];
+                anim->unk10[j].unk0.w = (images[at].unk2C + 1) >> shift;
+                anim->unk10[j].unk0.h = images[at].unk32 + 1;
             }
         }
-        i++;
+        k++;
     }
     if (level->unkBA >= 0) {
-        img = &D_801F85A4[level->unkBA];
-        shift = 2 - (D_801F8A5C[img->unk20] >> 3);
-        level->unk5A4[0] = D_801F8A54[img->unk20] + (img->unk24[0] >> shift);
-        level->unk5A4[1] = D_801F8A58[img->unk20] + img->unk24[1];
+        s32 at = level->unkBA;
+
+        shift = 2 - (D_801F8A5C[D_801F85A4[at].unk20] >> 3);
+        level->unk5A4[0] = D_801F8A54[D_801F85A4[at].unk20] + (D_801F85A4[at].unk24[0] >> shift);
+        level->unk5A4[1] = D_801F8A58[D_801F85A4[at].unk20] + D_801F85A4[at].unk24[1];
     }
-    for (i = 0; i < 3; i++) {
-        if (level->unk90[i] >= 0) {
-            img = &D_801F85A4[level->unk90[i]];
-            shift = 2 - (D_801F8A5C[img->unk20] >> 3);
-            level->unk5AC[i][0] = D_801F8A54[img->unk20] + (img->unk24[0] >> shift);
-            level->unk5AC[i][1] = D_801F8A58[img->unk20] + img->unk24[1];
+    for (k = 0; k < 3; k++) {
+        if (level->unk90[k] >= 0) {
+            s32 at = level->unk90[k];
+
+            shift = 2 - (D_801F8A5C[D_801F85A4[at].unk20] >> 3);
+            level->unk5AC[k][0] = D_801F8A54[D_801F85A4[at].unk20] + (D_801F85A4[at].unk24[0] >> shift);
+            level->unk5AC[k][1] = D_801F8A58[D_801F85A4[at].unk20] + D_801F85A4[at].unk24[1];
         }
     }
-    i = 0;
-    img = D_801F85A4;
-    while (1) {
-        j = 0;
-        if (i >= D_801F85B0) {
-            break;
+    {
+        s32 a = 0;
+        s32 b;
+
+        while (1) {
+            if (!(a < D_801F85B0)) {
+                break;
+            }
+            img = &D_801F85A4[a];
+            img->unk20 = D_801F8A50[img->unk20];
+            for (b = 0; b < 16; b++) {
+                img->unk0[b] = cluts[img->unk0[b]];
+            }
+            a++;
         }
-        img->unk20 = D_801F8A50[img->unk20];
-        for (j = 0; j < 16; j++) {
-            img->unk0[j] = cluts[img->unk0[j]];
-        }
-        img++;
-        i++;
     }
     D_801F8610 = heap_bottom(&D_8010304C) - D_801F8610;
     D_801F8614 = heap_bottom(&D_8010304C);
     D_801F85D0 = chunk_u16(chunk);
     chunk->unk4 += 2;
-    D_801F85D4 = heap_alloc_bottom_words(&D_8010304C, D_801F85D0 * 41);
-    i = 0;
+    D_801F85D4 = heap_alloc_bottom_bytes(&D_8010304C, D_801F85D0 * sizeof(UnkStruct_801F85D4));
+    k = 0;
     if (D_801F85D4 == NULL) {
         return 0;
     }
     rec = D_801F85D4;
-    while (1) {
-        if (i >= D_801F85D0) {
-            break;
-        }
-        j = 0;
+loop:
+    if (k < D_801F85D0) {
+        s32 c;
+
+        c = 0;
         while (1) {
-            if (j >= 0x40) {
+            if (!(c < 0x40)) {
                 break;
             }
-            j++;
-            rec->unk0[j - 1] = chunk_u16(chunk);
+            rec->unk0[c] = chunk_u16(chunk);
+            c++;
         }
-        j = 0;
+        c = 0;
         while (1) {
-            if (j >= 0x10) {
+            if (!(c < 0x10)) {
                 break;
             }
-            j++;
-            rec->unk80[j - 1] = chunk_u16(chunk);
+            rec->unk80[c] = chunk_u16(chunk);
+            c++;
         }
         rec->unkA0 = chunk_u16(chunk);
         rec->unkA2 = chunk_u16(chunk);
-        i++;
+        k++;
         rec++;
+        goto loop;
     }
     D_801F8614 = heap_bottom(&D_8010304C) - D_801F8614;
     *size = chunk_s32(chunk);
     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_8003BB30);
-#endif
 
 s32 func_8003C588(s32 arg0) {
     switch (arg0) {
