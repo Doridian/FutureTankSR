@@ -9,8 +9,9 @@ without the ones above it:
   decoded and with all the state it is drawn with.
 - **The renderers**: a `PsxRenderer` is a table of callbacks.  The
   software renderer (`gpu_soft.h`, `gpu_soft.c`) is the reference, the GPU's
-  rules exactly; an accelerated one (OpenGL 3.3 core, WebGL 2) is to come
-  and will carry the enhancements.
+  rules exactly; the GL renderer (`gpu_gl.h`, `gpu_gl.c`: OpenGL 3.3
+  core, OpenGL ES 3.0 / WebGL 2) draws at a higher resolution, equal to it
+  at scale 1 ("The GL renderer").
 - **libgpu** (`libgpu.c`, `libgpu_port.h`): Psy-Q's library as the game calls
   it, over the front end.
 
@@ -93,6 +94,131 @@ drawn), and timing (the GPU is never busy).
 `psxsoft_display_rgba()` gives the displayed picture: the display area at
 the mode's width (256, 320, 368, 512, 640) and the vertical range's
 height, 15-bit or 24-bit, as RGBA bytes.
+
+## The GL renderer
+
+`gpu_gl.h`, `gpu_gl.c`: a `PsxRenderer` on OpenGL 3.3 core or OpenGL ES
+3.0 (WebGL 2), the same C and GLSL for both (the GLSL version line is
+chosen from the context; no geometry shaders, no GL 4 feature, reads only
+in formats WebGL has).  The caller makes the context current
+(port/host/video_gl.c: the window's through SDL, or SDL's offscreen
+driver, EGL, headless); `psxgl_create()` takes the scale, the
+multisampling and the dithering, `psxgl_present()` draws the display into
+a framebuffer and `psxgl_display_rgba()` reads it back.
+
+**The images.**  VRAM is two images on the graphics card:
+
+- `vram`, 1024x512 `R16UI`: VRAM at native resolution, what every
+  primitive samples (`texelFetch`): 4-bit and 8-bit texels through the
+  CLUT (the CLUT lookup before anything else), 15-bit direct, after the
+  texture window;
+- the target, (1024 S)x(512 S) `RGB10_A2`, standing for all of VRAM at
+  scale S, which the primitives are drawn into: a 5-bit component c is
+  stored as 32c/1023 (exact both ways), bit 15 as alpha.  With `--msaa N`
+  they are drawn into a multisampled renderbuffer, resolved into the
+  target when it is read.
+
+The target is always current.  `vram` is current except in the 16x16
+blocks drawn since they were last brought down (a bit each, 64 to a row).
+A textured primitive whose texels (the range of its u, v in its texture
+page) or CLUT lie in a dirty block, a VRAM-to-CPU transfer and a
+VRAM-to-VRAM copy's source first bring those blocks down: each native
+pixel from the target's sample at its top-left corner, the very point the
+GPU samples (below), so at scale 1 that is the pixel itself.  Transfers to
+VRAM and fills write both images (the upload into `vram`, then `vram`'s
+rectangle drawn into the target S x S); a block they cover whole is clean.
+Copies go through a buffer in each image, the target's with its detail.
+Masked transfers and copies (none in the game), copies that wrap at
+VRAM's edge or overlap by more than 128 pixels go through the CPU.
+
+**Coordinates.**  Native (x, y) is the target's window point (S x + 0.5,
+S y + 0.5), VRAM's row 0 GL's bottom row: at scale 1 GL's pixel centres
+are the GPU's sample points, the pixels' top-left corners, with every
+vertex on a pixel centre, so GL's tie rule decides which triangle owns an
+edge pixel.  radeonsi's is the GPU's (left and top edges in, right and
+bottom out, in VRAM's orientation); llvmpipe gives an edge pixel to the
+neighbour now and then (below).
+
+**Colours and texture coordinates** are not GL's interpolation.  Each
+triangle carries its plane as the software renderer computes it (the
+same choice of core vertex, the gradients in 12 fraction bits), and the
+fragment shader evaluates it at the pixel's native point: at scale 1 in
+the same 32-bit integer arithmetic as `gpu_soft.c` (12 fraction bits, 12
+of padding, the same wrap), above it in floating point at each
+sub-pixel's corner, the texture coordinates rounded at 1/(2S) so that a
+texel a native pixel stays one at any scale.  Rectangles and scale 1's
+lines are evaluated per native pixel (a rectangle's texel is the GPU's at
+any scale); a line is gpu_soft.c's steps, one pixel quad each, at scale 1,
+and a quad one native pixel wide along the segment above it.  Dithering is
+psx-spx's matrix at the native pixel: by default on at scale 1, off above
+it (`--dither`, `--no-dither`).
+
+**Semi-transparency.**  Primitives are batched (one draw for a run of
+primitives whatever their texture page, CLUT or shading; a batch ends at
+a change of drawing area or mask check, a texture read of a dirty block,
+a VRAM operation, or a primitive overlapping an earlier semi-transparent
+one of the batch).  Each batch is drawn twice: pass 1 writes the opaque
+pixels (untextured opaque primitives, and of the textured ones every
+texel without bit 15) without blending; pass 2, when the batch has
+semi-transparent primitives, the semi-transparent pixels (texels with bit
+15, or every pixel of an untextured one), blended in the shader against a
+copy of the target's box of those primitives taken after pass 1: the
+GPU's four equations in 5-bit integers, clamped.  As no two
+semi-transparent primitives of a batch overlap, each pixel of pass 2 is
+written once and the order is the GPU's.  (Fixed-function blending was
+the first try: B/2+F/2 with a constant half rounds where the GPU floors,
+and the half-bits pile up in 10 bits until a component comes out one too
+high: 10350 pixels over mission1.)  The mask bit: E6 bit 0 sets alpha;
+E6 bit 1 is blending by the target's alpha in pass 1 and a discard in
+pass 2.
+
+**Sub-pixel vertices**: a polygon whose `hint` is a `PsxGlPrecise`
+(`PSXGL_PRECISE_MAGIC`, then its vertices in floating point) is covered
+and planed from those.  Nothing produces them yet (the GTE's precise path
+is to come).
+
+**What it costs**: mission1's 2.39 million primitives in 179,000
+batches, two draws for those with semi-transparency; at scale 1 the
+port's 7800 headless frames take 4.0 s of CPU against the software
+renderer's 8.0 (a Radeon RX 7900 XTX), 2.6 s at scale 4 with 4x MSAA.
+
+### gl-check
+
+`make VERSION=us gl-check` (after `gpu-check`, whose log it reads) runs
+`tools/gl_replay.c`: the recording fed to one front end whose commands go
+to both renderers, the software one and the GL one in an offscreen
+context, VRAM compared after every frame and set back to the emulator's
+(`--no-resync`: never); GPUREAD's words from both compared too.  Each
+differing pixel is put down to what wrote it last in the software
+renderer and to the largest 5-bit difference.  It runs once in an OpenGL
+3.3 core context and once in an OpenGL ES 3.0 one (GLSL ES 3.00).
+`GL_CHECK_LIMIT` (0) is the pixels allowed to differ; `GL_CHECK_FLAGS`
+passes `--scale N`, `--msaa N`, `--dither`, `--shots DIR --shot-frames
+F,...` (the displayed picture of both renderers as PPMs), `--dump DIR`,
+`-v`; `GLR_PROBE=F,X,Y` prints a pixel after every command of frame F.
+
+Over us's frames 1-7800 at scale 1:
+
+- radeonsi (Mesa 26.3, RX 7900 XTX), GL 3.3 and ES 3.0: every frame's
+  VRAM equal to the software renderer's (and so to the emulator's), every
+  bit, with and without resyncing; GPUREAD's 1088 halfwords equal.
+- llvmpipe (`LIBGL_ALWAYS_SOFTWARE=1`): 6285 frames equal, 5360 pixels
+  differ in the 1515 others (0.0001% of the VRAM compared, at most 25 in
+  a frame), every one a polygon's edge pixel drawn by the neighbouring
+  triangle: llvmpipe's tie rule on the pixel centres is not the GPU's
+  everywhere.  (llvmpipe also returned stale texels from a read of the
+  `R16UI` image right after a draw into it, until a `glFinish` before
+  each read.)
+
+The port itself, headless with mission1.us.txt: the 7800 frames' picture
+hashes with `--renderer gl` are the software renderer's, the intro movie
+(16x240 uploads into the display areas) included.
+
+Above scale 1 VRAM can't be equal (dithering off, texture coordinates
+rounded per sub-pixel, smooth lines): at scale 4, 3.7% of the compared
+VRAM differs, mostly by one step; GPUREAD stays equal.  The game reads
+back 8 times (545 words, StoreImage) and never samples a block drawn the
+same frame (no texture flush in mission1): no render-to-texture.
 
 ## libgpu
 
@@ -202,7 +328,8 @@ covered by `tests/test_gpu.c` alone.
 
 `port/CMakeLists.txt` adds this directory: the `psx_gpu_core` library (the
 front end and the software renderer, no game headers), `psx_gpu` (libgpu
-over it, with `include/`), `gpu_replay` and `test_gpu`.  It builds on its
+over it, with `include/`), `gpu_replay` and `test_gpu`; with libepoxy,
+`psx_gpu_gl` (the GL renderer) and, with SDL2 too, `gl_replay`.  It builds on its
 own too: `cmake -S port/gpu -B build/gpu && cmake --build build/gpu &&
 ctest --test-dir build/gpu` (TARGET_PC and VERSION_US=1 then defined for
 it).

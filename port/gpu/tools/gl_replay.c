@@ -18,7 +18,8 @@
  *     --dump DIR       VRAM (soft, gl, difference) of the first differing frames
  *     --max-dumps N    (10)
  *     --limit N        exit 1 if more than N pixels differ in all (default: no limit)
- *     -v               every differing frame
+ *     -v               every differing frame (and its first pixels)
+ *   GLR_PROBE=F,X,Y    prints the pixel (X, Y) of both after every command of frame F
  *
  * Each differing pixel is put down to the kind of command that last wrote
  * it in the software renderer that frame (a polygon flat, gouraud or

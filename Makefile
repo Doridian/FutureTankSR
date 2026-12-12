@@ -373,6 +373,31 @@ $(SND_REPLAY): $(SND_SRC) $(wildcard port/spu/*.h) include/psyq/libsnd.h include
 	$(CC) -std=c11 -O2 -g -Wall -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1 -I include -I port/spu \
 		-o $@ $(SND_SRC) -lm
 
+# The GL renderer's check (port/gpu/README.md, "The GL renderer"):
+# gpu-check's recording (build/<v>/gpu.log) fed to the software renderer
+# and the GL renderer at once, in an offscreen context (SDL's offscreen
+# driver: no display needed), VRAM compared after every frame; once in an
+# OpenGL 3.3 core context, once in an OpenGL ES 3.0 one (GLSL ES 3.00, as
+# WebGL 2).  GL_CHECK_LIMIT is the pixels allowed to differ in all (0: on
+# radeonsi every frame is equal; llvmpipe, LIBGL_ALWAYS_SOFTWARE=1, gives
+# its triangles' edge pixels to the neighbour now and then: about 5400 in
+# mission1's 7800 frames).  GL_CHECK_FLAGS takes gl_replay's options
+# (--scale N, --dump DIR, -v...).
+.PHONY: gl-check
+GL_REPLAY      = build/tools/gl_replay
+GL_CHECK_LIMIT ?= 0
+GL_CHECK_FLAGS ?=
+
+gl-check: $(GL_REPLAY)
+	@test -f $(GPU_LOG) || { echo "gl-check: no $(GPU_LOG): make VERSION=$(VERSION) gpu-check first"; exit 1; }
+	nice -n 10 $(GL_REPLAY) --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
+	nice -n 10 $(GL_REPLAY) --es --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
+
+$(GL_REPLAY): port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gpu.c port/gpu/gpu_soft.c $(wildcard port/gpu/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O2 -g -Wall -o $@ port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gpu.c \
+		port/gpu/gpu_soft.c $$(pkg-config --cflags --libs sdl2 epoxy)
+
 # port/gpu's disc-free tests (the rasteriser's rules, libgpu's ordering
 # tables), built straight from their sources (port/gpu/README.md)
 GPU_TEST     = build/tools/test_gpu

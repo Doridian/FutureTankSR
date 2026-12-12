@@ -22,7 +22,8 @@ cmake --build build/port
 build/port/futuretanksr "disc/us/Steel Reign (USA).cue"
 ```
 
-CMake's options: `PORT_VERSION` (`us`, the default, or `eu`: the tree must
+CMake's options: `PORT_GL` (on: the OpenGL renderer, which needs
+libepoxy and `PORT_SDL`), `PORT_VERSION` (`us`, the default, or `eu`: the tree must
 be extracted for it, `.version`), `PORT_SDL` (on: a window and input
 through SDL2; off: headless only) and `PORT_SANITIZE` (AddressSanitizer
 and UndefinedBehaviorSanitizer, for the game's C and the host alike).
@@ -44,7 +45,13 @@ futuretanksr [options] DISC.cue
   --shots DIR       a BMP of the picture every --shot-every frames (60)
   --shot-every N
   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)
-  --renderer soft   the renderer (soft: port/gpu's; gl: planned)
+  --renderer R      soft (port/gpu's software renderer, headless's default) or gl
+                    (OpenGL 3.3, the default with a window)
+  --scale N         gl: the internal resolution, N times the PlayStation's
+  --scale window    gl: the window's (the default; headless: 1)
+  --msaa N          gl: N-sample multisampling
+  --no-dither       gl: no dithering (the default above scale 1)
+  --dither          gl: the GPU's dithering at any scale
   --wav FILE        the sound to a WAV file (44100 Hz stereo, 16 bits)
   --no-sound        no audio device (the sound is still made, for --wav)
   -q                no log
@@ -305,39 +312,61 @@ port's `--shots` and `--wav`):
 first-call log), `audio.c` (the SPU's output to SDL and `--wav`, the
 vertical blank's sound and CD drive), `disc.c` (the cue sheet, raw and data sectors, ISO
 9660, SYSTEM.CNF), `exefill.c` (the executable's data), `video.c` (the
-picture from port/gpu's software renderer, `psxsoft_display_rgba()`, to
-an SDL window, BMP shots and a hash per frame), `input.c` (keyboard,
+picture from port/gpu's software renderer, `psxsoft_display_rgba()`, or
+the GL renderer's, to an SDL window, BMP shots and a hash per frame),
+`video_gl.c` (`--renderer gl`: the window's OpenGL context, or
+headless an offscreen one, and the renderer), `input.c` (keyboard,
 controllers, `--input`'s scripts).
+
+### The renderers
+
+As DozerEncore's (its docs/PORT.md, "Graphics"), the back ends are chosen
+by `--renderer`; both are port/gpu's `PsxRenderer`s behind the one GPU
+front end libgpu feeds (port/gpu/README.md):
+
+- `--renderer soft`: the software renderer, the reference, exact to the
+  GPU's rules; the default headless, and what the tests use.
+- `--renderer gl`: OpenGL 3.3 core, and the same C and GLSL on OpenGL ES
+  3.0 (WebGL 2 in phase 7); the default with a window, and headless on
+  request (SDL's offscreen driver: EGL, no display).  VRAM is an `R16UI`
+  image on the card, which the shaders take texels and CLUTs from, and a
+  colour target at `--scale` times native that the primitives are drawn
+  into, kept coherent by 16x16 dirty blocks (port/gpu/README.md, "The GL
+  renderer", has how: the planes evaluated as the software renderer does,
+  semi-transparency blended in the shader in two passes).  At scale 1
+  with dithering it draws what the software renderer draws: `make
+  gl-check` finds every frame of mission1's emulator recording equal on
+  radeonsi (a few edge pixels differ on llvmpipe), and the port's
+  headless run hashes the same with either.  Above it the polygons'
+  edges, textures and lines are drawn at the target's resolution, with
+  `--msaa`, without dithering by default; the window shows the display
+  area 4:3, filtered.  `--scale window` follows the window's height.  If
+  the context can't be had (no GL 3.3, no SDL, a build with `PORT_GL`
+  off), the port says so and draws with the software renderer.
+  Sub-pixel vertices have their hook (`PsxGlPrecise` in `PsxPrim.hint`),
+  nothing fills it yet.
 
 ## Planned
 
 ### Renderers
 
-As DozerEncore's (its docs/PORT.md, "Graphics"): a graphics front end in
-`port/host` with back ends chosen by `--renderer`:
-
-- `--renderer soft`: port/gpu's software renderer, the reference, exact to
-  the GPU's rules (written: P3's), the one headless runs and the tests
-  use;
-- `--renderer gl` (planned): OpenGL 3.3 core, and the same code on WebGL 2
-  in the browser (phase 7), the default with a window: VRAM an image it
-  owns, the primitives drawn at the window's resolution with the precise
-  GTE's sub-pixel vertices (port/gpu's `PsxPrim.hint` carries them).
-  The SDL window gets a GL context when it is chosen; headless runs keep
-  the software renderer.
+The GL renderer's next steps: the GTE's precise vertices into its
+`PsxGlPrecise` hook, texture filtering after the CLUT lookup, WebGL 2
+(phase 7: the GLSL already compiles and runs as GLSL ES 3.00).
 
 ### Enhancements
 
 Each on by default with a window, each with its `--no-` option, none of
-them changing the simulation, all of them in the GL renderer (planned,
-none written; docs/ROADMAP.md, Phase 6, has them in full):
+them changing the simulation, all of them in the GL renderer (only the
+higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
 
 - `--interpolate` (`--no-interpolate`): rendering interpolated between
   the simulation's frames up to the display's refresh;
 - `--aspect window` (and `--aspect W:H`): a wider
   projection to the window's shape, the 2D overlay kept in 4:3 or at the
   edges, full-screen pictures pillarboxed;
-- higher resolution: the renderer at the window's, with multisampling;
+- higher resolution: the renderer at the window's, with multisampling
+  (written: `--scale`, `--msaa`, above);
 - `--hd-text [FONT]` (`--no-hd-text`): the game's text from an outline
   font fitted to its bitmap fonts' metrics;
 - the PlayStation's artefacts optional (sub-pixel vertices, perspective-
@@ -377,4 +406,4 @@ none written; docs/ROADMAP.md, Phase 6, has them in full):
 - **eu**: built and run once its tree is extracted (50 Hz pacing is in).
 - **Determinism**: a gameplay digest against the emulator's, committed
   references for headless runs, a big-endian and a 32-bit host.
-- The renderers and enhancements above; WebAssembly (phase 7).
+- The enhancements above; WebAssembly (phase 7).

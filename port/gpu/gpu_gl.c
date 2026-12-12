@@ -30,16 +30,16 @@
  * arithmetic as gpu_soft.c, above it in floating point at the sub-pixel's
  * point.
  *
- * Semi-transparency is GL's blending: B/2+F/2 with a constant factor of
- * one half, B+F and B+F/4 (F divided in the shader) added, B-F reverse-
- * subtracted, alpha (the mask bit) written as it comes.  A textured pixel
- * is semi-transparent only when its texel has bit 15: every batch is drawn
- * twice, first the opaque pixels without blending, then (when the batch
- * has semi-transparent primitives) the semi-transparent ones blended; a
- * batch never holds a primitive that overlaps an earlier semi-transparent
- * one, so the two passes keep the GPU's order.  The mask bit's check
- * (E6 bit 1) is blending by the target's alpha (exact for opaque pixels and
- * B+F, B-F, B+F/4; B/2+F/2 ignores it); the game never sets it.
+ * Semi-transparency is blended in the shader.  A textured pixel is
+ * semi-transparent only when its texel has bit 15, so every batch is drawn
+ * twice: first the opaque pixels without blending, then (when the batch
+ * has semi-transparent primitives) the semi-transparent ones, each against
+ * a copy of the target's box of those primitives taken after the first
+ * pass, by the GPU's equations in 5-bit integers.  A batch never holds a
+ * primitive that overlaps an earlier semi-transparent one, so no pixel of
+ * the second pass is written twice and the passes keep the GPU's order.
+ * The mask bit's check (E6 bit 1) is blending by the target's alpha in the
+ * first pass and a discard in the second; the game never sets it.
  */
 #include "gpu_gl.h"
 
