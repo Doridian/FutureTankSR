@@ -179,6 +179,13 @@ void host_video_init(void) {
 #endif
 }
 
+/* an in-between image (--interpolate): to the window (gl), nothing else */
+void host_video_inbetween(void) {
+    if (use_gl && !host_headless) {
+        host_gl_present();
+    }
+}
+
 void host_video_frame(void) {
 #ifdef PORT_HAVE_SDL
     SDL_Event ev;
