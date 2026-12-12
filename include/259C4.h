@@ -16,9 +16,18 @@ void func_80063420(s16 dist, UnkStruct_800D8DE8_5F8 *cell, s32 near, s32 scale);
 /* What D_800B8C3C lists (34B68's func_8004CD4C draws each), as far as
    259C4 knows */
 typedef struct UnkStruct_800B8C3C {
-    /* 0x0 */ struct UnkStruct_800B8C3C *unk0; /* the next */
+    /* 0x00 */ struct UnkStruct_800B8C3C *unk0; /* the next */
+    /* 0x04 */ u8 unk4[4];
+    /* 0x08 */ s32 unk8;     /* its kind: index into D_80091304, 0x7A for none (34B68) */
+    /* 0x0C */ u8 unkC[0x48];
+    /* 0x54 */ s16 unk54;    /* its turns about y and x (34B68) */
+    /* 0x56 */ s16 unk56;
+    /* 0x58 */ SVECTOR unk58; /* where it is (34B68) */
+    /* 0x60 */ u8 unk60[0x44];
+    /* 0xA4 */ s16 unkA4;    /* its turn about z (34B68) */
+    /* 0xA6 */ u8 unkA6[2];
 } UnkStruct_800B8C3C;
-SIZE_CHECK(UnkStruct_800B8C3C, 0x4); /* as far as known */
+SIZE_CHECK(UnkStruct_800B8C3C, 0xA8); /* as far as known */
 
 /* .data (3370's piece) */
 extern UnkStruct_800B8C3C *D_800B8C3C;

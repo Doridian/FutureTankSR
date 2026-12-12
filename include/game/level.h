@@ -38,13 +38,18 @@ SIZE_CHECK(UnkStruct_8003E0FC_2000, 0x1);
 
 /* A cell's layers, which 53F38 draws over its ground: unk0 of them, each
    with an image (D_801F85D4's index) per brightness */
+/* One layer of a cell: its images, one per D_800D8DE8.unk58 */
+typedef struct UnkStruct_80064E7C_4 {
+    /* 0x0 */ s16 unk0[4];
+} UnkStruct_80064E7C_4;
+SIZE_CHECK(UnkStruct_80064E7C_4, 0x8);
 typedef struct UnkStruct_80064E7C {
     /* 0x0 */ u8 unk0;       /* how many */
     /* 0x1 */ u8 unk1;
     /* 0x2 */ s16 unk2;      /* three bits a layer, the first's lowest */
-    /* 0x4 */ s16 unk4[1][4]; /* [unk0]: a layer's images, one per D_800D8DE8.unk58 */
+    /* 0x4 */ UnkStruct_80064E7C_4 unk4[0]; /* [unk0]: the layers (28D28's func_8003C5EC fills them) */
 } UnkStruct_80064E7C;
-SIZE_CHECK(UnkStruct_80064E7C, 0xC);
+SIZE_CHECK(UnkStruct_80064E7C, 0x4);
 
 /* A thing on a cell of kind 0x4000: a kind of D_800927FC's, drawn as its
    sprites (34B68's func_8004F540); 28D28's func_8003C5EC reads it (its
@@ -67,7 +72,7 @@ typedef struct UnkStruct_80030C94 {
         SVECTOR pos;                     /* where (vx, vy, vz) */
     } unk0;
     /* 0x08 */ SVECTOR unk8; /* its angles (1F950's func_800313F8 turns by vx and vy) */
-    /* 0x10 */ s32 unk10;    /* its kind: index into 1C4B8's D_800D2190 */
+    /* 0x10 */ s32 unk10;    /* its kind: index into 1C4B8's D_800D2190, and into D_80091304 (34B68) */
 } UnkStruct_80030C94;
 SIZE_CHECK(UnkStruct_80030C94, 0x14);
 
@@ -220,9 +225,12 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00098 */ u8 unk98[0xBA - 0x98];
     /* 0x000BA */ s16 unkBA;      /* an image (D_801F85A4), or negative; unk5A4 says where it is in VRAM;
                                      its columns are the memory card's slots, its rows an animation (4B16C) */
-    /* 0x000BC */ u8 unkBC[4];
-    /* 0x000C0 */ s16 unkC0;
-    /* 0x000C2 */ u8 unkC2[4];
+    /* 0x000BC */ u8 unkBC[2];
+    /* 0x000BE */ s16 unkBE;       /* the radar's images (D_801F85A4), or negative (34B68's
+                                      func_80054820): its shields' quad, */
+    /* 0x000C0 */ s16 unkC0;       /* its frame, */
+    /* 0x000C2 */ s16 unkC2;       /* its arrow (CLUT 1 or 2: whose radar), */
+    /* 0x000C4 */ s16 unkC4;       /* its ring, turned by the heading */
     /* 0x000C6 */ s16 unkC6;       /* an image of D_801F85A4, centred on the screen (34B68) */
     /* 0x000C8 */ s16 unkC8;       /* an image of D_801F85A4, on a unit's unk558's spot (34B68) */
     /* 0x000CA */ u8 unkCA[0x10];
