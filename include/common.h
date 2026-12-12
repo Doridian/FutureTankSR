@@ -32,6 +32,15 @@ typedef double f64;
    blank's callback steps) calls this on the port, which has no interrupts:
    it runs the next vertical blank (port/psyq/libetc.c). */
 void port_idle(void);
+/* Where the game reads that counter after a frame's work, with no library
+   call before it to bring the port to the emulator's frame (--timing:
+   port/host/timing.c), this does: the frame of the emulator's next call.
+   Without --timing, nothing. */
+void port_timing_now(void);
+/* The same, where the read is in a game function the emulator's trace has
+   the entries of (port/host/timing.c's hooks, by its symbol): the frame of
+   the emulator's entry into it. */
+void port_timing_mark(const char *fn);
 /* Widescreen (port/host/wide.c; docs/PORT.md, "Widescreen"): the frame
    being built has the 3D view, and the HUD's primitives taken from the
    pools (the cursors at pools, game/display.h's UnkStruct_8001C088) from

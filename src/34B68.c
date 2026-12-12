@@ -1696,8 +1696,8 @@ void func_8004B3CC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, MATRIX *vi
     gte_SetTransMatrix(view);
 }
 
-/* One of D_800B8C3C's things, when it is within 0xC00 of the camera: its
-   kind's model tree, turned about y, x and z, at its place. */
+/* One of D_800B803C's objects in use (D_800B8C3C), when it is within 0xC00
+   of the camera: its kind's model tree, turned about y, x and z, at its place. */
 void func_8004CD4C(UnkStruct_800D8DE8 *map, UnkStruct_8001FADC *p, UnkStruct_80043310 *cam, MATRIX *view) {
     MATRIX m;
     VECTOR unused;
@@ -2636,7 +2636,7 @@ static inline void func_8005120C_move(MATRIX *m, VECTOR *v, UnkStruct_8001DB40 *
     gte_SetTransMatrix(m);
 }
 
-/* The tree of D_800926FC[0]'s parts at each of the level's unk2869C.unk18
+/* The tree of kind 0x74's model's parts at each of the level's unk2869C.unk18
    that is on (unk44), and near (unk48) when one plays, turned by its unk40;
    from the first part of kind 9 on, with the one image. */
 void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view) {
@@ -2668,7 +2668,8 @@ void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
         func_8004CD4C_y(&m, ang);
         depth = 0;
         one = 0;
-        stack[0] = node = D_800926FC[0];
+        /* (the original reads it as D_800926FC, a label of its own) */
+        stack[0] = node = D_80091304[0x74].unk8;
         while (stack[depth] != NULL) {
             node = stack[depth];
             if (node->unk16 == 9) {
@@ -3825,6 +3826,9 @@ void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1, s32 arg2)
     s32 top;
     s32 bottom;
 
+#ifdef TARGET_PC
+    port_timing_mark("func_80055514"); /* (the blink below: the frame's drawing took time the port's doesn't) */
+#endif
     if (arg1->unk580 == 0) {
         D_801F8A8C = (D_801F8538 & 0x10) >> 4;
         if (arg0->unkDA[0][0] >= 0) {

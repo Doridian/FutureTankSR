@@ -33,9 +33,6 @@
 #include "4B16C.h"
 #include "5DD08.h"
 
-/* the models' trees (.data, the 3370 piece): 34B68 draws [0] */
-extern UnkStruct_8003D178 *D_800926FC[0x40];
-
 /* a face of D_80102978's: four of its points */
 typedef struct UnkStruct_80102978_8 {
     /* 0x0 */ s16 unk0;

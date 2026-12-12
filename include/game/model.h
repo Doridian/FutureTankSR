@@ -1,7 +1,6 @@
 /* A model: a tree of parts, each with its points and its faces.  28D28's
    func_8003D178 reads a .LVL file's vehicles' models into it (33060's
-   D_80091304[kind].unk8); 34B68 draws them, and D_800926FC's (.data, the
-   3370 piece). */
+   D_80091304[kind].unk8); 34B68 draws them. */
 #ifndef GAME_MODEL_H
 #define GAME_MODEL_H
 

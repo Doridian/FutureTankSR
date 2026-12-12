@@ -108,20 +108,24 @@ interrupts and the drive's seek times it diverges from the emulator's
 frame numbers (the script's comments) are only a guide.
 
 With the emulator's timing (`make port-check`, below) it is frame for
-frame the emulator's: us's frames 8 to 2483 are the emulator's pictures,
-pixel for pixel (the intro movie, the logos, the title, the menus with
-their cursor, the prototype selection, the loads, and the first mission's
-first 480 frames); from 2484 a few pixels of a model differ, and 2862 of
-the 7793 frames compared are the same.  `rand()`'s numbers are the
-emulator's until frame 4031, where the port's first differs: the game's
-state has left the emulator's by then.  eu's
-frames 8 to 1523 are the emulator's (to the first mission's loading
-screen, where the CD-wait loop's polls fall one frame later on the
-port); its `rand()` leaves the emulator's at frame 1892.
+frame the emulator's: all of us's 7793 frames compared (8 to 7800) are
+the emulator's pictures, pixel for pixel (the intro movie, the logos, the
+title, the menus with their cursor, the prototype selection, the loads,
+the first mission played, lost and loaded again); two frames' VRAM
+differs outside the picture (825 and 6941, where the two sides' uploads
+differ in number: 10 against the emulator's 8, 256 against 257).  `rand()`'s numbers are the emulator's to the
+end.  eu's frames 8 to 4546 are the emulator's, and 6903 of its 6993;
+its `rand()` too is the emulator's to the end, and the frames that differ
+(from 4547, a few pixels each, mostly at the edges of large polygons and
+of lines that run off the screen) differ in the same way when
+`gpu_replay` (port/gpu/tools) draws the emulator's own recording with the
+port's software renderer: they are where that renderer and the
+emulator's GPU plugin draw the same commands differently, not the game.
 The run is the same every time, picture and sound (`--hash`, `--wav`);
-the sanitizer build (`PORT_SANITIZE`) runs it to the end too, with no AddressSanitizer error, and the
-UndefinedBehaviorSanitizer reports below ("Left to do"), which is also
-why its picture at frame 7800 isn't the plain build's.
+the sanitizer build (`PORT_SANITIZE`) runs it to the end too, with no
+AddressSanitizer error and its pictures the plain build's (all 7793
+frames the emulator's, us), and the UndefinedBehaviorSanitizer reports
+below ("Left to do").
 
 eu (`-DPORT_VERSION=eu`), headless, with mission1.eu.txt (7000 frames): the
 anti-piracy screen (PIRACY.TIM, eu's own), the intro movie (with its
@@ -131,7 +135,8 @@ a vertical blank, libsnd's 6 ticks every 5), the display 256 lines high
 (512x256 in the menus and the mission, 320x256 for the movie and the
 anti-piracy screen: the emulator's sizes).  Its run is the same every
 time too; with the emulator's timing it is the emulator's frame for frame
-to frame 1523 (below, "Checking the port against the emulator").
+to frame 4546 (above, and below, "Checking the port against the
+emulator").
 
 Saving and loading work in both versions: tools/card_check.py (below,
 "Memory cards") saves a game in the port and in the emulator, and each
@@ -142,7 +147,7 @@ loads the other's.
 ```
 make VERSION=us port-check                          # ~40 s; build/us/port-check/
 make VERSION=us port-check PORT_CHECK_FLAGS="--dump DIR --list 3"
-make VERSION=eu PORT_BUILD=build/port-eu port-check # (an eu tree extracted)
+make VERSION=eu PORT_BUILD=build/port-eu PORT_FRAMES=7000 port-check # (an eu tree extracted)
 ```
 
 runs the original disc in PCSX-ReARMed (psx_run) and the port, both with
@@ -175,14 +180,25 @@ call the game's code (3370's text to 624C8's) makes of the library
 functions the port lists with `--timing-hooks` (VSync, DrawSync, the CD's
 syncs and commands with their result bytes, CdGetSector's words,
 CdSearchFile, CdInit, GetRCnt, TestEvent; the DrawSync and CdReady
-callbacks from anywhere; rand and srand), with its frame and what it
-returned.  With `--timing TRACE` (port/host/timing.c) each such call of
+callbacks from anywhere; 3370's VSyncCallback function; rand and srand),
+with its frame and what it returned.  With `--timing TRACE` (port/host/timing.c) each such call of
 the port's takes the emulator's next call of the same function, runs
 vertical blanks until the port's frame is the emulator's, and returns the
 emulator's answer; the callbacks are made when the emulator's were.
 SetDispMask, PutDispEnv, LoadImage and DrawOTag are points that only
 bring the frame (when the emulator's next call is theirs), where the
-game's CPU time shows without any answer.  `rand()` and `srand()` aren't
+game's CPU time shows without any answer.  The VSyncCallback function
+(func_800141DC, which steps the game's counter of vertical blanks
+`D_801F8538`) runs after a blank only where the emulator's did: the
+emulator can lose a blank's interrupt (us's frame 6943, where 28D28's
+256 LoadImages keep the GPU's DMA interrupt busy over it).  Where the
+game reads that counter after a frame's work with no hooked call before
+it, the port's frame can still be one behind the emulator's: the mission
+loop's step calls `port_timing_now()` (common.h: the frame of the
+emulator's next hooked call), and 34B68's radar, whose blink is the
+counter's bit 4, `port_timing_mark("func_80055514")` (the frame of the
+emulator's entry into the function, an S hook of its own).  `rand()` and
+`srand()` aren't
 replayed but checked: the first number that differs from the emulator's
 is reported, the first sign that the game's state has left the
 emulator's.  Everything else is the port's own, so what still differs is
@@ -207,7 +223,17 @@ the PlayStation's offsets, whose kind 34B68's `func_8004CD4C` read from
 the upper half of a pointer on the host (0x5555) and looked up far past
 `D_80091304`: their models weren't drawn (the polygons missing from frame
 2043), and once the variables' layout changed (`--state-log`'s build,
-below) it crashed.
+below) it crashed.  Then, in this
+order: the kind-0x74 model's parts read through `D_800926FC`, a label of
+its own in the original for `D_80091304[0x74].unk8` (two objects on the
+host, the port's never set: those models weren't drawn); the mission
+loop's step read a frame early (a frame of 3 blanks became 2 and the next
+4: from frame 3046 every unit moved by another step, `rand()` apart at
+4031; `port_timing_now`); 5DD08's `func_8006EE34` and `func_800700F0`
+returning 0 past their box tests where the PlayStation returns what the
+last test left in `$v0` (`in_box_v0`); the VSyncCallback function run
+after a blank the emulator lost (the CD-wait squares blinking a frame
+early from 6964); the radar's blink read a frame early (eu's 2036).
 
 ## How it works
 
@@ -236,8 +262,9 @@ sha1 says so).  Under `TARGET_PC`:
 - `src/3370.c`: the game's `main` is `sr_main`; the host's `main` calls it.
 - Functions that fall off their end without a `return` return what the
   PlayStation's `$v0` holds there, where it was worked out from the
-  objects (4B16C's `func_80060F78`, 259C4, 3370, the start of 5DD08's
-  `func_8006EE34` and `func_800700F0`).
+  objects (4B16C's `func_80060F78`, 259C4, 3370, 5DD08's
+  `func_8006EE34` and `func_800700F0`, whose last box test leaves its
+  next operand there: `in_box_v0`).
 - Where the original reads past an object into the next one in memory
   (an out-of-bounds index into a neighbour), the port reads the
   neighbour by name (D924's `func_80021D9C` and `func_8001D8D4`).
@@ -711,20 +738,22 @@ them in full):
   retyped as those, 4B16C's `func_8005E1B4` (the menus' cursor) reads
   `D_80102C9C[4]` under `TARGET_PC` (D924 and 2E710 only pass its
   address on).  `D_8008EE84` is `D_8008EE4C.unk38` (exe_data's
-  `ALIAS_FIELD`).  The others (`D_80090318`, `D_800926FC`, `D_8009344C`,
+  `ALIAS_FIELD`).  `D_800926FC` is `D_80091304[0x74].unk8` (34B68 reads
+  that).  The others (`D_80090318`, `D_8009344C`,
   `D_800CFFC4`, `D_8010171C`) need the same look; D924's reach from
   `D_800CFFC4[500..]` into `D_800D1EFC` already has a `TARGET_PC` branch.
 - **The frames that still differ from the emulator's** (`make
-  port-check`): us's from 2484 (a few pixels of a model), the game's
-  state apart by frame 4031 (`rand()`);
-  eu's from 1524 (the CD-wait loop's polls a frame late), its state apart
-  by 1892.
+  port-check`): none of us's; eu's from 4547 (90 of 6993), the software
+  renderer's edges of large polygons and of lines off the screen against
+  the emulator's GPU plugin's (`gpu_replay` shows them on the emulator's
+  own commands).  Longer runs, other missions and the other scripts
+  haven't been compared.
 - **Out-of-bounds reads UBSan reports** that read a neighbouring field on
   both (B9E8's third display buffer, 28D28's and 4B16C's `unk70[16]`
   read to 0x35, 53F38's `POLY_GT3[16]` to 17, 49BA0's index -1): each
-  needs its fields typed as one array, or a `TARGET_PC` read.
-- **5DD08**: what `func_8006EE34` and `func_800700F0` return when they
-  fall off their end (the port returns 0) isn't worked out yet.
+  needs its fields typed as one array, or a `TARGET_PC` read.  (Its
+  calls through a pointer of another type, `func_800633F0`'s callees and
+  3370's `func_8001BE0C`, go through thunks of the right type now.)
 - **The game's heap** (D_8010304C, 0x36DB8 words) holds structures with
   pointers, larger on the host: it hasn't run short yet, and its
   allocations are word-aligned (the sanitizer build leaves alignment
@@ -737,7 +766,7 @@ them in full):
   host's side.  `--interpolate` will need the wide picture's screens
   kept per frame.
 - **eu**: runs mission1.eu.txt to its end; checked against the emulator
-  to frame 1523 (`make port-check`, above).
+  to frame 4546 (`make port-check`, above).
 - **Determinism**: a gameplay digest against the emulator's, committed
   references for headless runs, a big-endian and a 32-bit host.
 - The enhancements above; WebAssembly (phase 7).
