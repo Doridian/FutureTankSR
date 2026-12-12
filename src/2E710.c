@@ -175,8 +175,6 @@ s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
 /* The height of what is under (x, z) for something at height y: what
    stands on the cell, if any (*on: 1 on it, -1 under it, 0 none), less
    at its sides. */
-#ifdef NON_MATCHING
-/* 11 differing words (us 11, eu 11): the cell and `stop` in each other's saved registers (GCC ranks the cell, 8 uses over 70 insns, just above stop, 3 over 9) */
 s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on) {
     s32 stop;
     s32 cx;
@@ -214,7 +212,14 @@ s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on) {
             m2 = map->unk5F8[cx][cz + 1].unk6;
         }
         if (cell->unk6 < m2) {
-            m2 = cell->unk6;
+            /* fake: the same statement on both sides: the second reference to
+               the cell (merged by cross-jumping after allocation) gives it
+               the saved register after `stop`'s */
+            if (map) {
+                m2 = cell->unk6;
+            } else {
+                m2 = cell->unk6;
+            }
         }
         if (cell->unk8 < m2) {
             m2 = cell->unk8;
@@ -254,9 +259,6 @@ s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on) {
     }
     return h;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003E4F8);
-#endif
 
 s16 func_8003E80C(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s16 *on) {
     s32 cx;
@@ -1046,8 +1048,6 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
     return hit;
 }
 
-#ifdef NON_MATCHING
-/* 16 differing words (us 16, eu 16): the turn's angles in each other's registers (v0 and v1), its difference in a0 */
 /* whether the cell stops something at height y going onto it */
 static inline s32 func_800406AC_solid(UnkStruct_800D8DE8_5F8 *cell, s16 y) {
     if ((cell->unk0 & 0x7000) == 0x2000) {
@@ -1069,17 +1069,19 @@ static inline s32 func_800406AC_solid(UnkStruct_800D8DE8_5F8 *cell, s16 y) {
 /* the turn from angle a[0] to angle a[1], -0x800..0x800 */
 static inline s16 func_800406AC_turn(s16 *a) {
     s16 d;
+    s32 r;
 
     a[0] &= 0xFFF;
     a[1] &= 0xFFF;
     d = a[1] - a[0];
     if (d > 0x800) {
-        return d - 0x1000;
+        r = d - 0x1000;
+    } else if (d < -0x800) {
+        r = d + 0x1000;
+    } else {
+        r = d;
     }
-    if (d < -0x800) {
-        return d + 0x1000;
-    }
-    return d;
+    return r;
 }
 
 /* The ground under a wheel: what it is on (its unk2E), and what it is
@@ -1368,12 +1370,14 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                     } else if (what == 1) {
                         s16 ang[2];
                         s32 a;
+                        s16 y;
                         s32 turn;
 
                         wheel->unk18.unk0 = wheel->unk10;
-                        a = wheel->unk28 + unit->unk6C.unkB4.vy;
+                        a = unit->unk6C.unkB4.vy + wheel->unk28;
+                        y = wheel->unk18.unk8; /* fake: read before ang[0]'s store, so its load is scheduled ahead of it (GCC can't tell the store doesn't alias it) */
                         ang[0] = a & 0xFFF;
-                        ang[1] = wheel->unk18.unk8;
+                        ang[1] = y;
                         turn = func_800406AC_turn(ang);
                         if (turn < 0) {
                             turn = -turn;
@@ -1402,9 +1406,6 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
         unit->unk5A8++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_800406AC);
-#endif
 
 void func_800415E4(UnkStruct_800219C4 *unit, s32 lo, s32 target, s32 hi) {
     SVECTOR a;
