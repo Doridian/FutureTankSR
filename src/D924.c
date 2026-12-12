@@ -1368,18 +1368,19 @@ void func_8002119C(UnkStruct_800219C4 *unit, s16 *pitch, s16 *yaw, SVECTOR *from
     }
 }
 
-#ifdef NON_MATCHING
-/* 4 differing words (us 4, eu 4): the original loads the position into
-   the register of its address (unit + i), after the row's address */
 void func_800212DC(UnkStruct_800219C4 *unit, SVECTOR *out, s32 i) {
-    u8 *row = D_800D2F60[i];
-
-    i = unit->unk478[i];
-    *out = unit->unk490[row[i]];
-}
+#ifdef TARGET_PC
+    *out = unit->unk490[D_800D2F60[i][unit->unk478[i]]];
 #else
-INCLUDE_ASM("asm/nonmatchings/D924", func_800212DC);
+    /* fake: D_800D2F60 again, as the rows of structs the original indexes
+       (UnkStruct_800D2F60, include/D924.h): as a u8[18][4] GCC loads the
+       row's address before unit->unk478[i], in other registers.  Drop it
+       once game/tun.h declares D_800D2F60 as UnkStruct_800D2F60[18]. */
+    extern UnkStruct_800D2F60 rows[] __asm__("D_800D2F60");
+
+    *out = unit->unk490[rows[i].unk0[unit->unk478[i]]]; /* fake: D_800D2F60, see above */
 #endif
+}
 
 s32 func_80021330(UnkStruct_800219C4 *unit) {
     s32 kind = unit->unk568;
@@ -1393,25 +1394,27 @@ s32 func_80021330(UnkStruct_800219C4 *unit) {
     return D_801F8590[kind];
 }
 
-#ifdef NON_MATCHING
-/* 16 differing words (us 16, eu 16): the row's address is loaded first
-   (the original's comes after unit + i, in v1) and the vector's halves
-   take a3 and t0 for v1 and a3 */
 void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i, UnkStruct_80043310 *view) {
-    u8 *row = D_800D2F60[i];
-    s32 j = row[unit->unk478[i]];
+#ifdef TARGET_PC
+    s32 j = D_800D2F60[i][unit->unk478[i]];
+#else
+    /* fake: D_800D2F60 as rows of structs, as in func_800212DC */
+    extern UnkStruct_800D2F60 rows[] __asm__("D_800D2F60");
+    s32 j = rows[i].unk0[unit->unk478[i]]; /* fake: D_800D2F60, see above */
+#endif
 
     *out = unit->unk490[j];
     *arg2 = unit->unk510[j];
     unit->unk478[i] = (unit->unk478[i] + 1) & 3;
-    j = row[unit->unk478[i]];
+#ifdef TARGET_PC
+    j = D_800D2F60[i][unit->unk478[i]];
+#else
+    j = rows[i].unk0[unit->unk478[i]]; /* fake: D_800D2F60, see above */
+#endif
     if (!((unit->unk48C >> j) & 1)) {
         unit->unk478[i] = 0;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_80021380);
-#endif
 
 void func_80021420(UnkStruct_8001FADC *p, UnkStruct_800219C4 *by, s32 kind, UnkStruct_80043310 *view, s32 arg4) {
     SVECTOR from;
