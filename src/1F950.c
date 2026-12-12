@@ -1098,8 +1098,8 @@ s32 func_800320EC(UnkStruct_8002F184 *ctx, s32 id) {
             break;
         }
         if (D_80101484.unk1C[i].unk8 == id) {
-            return dist_(D_80101484.unk1C[i].unk0 - D_80101484.unk0[0]->unk6C.unkBC.vx,
-                         D_80101484.unk1C[i].unk4 - D_80101484.unk0[0]->unk6C.unkBC.vz);
+            return dist_(D_80101484.unk1C[i].unk0.vx - D_80101484.unk0[0]->unk6C.unkBC.vx,
+                         D_80101484.unk1C[i].unk0.vz - D_80101484.unk0[0]->unk6C.unkBC.vz);
         }
         i++;
     }

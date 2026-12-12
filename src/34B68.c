@@ -101,6 +101,14 @@ static inline void func_8004CD4C_z(MATRIX *m, s16 a) {
     func_8004CD4C_apply(m);
 }
 
+/* the GTE's translation and m's moved by v in m's frame */
+static inline void func_80049128_move(MATRIX *m, VECTOR *v) {
+    gte_ldlv0(v);
+    gte_rtv0tr();
+    gte_stlvl(&m->t);
+    gte_SetTransMatrix(m);
+}
+
 void func_80044368(UnkStruct_800D8DE8 *map, s32 y) {
     SVECTOR v[4];
     s32 opz;
@@ -869,7 +877,214 @@ void func_80046B68(UnkStruct_8003D178 *model, s32 clut, u16 bright, UnkStruct_80
     }
 }
 
+#ifdef NON_MATCHING
+/* 12 differing words (us 12, eu 12): the two angles' copy for the turn is made before their sign extension, not after */
+/* D_800C3D5C's objects in use, each within 0xC00 of the camera: its
+   kind's model tree (unk60's unk8) at its place, turned about y and x
+   (unkAC's and unk70's unk2C, in degrees), darker and with a later CLUT
+   the farther it is; when unk68 isn't -1, only the part whose unk16 is
+   unk68.  The walk's nodes and frames are kept on the word stack
+   (game/stack.h). */
+void func_800470DC(UnkStruct_800D8DE8 *map, MATRIX *view, UnkStruct_80043310 *cam) {
+    VECTOR pos;
+    u16 bright;
+    UnkStruct_800470DC *w;
+    UnkStruct_8001EFC4 *obj;
+    UnkStruct_8003D178 *node;
+    s32 saved;
+    s32 first;
+    s32 all;
+    s32 kind;
+    s32 depth;
+    s16 d;
+    s16 dx;
+    s16 dz;
+    s16 near;
+    s16 clut;
+    s16 fade;
+    s32 far;
+    s16 ang;
+    s32 part;
+
+    saved = D_8008EBC8.unk0;
+    first = 1;
+    w = (UnkStruct_800470DC *) &D_8008EBC4[D_8008EBC8.unk0 = saved - 0xAA];
+    if (w == NULL) {
+        first = 0;
+        saved = D_80085C48;
+        w = (UnkStruct_800470DC *) &D_80085C50[D_80085C48 = saved - 0xAA];
+    }
+    w->unk240 = *view;
+    obj = D_800C3D5C.unk3E00;
+    while (1) {
+        if (obj == NULL) {
+            break;
+        }
+        node = obj->unk60->unk8;
+        kind = obj->unk64;
+        if (node == NULL) {
+            goto next;
+        }
+        w->unk260 = w->unk240;
+        gte_SetRotMatrix(&w->unk260);
+        gte_SetTransMatrix(&w->unk260);
+        pos.vx = obj->unk8.unk48.vx;
+        pos.vy = obj->unk8.unk48.vy;
+        pos.vz = obj->unk8.unk48.vz;
+        func_80049128_move(&w->unk260, &pos);
+        ang = (obj->unkAC.unk0.unk2C >> 12) * 0xB60B >> 12;
+        func_8004CD4C_y(&w->unk260, ang);
+        ang = (obj->unk70.unk0.unk2C >> 12) * 0xB60B >> 12;
+        func_8004CD4C_x(&w->unk260, ang);
+        all = 1;
+        if (obj->unk68 != -1) {
+            all = 0;
+            w->unk0[0] = node;
+            part = obj->unk68;
+            depth = 0;
+            while (node != NULL) {
+                if (node->unk16 == part) {
+                    break;
+                }
+                if (node->unk4 != NULL) {
+                    depth++;
+                    node = w->unk0[depth] = node->unk4;
+                } else if (node->unk0 != NULL) {
+                    node = w->unk0[depth] = w->unk0[depth]->unk0;
+                } else {
+                    depth--;
+                    if (depth < 0) {
+                        node = NULL;
+                        break;
+                    }
+                    node = w->unk0[depth];
+                    while (node != NULL) {
+                        if (node->unk0 != NULL) {
+                            node = w->unk0[depth] = node->unk0;
+                            break;
+                        }
+                        depth--;
+                        if (depth < 0) {
+                            node = NULL;
+                            break;
+                        }
+                        node = w->unk0[depth];
+                    }
+                }
+            }
+        }
+        dx = obj->unk8.unk48.vx - cam->unk8.vx;
+        dz = obj->unk8.unk48.vz - cam->unk8.vz;
+        d = SquareRoot0(dx * dx + dz * dz);
+        if (d > 0xC00) {
+            goto next;
+        }
+        far = 0xC00;
+        if (map->unk44 >= 100 || d < (near = map->unk44 * far / 100)) {
+            clut = 0;
+            fade = 0;
+        } else {
+            clut = ((d - near) << 4) / (far - near);
+            if (clut >= 16) {
+                clut = 15;
+            }
+            fade = ((d - near) << 7) / (far - near);
+            if (fade >= 0x80) {
+                fade = 0x7F;
+            }
+        }
+        if (map->unk50 != 0) {
+            cell_light(map, &bright, cam->unk8.vx >> 8, cam->unk8.vz >> 8);
+        } else {
+            bright = 0x80;
+        }
+        w->unk0[0] = node;
+        depth = 0;
+        if (map->unk40 != 0) {
+            bright -= (bright * fade) >> 7;
+        } else {
+            bright += ((0x80 - bright) * fade) >> 7;
+        }
+        while (1) {
+            if (node == NULL) {
+                break;
+            }
+            if (depth == 0 && obj->unk68 >= 0 && node->unk16 != obj->unk68) {
+                break;
+            }
+            if (all) {
+                if (node->unk16 == 1) {
+                    w->unk2A0.vx = node->unk8;
+                    w->unk2A0.vy = node->unkA;
+                    w->unk2A0.vz = node->unkC;
+                    pos.vx = w->unk2A0.vx;
+                    pos.vy = w->unk2A0.vy;
+                    pos.vz = w->unk2A0.vz;
+                    func_80049128_move(&w->unk260, &pos);
+                }
+                if (node->unk16 == 2) {
+                    w->unk2A0.vx = node->unk8;
+                    w->unk2A0.vy = node->unkA;
+                    w->unk2A0.vz = node->unkC;
+                    pos.vx = w->unk2A0.vx;
+                    pos.vy = w->unk2A0.vy;
+                    pos.vz = w->unk2A0.vz;
+                    func_80049128_move(&w->unk260, &pos);
+                }
+            } else {
+                all = 1;
+            }
+            func_80046B68(node, clut, bright, D_80091304[kind].unk4);
+            if (node->unk4 != NULL) {
+                w->unk40[depth] = w->unk260;
+                depth++;
+                node = w->unk0[depth] = node->unk4;
+            } else if (node->unk0 != NULL) {
+                if (depth != 0) {
+                    w->unk260 = w->unk40[depth - 1];
+                } else {
+                    w->unk260 = w->unk240;
+                }
+                node = w->unk0[depth] = w->unk0[depth]->unk0;
+            } else {
+                depth--;
+                if (depth < 0) {
+                    break;
+                }
+                node = w->unk0[depth];
+                while (node != NULL) {
+                    if (node->unk0 != NULL) {
+                        node = w->unk0[depth] = node->unk0;
+                        break;
+                    }
+                    depth--;
+                    if (depth < 0) {
+                        node = NULL;
+                        break;
+                    }
+                    node = w->unk0[depth];
+                }
+                if (depth > 0) {
+                    w->unk260 = w->unk40[depth - 1];
+                } else {
+                    w->unk260 = w->unk240;
+                }
+            }
+        }
+    next:
+        obj = obj->next;
+    }
+    if (first) {
+        D_8008EBC8.unk0 = saved;
+    } else {
+        D_80085C48 = saved;
+    }
+    gte_SetRotMatrix(view);
+    gte_SetTransMatrix(view);
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/34B68", func_800470DC);
+#endif
 
 /* the GTE's translation moved up the unit's unk3C4.unk24 (>> 12) in m's
    frame, into m */
@@ -933,7 +1148,293 @@ void func_80047FA0(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, MATRIX *vi
     gte_SetTransMatrix(view);
 }
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80049128);
+/* A unit, when it is within 0xC00 of the camera: its frame (func_80047FA0),
+   its shadow (a quad under its wheels, when unk540's bit 2 is set), the
+   point unk530 on the screen (unk538, unk53A, when bit 3 is), then either
+   its animation's image (bit 10) or its kind's model tree: the parts of
+   unk16 1 turned about y with the turret, those of unk16 2 about x with
+   the gun, those of 3 and 4 in the body's frame; a part whose bit is set
+   in unk5B0 is left out with what hangs from it.  func_8004B3CC then.
+   Farther away, only func_8004B3CC (when unk568 is set) or func_8004B018. */
+void func_80049128(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_80043310 *cam, MATRIX *view) {
+    MATRIX m;
+    MATRIX body;
+    MATRIX turret;
+    MATRIX gun;
+    SVECTOR unused;
+    VECTOR off;
+    UnkStruct_8003D178 *stack[16];
+    u16 bright;
+    s32 otz;
+    s32 sz;
+    s16 angle;
+    UnkStruct_8003D178 *node;
+    UnkStruct_801F85A4 *img;
+    POLY_F4 *f4;
+    POLY_FT4 *ft4;
+    s32 depth;
+    s32 kind;
+    s32 bit;
+    s32 z;
+    s16 a;
+    s16 dx;
+    s16 dz;
+    s16 d;
+    s16 near;
+    s16 clut;
+    s16 fade;
+    s32 far;
+    u32 ang;
+    s32 cx;
+    s32 cz;
+
+    unit->unk53C = 0;
+    unit->unk538 = -1;
+    unit->unk53A = -1;
+    dx = unit->unk6C.unkBC.vx - cam->unk8.vx;
+    dz = unit->unk6C.unkBC.vz - cam->unk8.vz;
+    d = SquareRoot0(dx * dx + dz * dz);
+    if (d > 0xC00) {
+        goto far_away;
+    }
+    func_80047FA0(map, unit, view);
+    far = 0xC00;
+    if (map->unk44 >= 100 || d < (near = map->unk44 * far / 100)) {
+        clut = 0;
+        fade = 0;
+    } else {
+        clut = ((d - near) << 4) / (far - near);
+        if (clut >= 16) {
+            clut = 15;
+        }
+        fade = ((d - near) << 7) / (far - near);
+        if (fade >= 0x80) {
+            fade = 0x7F;
+        }
+    }
+    cx = unit->unk6C.unkBC.vx >> 8;
+    cz = unit->unk6C.unkBC.vz >> 8;
+    if (map->unk50 != 0) {
+        cell_light(map, &bright, cx, cz);
+    } else {
+        bright = 0x80;
+    }
+    if (map->unk40 != 0) {
+        bright -= (bright * fade) >> 7;
+    } else {
+        bright += ((0x80 - bright) * fade) >> 7;
+    }
+    kind = unit->unk8;
+    m = *view;
+    if (unit->unk2B6 == 0 && (unit->unk540 & 4)) {
+        gte_ldv3(&unit->unk5C0[2].unk10, &unit->unk5C0[3].unk10, &unit->unk5C0[0].unk10);
+        gte_rtpt();
+        gte_avsz3();
+        gte_stotz(&otz);
+        if (otz > 0 && otz < 0x800) {
+            u32 *ot1;
+
+            f4 = D_8008E5C0.unkA4.unk1C;
+            if (f4 >= D_8008E5C0.unkC8.unk1C) {
+                goto end;
+            }
+            gte_stsxy3_f4(f4);
+            gte_ldv0(&unit->unk5C0[1].unk10);
+            gte_rtps();
+            gte_stsxy(&f4->x3);
+            SetSemiTrans(f4, 1);
+            f4->r0 = 0;
+            f4->g0 = 0;
+            f4->b0 = 0;
+            ot1 = D_8008E5C0.unk0 + otz;
+            addPrim(ot1, f4);
+            D_8008E5C0.unkA4.unk1C++;
+        }
+    }
+    {
+    union {
+        VECTOR v;
+        DVECTOR d; /* the image's half sizes on the screen */
+    } pos;
+
+    pos.v.vx = unit->unk6C.unkBC.vx;
+    pos.v.vy = unit->unk6C.unkBC.vy;
+    pos.v.vz = unit->unk6C.unkBC.vz;
+    func_80049128_move(&m, &pos.v);
+    func_8004CD4C_y(&m, unit->unk6C.unkB4.vy);
+    func_8004CD4C_x(&m, unit->unk6C.unkB4.vx);
+    func_8004CD4C_z(&m, unit->unk6C.unkB4.vz);
+    body = m;
+    if (unit->unk540 & 8) {
+        unit->unk53C = 1;
+        gte_ldv0(&unit->unk530);
+        gte_rtps();
+        gte_stsxy(&unit->unk538);
+        gte_stsz(&sz);
+#if VERSION_EU
+        if ((u16) unit->unk538 > 0x200 || (u16) unit->unk53A > 0x100) {
+#else
+        if ((u16) unit->unk538 > 0x200 || (u16) unit->unk53A > 0xF0) {
+#endif
+            unit->unk53C = 0;
+        }
+    }
+    if (unit->unk540 & 0x400) {
+        func_800578D4(&unit->unk48, cam->unk0.vy, unit->unk6C.unk60.unk0.unk2C >> 12);
+        func_800578FC(&unit->unk48);
+        z = sz >> 2;
+        img = &D_801F85A4[unit->unk48.unk8->unkC[unit->unk48.unk14]];
+        if (z > 8 && z < 0x800) {
+            pos.d.vx = D_80091304[unit->unk8].unk1C.vx * cam->unk3C / sz;
+            pos.d.vy = D_80091304[unit->unk8].unk1C.vy * cam->unk40 / sz;
+            ft4 = D_8008E5C0.unkA4.unkC;
+            if (ft4 < D_8008E5C0.unkC8.unkC) {
+                u32 *ot2;
+
+                ft4->clut = img->unk0[0];
+                ft4->tpage = img->unk20;
+                SetSemiTrans(D_8008E5C0.unkA4.unkC, 1);
+                if (unit->unk48.unk18 != 0) {
+                    ft4->u0 = img->unk24[2];
+                    ft4->v0 = img->unk24[3];
+                    ft4->u1 = img->unk24[0];
+                    ft4->v1 = img->unk24[1];
+                    ft4->u2 = img->unk24[6];
+                    ft4->v2 = img->unk24[7];
+                    ft4->u3 = img->unk24[4];
+                    ft4->v3 = img->unk24[5];
+                } else {
+                    ft4->u0 = img->unk24[0];
+                    ft4->v0 = img->unk24[1];
+                    ft4->u1 = img->unk24[2];
+                    ft4->v1 = img->unk24[3];
+                    ft4->u2 = img->unk24[4];
+                    ft4->v2 = img->unk24[5];
+                    ft4->u3 = img->unk24[6];
+                    ft4->v3 = img->unk24[7];
+                }
+                ft4->x0 = unit->unk538 - pos.d.vx;
+                ft4->y0 = unit->unk53A - pos.d.vy;
+                ft4->x1 = unit->unk538 + pos.d.vx;
+                ft4->y1 = unit->unk53A - pos.d.vy;
+                ft4->x2 = unit->unk538 - pos.d.vx;
+                ft4->y2 = unit->unk53A + pos.d.vy;
+                ft4->x3 = unit->unk538 + pos.d.vx;
+                ft4->y3 = unit->unk53A + pos.d.vy;
+                ft4->r0 = ft4->g0 = ft4->b0 = bright;
+                ot2 = D_8008E5C0.unk0 + z;
+                addPrim(ot2, ft4);
+                D_8008E5C0.unkA4.unkC++;
+            }
+        }
+    } else {
+        pos.v.vx = 0;
+        pos.v.vy = (s16) (unit->unk3C4.unk24 >> 12);
+        pos.v.vz = 0;
+        func_80049128_move(&m, &pos.v);
+        ang = (u32) unit->unk3F0[1].unk24 >> 12;
+        func_8004CD4C_y(&m, ang);
+        ang = (u32) unit->unk3F0[0].unk24 >> 12;
+        func_8004CD4C_x(&m, ang);
+        ang = (u32) unit->unk3F0[2].unk24 >> 12;
+        func_8004CD4C_z(&m, ang);
+        turret = m;
+        depth = 0;
+        stack[0] = node = D_80091304[kind].unk8;
+        while (1) {
+            if (node == NULL) {
+                break;
+            }
+            if (node->unk16 == 3 || node->unk16 == 4) {
+                gte_SetRotMatrix(&body);
+                gte_SetTransMatrix(&body);
+            } else if (node->unk16 == 1) {
+                off.vx = node->unk8;
+                off.vy = node->unkA;
+                off.vz = node->unkC;
+                func_80049128_move(&turret, &off);
+                if (unit->unk8 == 0x13) {
+                    a = unit->unk2AC;
+                } else if (unit->unk248.unk0.unk30 != unit->unk248.unk0.unk34) {
+                    a = unit->unk6C.unkB4.vy + (unit->unk20C.unk0.unk2C >> 12) * 2 - unit->unk476;
+                } else {
+                    a = (u32) unit->unk20C.unk0.unk2C >> 12;
+                }
+                func_8004CD4C_y(&turret, a);
+                gun = turret;
+            } else if (node->unk16 == 2) {
+                off.vx = node->unk8;
+                off.vy = node->unkA;
+                off.vz = node->unkC;
+                func_80049128_move(&gun, &off);
+                if (unit->unk248.unk0.unk30 != unit->unk248.unk0.unk34) {
+                    angle = (unit->unk248.unk0.unk2C >> 12) * 2 - unit->unk474;
+                } else {
+                    angle = (u32) unit->unk248.unk0.unk2C >> 12;
+                }
+                func_80057D74(&unit->unk248.unk0, &angle);
+                func_8004CD4C_x(&gun, angle);
+            }
+            bit = 0;
+            if (node->unk16 < 32) {
+                bit = 1 << node->unk16;
+            }
+            if (!(unit->unk5B0 & bit)) {
+                func_80046B68(node, clut, bright, D_80091304[kind].unk4);
+            }
+            if (node->unk4 != NULL && !(unit->unk5B0 & bit)) {
+                depth++;
+                node = stack[depth] = node->unk4;
+            } else if (node->unk0 != NULL) {
+                node = stack[depth] = stack[depth]->unk0;
+            } else {
+                depth--;
+                if (depth < 0) {
+                    break;
+                }
+                node = stack[depth];
+                while (node != NULL) {
+                    if (node->unk0 != NULL) {
+                        node = stack[depth] = node->unk0;
+                        break;
+                    }
+                    depth--;
+                    if (depth < 0) {
+                        node = NULL;
+                        break;
+                    }
+                    node = stack[depth];
+                    if (node == NULL) {
+                        break;
+                    }
+                    if (node->unk16 == 3 || node->unk16 == 4) {
+                        gte_SetRotMatrix(&m);
+                        gte_SetTransMatrix(&m);
+                    } else if (node->unk16 == 1) {
+                        gte_SetRotMatrix(&m);
+                        gte_SetTransMatrix(&m);
+                    } else if (node->unk16 == 2) {
+                        gte_SetRotMatrix(&turret);
+                        gte_SetTransMatrix(&turret);
+                    }
+                }
+            }
+        }
+    }
+    }
+    func_8004B3CC(map, unit, &cam->unk18);
+    goto end;
+far_away:
+    if (unit->unk568 != 0) {
+        func_80047FA0(map, unit, &cam->unk18);
+        func_8004B3CC(map, unit, &cam->unk18);
+    } else {
+        func_8004B018(map, unit);
+    }
+end:
+    gte_SetRotMatrix(view);
+    gte_SetTransMatrix(view);
+}
 
 /* p: dist from pos, at angle */
 static inline void func_8004B018_around(SVECTOR *p, SVECTOR *pos, s16 angle, s16 dist) {
@@ -962,7 +1463,166 @@ void func_8004B018(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit) {
 }
 
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_8004B3CC);
+/* A unit's points in the world: its wheels' (unk5C0's unk0 turned with
+   it, into unk10) and its 16 points (unk490, all at its position raised
+   by its kind's first box offset; unless unk540's bit 10 is set, those of
+   its model's parts of unk16 0x2A to 0x39 at their first point, with
+   their bits in unk48C and the point's x in unk510), its model tree's
+   frames found as func_80049128 finds them.  The view is set back. */
+void func_8004B3CC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, MATRIX *view) {
+    UnkStruct_8003D178 *stack[16];
+    MATRIX m;
+    MATRIX body;
+    MATRIX turret;
+    MATRIX gun;
+    SVECTOR unused;
+    VECTOR tmp;
+    VECTOR res;
+    VECTOR pos;
+    UnkStruct_8003D178 *node;
+    s32 depth;
+    s32 i;
+    s32 k;
+    u32 ang;
+    s16 a;
+
+    m.m[0][0] = m.m[1][1] = m.m[2][2] = 0x1000;
+    m.m[0][1] = m.m[0][2] = m.m[1][0] = m.m[1][2] = m.m[2][0] = m.m[2][1] = 0;
+    m.t[0] = unit->unk6C.unkBC.vx;
+    m.t[1] = unit->unk6C.unkBC.vy;
+    m.t[2] = unit->unk6C.unkBC.vz;
+    gte_SetRotMatrix(&m);
+    gte_SetTransMatrix(&m);
+    func_8004CD4C_y(&m, unit->unk6C.unkB4.vy);
+    func_8004CD4C_x(&m, unit->unk6C.unkB4.vx);
+    func_8004CD4C_z(&m, unit->unk6C.unkB4.vz);
+    gte_ldlv0(&unit->unk5C0[0].unk0);
+    gte_rtv0tr();
+    gte_stlvl(&tmp);
+    unit->unk5C0[0].unk10.vx = tmp.vx;
+    unit->unk5C0[0].unk10.vz = tmp.vz;
+    unit->unk5C0[0].unk10.vy = tmp.vy;
+    gte_ldlv0(&unit->unk5C0[1].unk0);
+    gte_rtv0tr();
+    gte_stlvl(&tmp);
+    unit->unk5C0[1].unk10.vx = tmp.vx;
+    unit->unk5C0[1].unk10.vz = tmp.vz;
+    unit->unk5C0[1].unk10.vy = tmp.vy;
+    gte_ldlv0(&unit->unk5C0[2].unk0);
+    gte_rtv0tr();
+    gte_stlvl(&tmp);
+    unit->unk5C0[2].unk10.vx = tmp.vx;
+    unit->unk5C0[2].unk10.vz = tmp.vz;
+    unit->unk5C0[2].unk10.vy = tmp.vy;
+    gte_ldlv0(&unit->unk5C0[3].unk0);
+    gte_rtv0tr();
+    gte_stlvl(&tmp);
+    unit->unk5C0[3].unk10.vx = tmp.vx;
+    unit->unk5C0[3].unk10.vz = tmp.vz;
+    unit->unk5C0[3].unk10.vy = tmp.vy;
+    unit->unk48C = 0;
+    for (i = 0; i < 16; i++) {
+        unit->unk490[i] = unit->unk6C.unkBC;
+        unit->unk490[i].vy += D_80091304[unit->unk8].unk14.vy;
+        unit->unk510[i] = 0;
+    }
+    if (!(unit->unk540 & 0x400)) {
+        body = m;
+        pos.vx = 0;
+        pos.vy = (s16) (unit->unk3C4.unk24 >> 12);
+        pos.vz = 0;
+        func_80049128_move(&m, &pos);
+        ang = (u32) unit->unk3F0[1].unk24 >> 12;
+        func_8004CD4C_y(&m, ang);
+        ang = (u32) unit->unk3F0[0].unk24 >> 12;
+        func_8004CD4C_x(&m, ang);
+        ang = (u32) unit->unk3F0[2].unk24 >> 12;
+        func_8004CD4C_z(&m, ang);
+        turret = m;
+        depth = 0;
+        stack[0] = node = D_80091304[unit->unk8].unk8;
+        while (1) {
+            if (node == NULL) {
+                break;
+            }
+            if (node->unk16 == 3 || node->unk16 == 4) {
+                gte_SetRotMatrix(&body);
+                gte_SetTransMatrix(&body);
+            } else if (node->unk16 == 1) {
+                tmp.vx = node->unk8;
+                tmp.vy = node->unkA;
+                tmp.vz = node->unkC;
+                func_80049128_move(&turret, &tmp);
+                if (unit->unk8 == 0x13) {
+                    func_8004CD4C_y(&turret, unit->unk2AC);
+                } else {
+                    func_8004CD4C_y(&turret, unit->unk6C.unkB4.vy + (unit->unk20C.unk0.unk2C >> 12) * 2 - unit->unk476);
+                }
+                gun = turret;
+            } else if (node->unk16 == 2) {
+                tmp.vx = node->unk8;
+                tmp.vy = node->unkA;
+                tmp.vz = node->unkC;
+                func_80049128_move(&gun, &tmp);
+                a = (unit->unk248.unk0.unk2C >> 12) * 2 - unit->unk474;
+                func_8004CD4C_x(&gun, a);
+            }
+            k = node->unk16 - 0x2A;
+            if ((u32) k < 16 && node->unk10 != 0) {
+                tmp.vx = node->unk18[0].vx;
+                tmp.vy = node->unk18[0].vy;
+                tmp.vz = node->unk18[0].vz;
+                gte_ldlv0(&tmp);
+                gte_rtv0tr();
+                unit->unk510[k] = tmp.vx;
+                unit->unk48C |= 1 << k;
+                gte_stlvl(&res);
+                unit->unk490[k].vx = res.vx;
+                unit->unk490[k].vy = res.vy;
+                unit->unk490[k].vz = res.vz;
+            }
+            if (node->unk4 != NULL) {
+                depth++;
+                node = stack[depth] = node->unk4;
+            } else if (node->unk0 != NULL) {
+                node = stack[depth] = stack[depth]->unk0;
+            } else {
+                depth--;
+                if (depth < 0) {
+                    break;
+                }
+                node = stack[depth];
+                while (node != NULL) {
+                    if (node->unk0 != NULL) {
+                        node = stack[depth] = node->unk0;
+                        break;
+                    }
+                    depth--;
+                    if (depth < 0) {
+                        node = NULL;
+                        break;
+                    }
+                    node = stack[depth];
+                    if (node == NULL) {
+                        break;
+                    }
+                    if (node->unk16 == 3 || node->unk16 == 4) {
+                        gte_SetRotMatrix(&m);
+                        gte_SetTransMatrix(&m);
+                    } else if (node->unk16 == 1) {
+                        gte_SetRotMatrix(&m);
+                        gte_SetTransMatrix(&m);
+                    } else if (node->unk16 == 2) {
+                        gte_SetRotMatrix(&turret);
+                        gte_SetTransMatrix(&turret);
+                    }
+                }
+            }
+        }
+    }
+    gte_SetRotMatrix(view);
+    gte_SetTransMatrix(view);
+}
 
 /* One of D_800B8C3C's things, when it is within 0xC00 of the camera: its
    kind's model tree, turned about y, x and z, at its place. */
@@ -1029,7 +1689,163 @@ void func_8004CD4C(UnkStruct_800D8DE8 *map, UnkStruct_800B8C3C *p, UnkStruct_800
     gte_SetTransMatrix(view);
 }
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_8004D5AC);
+/* D_800B8034's things (what is left of units), each within 0xC00 of the
+   camera: when unk38 is set, its animation's image (unkC) at unk28 on the
+   screen; else its kind's model tree turned about y, x and z (unk32, unk30,
+   unk34) at unk28.  As func_80049128 draws a unit, faded with the
+   distance. */
+void func_8004D5AC(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view) {
+    MATRIX m;
+    VECTOR unused;
+    UnkStruct_8002A88C *p;
+    UnkStruct_8003D178 *node;
+    UnkStruct_801F85A4 *img;
+    POLY_FT4 *ft4;
+    u16 bright;
+    s32 sz;
+    s32 z;
+    s32 depth;
+    s16 dx;
+    s16 dz;
+    s16 d;
+    s16 near;
+    s16 clut;
+    s16 fade;
+    s32 far;
+    s32 cx;
+    s32 cz;
+
+    p = D_800B8034;
+    while (1) {
+        if (p == NULL) {
+            break;
+        }
+        dx = p->unk28.vx - cam->unk8.vx;
+        dz = p->unk28.vz - cam->unk8.vz;
+        d = SquareRoot0(dx * dx + dz * dz);
+        if (d > 0xC00) {
+            goto next;
+        }
+        far = 0xC00;
+        if (map->unk44 >= 100 || d < (near = map->unk44 * far / 100)) {
+            clut = 0;
+            fade = 0;
+        } else {
+            clut = ((d - near) << 4) / (far - near);
+            if (clut >= 16) {
+                clut = 15;
+            }
+            fade = ((d - near) << 7) / (far - near);
+            if (fade >= 0x80) {
+                fade = 0x7F;
+            }
+        }
+        cx = p->unk28.vx >> 8;
+        cz = p->unk28.vz >> 8;
+        if (map->unk50 != 0) {
+            cell_light(map, &bright, cx, cz);
+        } else {
+            bright = 0x80;
+        }
+        if (map->unk40 != 0) {
+            bright -= (bright * fade) >> 7;
+        } else {
+            bright += ((0x80 - bright) * fade) >> 7;
+        }
+        m = *view;
+        if (p->unk38 != 0) {
+            DVECTOR wh; /* the image's half sizes on the screen */
+
+            func_800578D4(&p->unkC, cam->unk0.vy, p->unk32);
+            func_800578FC(&p->unkC);
+            img = &D_801F85A4[p->unkC.unk8->unkC[p->unkC.unk14]];
+            gte_ldv0(&p->unk28);
+            gte_rtps();
+            gte_stsxy(&p->unk40);
+            gte_stsz(&sz);
+            z = sz >> 2;
+            if (z > 8 && z < 0x800) {
+                wh.vx = D_80091304[p->unk8].unk1C.vx * cam->unk3C / sz;
+                wh.vy = D_80091304[p->unk8].unk1C.vy * cam->unk40 / sz;
+                ft4 = D_8008E5C0.unkA4.unkC;
+                if (ft4 < D_8008E5C0.unkC8.unkC) {
+                    u32 *ot;
+
+                    ft4->clut = img->unk0[0];
+                    ft4->tpage = img->unk20;
+                    SetSemiTrans(D_8008E5C0.unkA4.unkC, 1);
+                    if (p->unkC.unk18 != 0) {
+                        ft4->u0 = img->unk24[2];
+                        ft4->v0 = img->unk24[3];
+                        ft4->u1 = img->unk24[0];
+                        ft4->v1 = img->unk24[1];
+                        ft4->u2 = img->unk24[6];
+                        ft4->v2 = img->unk24[7];
+                        ft4->u3 = img->unk24[4];
+                        ft4->v3 = img->unk24[5];
+                    } else {
+                        ft4->u0 = img->unk24[0];
+                        ft4->v0 = img->unk24[1];
+                        ft4->u1 = img->unk24[2];
+                        ft4->v1 = img->unk24[3];
+                        ft4->u2 = img->unk24[4];
+                        ft4->v2 = img->unk24[5];
+                        ft4->u3 = img->unk24[6];
+                        ft4->v3 = img->unk24[7];
+                    }
+                    ft4->x0 = p->unk40.vx - wh.vx;
+                    ft4->y0 = p->unk40.vy - wh.vy;
+                    ft4->x1 = p->unk40.vx + wh.vx;
+                    ft4->y1 = p->unk40.vy - wh.vy;
+                    ft4->x2 = p->unk40.vx - wh.vx;
+                    ft4->y2 = p->unk40.vy + wh.vy;
+                    ft4->x3 = p->unk40.vx + wh.vx;
+                    ft4->y3 = p->unk40.vy + wh.vy;
+                    ft4->r0 = ft4->g0 = ft4->b0 = bright;
+                    ot = D_8008E5C0.unk0 + z;
+                    addPrim(ot, ft4);
+                    D_8008E5C0.unkA4.unkC++;
+                }
+            }
+        } else {
+            VECTOR pos;
+            UnkStruct_8003D178 *stack[16];
+
+            pos.vx = p->unk28.vx;
+            pos.vy = p->unk28.vy;
+            pos.vz = p->unk28.vz;
+            func_80049128_move(&m, &pos);
+            func_8004CD4C_y(&m, p->unk32);
+            func_8004CD4C_x(&m, p->unk30);
+            func_8004CD4C_z(&m, p->unk34);
+            depth = 0;
+            stack[0] = node = D_80091304[p->unk8].unk8;
+            while (node != NULL) {
+                func_80046B68(node, clut, bright, D_801F85A4);
+                if (node->unk4 != NULL) {
+                    stack[depth] = stack[depth]->unk0;
+                    depth++;
+                    node = stack[depth] = node->unk4;
+                } else if (node->unk0 != NULL) {
+                    node = stack[depth] = stack[depth]->unk0;
+                } else {
+                    depth--;
+                    if (depth < 0) {
+                        break;
+                    }
+                    while (depth > 0 && stack[depth] == NULL) {
+                        depth--;
+                    }
+                    node = stack[depth];
+                }
+            }
+        }
+        gte_SetRotMatrix(view);
+        gte_SetTransMatrix(view);
+    next:
+        p = p->next;
+    }
+}
 
 /* The beams of D_800B8C44's objects in use (from unk60.unk48 to
    unk8.unk48): kinds 7 and 15 as two textured quads crossed along it,
@@ -2151,7 +2967,284 @@ void func_80052A88_eu(void) {
 }
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_8005292C);
+/* The radar, centred on unit, when the level has a map image (unkBC): a dot
+   for each of D_80101484.unk18's that went off (but those 500 to 550), an
+   arrow to the first unit found from one of spawn points 500 to 505 that
+   D_800D1EFC has, the places (with arrows to them, one player), an arrow
+   to the other player (two), the mark at its centre, its box, the units
+   on it (those ahead within an eighth of a turn noted in D_8009344C, the
+   nearest in unk558 and unk55C, its distance in unk554) and its ring,
+   turned by the heading. */
+void func_8005292C(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit) {
+    s32 unused[4];
+    CVECTOR col;
+    CVECTOR col2;
+    s16 ang;
+    s16 rel;
+    UnkStruct_801F85A4 *img;
+    s32 i;
+    s32 j;
+    s32 k;
+    UnkStruct_800219C4 *u;
+    s32 x;
+    s32 y;
+    s16 dist;
+    s32 r;
+    POLY_F4 *f4;
+
+    (void) &ang; /* ang and rel live on the stack: their addresses were taken */
+    (void) &rel;
+    for (k = 0; k < 4; k++) {
+        D_8009344C[D_801F857C + 1][k] = NULL;
+        unused[k] = 0x7D00;
+    }
+    unit->unk55C = NULL;
+    unit->unk558 = NULL;
+    unit->unk554 = 0x7D00;
+    if (map->unkBC < 0) {
+        return;
+    }
+    D_801F8A80 = D_801F8A78 + 0x18;
+    D_801F8A84 = D_801F8A74 - D_801F8A7C;
+    img = &D_801F85A4[map->unkBC];
+    col.r = D_8008EE4C.unk50[D_801F8A8C].r;
+    col.g = D_8008EE4C.unk50[D_801F8A8C].g;
+    col.b = D_8008EE4C.unk50[D_801F8A8C].b;
+    for (i = 0; i < map->unk2869C.unkC; i++) {
+        if (map->unk2869C.unk18[i].unk44 != 0 && (u32) (map->unk2869C.unk18[i].unk0.unk0 - 500) > 50) {
+            func_800522A8(unit, map->unk2869C.unk18[i].unk0.unk4, col);
+        }
+    }
+    col.r = D_8008EE4C.unk48[D_801F8A8C].r;
+    col.g = D_8008EE4C.unk48[D_801F8A8C].g;
+    col.b = D_8008EE4C.unk48[D_801F8A8C].b;
+    j = 0;
+    while (1) {
+        if (j >= 6) {
+            break;
+        }
+        if (D_800D1EFC[j].unk0 != 0) {
+            i = 0;
+            while (1) {
+                if (i >= map->unk2869C.unk8) {
+                    break;
+                }
+                if (map->unk2869C.unk14[i].unk0.unk0 == j + 500) {
+                    UnkStruct_800219C4 *v;
+
+                    for (v = D_800B77AC; v != NULL; v = v->next) {
+                        if (v->unk564 == &map->unk2869C.unk14[i]) {
+                            func_800524CC(unit, v->unk6C.unkBC, col);
+                            goto found;
+                        }
+                    }
+                }
+                i++;
+            }
+        }
+        j++;
+    }
+found:
+    col2.r = D_8008EE4C.unk58[D_801F8A8C].r;
+    col2.g = D_8008EE4C.unk58[D_801F8A8C].g;
+    col2.b = D_8008EE4C.unk58[D_801F8A8C].b;
+    col.r = D_8008EE4C.unk60[D_801F8A8C].r;
+    col.g = D_8008EE4C.unk60[D_801F8A8C].g;
+    col.b = D_8008EE4C.unk60[D_801F8A8C].b;
+    if (D_801F8578 == 1) {
+        for (i = 0; i < map->unk2869C.unk10; i++) {
+            if (map->unk2869C.unk1C[i].unkA != 0) {
+                func_800522A8(unit, map->unk2869C.unk1C[i].unk0, col);
+                func_800524CC(unit, map->unk2869C.unk1C[i].unk0, col2);
+            }
+        }
+    }
+    if (D_801F8578 == 2 && unit->unk568 != 0) {
+        s32 n = unit->unk568 == 1; /* the other player */
+        UnkStruct_800219C4 *other = D_80101484.unk0[n];
+
+        if (other != NULL) {
+            col.r = col.g = col.b = 0x80;
+            func_800524CC(unit, other->unk6C.unkBC, col);
+        }
+    }
+    {
+        POLY_G3 *p;
+
+        x = D_801F8A80;
+        y = D_801F8A84;
+        p = D_8008E5C0.unkA4.unk10;
+        if (p < D_8008E5C0.unkC8.unk10) {
+            p->r0 = D_8008EE4C.unk30[D_801F8A8C].r;
+            p->g0 = D_8008EE4C.unk30[D_801F8A8C].g;
+            p->b0 = D_8008EE4C.unk30[D_801F8A8C].b;
+            p->r1 = D_8008EE4C.unk30[D_801F8A8C].r;
+            p->g1 = D_8008EE4C.unk30[D_801F8A8C].g;
+            p->b1 = D_8008EE4C.unk30[D_801F8A8C].b;
+            p->r2 = D_8008EE4C.unk30[D_801F8A8C].r;
+            p->g2 = D_8008EE4C.unk30[D_801F8A8C].g;
+            p->b2 = D_8008EE4C.unk30[D_801F8A8C].b;
+            p->x0 = x;
+            p->y0 = y - 3;
+            p->x1 = x + 3;
+            p->y1 = y + 4;
+            p->x2 = x - 3;
+            p->y2 = y + 4;
+            {
+                u32 *ot = D_8008E5C0.unk0;
+                addPrim(ot + 1, p);
+            }
+            D_8008E5C0.unkA4.unk10++;
+        }
+    }
+    if (D_8008E5C0.unkA4.unk20 + 4 < D_8008E5C0.unkC8.unk20) {
+        LINE_G2 *p;
+
+        p = D_8008E5C0.unkA4.unk20;
+        p->x0 = p->x1 = D_801F8A80 - D_801F8A78;
+        p->y0 = D_801F8A84 - (D_801F8A78 >> 1);
+        p->y1 = D_801F8A84 + (D_801F8A78 >> 1);
+        p->r0 = p->r1 = D_8008EE84[0].r;
+        p->g0 = p->g1 = D_8008EE84[0].g;
+        p->b0 = p->b1 = D_8008EE84[0].b;
+        {
+            u32 *ot = D_8008E5C0.unk0;
+            addPrim(ot + 1, p);
+        }
+        p = ++D_8008E5C0.unkA4.unk20;
+        p->x0 = p->x1 = D_801F8A80 + D_801F8A78;
+        p->y0 = D_801F8A84 - (D_801F8A78 >> 1);
+        p->y1 = D_801F8A84 + (D_801F8A78 >> 1);
+        p->r0 = p->r1 = D_8008EE84[0].r;
+        p->g0 = p->g1 = D_8008EE84[0].g;
+        p->b0 = p->b1 = D_8008EE84[0].b;
+        {
+            u32 *ot = D_8008E5C0.unk0;
+            addPrim(ot + 1, p);
+        }
+        p = ++D_8008E5C0.unkA4.unk20;
+        p->x0 = D_801F8A80 - D_801F8A78;
+        p->x1 = D_801F8A80 + D_801F8A78;
+        p->y0 = p->y1 = D_801F8A84 - (D_801F8A78 >> 1);
+        p->r0 = p->r1 = D_8008EE84[1].r;
+        p->g0 = p->g1 = D_8008EE84[1].g;
+        p->b0 = p->b1 = D_8008EE84[1].b;
+        {
+            u32 *ot = D_8008E5C0.unk0;
+            addPrim(ot + 1, p);
+        }
+        p = ++D_8008E5C0.unkA4.unk20;
+        p->x0 = D_801F8A80 - D_801F8A78;
+        p->x1 = D_801F8A80 + D_801F8A78;
+        p->y0 = p->y1 = D_801F8A84 + (D_801F8A78 >> 1);
+        p->r0 = p->r1 = D_8008EE84[1].r;
+        p->g0 = p->g1 = D_8008EE84[1].g;
+        p->b0 = p->b1 = D_8008EE84[1].b;
+        {
+            u32 *ot = D_8008E5C0.unk0;
+            addPrim(ot + 1, p);
+        }
+        D_8008E5C0.unkA4.unk20++;
+    }
+    u = D_800B77AC;
+    while (1) {
+        if (u == NULL) {
+            break;
+        }
+        if (u->unk2B6 == 0 && u != unit) {
+            f4 = D_8008E5C0.unkA4.unk1C;
+            if (f4 >= D_8008E5C0.unkC8.unk1C) {
+                return;
+            }
+            ang = u->unk294[D_801F857C] & 0xFFF;
+            ang -= unit->unk6C.unkB4.vy;
+            dist = u->unk29C[D_801F857C] >> 7;
+            rel = (ang - (unit->unk20C.unk0.unk2C >> 12)) & 0xFFF;
+            if (rel > 0x800) {
+                rel -= 0x1000;
+            }
+            if (u->unk298[D_801F857C] != 0 && u->unk53C != 0 && rel > -0x200 && rel < 0x200) {
+                if (dist < unit->unk554) {
+                    unit->unk55C = u;
+                    unit->unk558 = u;
+                    unit->unk554 = dist;
+                }
+                for (k = 0; k < 4; k++) {
+                    if (D_8009344C[D_801F857C + 1][k] == NULL) {
+                        D_8009344C[D_801F857C + 1][k] = u;
+                        break;
+                    }
+                }
+            }
+            if (u->unk540 & 0x80) {
+                x = D_801F8A80 - ((dist * trig_sin(ang)) >> 11);
+                y = D_801F8A84 - ((dist * trig_cos(ang)) >> 12);
+                if (x > D_801F8A80 - D_801F8A78 && x < D_801F8A80 + D_801F8A78 &&
+                    y > D_801F8A84 - (D_801F8A78 >> 1) && y < D_801F8A84 + (D_801F8A78 >> 1)) {
+                    f4->r0 = D_8008EE4C.unk40[D_801F8A8C].r;
+                    f4->g0 = D_8008EE4C.unk40[D_801F8A8C].g;
+                    f4->b0 = D_8008EE4C.unk40[D_801F8A8C].b;
+                    f4->x0 = x - 2;
+                    f4->y0 = y - 1;
+                    f4->x1 = x + 2;
+                    f4->y1 = y - 1;
+                    f4->x2 = x - 2;
+                    f4->y2 = y + 1;
+                    f4->x3 = x + 2;
+                    f4->y3 = y + 1;
+                    {
+                        u32 *ot = D_8008E5C0.unk0;
+                        addPrim(ot + 1, f4);
+                    }
+                    D_8008E5C0.unkA4.unk1C++;
+                }
+            }
+        }
+        u = u->next;
+    }
+    {
+        POLY_FT4 *p;
+
+        if (D_8008E5C0.unkA4.unkC >= D_8008E5C0.unkC8.unkC) {
+            return;
+        }
+        p = D_8008E5C0.unkA4.unkC;
+        SetSemiTrans(p, 1);
+        p->clut = img->unk0[0];
+        p->tpage = img->unk20;
+        r = 0x10;
+        x = img->unk24[4] + ((s8) (unit->unk6C.unkBC.vx >> 8) + r);
+        y = img->unk24[5] - ((s8) (unit->unk6C.unkBC.vz >> 8) + r);
+        ang = ((unit->unk6C.unk60.unk0.unk2C >> 12) + 0x600) & 0xFFF;
+        p->u0 = x + ((trig_cos(ang) * r) >> 12);
+        p->v0 = y + ((-trig_sin(ang) * r) >> 12);
+        ang = (ang - 0x400) & 0xFFF;
+        p->u1 = x + ((trig_cos(ang) * r) >> 12);
+        p->v1 = y + ((-trig_sin(ang) * r) >> 12);
+        ang = (ang - 0x400) & 0xFFF;
+        p->u3 = x + ((trig_cos(ang) * r) >> 12);
+        p->v3 = y + ((-trig_sin(ang) * r) >> 12);
+        ang = (ang - 0x400) & 0xFFF;
+        p->u2 = x + ((trig_cos(ang) * r) >> 12);
+        p->v2 = y + ((-trig_sin(ang) * r) >> 12);
+        p->x0 = D_801F8A80 - D_801F8A78;
+        p->x2 = D_801F8A80 - D_801F8A78;
+        p->x1 = D_801F8A80 + D_801F8A78;
+        p->x3 = D_801F8A80 + D_801F8A78;
+        p->y0 = D_801F8A84 - (D_801F8A78 >> 1);
+        p->y1 = D_801F8A84 - (D_801F8A78 >> 1);
+        p->y2 = D_801F8A84 + (D_801F8A78 >> 1);
+        p->y3 = D_801F8A84 + (D_801F8A78 >> 1);
+        p->r0 = D_8008EE4C.unk70.r;
+        p->g0 = D_8008EE4C.unk70.g;
+        p->b0 = D_8008EE4C.unk70.b;
+        {
+            u32 *ot = D_8008E5C0.unk0;
+            addPrim(ot + 1, p);
+        }
+        D_8008E5C0.unkA4.unkC++;
+    }
+}
 
 void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
     POLY_FT4 *p;

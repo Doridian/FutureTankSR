@@ -151,10 +151,7 @@ SIZE_CHECK(UnkStruct_800D8DE8_158, 0x208);
 
 /* One of D_80101484.unk1C: a place (1F950). */
 typedef struct UnkStruct_801014A0 {
-    /* 0x0 */ s16 unk0; /* x */
-    /* 0x2 */ s16 unk2;
-    /* 0x4 */ s16 unk4; /* z */
-    /* 0x6 */ s16 unk6;
+    /* 0x0 */ SVECTOR unk0; /* where (34B68's radar passes it whole) */
     /* 0x8 */ s16 unk8; /* its id, which the scripts name it by */
     /* 0xA */ s16 unkA; /* set and cleared by the scripts */
 } UnkStruct_801014A0;
@@ -194,21 +191,25 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x0002A */ u8 unk2A[2];
     /* 0x0002C */ RECT unk2C;     /* its pixels (28D28's func_8003BB30) */
     /* 0x00034 */ u32 *unk34;     /* its pixels, loaded into VRAM at unk2C (34B68) */
-    /* 0x00038 */ u8 unk38[4];
+    /* 0x00038 */ s16 unk38;      /* (the level header, 28D28's func_80038D54) */
+    /* 0x0003A */ u8 unk3A[2];
     /* 0x0003C */ CVECTOR unk3C;   /* the sky's colour above its images (34B68); the colour the
                                       CLUTs fade to (28D28's func_8003B38C) */
     /* 0x00040 */ s32 unk40;       /* non-zero: the things' brightness goes toward 0, else 0x80
                                       (34B68), as the cells' layers' (53F38); unk3C is black, the
                                       CLUTs don't fade (28D28) */
     /* 0x00044 */ s32 unk44;       /* where the cells' fog starts, in percent of how far is seen (259C4) */
-    /* 0x00048 */ u8 unk48[8];
+    /* 0x00048 */ s32 unk48;      /* (the level header) */
+    /* 0x0004C */ s32 unk4C;      /* (the level header) */
     /* 0x00050 */ s32 unk50;      /* non-zero: 2E710's func_8003EF94 does nothing */
-    /* 0x00054 */ u8 unk54[4];
-    /* 0x00058 */ s16 unk58[4];   /* a brightness per layer of a cell (53F38) */
-    /* 0x00060 */ u8 unk60[4];
-    /* 0x00064 */ u16 unk64[6];   /* a brightness per side of a thing on a cell (34B68's func_80044F7C) */
+    /* 0x00054 */ s32 unk54;      /* (the level header) */
+    /* 0x00058 */ s16 unk58[6];   /* a brightness per layer of a cell (53F38) */
+    /* 0x00064 */ u16 unk64[6];   /* a brightness per side of a thing on a cell (34B68's func_80044F7C):
+                                     the header's unk58, the last two the mean of the second and third */
     /* 0x00070 */ s16 unk70[16];  /* images (D_801F85A4) the menus draw, or negative (4B16C); a
-                                     form's pictures index on into unk90 */
+                                     form's pictures index on into unk90.  The level header has
+                                     0x35 images in a row from here to unkDA (28D28's
+                                     func_80038D54 reads them as unk70[0..0x34]) */
     /* 0x00090 */ s16 unk90[3];   /* images (D_801F85A4), or negative; unk5AC says where they are in VRAM */
     /* 0x00096 */ s16 unk96;       /* an image: an empty memory card slot (4B16C) */
     /* 0x00098 */ u8 unk98[0xBA - 0x98];
@@ -232,9 +233,9 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x005A4 */ s16 unk5A4[2];  /* where unkBA's image is in VRAM (x, y) */
     /* 0x005A8 */ s16 unk5A8[2];  /* a place in VRAM (x, y), when unk90[0] isn't negative */
     /* 0x005AC */ s16 unk5AC[3][2]; /* where unk90's images are in VRAM (x, y) */
-    /* 0x005B8 */ s16 unk5B8[2];   /* where each player starts: x (3370's func_80012D50), */
-    /* 0x005BC */ s16 unk5BC[2];   /* z */
-    /* 0x005C0 */ u8 unk5C0[4];
+    /* 0x005B8 */ s16 unk5B8[2];  /* (the level header) where each player starts: x (3370's func_80012D50) */
+    /* 0x005BC */ s16 unk5BC[2];  /* z */
+    /* 0x005C0 */ s16 unk5C0[2];
     /* 0x005C4 */ s32 unk5C4;     /* how many unk5C8 */
     /* 0x005C8 */ s32 *unk5C8;    /* counts the cells of kind 0x1000 with each id (their unkA);
                                      2E710's func_8003F7B0 takes from them */
@@ -266,8 +267,8 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x28674 */ UnkStruct_800639DC *unk28674[2]; /* the flat patches */
     /* 0x2867C */ s32 unk2867C;   /* the sky's columns, a power of 2 (34B68) */
     /* 0x28680 */ struct UnkStruct_800467B8 *unk28680; /* the sky's columns (include/34B68.h) */
-    /* 0x28684 */ u8 unk28684[2];
-    /* 0x28686 */ s16 unk28686;   /* the sky's dome: how many quads, */
+    /* 0x28684 */ s16 unk28684;   /* the sky's dome: how many points, */
+    /* 0x28686 */ s16 unk28686;   /* how many quads, */
     /* 0x28688 */ s16 unk28688;   /* how many triangles, */
     /* 0x2868A */ u8 unk2868A[2];
     /* 0x2868C */ SVECTOR *unk2868C; /* its points, */

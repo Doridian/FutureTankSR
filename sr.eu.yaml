@@ -51,7 +51,8 @@ segments:
       - [0x890, .rodata, 3370]
       - [0x8C8, rodata, 3370_800100C8]
       - [0xA14, rodata, 9FC]
-      - [0xA38, rodata, 8E34]
+      - [0xA38, .rodata, 8E34]
+      - [0x1064, rodata, 8E34_80010864]
       - [0x10C0, .rodata, D924]
       - [0x1430, .rodata, 1C4B8]
       - [0x1448, .rodata, 1CCE8]
@@ -316,6 +317,7 @@ segments:
       - [0x1E9720, sdata, 3370_801F8A4C_801F8D7C_801F8D98_801F8D9C_801F8DC8_801F8E08_801F8E24_801F8E78_801F8F20]
       - [0x1E9754, sdata, 53F38]
       - { type: sbss, vram: 0x801F8F68, name: 8E34 }
+      - { type: .sbss, vram: 0x801F8F6C, name: 8E34 }
       - { type: sbss, vram: 0x801F8F70, name: 28D28 }
       - { type: .sbss, vram: 0x801F8F90, name: 34B68 }
       - { type: .sbss, vram: 0x801F8FB0, name: 46130 }
@@ -325,7 +327,7 @@ segments:
       - { type: sbss, vram: 0x801F8FE0, name: libgte/patchgte }
       - { type: sbss, vram: 0x801F8FF0, name: libcard/patch }
       - { type: sbss, vram: 0x801F9000, name: 75884 }
-      - { type: bss, vram: 0x801F9018, name: 8E34 }
+      - { type: .bss, vram: 0x801F9018, name: 8E34 }
       - { type: .bss, vram: 0x801F9088, name: 46130 }
       - { type: .bss, vram: 0x801F9148, name: 48EB4 }
       - { type: bss, vram: 0x801F91C8, name: 624C8 }

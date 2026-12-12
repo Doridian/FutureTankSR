@@ -54,7 +54,7 @@ SIZE_CHECK(UnkStruct_8003EC44, 0xC);
 
 /* one of a unit's four wheels (33060) */
 typedef struct UnkStruct_800219C4_5C0 {
-    /* 0x00 */ u8 unk0[0x10];
+    /* 0x00 */ VECTOR unk0;   /* where, in the unit's frame (34B68's func_8004B3CC) */
     /* 0x10 */ SVECTOR unk10; /* where: vy the ground's height under it */
     /* 0x18 */ UnkStruct_8003EC44 unk18; /* what it is against (D924 compares how far in) */
     /* 0x24 */ s16 unk24; /* non-zero: D924's func_800259C8 and the like turn the unit about it */
@@ -96,10 +96,10 @@ typedef struct UnkStruct_8001D42C {
     /* 0x00 */ s32 unk0;      /* its id, which the scripts name it by (1F950) */
     /* 0x04 */ SVECTOR unk4; /* where: a path's point when it has no points */
     /* 0x0C */ u32 unkC;
-    /* 0x10 */ u8 unk10[0x4];
+    /* 0x10 */ s32 unk10;
     /* 0x14 */ s16 unk14;
     /* 0x16 */ s16 unk16; /* another spawn point's unk0 */
-    /* 0x18 */ u8 unk18[0x2];
+    /* 0x18 */ s16 unk18;
     /* 0x1A */ s16 unk1A;
     /* 0x1C */ s16 unk1C;
     /* 0x1E */ u8 unk1E[0x2];
@@ -122,7 +122,10 @@ typedef struct UnkStruct_8001D7C4 {
     /* 0x3C */ u32 unk3C;
     /* 0x40 */ s32 unk40;
     /* 0x44 */ s32 unk44; /* how many of its objects may be out */
-    /* 0x48 */ u8 unk48[0x8];
+    /* 0x48 */ s16 unk48;
+    /* 0x4A */ s16 unk4A;
+    /* 0x4C */ s16 unk4C;
+    /* 0x4E */ u8 unk4E[0x2];
     /* 0x50 */ s32 unk50; /* how many points: unk54 is where, not unk0.unk4 */
     /* 0x54 */ SVECTOR *unk54; /* the points */
     /* 0x58 */ s32 unk58; /* how many of its objects are out */
@@ -189,7 +192,7 @@ typedef struct UnkStruct_800219C4 {
     /* 0x536 */ u8 unk536[0x2];
     /* 0x538 */ s16 unk538;       /* on the screen: x (34B68) */
     /* 0x53A */ s16 unk53A;       /* on the screen: y */
-    /* 0x53C */ u8 unk53C[0x2];
+    /* 0x53C */ s16 unk53C;       /* 1 while unk538, unk53A are on the screen (34B68) */
     /* 0x53E */ s16 unk53E;
     /* 0x540 */ s32 unk540;       /* flags */
     /* 0x544 */ u32 unk544;       /* a frame count (D_801F8538): D924's func_8002411C sets unk55C's 300 ahead */
