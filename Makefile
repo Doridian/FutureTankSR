@@ -84,7 +84,7 @@ C_OBJS   := $(sort $(filter %.c.o,$(O_FILES)))
 # sector framing in C (tools/cdsector.py falls back to Python)
 CDSECTOR_LIB = build/tools/libcdsector.so
 
-.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check \
+.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check spu-check snd-check \
 	shift-check shift-build symbols progress nonmatching-check port-equiv-check \
 	gte-check gte-oracle-check
 
@@ -230,7 +230,7 @@ shift-build:
 	$(MAKE) VERSION=$(VERSION) SHIFT=0
 	$(MAKE) VERSION=$(VERSION) SHIFT=1
 
-$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh $(TOOLS_DIR)/pcsx_gpulog.patch $(TOOLS_DIR)/pcsx_pchook.patch
+$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh $(TOOLS_DIR)/pcsx_gpulog.patch $(TOOLS_DIR)/pcsx_spulog.patch
 	$(TOOLS_DIR)/get_psx_core.sh
 
 $(PSX_RUN): $(TOOLS_DIR)/src/psx_run.c $(PSX_CORE)
@@ -331,6 +331,48 @@ $(GPU_REPLAY): port/gpu/tools/gpu_replay.c port/gpu/gpu.c port/gpu/gpu_soft.c $(
 	@mkdir -p $(dir $@)
 	$(CC) -std=c11 -O2 -g -Wall -o $@ port/gpu/tools/gpu_replay.c port/gpu/gpu.c port/gpu/gpu_soft.c
 
+# port/spu's replay test: the original disc run with mission1's input, what
+# the SPU is fed recorded over SPU_FRAMES frames from the first (psx_run's
+# $$PSX_RUN_SPULOG, tools/pcsx_spulog.patch; CD audio off, it's the CD-ROM's)
+# into build/<v>/spu.log (about 7 KB a frame: the game's data, never
+# committed), replayed into port/spu's SPU: sound RAM compared at
+# checkpoints, the output sample by sample (port/spu/README.md).
+SPU_FRAMES ?= 7800
+SPU_REPLAY  = build/tools/spu_replay
+SPU_LOG     = $(BUILD_DIR)/spu.log
+
+spu-check: $(PSX_RUN) $(SPU_REPLAY)
+	PSX_RUN_SPULOG=$(SPU_LOG) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) $(BUILD_DIR)/spu-run $(SPU_FRAMES) \
+		$(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+	$(SPU_REPLAY) $(SPU_REPLAY_FLAGS) $(SPU_LOG)
+
+$(SPU_REPLAY): port/spu/tools/spu_replay.c port/spu/spu.c port/spu/spu.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O2 -g -Wall -I port/spu -o $@ port/spu/tools/spu_replay.c port/spu/spu.c -lm
+
+# port/spu's library replay test (us): the same run, with the game's calls
+# into libsnd and libspu recorded (their entries, arguments, main RAM before
+# the VAB calls: $$PSX_RUN_SPULOG_CALLS), made again through port/spu's
+# libsnd.c and libspu.c, their register writes and transfers compared with
+# what the emulator's SPU saw (port/spu/README.md).  The entries are us's:
+# libsnd's range, func_80071CC8 (SsInit), func_80072BB4 (SpuQuit), the Ss*
+# functions the game calls, _SsTrapIntrVSync (the tick); * marks RAM.
+SND_REPLAY = build/tools/snd_replay
+SND_LOG    = $(BUILD_DIR)/snd.log
+SND_CALLS  = 0x80071CC8-0x80078E88:0x80071CC8,0x80072BB4,0x80073178,0x80072D50,0x80074768,0x80074864,0x80074A44,0x8007342C,0x800784A0*,0x80078C0C*,0x80078DB4,0x800780A0,0x800753BC,0x80074EE8,0x80075580,0x80074C70,0x80072B44,0x80074714,0x80074BEC,0x80074BB0,0x8007346C
+SND_SRC    = port/spu/tools/snd_replay.c port/spu/libsnd.c port/spu/libspu.c port/spu/spu.c
+
+snd-check: $(PSX_RUN) $(SND_REPLAY)
+	@test "$(VERSION)" = us || { echo "snd-check: us only (its entry points are us's)"; exit 1; }
+	PSX_RUN_SPULOG=$(SND_LOG) PSX_RUN_SPULOG_CALLS=$(SND_CALLS) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
+		$(BUILD_DIR)/snd-run $(SPU_FRAMES) $(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+	$(SND_REPLAY) $(SND_REPLAY_FLAGS) $(SND_LOG)
+
+$(SND_REPLAY): $(SND_SRC) $(wildcard port/spu/*.h) include/psyq/libsnd.h include/common.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O2 -g -Wall -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1 -I include -I port/spu \
+		-o $@ $(SND_SRC) -lm
+
 # port/gpu's disc-free tests (the rasteriser's rules, libgpu's ordering
 # tables), built straight from their sources (port/gpu/README.md)
 GPU_TEST     = build/tools/test_gpu
@@ -374,14 +416,110 @@ port-check: port $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log
 	nice -n 10 $(PORT_EXE) --headless -q --frames $(PORT_FRAMES) --input $(PORT_INPUT) \
 		--gpulog $(PORT_CHECK_DIR)/port.log $(PORT_RUN_FLAGS) disc/$(VERSION)/*.cue
 	$(PORT_CHECK) $(PORT_CHECK_FLAGS) $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log $(PORT_CHECK_DIR)/port.log
+# The port's movies and CD audio (port/mdec/, port/xa/, their READMEs):
+# - test_mdec, test_xa (in selftest): disc-free unit tests.
+# - av-oracle-check (in selftest): port/mdec's MDEC and port/xa's decoder
+#   and resampler against Mednafen's, on random input (tools/src/
+#   mdec_oracle.c, xa_oracle.c; the emulators' source fetched by
+#   tools/get_av_oracles.sh, test-only).
+# - mdec-check: the tables and DecDCTvlc against the executable's (the asm
+#   run in an R3000A interpreter), the MDEC against Mednafen's and
+#   PCSX-ReARMed's, for every frame of every movie; then the original disc
+#   run with nothing pressed, the GPU's input recorded over MDEC_FRAMES
+#   into build/<v>/mdec-gpu.log (never committed), and the intro's frames
+#   the emulator uploaded compared with the decoded ones (tools/src/mdec_check.c).
+# - xa-check: port/xa against Mednafen on every XA-ADPCM channel of the
+#   disc's movies and LEVELS.XA.
+MDEC_TEST     = build/tools/test_mdec
+XA_TEST       = build/tools/test_xa
+MDEC_SRC      = port/mdec/mdec.c port/mdec/vlc.c port/mdec/str.c port/mdec/libpress.c
+MDEC_DEPS     = $(MDEC_SRC) $(wildcard port/mdec/*.h) include/psyq/libpress.h include/common.h
+XA_DEPS       = port/xa/xa.c port/xa/xa.h
+AV_ORACLES    = build/tools/av_oracles
+AV_ORACLE_SRC = $(AV_ORACLES)/mednafen/cdc_xa.inc
+MDEC_ORACLE   = build/tools/mdec_oracle
+XA_ORACLE     = build/tools/xa_oracle
+MDEC_CHECK    = build/tools/mdec_check
+AV_CFLAGS     = -std=c11 -O2 -g -Wall -Wextra -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1
+MED_SHIM      = -I $(TOOLS_DIR)/src/mednafen_shim
+MDEC_FRAMES  ?= 1-3000
+MDEC_LOG      = $(BUILD_DIR)/mdec-gpu.log
+MOVIES        = $(sort $(wildcard assets/disc/files/STEEL/MOVIES/*.STR))
+INTRO_STR     = assets/disc/files/STEEL/MOVIES/STEEL.STR
+
+.PHONY: av-oracle-check mdec-check xa-check
+
+$(MDEC_TEST): port/mdec/tests/test_mdec.c $(MDEC_DEPS)
+	@mkdir -p $(dir $@)
+	$(CC) $(AV_CFLAGS) -fsanitize=undefined -fsanitize-trap=all -I include -I port/mdec -o $@ $< $(MDEC_SRC) -lm
+
+$(XA_TEST): port/xa/tests/test_xa.c $(XA_DEPS)
+	@mkdir -p $(dir $@)
+	$(CC) $(AV_CFLAGS) -fsanitize=undefined -fsanitize-trap=all -I port/xa -o $@ $< port/xa/xa.c
+
+$(AV_ORACLE_SRC): $(TOOLS_DIR)/get_av_oracles.sh
+	$(TOOLS_DIR)/get_av_oracles.sh
+
+$(MDEC_ORACLE): $(TOOLS_DIR)/src/mdec_oracle.c $(TOOLS_DIR)/src/mdec_oracle_mednafen.cpp \
+		$(wildcard $(TOOLS_DIR)/src/mednafen_shim/*.h) $(MDEC_DEPS) $(AV_ORACLE_SRC)
+	@mkdir -p $@.o
+	$(CXX) -O2 -w -c $(MED_SHIM) -I $(AV_ORACLES)/mednafen/src/psx -o $@.o/mednafen.o \
+		$(TOOLS_DIR)/src/mdec_oracle_mednafen.cpp
+	$(CC) $(AV_CFLAGS) -I port/mdec -o $@ $(TOOLS_DIR)/src/mdec_oracle.c port/mdec/mdec.c $@.o/mednafen.o -lstdc++ -lm
+
+$(XA_ORACLE): $(TOOLS_DIR)/src/xa_oracle.c $(TOOLS_DIR)/src/xa_oracle_mednafen.cpp \
+		$(wildcard $(TOOLS_DIR)/src/mednafen_shim/*.h) $(XA_DEPS) $(AV_ORACLE_SRC)
+	@mkdir -p $@.o
+	$(CXX) -O2 -w -c $(MED_SHIM) -I $(AV_ORACLES)/mednafen -o $@.o/mednafen.o $(TOOLS_DIR)/src/xa_oracle_mednafen.cpp
+	$(CC) $(AV_CFLAGS) -I port/xa -o $@ $(TOOLS_DIR)/src/xa_oracle.c port/xa/xa.c $@.o/mednafen.o -lstdc++ -lm
+
+$(MDEC_CHECK): $(TOOLS_DIR)/src/mdec_check.c $(TOOLS_DIR)/src/mdec_oracle_mednafen.cpp \
+		$(TOOLS_DIR)/src/mdec_oracle_pcsx.c $(wildcard $(TOOLS_DIR)/src/*_shim/*.h) $(TOOLS_DIR)/src/r3000_gte.h \
+		$(MDEC_DEPS) port/gpu/gpu.c port/gpu/gpu.h port/gte/gte.c port/gte/gte_macros.c $(AV_ORACLE_SRC)
+	@mkdir -p $@.o
+	$(CXX) -O2 -w -c $(MED_SHIM) -I $(AV_ORACLES)/mednafen/src/psx -o $@.o/mednafen.o \
+		$(TOOLS_DIR)/src/mdec_oracle_mednafen.cpp
+	$(CC) -O2 -w -c -I $(TOOLS_DIR)/src/pcsx_shim -I $(AV_ORACLES)/pcsx/libpcsxcore -o $@.o/pcsx.o \
+		$(TOOLS_DIR)/src/mdec_oracle_pcsx.c
+	$(CC) $(AV_CFLAGS) -Wno-unused-parameter -Wno-unused-function -I include -I port/gte -I port/mdec -I port/gpu -o $@ \
+		$(TOOLS_DIR)/src/mdec_check.c $(MDEC_SRC) port/gpu/gpu.c port/gte/gte.c port/gte/gte_macros.c \
+		$@.o/mednafen.o $@.o/pcsx.o -lstdc++ -lm
+
+av-oracle-check: $(MDEC_ORACLE) $(XA_ORACLE)
+	$(MDEC_ORACLE) 3000
+	$(XA_ORACLE) -n 32
+
+mdec-check: $(MDEC_CHECK) $(PSX_RUN)
+	@for m in $(filter-out $(INTRO_STR),$(MOVIES)); do \
+		$(MDEC_CHECK) assets/disc/files/$(EXE) symbol_addrs.$(VERSION).txt $$m || exit 1; done
+	PSX_RUN_GPULOG=$(MDEC_LOG) PSX_RUN_GPULOG_FRAMES=$(MDEC_FRAMES) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
+		$(BUILD_DIR)/mdec-run $(lastword $(subst -, ,$(subst $(comma), ,$(MDEC_FRAMES)))) \
+		$(TOOLS_DIR)/inputs/intro.$(VERSION).txt
+	$(MDEC_CHECK) assets/disc/files/$(EXE) symbol_addrs.$(VERSION).txt $(INTRO_STR) $(MDEC_LOG) $(MDEC_CHECK_FLAGS)
+
+xa-check: $(XA_ORACLE)
+	$(XA_ORACLE) assets/disc/files/STEEL/XA/LEVELS.XA $(MOVIES)
+
+# port/spu's disc-free tests (the Gaussian table, decoding, key-on, libspu's
+# initialisation), likewise (port/spu/README.md)
+SPU_TEST     = build/tools/test_spu
+SPU_TEST_SRC = port/spu/tests/test_spu.c port/spu/libspu.c port/spu/spu.c
+
+$(SPU_TEST): $(SPU_TEST_SRC) $(wildcard port/spu/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O1 -g -Wall -DTARGET_PC -DVERSION_US=1 -I port/spu -o $@ $(SPU_TEST_SRC) -lm
 
 # what CI checks without a disc
-selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin
+selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(SPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(MDEC_TEST) $(XA_TEST) \
+		av-oracle-check
 	$(PYTHON) $(TOOLS_DIR)/disc.py selftest
 	$(GTE_ORACLE) $(GTE_CASES)
 	$(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(GTE_MACROS).txt
 	$(PYTHON) -m py_compile $(TOOLS_DIR)/*.py
 	$(GPU_TEST)
+	$(MDEC_TEST)
+	$(XA_TEST)
+	$(SPU_TEST)
 
 clean:
 	rm -rf asm assets build/us build/eu $(BASENAME).*.ld undefined_*_auto.*.txt .version

@@ -10,11 +10,16 @@
 # And tools/pcsx_gpulog.patch: a recorder of the words the GPU is fed
 # (srcheck_set_gpu_log(), off unless set) and srcheck_gpu_sync()/
 # srcheck_gpu_state(), for psx_run's $PSX_RUN_GPULOG (port/gpu's replay
-# test).  And tools/pcsx_pchook.patch: a hook on the instructions the
-# interpreter runs in a range (srcheck_set_pc_hook()), for psx_run's
-# $PSX_RUN_TRACE (the calls of the libraries the port's timing follows,
-# docs/PORT.md).  None of it changes what the core does when the recorder
-# and the hook are off.
+# test).  And tools/pcsx_spulog.patch: the same for the SPU (dfsound), the
+# register writes, DMA transfers and CD audio it is fed with their cycle
+# stamps (srcheck_set_spu_log()), its sample clock (srcheck_spu_cycles())
+# and srcheck_spu_config() for the options a recording runs with, for
+# psx_run's $PSX_RUN_SPULOG (port/spu's replay test); dfsound's registers.c
+# and dma.c are turned from CRLF to LF first, for the patch.  It also has
+# a hook on the instructions the interpreter runs in a range
+# (srcheck_set_pc_hook()), for $PSX_RUN_SPULOG_CALLS and $PSX_RUN_TRACE
+# (the calls the port's --timing follows, docs/PORT.md).  None of it
+# changes what the core does when the recorders are off.
 #
 # Needs: curl, a C compiler, make.  Output:
 # build/tools/pcsx_rearmed/{pcsx_rearmed_libretro.so,libretro.h}.
@@ -36,7 +41,8 @@ mkdir src
 tar xzf "$TAG.tar.gz" -C src --strip-components=1
 S=$B/src
 patch -s -p1 -d "$S" <"$ROOT/tools/pcsx_gpulog.patch"
-patch -s -p1 -d "$S" <"$ROOT/tools/pcsx_pchook.patch"
+sed -i 's/\r$//' "$S/plugins/dfsound/registers.c" "$S/plugins/dfsound/dma.c"
+patch -s -p1 -d "$S" <"$ROOT/tools/pcsx_spulog.patch"
 cat >> "$S/plugins/gpulib/gpu.c" <<'EOC'
 
 void *srcheck_vram(void) { return gpu.vram; }

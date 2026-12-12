@@ -60,6 +60,7 @@ static const struct {
     /* 48EB4's movie player, the port's call of which isn't seen: for the
        end of a movie the port skips (port_timing_resume_movie) */
     [PORT_T_MOVIE] = {"Movie", "func_80058ECC", "R"},
+    [PORT_T_CDSEARCHFILE] = {"CdSearchFile", "CdSearchFile", "R"},
 };
 
 typedef struct Event {
@@ -233,15 +234,20 @@ static void callbacks(size_t upto, uint32_t frame) {
 }
 
 void port_timing_vblank(uint32_t frame) {
-    if (active) {
+    if (active && !suspended) {
         callbacks(0, frame);
     }
+}
+
+int port_timing_following(void) {
+    return active && !suspended;
 }
 
 void port_timing_suspend(void) {
     if (active && !suspended) {
         suspended = 1;
-        report("frame %u: a movie the port doesn't play: not followed until its end\n", port_vblanks + 1);
+        libgpu_port_set_timing(NULL); /* (the port's own DrawSync callbacks meanwhile) */
+        report("frame %u: a movie: the port's calls not followed until its end\n", port_vblanks + 1);
     }
 }
 
@@ -251,19 +257,27 @@ void port_timing_resume_movie(void) {
     if (!active || !suspended) {
         return;
     }
-    suspended = 0;
     for (m = cur; m < nev && !(ev[m].hook == PORT_T_MOVIE && ev[m].kind == 'R'); m++) {
     }
     if (m == nev) {
         report("frame %u: the emulator's movie doesn't end\n", port_vblanks + 1);
+        suspended = 0;
+        libgpu_port_set_timing(gpu_drawsync);
         return;
     }
-    /* back to the CdControlB(CdlPause) before it (func_80058784's last) */
+    /* back to the CdControlB(CdlPause) before it (func_80058784's last):
+       the port's frame brought to its, the emulator's callbacks before it
+       passed over (the port's own were made) */
     for (i = m; i > cur && !(ev[i].hook == PORT_T_CDCONTROLB && ev[i].kind == 'R'); i--) {
     }
-    callbacks(i, 0);
-    report("frame %u: the movie ends at the emulator's frame %u\n", port_vblanks + 1, ev[m].frame);
+    report("frame %u: the movie ends at the emulator's frame %u\n", port_vblanks + 1, ev[i].frame);
+    sync_to(ev[i].frame);
+    if (icur < i) {
+        icur = i;
+    }
     cur = i;
+    suspended = 0;
+    libgpu_port_set_timing(gpu_drawsync);
 }
 
 int port_timing_call(int hook, char kind, long key, uint32_t *value) {

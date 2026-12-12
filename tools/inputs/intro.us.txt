@@ -1,0 +1,4 @@
+# Controller 1 for port/mdec's check (make mdec-check, us), from power-on
+# (tools/src/psx_run.c has the format): nothing pressed, so the intro movie
+# (STEEL.STR, from about frame 10) plays on instead of being skipped.
+1 -

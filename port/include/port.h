@@ -32,6 +32,10 @@ int port_disc_read_raw(uint32_t lba, void *buf, uint32_t n);
 /* the tracks: how many, and where each starts (absolute sectors) */
 int port_disc_tracks(void);
 uint32_t port_disc_track_start(int track);
+/* the sector after the track's last (its .bin's end: the next track's
+   pregap isn't in the image's sectors), and whether it is an audio track */
+uint32_t port_disc_track_end(int track);
+int port_disc_track_audio(int track);
 
 /* ---- the frame (port/host/main.c) ---- */
 /* the end of a vertical blank: the window shows the picture, the input is
@@ -40,6 +44,24 @@ uint32_t port_disc_track_start(int track);
 void port_host_vblank(void);
 /* vertical blanks since the start */
 extern uint32_t port_vblanks;
+
+/* ---- the CD drive's clock and its audio (port/psyq/libcd.c), for the
+   host's sound (port/host/audio.c) ---- */
+/* the SPU's samples (1/44100 s) until the drive's next sector, at least 1;
+   UINT32_MAX while it is neither reading nor playing */
+uint32_t port_cdrom_until(void);
+/* the drive moves on `samples` (at most port_cdrom_until()'s): the sector
+   due then is read (to the CD audio, the ring, or the CPU's callback) */
+void port_cdrom_advance(uint32_t samples);
+/* the SPU's CD input (psxspu_set_cd_input's PsxSpuCdInput): one 44100 Hz
+   stereo frame of the CD's audio, through CdMix's volumes */
+void port_cdrom_audio(void *ctx, int16_t out[2]);
+
+/* ---- what the VSync interrupt does besides libetc's and libapi's
+   (port/host/audio.c): libsnd's tick, then the frame's sound rendered,
+   with the CD drive's sectors in their time; libetc's vertical blank
+   calls it last ---- */
+void port_vsync_hooks(void);
 
 /* ---- the controllers (port/host/input.c) ---- */
 /* the pad in port `port` (0, 1) as the PlayStation's digital pad sends
@@ -67,10 +89,13 @@ enum {
     PORT_T_DRAWSYNC_CB,
     PORT_T_CDREADY_CB,
     PORT_T_MOVIE,
+    PORT_T_CDSEARCHFILE,
     PORT_TIMING_HOOKS
 };
 /* whether --timing is on */
 int port_timing_active(void);
+/* whether it is on and following the port's calls (not in a movie) */
+int port_timing_following(void);
 /* A call of a hooked library function, its entry ('E', key its first
    argument, or -1 for any) or its return ('R'): the emulator's next such
    call is found, the port's frame brought to its frame, and 1 returned
@@ -86,9 +111,8 @@ const uint32_t *port_timing_words(int hook, uint32_t *n);
 void port_timing_set_callback(int hook, void (*fn)(uint32_t a0, uint32_t a1));
 /* the vertical blank that ends frame `frame`: the callbacks due by then */
 void port_timing_vblank(uint32_t frame);
-/* A movie the port doesn't play (port/psyq/libcd.c: no streaming yet): from
-   port_timing_suspend() (the movie not found) the port's calls aren't
-   followed, until port_timing_resume_movie() (48EB4's func_80058784, which
+/* A movie (its pace is the port's drive's): from port_timing_suspend()
+   (libcd's CdSearchFile of a .STR) the port's calls aren't followed, until port_timing_resume_movie() (48EB4's func_80058784, which
    stops the movie: its CdDataCallback(NULL)) takes the emulator's run to
    the end of its movie (48EB4's func_80058ECC returning), before the
    CdControlB(CdlPause) that comes after. */

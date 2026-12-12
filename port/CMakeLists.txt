@@ -112,7 +112,7 @@ add_library(sr_psyq_headers INTERFACE)
 target_compile_definitions(sr_psyq_headers INTERFACE ${PORT_DEFS})
 target_include_directories(sr_psyq_headers INTERFACE ${ROOT}/include ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set(PSYQ_SRCS
-    psyq/libapi.c psyq/libetc.c psyq/libcd.c psyq/libsnd.c psyq/libpress.c psyq/libcard.c
+    psyq/libapi.c psyq/libetc.c psyq/libcd.c psyq/libcd_stream.c psyq/libcard.c
     psyq/libc.c psyq/unnamed.c)
 set(PSYQ_LIBS)
 # the GTE, its macros' functions and LIBGTE (port/gte/README.md)
@@ -124,18 +124,30 @@ list(APPEND PSYQ_LIBS psx_gte)
 add_subdirectory(gpu)
 target_link_libraries(psx_gpu PUBLIC sr_psyq_headers)
 list(APPEND PSYQ_LIBS psx_gpu)
+# the SPU, libspu and libsnd (port/spu/README.md)
+add_subdirectory(spu)
+target_link_libraries(psx_spu PUBLIC sr_psyq_headers)
+list(APPEND PSYQ_LIBS psx_spu)
+# the MDEC, libpress and the .STR demuxer (port/mdec/README.md)
+add_subdirectory(mdec)
+target_link_libraries(psx_mdec PUBLIC sr_psyq_headers)
+list(APPEND PSYQ_LIBS psx_mdec)
+# the CD's audio, XA-ADPCM and CD-DA (port/xa/README.md)
+add_subdirectory(xa)
+list(APPEND PSYQ_LIBS psx_xa)
 add_library(sr_psyq STATIC ${PSYQ_SRCS})
-target_link_libraries(sr_psyq PUBLIC sr_psyq_headers)
+# libcd's drive and ring: the demuxer, the CD audio
+target_link_libraries(sr_psyq PUBLIC sr_psyq_headers psx_mdec_core psx_xa)
 target_compile_options(sr_psyq PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
 
 # ---- the host ----
 add_executable(futuretanksr
-    host/main.c host/disc.c host/exefill.c host/video.c host/input.c host/timing.c
+    host/main.c host/disc.c host/exefill.c host/video.c host/input.c host/audio.c host/timing.c
     ${GEN}/exe_fill.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
 target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/gte ${CMAKE_CURRENT_SOURCE_DIR}/gpu)
+    ${CMAKE_CURRENT_SOURCE_DIR}/gte ${CMAKE_CURRENT_SOURCE_DIR}/gpu ${CMAKE_CURRENT_SOURCE_DIR}/spu)
 target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
 # the game's C and the libraries call each other both ways
 target_link_libraries(futuretanksr PRIVATE -Wl,--start-group sr_psyq ${PSYQ_LIBS} -Wl,--end-group)

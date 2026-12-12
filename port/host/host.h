@@ -17,6 +17,11 @@ extern const char *host_shot_dir; /* --shots DIR: a BMP of the picture every --s
 extern long host_shot_every;
 extern const char *host_renderer; /* --renderer soft (the only one yet; gl planned) */
 
+extern int host_no_sound;      /* --no-sound: no audio device (the sound is still made: --wav) */
+
+/* audio.c: the SPU's output to SDL and --wav's file; the CD drive's clock */
+void host_audio_init(const char *wav_path);
+
 /* disc.c */
 void host_disc_open(const char *path);
 uint8_t *host_disc_load(const char *name, uint32_t *size);
