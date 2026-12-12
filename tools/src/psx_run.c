@@ -29,6 +29,21 @@
  *   frame width height video-hash audio-hash
  * the FNV-1a hashes of that frame's image (its visible pixels; 0 when the
  * core repeated the frame before) and of the audio it output during it.
+ *
+ * With $PSX_RUN_GPULOG set to a file and $PSX_RUN_GPULOG_FRAMES to frame
+ * ranges (A-B[,C-D...]), it also records what the GPU is fed during those
+ * frames, for port/gpu's replay test (port/gpu/tools/gpu_replay.c): records
+ * of a word (kind << 24 | n) and n words,
+ *   0  GP0 words, as written or DMA'd (a chain's packets without their tags)
+ *   1  a GP1 word
+ *   2  words read from GPUREAD (what the CPU got)
+ *   3  the end of a frame: 1 word, its number; a VRAM record follows
+ *   4  VRAM, as changes from the record's last VRAM (zeros at first):
+ *      [skip, count, count halfwords (padded to a word)]...
+ *   5  a range's start: its first frame, the last E1-E6 words and the last
+ *      GP1(03)-(08) words (13 words); a VRAM record follows
+ * Needs the core built by tools/get_psx_core.sh (tools/pcsx_gpulog.patch).
+ * The recordings hold the game's data: keep them out of the repository.
  */
 #include <dlfcn.h>
 #include <errno.h>
@@ -89,6 +104,12 @@ static size_t last_pitch;
 static uint8_t *last_img;
 static size_t last_img_size;
 static int verbose;
+
+/* $PSX_RUN_GPULOG */
+#define VRAM_HALFWORDS (1024 * 512)
+static FILE *gpulog;
+static int gpulog_on;
+static uint16_t gpulog_vram[VRAM_HALFWORDS];
 
 static void die(const char *fmt, ...) {
     va_list ap;
@@ -268,6 +289,45 @@ static void write_file(const char *dir, unsigned frame, const char *ext, const v
     fclose(f);
 }
 
+static void gpulog_record(int kind, const uint32_t *words, int n) {
+    if (!gpulog_on || n <= 0)
+        return;
+    uint32_t head = (uint32_t)kind << 24 | (uint32_t)n;
+    fwrite(&head, 4, 1, gpulog);
+    fwrite(words, 4, (size_t)n, gpulog);
+}
+
+/* the core's VRAM, as changes from the last one written */
+static void gpulog_vram_record(const uint16_t *vram) {
+    uint32_t *out = malloc((VRAM_HALFWORDS + 2) * 4 * 2), n = 0;
+    if (!out)
+        die("out of memory");
+    for (size_t i = 0; i < VRAM_HALFWORDS;) {
+        size_t skip = 0;
+        while (i + skip < VRAM_HALFWORDS && vram[i + skip] == gpulog_vram[i + skip])
+            skip++;
+        if (i + skip == VRAM_HALFWORDS)
+            break;
+        /* a run of changes, up to 4 equal halfwords inside it */
+        size_t start = i + skip, end = start, same = 0;
+        while (end < VRAM_HALFWORDS && same <= 4) {
+            same = vram[end] == gpulog_vram[end] ? same + 1 : 0;
+            end++;
+        }
+        end -= same;
+        out[n++] = (uint32_t)skip;
+        out[n++] = (uint32_t)(end - start);
+        for (size_t k = start; k < end; k += 2)
+            out[n++] = vram[k] | (k + 1 < end ? (uint32_t)vram[k + 1] << 16 : 0);
+        i = end;
+    }
+    uint32_t head = 4u << 24 | n;
+    fwrite(&head, 4, 1, gpulog);
+    fwrite(out, 4, n, gpulog);
+    memcpy(gpulog_vram, vram, sizeof gpulog_vram);
+    free(out);
+}
+
 static int cmp_uint(const void *a, const void *b) {
     unsigned x = *(const unsigned *)a, y = *(const unsigned *)b;
     return (x > y) - (x < y);
@@ -355,6 +415,49 @@ int main(int argc, char **argv) {
         if (!p_retro_get_memory_data(mems[i].id) || !p_retro_get_memory_size(mems[i].id))
             die("%s: no memory %#x (not built by tools/get_psx_core.sh?)", core_path, mems[i].id);
 
+    /* $PSX_RUN_GPULOG: the ranges, and the core's recorder */
+    unsigned (*ranges)[2] = NULL;
+    size_t nranges = 0;
+    void (*p_gpu_sync)(void) = NULL;
+    void (*p_gpu_state)(uint32_t *) = NULL;
+    const char *gpulog_path = getenv("PSX_RUN_GPULOG");
+    if (gpulog_path && *gpulog_path) {
+        const char *spec = getenv("PSX_RUN_GPULOG_FRAMES");
+        if (!spec || !*spec)
+            die("$PSX_RUN_GPULOG needs $PSX_RUN_GPULOG_FRAMES (A-B[,C-D...])");
+        for (const char *p = spec; *p;) {
+            char *end;
+            unsigned long a = strtoul(p, &end, 0), b;
+            if (end == p || *end != '-' || !a)
+                die("bad $PSX_RUN_GPULOG_FRAMES '%s'", spec);
+            p = end + 1;
+            b = strtoul(p, &end, 0);
+            if (end == p || (*end && *end != ',') || b < a ||
+                (nranges && a <= ranges[nranges - 1][1]))
+                die("bad $PSX_RUN_GPULOG_FRAMES '%s'", spec);
+            ranges = realloc(ranges, (nranges + 1) * sizeof *ranges);
+            ranges[nranges][0] = (unsigned)a, ranges[nranges][1] = (unsigned)b;
+            nranges++;
+            p = *end ? end + 1 : end;
+        }
+        void (*p_set_log)(void (*)(int, const uint32_t *, int)) =
+            (void (*)(void (*)(int, const uint32_t *, int)))dlsym(core, "srcheck_set_gpu_log");
+        p_gpu_sync = (void (*)(void))dlsym(core, "srcheck_gpu_sync");
+        p_gpu_state = (void (*)(uint32_t *))dlsym(core, "srcheck_gpu_state");
+        if (!p_set_log || !p_gpu_sync || !p_gpu_state)
+            die("%s: no GPU recorder (not built by tools/get_psx_core.sh?)", core_path);
+        gpulog = fopen(gpulog_path, "wb");
+        if (!gpulog)
+            die("%s: %s", gpulog_path, strerror(errno));
+        p_set_log(gpulog_record);
+        /* run to the last range's end even past the last state frame */
+        if (frames[nframes - 1] < ranges[nranges - 1][1]) {
+            frames = realloc(frames, (nframes + 1) * sizeof *frames);
+            frames[nframes++] = ranges[nranges - 1][1];
+        }
+    }
+    size_t range = 0;
+
     char log_path[PATH_LEN + 16];
     snprintf(log_path, sizeof log_path, "%s/frames.txt", outdir);
     FILE *log = fopen(log_path, "w");
@@ -371,9 +474,25 @@ int main(int argc, char **argv) {
             if (s->every && (frame - s->frame) % s->every >= s->every - TAP_FRAMES)
                 buttons |= s->tap;
         }
+        if (gpulog && range < nranges && frame == ranges[range][0]) {
+            uint32_t start[13];
+            start[0] = frame;
+            p_gpu_sync();
+            p_gpu_state(start + 1);
+            gpulog_on = 1;
+            gpulog_record(5, start, 13);
+            gpulog_vram_record(p_retro_get_memory_data(RETRO_MEMORY_VIDEO_RAM));
+        }
         audio_hash = FNV_INIT;
         video_hash = 0;
         p_retro_run();
+        if (gpulog_on) {
+            p_gpu_sync();
+            gpulog_record(3, &frame, 1);
+            gpulog_vram_record(p_retro_get_memory_data(RETRO_MEMORY_VIDEO_RAM));
+            if (frame == ranges[range][1])
+                gpulog_on = 0, range++;
+        }
         fprintf(log, "%u %u %u %016llx %016llx\n", frame, last_w, last_h,
                 (unsigned long long)video_hash, (unsigned long long)audio_hash);
         while (next < nframes && frames[next] == frame) {
@@ -387,6 +506,8 @@ int main(int argc, char **argv) {
         }
     }
     fclose(log);
+    if (gpulog && fclose(gpulog))
+        die("%s: write failed", gpulog_path);
     p_retro_unload_game();
     p_retro_deinit();
     unlink(bios_link);

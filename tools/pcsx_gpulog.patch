@@ -1,0 +1,103 @@
+--- a/plugins/gpulib/gpu.c
++++ b/plugins/gpulib/gpu.c
+@@ -28,6 +28,17 @@
+ 
+ struct psx_gpu gpu;
+ 
++/* FutureTankSR (tools/get_psx_core.sh): a recorder of what the GPU is fed,
++   for port/gpu's replay test.  kind 0: GP0 words, 1: a GP1 word, 2: words
++   read from GPUREAD. */
++static void (*srcheck_gpu_log)(int kind, const uint32_t *words, int n);
++void srcheck_set_gpu_log(void (*fn)(int kind, const uint32_t *words, int n))
++{
++  srcheck_gpu_log = fn;
++}
++#define SRCHECK_LOG(kind, words, n) \
++  do { if (srcheck_gpu_log) srcheck_gpu_log(kind, words, n); } while (0)
++
+ static noinline int do_cmd_buffer(struct psx_gpu *gpu, uint32_t *data, int count,
+     int *cycles_sum, int *cycles_last);
+ static noinline void finish_vram_transfer(struct psx_gpu *gpu, int is_read, int is_async);
+@@ -368,6 +379,8 @@
+   uint32_t fb_dirty = 1, frame;
+   int src_x, src_y, changed;
+ 
++  SRCHECK_LOG(1, &data, 1);
++
+   if (cmd < ARRAY_SIZE(gpu.regs)) {
+     if (cmd > 1 && cmd != 5 && gpu.regs[cmd] == data)
+       return;
+@@ -915,6 +928,7 @@
+   int dummy = 0, left;
+ 
+   log_io(&gpu, "gpu_dma_write %p %d cached %d\n", mem, count, gpu.cmd_len);
++  SRCHECK_LOG(0, mem, count);
+ 
+   if (unlikely(gpu.cmd_len > 0))
+     flush_cmd_buffer(&gpu);
+@@ -929,6 +943,7 @@
+ void GPUwriteData(uint32_t data)
+ {
+   log_io(&gpu, "gpu_write %08x\n", data);
++  SRCHECK_LOG(0, &data, 1);
+   gpu.cmd_buffer[gpu.cmd_len++] = HTOLE32(data);
+   if (gpu.cmd_len >= CMD_BUFFER_LEN) {
+     flush_cmd_buffer(&gpu);
+@@ -956,6 +971,8 @@
+     list = rambase + (addr & 0x1fffff) / 4;
+     len = LE32TOH(list[0]) >> 24;
+     addr = LE32TOH(list[0]) & 0xffffff;
++    if (len)
++      SRCHECK_LOG(0, list + 1, len);
+     preload(rambase + (addr & 0x1fffff) / 4);
+ 
+     cpu_cycles_sum += 10;
+@@ -1026,6 +1043,7 @@
+ 
+   if (gpu.dma.h)
+     do_vram_io(&gpu, mem, count, 1);
++  SRCHECK_LOG(2, mem, count);
+ }
+ 
+ uint32_t GPUreadData(void)
+@@ -1045,6 +1063,7 @@
+   }
+ 
+   log_io(&gpu, "gpu_read %08x\n", ret);
++  SRCHECK_LOG(2, &ret, 1);
+   return ret;
+ }
+ 
+@@ -1259,3 +1278,24 @@
+ #endif
+ 
+ // vim:shiftwidth=2:expandtab
++
++/* FutureTankSR: VRAM brought up to date (the command buffer and the
++   renderer's queues flushed), and the drawing state: out[0..5] the last
++   E1-E6 words, out[6..11] the last GP1(03)-GP1(08) words */
++void srcheck_gpu_sync(void)
++{
++  if (gpu.cmd_len > 0) {
++    flush_cmd_buffer(&gpu);
++    sync_ecmds_status_bits(&gpu);
++  }
++  sync_renderer(&gpu);
++}
++
++void srcheck_gpu_state(uint32_t out[12])
++{
++  int i;
++  for (i = 0; i < 6; i++)
++    out[i] = gpu.ex_regs[i + 1];
++  for (i = 0; i < 6; i++)
++    out[6 + i] = gpu.regs[i + 3];
++}
+--- a/frontend/libretro-version-script
++++ b/frontend/libretro-version-script
+@@ -1,4 +1,4 @@
+ {
+-   global: retro_*;
++   global: retro_*; srcheck_set_gpu_log; srcheck_gpu_sync; srcheck_gpu_state;
+    local: *;
+ };
