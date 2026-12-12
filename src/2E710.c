@@ -1402,8 +1402,6 @@ void func_800415E4(UnkStruct_800219C4 *unit, s32 lo, s32 target, s32 hi) {
     unit->unk6C.unkBC = a;
 }
 
-#ifdef NON_MATCHING
-/* 137 differing words (us 137, eu 137): the x and z distances in each other's registers; its jump table follows func_8003FCDC's, still asm */
 /* Whether the unit, moving from unkC4 to unkBC, ran into the side of what
    stands on the cell (cx, cz) (func_8003EC44's sides); if so, it is put
    back where it met it (func_800415E4). */
@@ -1424,8 +1422,8 @@ s32 func_8004173C(UnkStruct_800219C4 *unit, s32 cx, s32 cz) {
         if (cell->unk10.unk1000->unk4 < 0) {
             return 0;
         }
-        idx = cell->unk10.unk1000->unk4;
         side = cell->unk10.unk1000->unk8;
+        idx = cell->unk10.unk1000->unk4;
         fl = 0;
     } else if ((cell->unk0 & 0x7000) == 0x3000) {
         side = cell->unk10.unk3000->unk2;
@@ -1441,8 +1439,8 @@ s32 func_8004173C(UnkStruct_800219C4 *unit, s32 cx, s32 cz) {
     }
     x0 = unit->unk6C.unkBC.vx - (cx << 8);
     z0 = unit->unk6C.unkBC.vz - (cz << 8);
-    z1 = unit->unk6C.unkC4.vz - (cz << 8);
     x1 = unit->unk6C.unkC4.vx - (cx << 8);
+    z1 = unit->unk6C.unkC4.vz - (cz << 8);
     switch (side) {
     case 0:
         if (z0 > 0xD0 && z1 < 0xD0) {
@@ -1484,32 +1482,46 @@ s32 func_8004173C(UnkStruct_800219C4 *unit, s32 cx, s32 cz) {
             return 1;
         }
         break;
+    /* the diagonal sides: d is how far unkC4 is past the side, e how far
+       unkBC is short of it; the steps in their own variables, so that
+       nothing is shared with the tests or regrouped, as in the original */
     case 4:
         if (z1 < x1 - 0x30 && x0 - 0x30 < z0) {
-            func_800415E4(unit, 0, x1 - (z1 + 0x30), (x1 - (z1 + 0x30)) + (z0 - x0 + 0x30));
+            s32 t = z1 + 0x30;
+            s32 d = x1 - t;
+            s32 e = z0 - x0 + 0x30;
+            func_800415E4(unit, 0, d, e + d);
             return 1;
         }
         if (x1 + 0x30 < z1 && z0 < x0 + 0x30) {
-            func_800415E4(unit, 0, z1 - x1 - 0x30, (z1 - x1 - 0x30) + (x0 - (z0 - 0x30)));
+            s32 d = z1 - x1 - 0x30;
+            s32 t = z0 - 0x30;
+            s32 e = x0 - t;
+            func_800415E4(unit, 0, d, e + d);
             return 1;
         }
         break;
     case 5:
         if (0xD0 - x0 < z0 && z1 < 0xD0 - x1) {
-            func_800415E4(unit, 0, 0xD0 - z1 - x1, (0xD0 - z1 - x1) + (z0 - 0xD0 + x0));
+            s32 t = 0xD0 - z1;
+            s32 d = t - x1;
+            s32 u = z0 - 0xD0;
+            s32 e = u + x0;
+            func_800415E4(unit, 0, d, e + d);
             return 1;
         }
         if (0x130 - x1 < z1 && z0 < 0x130 - x0) {
-            func_800415E4(unit, 0, z1 - 0x130 + x1, (z1 - 0x130 + x1) + (0x130 - z0 - x0));
+            s32 t = z1 - 0x130;
+            s32 d = t + x1;
+            s32 u = 0x130 - z0;
+            s32 e = u - x0;
+            func_800415E4(unit, 0, d, e + d);
             return 1;
         }
         break;
     }
     return 0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8004173C);
-#endif
 
 void func_80041A74(UnkStruct_800219C4 *unit) {
     func_8004173C(unit, unit->unk6C.unkBC.vx >> 8, unit->unk6C.unkBC.vz >> 8);
