@@ -208,23 +208,12 @@ psx_str_free(&d);
 A frame whose sectors don't all arrive is dropped (`d.dropped`) when the
 next frame starts.
 
-## What libcd (P1) wires up
+## In the port
 
-- `StSetRing`, `StSetStream`, `StGetNext`, `StFreeRing` and
-  `CdRead2(CdlModeStream...)` go over `psx_str_feed`, fed from the disc
-  image at the drive's rate. `StGetNext` gives the frame's bitstream and
-  a `StHEADER` (the first 32 bytes of the frame's first sector: frame
-  number at +8, width at +16, height at +18). `StFreeRing` releases it.
-  The game busy-polls `StGetNext` with a timeout of 0x800000 tries. A
-  call that has nothing yet should let the virtual drive move on, and
-  should not spin the host.
-- With `CdlModeRT` set, audio sectors go to port/xa's `psx_cdaudio_xa`.
-  Apply the filter only when `CdlModeSF` is also set. The movies don't
-  set it; LEVELS.XA does.
-- Pacing: 150 sectors a second at double speed (75 at single), counted
-  on the port's emulated clock and not the host's, so that it stays
-  deterministic.
-- This library replaces the stub libpress. Link `psx_mdec` instead.
+The port's libcd streams the movies over `psx_str_feed`, at the drive's
+rate on the port's emulated clock, and links `psx_mdec` as libpress:
+docs/PORT.md, "Sound and movies", has how (`port/psyq/libcd.c`, the
+drive; `port/psyq/libcd_stream.c`, the ring).
 
 ## The checks
 

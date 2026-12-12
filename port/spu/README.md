@@ -132,6 +132,9 @@ interpreter isn't translated; libsnd.c says so where it would be.
 
 ## The host
 
+The port does all of this in `port/host/audio.c` (docs/PORT.md, "Sound
+and movies"); `port/psyq/libcd.c` gives the CD input.
+
 ```c
 void libspu_port_init(PsxSpu *spu);             /* or NULL: one of its own, on first use */
 void libspu_port_render(int16_t *out, size_t frames);

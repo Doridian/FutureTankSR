@@ -234,10 +234,16 @@ in NOTICES.md.
         (the game's simulation may depend on them), with a precise path for
         rendering (below).
       - libspu/libsnd: an SPU (ADPCM voices, envelopes, reverb) for the
-        VAB and sequences; XA-ADPCM and CD-DA for the music.
-      - libpress: an MDEC decoder for the movies.
+        VAB and sequences; XA-ADPCM and CD-DA for the music.  (Done and
+        wired in: port/spu, port/xa, the drive's clock in port/psyq's
+        libcd, the output in port/host/audio.c.  Left: the drive's seek
+        times, LEVELS.XA's 18900 Hz channels against the hardware.)
+      - libpress: an MDEC decoder for the movies.  (Done and wired in:
+        port/mdec, libcd's streaming; the intro's frames are the
+        emulator's, but for PCSX-ReARMed's MDEC rounding.)
       - libcd: files read from the player's disc image (bin/cue, and the
-        browser's upload), by name.
+        browser's upload), by name; streaming, XA and CD-DA on a drive
+        with its own clock (done for bin/cue).
       - libpad and memory cards: SDL input (keyboard, gamepads, mouse
         where the game can use it) and card files.
       - libapi/libetc: threads, events, VSync and the root counters on the

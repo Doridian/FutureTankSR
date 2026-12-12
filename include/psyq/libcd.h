@@ -108,6 +108,7 @@ s32 CdRead2(s32 mode);
 /* streaming (libcd's St* functions) */
 void StSetRing(u32 *ring_addr, u32 ring_size);
 void StClearRing(void);
+void StUnSetRing(void);
 void StSetStream(u32 mode, u32 start_frame, u32 end_frame, void (*func1)(void), void (*func2)(void));
 u32 StFreeRing(u32 *base);
 u32 StGetNext(u32 **addr, u32 **header);

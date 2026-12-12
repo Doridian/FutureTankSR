@@ -45,6 +45,8 @@ futuretanksr [options] DISC.cue
   --shot-every N
   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)
   --renderer soft   the renderer (soft: port/gpu's; gl: planned)
+  --wav FILE        the sound to a WAV file (44100 Hz stereo, 16 bits)
+  --no-sound        no audio device (the sound is still made, for --wav)
   -q                no log
 ```
 
@@ -63,17 +65,20 @@ build/port/futuretanksr --headless --frames 7800 --input tools/inputs/mission1.u
 
 ### How far it gets
 
-us, headless, with mission1.us.txt (7800 frames, about 4 seconds on a
-desktop): the intro movie skipped (no movies yet), the logos, the title,
+us, headless, with mission1.us.txt (7800 frames, about 6 seconds on a
+desktop): the intro movie (STEEL.STR, with its sound) until START skips
+it and its sound fades, the logos, the title,
 the main menu, the prototype selection, the first mission loaded and
 played (the HUD, the radar, the sky, the terrain, the units and the
-messages drawn by port/gpu's software renderer), the mission lost and
-started again.  The run is the port's own: without sound timing, movies
-or the precise interrupts it diverges from the emulator's, so the
-emulator's frame numbers (the script's comments) are only a guide.  The
+messages drawn by port/gpu's software renderer; the briefing's voice from
+LEVELS.XA, the CD's music track, the sound effects), the mission lost and
+started again.  The run is the port's own: without the precise
+interrupts and the drive's seek times it diverges from the emulator's
+(it reaches the intro movie about 290 frames sooner), so the emulator's
+frame numbers (the script's comments) are only a guide.  The
 ground is not drawn on the first mission's first frames (it is later).
-The run is the same every time; the sanitizer build (`PORT_SANITIZE`)
-runs it to the end too, with no AddressSanitizer error, and the
+The run is the same every time, picture and sound (`--hash`, `--wav`);
+the sanitizer build (`PORT_SANITIZE`) runs it to the end too, with no AddressSanitizer error, and the
 UndefinedBehaviorSanitizer reports below ("Left to do"), which is also
 why its picture at frame 7800 isn't the plain build's.  eu has not been
 run yet.
@@ -182,27 +187,123 @@ the BIOS, from their documented interfaces.  A stub logs its first call
 | --- | --- | --- |
 | libapi | critical sections, `SetMem`/`InitHeap` (no-ops), root counter 1 (`GetRCnt`: the lines of the frames so far), events (opened, delivered, tested), the pads' buffers (`InitPAD`), the scratchpad | other counters, `WaitEvent`'s wait, the BIOS's files (`open` ... fail: no files but the disc's) |
 | libetc | `VSync` (the frame: below), `VSyncCallback`, `ResetCallback`, `PadInit`/`PadRead` | `VSyncCallbacks`, `InterruptCallback`, `DMACallback` |
-| libcd | `CdSearchFile` over the disc's ISO 9660, `CdControl` (`Setloc`, `SeekL`, `Setmode`, ...), `CdRead` (synchronous, also 2340-byte sectors), `CdReadSync`, `CdReady`, `CdGetToc`, `CdIntToPos`/`CdPosToInt` | CD-DA, XA and streaming (`CdRead2`, `St*`: the movies are skipped, `CdSearchFile` doesn't find a `.STR`) |
-| libsnd/libspu | | all of them, silent |
-| libpress | | `DecDCT*` (the MDEC) |
+| libcd | `CdSearchFile` over the disc's ISO 9660, `CdRead` (synchronous, also 2340-byte sectors), `CdReadSync`, `CdGetToc`, `CdIntToPos`/`CdPosToInt`; a drive with its own clock for the rest (below, "Sound and movies"): `CdControl` (`Setloc`, `SeekL`, `Setmode`, `Setfilter`, `Play`, `ReadN`/`ReadS`, `Pause`, `Stop`, `Mute`, ...), `CdRead2`, `CdReadyCallback`, `CdGetSector`, `CdMix`, the streaming ring (`StSetRing`, `StSetStream`, `StGetNext`, `StFreeRing`, `StClearRing`, `StUnSetRing`) | `CdlForward`/`Backward`, `CdlGetloc*`, `CdlGetTN`/`TD` (the game doesn't send them), `CdSyncCallback`'s and `CdReadCallback`'s calls |
+| libsnd/libspu | port/spu (P4's: port/spu/README.md), translated from the game's copy, over an SPU in software | |
+| libpress | port/mdec (P5's: port/mdec/README.md), over an MDEC in software | |
 | libcard | no card in either slot: every operation ends at once with EvSpTIMOUT | `InitCARD`, `_card_format` |
 | libc (BIOS) | `rand`/`srand` (the BIOS's generator) | |
-| unnamed | | `func_80071CC8` (624C8: LIBSND's SsInit), `func_80072BB4` (633B4: LIBSND's shut-down), `func_8007987C` (6A07C: code no signature explains; 0, no card) |
+| unnamed | `func_80071CC8` (624C8: LIBSND's SsInit) and `func_80072BB4` (633B4: LIBSND's shut-down) are port/spu's | `func_8007987C` (6A07C: code no signature explains; 0, no card) |
 
 The port has no interrupts: `VSync()` is the frame boundary.  Each
 vertical blank the host shows the picture, reads the input, keeps the
 pace (59.94 Hz, 50 for eu, unless `--fast`), counts `--frames`, then runs
 what the interrupt did, in the PlayStation's order: the pads' buffers,
-then `VSyncCallback`'s function.  A loop that spins on what the interrupt
+then `VSyncCallback`'s function, then `port_vsync_hooks()` (the sound:
+below).  A loop that spins on what the interrupt
 changes (49BA0's `func_8005A458`, on D_801F8538) calls `port_idle()`
 under `TARGET_PC`, which runs the next vertical blank.  The game runs on
 the host's main thread; everything is synchronous (a `DrawSync` callback
-runs at the end of the operation, a CD read completes in `CdRead`).
+runs at the end of the operation, a CD read completes in `CdRead`, the
+CD drive's sectors come during the vertical blank's sound, below).
+
+### Sound and movies
+
+The SPU (`port/spu`, P4's), the MDEC (`port/mdec`, P5's) and the CD's audio
+(`port/xa`, P5's) are linked as the game's libsnd, libspu and libpress,
+and port/psyq's libcd drives them as the CD-ROM drive would.  Their
+READMEs have the hardware and the libraries; this is how the port puts
+them together.
+
+**The clock.**  The port's emulated time is the SPU's samples: 44100 a
+second, 735 a vertical blank for us (60 Hz) and 882 for eu (50 Hz), the
+fraction carried (none at those rates: the emulator's and libsnd's
+VSync is 1/60 or 1/50 s exactly).  After each vertical blank's work,
+`port_vsync_hooks()` (`port/host/audio.c`, called last in libetc's
+vertical blank) calls `libsnd_port_tick()` where the VSync interrupt
+would (eu's tick runs off root counter 2, 6 ticks every 5 VSyncs: libsnd
+does that), then renders the frame's samples with `libspu_port_render()`
+in pieces, stopping at each of the CD drive's sectors
+(`port_cdrom_until()`, `port_cdrom_advance()`): a sector every 588
+samples at single speed (75 a second), 294 at double speed (150).  So
+the drive, the CD audio and the voices keep the same time on every run,
+whatever the host's speed, and nothing renders on another thread.  The
+samples go to SDL's queue (`SDL_QueueAudio`, from the game's thread;
+without the pace, `--fast`, a frame's sound is left out once a quarter of
+a second waits) and to `--wav`'s file.
+
+**The drive** (`port/psyq/libcd.c`): `CdlPlay`, `CdlReadN`/`CdlReadS` and
+`CdRead2` start it, `CdlPause`, `CdlStop`, `CdlSeekL` and `CdRead` stop it
+(and empty the CD audio's queue, `psx_cdaudio_reset`); a command with a
+position seeks there first, as libcd sends `CdlSetloc`.  At each sector,
+by Mednafen's rules (its `psx/cdc.cpp`):
+
+- reading, with `CdlModeRT`: a real-time XA-ADPCM sector (Mode 2, the
+  submode's real-time, Form 2 and audio bits) goes to port/xa
+  (`psx_cdaudio_xa`), only if its file and channel are `CdlSetfilter`'s
+  when `CdlModeSF` is set, and never to the CPU; any other sector goes to
+  the ring when streaming (`CdRead2(CdlModeStream ...)`), else to the CPU
+  (`CdReadyCallback`'s `CdlDataReady`, then `CdGetSector`).  LEVELS.XA's
+  briefings (src/46130.c) read this way.
+- playing (`CdlPlay`, CD-DA): the sector to port/xa (`psx_cdaudio_cdda`);
+  with `CdlModeAP` the drive pauses at the track's end (`CdlDataEnd`).
+  The music is the disc's audio tracks, played by src/49BA0.c with
+  `CdlModeDA | CdlModeAP | CdlModeRept` at single speed; the game polls
+  the status every second and plays the track again when it has stopped.
+- an XA or CD-DA sector that comes while the last one's sound is still
+  waiting is dropped (Mednafen's rule: the CD controller holds one).  At
+  the drive's rate the movies' and the 37800 Hz channels' sectors come
+  exactly as the last one ends, and none is dropped; LEVELS.XA's
+  18900 Hz channels at double speed bring twice what they play, and
+  every second sector of theirs is dropped.  That is Mednafen's
+  behaviour, **not checked on the hardware**.
+
+The CD audio reaches the SPU's CD input (`psxspu_set_cd_input`) through
+the CD controller's volumes (`CdMix`, at reset left to left and right to
+right) and `CdlMute`; the SPU's CD volume and enable are libspu's
+(`SpuSetCommonAttr`, from `SsSetSerialVol` and `SsSetSerialAttr`: the
+movies' fade out is the CD volume).  Not modelled: seek times (a read or
+a play starts one sector's time after its command), `CdlModeRept`'s
+reports, the sector buffer's overruns.
+
+**The movies** (`port/psyq/libcd_stream.c`; the player is src/48EB4.c,
+port/mdec/README.md has how it works): the ring takes the sectors the
+drive streams through port/mdec's demuxer (`psx_str_feed`), keeps the
+complete frames not yet freed (at most `StSetRing`'s 32 sectors' worth;
+a frame with no room is lost, as libcd loses sectors), and `StGetNext`
+gives the oldest with its `StHEADER` (frame number, width, height),
+`StFreeRing` takes it back.  The frames' bytes are in the port's own
+buffers, not the game's ring.  `StGetNext` with nothing ready while the
+drive reads runs the next vertical blank (`port_idle()`), as the game's
+busy poll (0x800000 tries) spans it on the PlayStation, so the drive's
+150 sectors a second pace the movie at its 15 frames a second.
+`DecDCTvlc`, `DecDCTin` and `DecDCTout` are port/mdec's libpress; the
+out-callback's `LoadImage` puts the slices in VRAM.  A button skips the
+movie as on the PlayStation.
+
+**Against the emulator** (us, by hand: `psx_run` with `$PSX_RUN_SPULOG`
+and `$PSX_RUN_SPULOG_CD=1`, its screens and output samples, against the
+port's `--shots` and `--wav`):
+
+- the intro movie with nothing pressed: each of the emulator's frames
+  from 810 to 1230 (every 30th) is one of the port's 287-291 frames
+  earlier (the port boots faster: no BIOS, no seek times), the same
+  offset all along, so the movie keeps the emulator's pace; they differ
+  by 1 of 255 per component on average, PCSX-ReARMed's MDEC rounding
+  (port/mdec/README.md);
+- the movie's sound lines up with its frames at the same offset (287
+  frames), each second's level 0.7-0.9 dB below the emulator's (port/xa's
+  zigzag tables, psx-spx's, against PCSX-ReARMed's resampler);
+- with mission1.us.txt the emulator plays the movie's XA, the briefing's
+  37800 Hz mono LEVELS.XA channel, then track 2 (CD-DA) through the
+  mission; the port plays the same sectors and track, earlier, and no XA
+  or CD-DA sector is dropped.  The SPU's voices alone (without the CD)
+  are heard throughout: the menus' music and the mission's effects.
 
 ### The host
 
 `port/host`: `main.c` (the options, the frame, the log, `port_stub`'s
-first-call log), `disc.c` (the cue sheet, raw and data sectors, ISO
+first-call log), `audio.c` (the SPU's output to SDL and `--wav`, the
+vertical blank's sound and CD drive), `disc.c` (the cue sheet, raw and data sectors, ISO
 9660, SYSTEM.CNF), `exefill.c` (the executable's data), `video.c` (the
 picture from port/gpu's software renderer, `psxsoft_display_rgba()`, to
 an SDL window, BMP shots and a hash per frame), `input.c` (keyboard,
@@ -245,10 +346,12 @@ none written; docs/ROADMAP.md, Phase 6, has them in full):
 
 ## Left to do
 
-- **Sound**: an SPU (libspu/libsnd's VABs and sequences) and the CD's
-  XA-ADPCM and CD-DA; everything is silent.
-- **Movies**: libcd's streaming and an MDEC (libpress); the movies are
-  skipped.
+- **Sound and movies**: the drive's seek times; LEVELS.XA's 18900 Hz
+  channels at double speed checked against the hardware (Mednafen's rule
+  drops every second sector); a "better sound" interpolation option
+  (port/spu); `--no-hq-audio` with it.  The libspu waits' samples
+  (`LIBSPU_WAIT_SAMPLES`) take the CD audio a few samples early, so a
+  movie's XA can be a few samples short before its next sector.
 - **Memory cards** as files.
 - **Aliases the port can't make**: `exe_data.py` warns where a variable
   the C declares lies inside another's data but spans several of its
