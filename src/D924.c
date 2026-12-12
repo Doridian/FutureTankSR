@@ -4044,25 +4044,17 @@ static inline void func_80029944_flash(UnkStruct_800219C4 *unit, u16 side) {
 static inline s32 func_80029944_side(s16 *dir, UnkStruct_800219C4 *unit, s16 heading) {
     u16 d = (unit->unk6C.unkB4.vy - heading + 0xA00) & 0xFFF;
 
-    s32 s = d >> 10;
-
     *dir = d;
-    if (s < 0) {
-        return 0;
-    } else if (s >= 4) {
-        return 3;
-    }
-    return s;
+    return d >> 10;
 }
 
-#ifdef NON_MATCHING
-/* 7 differing words (us 7, eu 7): the side's clamp tests a copy, and the angle's store is scheduled after the copy */
 void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s16 heading) {
     UnkStruct_800D20E8_0 *hit;
     s16 dir;
     s32 side;
     s32 i;
     s16 left;
+    s32 s;
 
     unit->unk584 &= ~0x40;
     if (unit->unk2B6 != 0) {
@@ -4084,7 +4076,13 @@ void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s
     } else {
         func_80025410(unit);
     }
-    side = func_80029944_side(&dir, unit, heading);
+    s = func_80029944_side(&dir, unit, heading);
+    side = s;
+    if (s < 0) {
+        side = 0;
+    } else if (s >= 4) {
+        side = 3;
+    }
     if (kind == 7 && by != NULL && by->unk568 != 0) {
         hit = &D_800D48DC.unk0[by->unk8];
     } else {
@@ -4126,10 +4124,8 @@ void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s
     if (unit->unk2B6 == 0) {
         func_8002911C(unit, kind, by, dir);
     }
+    left = s; /* fake: a dead use of s after side's last, so that CSE keeps testing s, not its copy in side (s is 0..3 anyway) */
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_80029944);
-#endif
 
 static inline s32 func_80029CC0_dist(s16 dx, s16 dz) {
     return SquareRoot0(dx * dx + dz * dz);
