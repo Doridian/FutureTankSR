@@ -35,3 +35,28 @@ jobs:
 
       - name: Self-tests
         run: make selftest
+
+  # The port's libraries that need no disc (port/gpu, port/spu, port/mdec,
+  # port/xa) built for WebAssembly and their tests run under node: a 32-bit
+  # host, and the GL renderer compiled against WebGL 2's headers.  The port
+  # itself reads the extract (a disc), so it is built locally (docs/PORT.md,
+  # "WebAssembly").
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 6.0.12
+
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Build and test (WebAssembly, node)
+        run: |
+          for m in gpu spu mdec xa; do
+            emcmake cmake -S port/$m -B build/wasm-$m -G Ninja
+            cmake --build build/wasm-$m
+            ctest --test-dir build/wasm-$m --output-on-failure
+          done
