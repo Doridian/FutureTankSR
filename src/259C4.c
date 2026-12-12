@@ -20,6 +20,14 @@
 
 s32 D_801F8880 = 0;
 
+/* fake: the first of this object's .rodata is "Error Creating OT", which
+   nothing refers to (its first jump table follows, aligned to 8): the
+   string of code the game doesn't run, which GCC 2.7.2 still emits from
+   an unused static inline.  What used it isn't known. */
+static inline char *D_80011244_unused(void) {
+    return "Error Creating OT";
+}
+
 /* Called (8E34) and its result tested, but empty. */
 s32 func_800351C4(s32 a, s32 b, s32 c) {
 }
