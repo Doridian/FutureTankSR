@@ -1527,15 +1527,18 @@ void func_80041A74(UnkStruct_800219C4 *unit) {
 }
 
 /* whether v is within h of c */
-#define WITHIN(c, h, v) ((c) - (h) < (v) && (v) < (c) + (h))
+#define WITHIN(c, h, v) ((v) > (c) - (h) && (v) < (c) + (h))
+
+/* whether p is within the box about c of half sizes h */
+static inline s32 func_80041AA8_inside(SVECTOR *c, SVECTOR *h, SVECTOR *p) {
+    return WITHIN(c->vx, h->vx, p->vx) && WITHIN(c->vz, h->vz, p->vz) && WITHIN(c->vy, h->vy, p->vy);
+}
 
 /* The units against the things on the cells they are on (kinds 0x4000
    and 0x5000): a box about each, unk14.. and unk8.. (unk24..) from their
    positions, unkC.. and unk18.. (unk1C..) its half sizes.  A thing that
    can goes (1C4B8's tables), the wheels within it climb it or bounce off,
    and the unit takes the thing's damage (D924's func_80023348). */
-#ifdef NON_MATCHING
-/* 566 differing words (us 566, eu 566): scheduled and allocated otherwise throughout (D_80091304 kept in a register, the wheels' tests' operands) */
 void func_80041AA8(UnkStruct_800D8DE8 *map) {
     UnkStruct_800219C4 *unit;
     UnkStruct_800219C4 *next;
@@ -1544,6 +1547,7 @@ void func_80041AA8(UnkStruct_800D8DE8 *map) {
     UnkStruct_800927FC *tk;
     UnkStruct_80091304 *vk;
     UnkStruct_8003F498 *th;
+    UnkStruct_8003F498 *thing;
     UnkStruct_80030C94 *th5;
     SVECTOR u;
     SVECTOR c;
@@ -1551,75 +1555,68 @@ void func_80041AA8(UnkStruct_800D8DE8 *map) {
     s32 hit;
     s32 k;
     s32 nk;
+    s32 cx;
+    s32 cz;
 
     unit = D_800B77AC;
-    while (1) {
-        if (unit == NULL) {
-            break;
-        }
-        cell = &map->unk5F8[unit->unk6C.unkBC.vx >> 8][unit->unk6C.unkBC.vz >> 8];
+    /* a loop of gotos: GCC's loop optimizer would take D_80091304's
+       address out of a while's body, and the original's doesn't */
+loop:
+    if (unit != NULL) {
+        cx = unit->unk6C.unkBC.vx >> 8;
+        cz = unit->unk6C.unkBC.vz >> 8;
+        cell = &map->unk5F8[cx][cz];
         next = unit->next;
         if ((cell->unk0 & 0x7000) == 0x4000) {
             kind = &D_80091304[unit->unk8];
+            tk = &D_800927FC[cell->unk10.unk4000->unk8];
             u.vx = unit->unk6C.unkBC.vx + kind->unk14.vx;
             u.vy = unit->unk6C.unkBC.vy + kind->unk14.vy;
             u.vz = unit->unk6C.unkBC.vz + kind->unk14.vz;
-            tk = &D_800927FC[cell->unk10.unk4000->unk8];
             th = cell->unk10.unk4000;
             c.vx = th->unk0.vx + tk->unk8.vx;
             c.vy = th->unk0.vy + tk->unk8.vy;
             c.vz = th->unk0.vz + tk->unk8.vz;
             h.vx = kind->unkC.vx + tk->unk18.vx;
-            h.vy = (u16) kind->unkC.vy + tk->unk18.vy;
+            h.vy = kind->unkC.vy + tk->unk18.vy;
             h.vz = kind->unkC.vz + tk->unk18.vz;
             hit = WITHIN(c.vx, h.vx, u.vx) && WITHIN(c.vz, h.vz, u.vz) && WITHIN(c.vy, h.vy, u.vy);
             if (hit) {
-                th = cell->unk10.unk4000;
-                k = th->unk8;
+                thing = cell->unk10.unk4000;
+                k = thing->unk8;
                 nk = D_800D2D18.unk0[k].unk0;
                 if (D_800D2D18.unk0[k].unk4) {
-                    th->unk8 = nk;
+                    thing->unk8 = nk;
                     func_8005A1CC(&D_8008EBD0, tk->unk4, 0xFF, 0xFF);
                 } else if (D_800D2D18.unk0[k].unk5) {
-                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[0].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[0].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[0].unk10.vy);
-                    if (hit) {
-                        unit->unk5C0[0].unk2C = tk->unk18.vy * 2;
+                    if (func_80041AA8_inside(&c, &tk->unk18, &unit->unk5C0[0].unk10)) {
+                        unit->unk5C0[0].unk2C = tk->unk18.vy << 1;
                     }
-                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[1].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[1].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[1].unk10.vy);
-                    if (hit) {
-                        unit->unk5C0[1].unk2C = tk->unk18.vy * 2;
+                    if (func_80041AA8_inside(&c, &tk->unk18, &unit->unk5C0[1].unk10)) {
+                        unit->unk5C0[1].unk2C = tk->unk18.vy << 1;
                     }
-                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[2].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[2].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[2].unk10.vy);
-                    if (hit) {
-                        unit->unk5C0[2].unk2C = tk->unk18.vy * 2;
+                    if (func_80041AA8_inside(&c, &tk->unk18, &unit->unk5C0[2].unk10)) {
+                        unit->unk5C0[2].unk2C = tk->unk18.vy << 1;
                     }
-                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[3].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[3].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[3].unk10.vy);
-                    if (hit) {
-                        unit->unk5C0[3].unk2C = tk->unk18.vy * 2;
+                    if (func_80041AA8_inside(&c, &tk->unk18, &unit->unk5C0[3].unk10)) {
+                        unit->unk5C0[3].unk2C = tk->unk18.vy << 1;
                     }
                 }
-                func_80023348(unit, D_800D2D18.unk0[cell->unk10.unk4000->unk8].unk6);
+                k = cell->unk10.unk4000->unk8;
+                func_80023348(unit, D_800D2D18.unk0[k].unk6);
             }
         } else if ((cell->unk0 & 0x7000) == 0x5000) {
             kind = &D_80091304[unit->unk8];
+            vk = &D_80091304[cell->unk10.unk5000->unk10];
             u.vx = unit->unk6C.unkBC.vx + kind->unk14.vx;
             u.vy = unit->unk6C.unkBC.vy + kind->unk14.vy;
             u.vz = unit->unk6C.unkBC.vz + kind->unk14.vz;
-            vk = &D_80091304[cell->unk10.unk5000->unk10];
             th5 = cell->unk10.unk5000;
             c.vx = th5->unk0.pos.vx + vk->unk24.vx;
             c.vy = th5->unk0.pos.vy + vk->unk24.vy;
             c.vz = th5->unk0.pos.vz + vk->unk24.vz;
             h.vx = kind->unkC.vx + vk->unk1C.vx;
-            h.vy = (u16) kind->unkC.vy + vk->unk1C.vy;
+            h.vy = kind->unkC.vy + vk->unk1C.vy;
             h.vz = kind->unkC.vz + vk->unk1C.vz;
             hit = WITHIN(c.vx, h.vx, u.vx) && WITHIN(c.vz, h.vz, u.vz) && WITHIN(c.vy, h.vy, u.vy);
             if (hit) {
@@ -1629,28 +1626,16 @@ void func_80041AA8(UnkStruct_800D8DE8 *map) {
                     func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
                 }
                 if (D_800D2190.unk0[k].unk10) {
-                    hit = WITHIN(c.vx, vk->unk1C.vx, unit->unk5C0[0].unk10.vx) &&
-                          WITHIN(c.vz, vk->unk1C.vz, unit->unk5C0[0].unk10.vz) &&
-                          WITHIN(c.vy, vk->unk1C.vy, unit->unk5C0[0].unk10.vy);
-                    if (hit) {
+                    if (func_80041AA8_inside(&c, &vk->unk1C, &unit->unk5C0[0].unk10)) {
                         func_80026A58(unit);
                     }
-                    hit = WITHIN(c.vx, vk->unk1C.vx, unit->unk5C0[1].unk10.vx) &&
-                          WITHIN(c.vz, vk->unk1C.vz, unit->unk5C0[1].unk10.vz) &&
-                          WITHIN(c.vy, vk->unk1C.vy, unit->unk5C0[1].unk10.vy);
-                    if (hit) {
+                    if (func_80041AA8_inside(&c, &vk->unk1C, &unit->unk5C0[1].unk10)) {
                         func_800272DC(unit);
                     }
-                    hit = WITHIN(c.vx, vk->unk1C.vx, unit->unk5C0[2].unk10.vx) &&
-                          WITHIN(c.vz, vk->unk1C.vz, unit->unk5C0[2].unk10.vz) &&
-                          WITHIN(c.vy, vk->unk1C.vy, unit->unk5C0[2].unk10.vy);
-                    if (hit) {
+                    if (func_80041AA8_inside(&c, &vk->unk1C, &unit->unk5C0[2].unk10)) {
                         func_8002837C(unit);
                     }
-                    hit = WITHIN(c.vx, vk->unk1C.vx, unit->unk5C0[3].unk10.vx) &&
-                          WITHIN(c.vz, vk->unk1C.vz, unit->unk5C0[3].unk10.vz) &&
-                          WITHIN(c.vy, vk->unk1C.vy, unit->unk5C0[3].unk10.vy);
-                    if (hit) {
+                    if (func_80041AA8_inside(&c, &vk->unk1C, &unit->unk5C0[3].unk10)) {
                         func_80027B24(unit);
                     }
                 }
@@ -1658,11 +1643,9 @@ void func_80041AA8(UnkStruct_800D8DE8 *map) {
             }
         }
         unit = next;
+        goto loop;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_80041AA8);
-#endif
 
 /* The units (flag 0x10): those with wheels against something (unk2E 1)
    bounce off it by which (D924's func_80025470 and the rest); the others
