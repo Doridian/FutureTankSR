@@ -1899,8 +1899,23 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
     }
 }
 
+/* The level's place `i` (game/level.h's D_80101484). */
+static inline UnkStruct_801014A0 *level_place(s32 i) {
+    return &D_80101484.unk1C[i];
+}
+
+/* A POLY_G3's corners. */
+static inline void g3_xy(POLY_G3 *p, s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32 y2) {
+    p->x0 = x0;
+    p->y0 = y0;
+    p->x1 = x1;
+    p->y1 = y1;
+    p->x2 = x2;
+    p->y2 = y2;
+}
+
 #ifdef NON_MATCHING
-/* 81 differing words (us 81, eu 81): registers: the arrow's colour, the spawn points' triangle, and the places' loop, which keeps &D_80101484.unk10 in a register */
+/* 20 differing words (us 20, eu 20): the arrow's colours: 8 in v1 and the frame count's in v0, the original's the other way round, and its green stored before the centre's y is worked out */
 /* Draws the map: a frame (D_8008EE84[0] its sides, [1] its top and
    bottom); in a level with a map (D_801F8580), the first player as an
    arrow turned his way, spawn points 500..505 still to take (a blinking
@@ -1978,12 +1993,14 @@ void func_8005E528(UnkStruct_8005C79C *item) {
         s16 a;
 
         p = D_8008E5C0.unkA4.unk10;
-        cx = (D_80101484.unk0[0]->unk6C.unkBC.vx >> 7) + x;
-        cy = y + h - (D_80101484.unk0[0]->unk6C.unkBC.vz >> 8);
+        cx = D_80101484.unk0[0]->unk6C.unkBC.vx;
+        cy = D_80101484.unk0[0]->unk6C.unkBC.vz;
         a = D_80101484.unk0[0]->unk6C.unkB4.vy;
         p->r0 = p->r1 = p->r2 = 8;
         p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
         p->b0 = p->b1 = p->b2 = 8;
+        cx = (cx >> 7) + x;
+        cy = y + h - (cy >> 8);
         p->x0 = cx - ((trig_sin(a) * 5 + 0x400) >> 11);
         p->y0 = cy - ((trig_cos(a) * 5 + 0x800) >> 12);
         p->x1 = cx - ((trig_sin(a + 0x600) * 3 + 0x400) >> 11);
@@ -2046,10 +2063,7 @@ void func_8005E528(UnkStruct_8005C79C *item) {
             p->r0 = p->r1 = p->r2 = (D_801F8538 & 0x3F) * 4;
             p->g0 = p->g1 = p->g2 = 8;
             p->b0 = p->b1 = p->b2 = 8;
-            p->x1 = dx + 3;
-            p->x0 = p->x2 = dx - 3;
-            p->y0 = dy;
-            p->y1 = p->y2 = dy + 3;
+            g3_xy(p, dx - 3, dy, dx + 3, dy + 3, dx - 3, dy + 3);
             ot = D_8008E5C0.unk0 + 1;
             addPrim(ot, p);
             D_8008E5C0.unkA4.unk10++;
@@ -2063,22 +2077,18 @@ void func_8005E528(UnkStruct_8005C79C *item) {
         if (j >= D_80101484.unk10) {
             break;
         }
-        place = &D_80101484.unk1C[j];
+        place = level_place(j);
         if (place->unkA != 0) {
             POLY_G3 *p;
             s32 cx;
             s32 cy;
 
-            p = D_8008E5C0.unkA4.unk10;
             cx = (place->unk0 >> 7) + x;
             cy = y + h - (place->unk4 >> 8);
+            p = D_8008E5C0.unkA4.unk10;
             p->r0 = p->r1 = p->r2 = (D_801F8538 & 0x3F) * 4;
-            p->y0 = cy;
             p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
-            p->x2 = p->x0 = cx - 3;
-            p->x1 = cx + 3;
-            p->y1 = cy + 3;
-            p->y2 = cy + 3;
+            g3_xy(p, cx - 3, cy, cx + 3, cy + 3, cx - 3, cy + 3);
             p->b0 = p->b1 = p->b2 = (D_801F8538 & 0x3F) * 4;
             ot = D_8008E5C0.unk0 + 1;
             addPrim(ot, p);
