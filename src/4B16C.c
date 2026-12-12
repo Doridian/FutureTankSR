@@ -2930,7 +2930,7 @@ s32 func_80061AF8(UnkStruct_800609B8 *form, const char *question) {
         tp->unk10 = c;
         tp->unk12 = c;
         tp->unk14 = c;
-        func_800628CC(tp, (char *) question, x, 120);
+        func_800628CC(tp, (char *) question, x, SCREEN_H / 2);
         if (yes) {
             tp->unk10 = c;
             tp->unk12 = 92;
