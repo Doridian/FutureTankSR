@@ -133,6 +133,17 @@ struct PsxGl {
     uint16_t *rowbuf;
     size_t rowbuf_cap;
     PsxGlStats st;
+
+    /* --interpolate's in-between images (psxgl_twin_begin): a second target
+       drawn into in place of the first, and the state put back after */
+    int twin;                     /* drawing into the twin */
+    GLuint tw_hi_tex, tw_hi_fbo, tw_ms_rb, tw_ms_fbo;
+    int tw_w, tw_h, tw_msaa;
+    int tw_ms_dirty;
+    GLuint prog_twin;
+    uint64_t tw_dirty[BH];
+    unsigned tw_dirty_gen;
+    PsxDisplay tw_disp;
 };
 
 /* ------------------------------------------------------------------ */
@@ -332,6 +343,12 @@ static const char *FS_COPY =
     "    ivec2 p = ivec2(gl_FragCoord.xy) - u_off;\n"
     "    o_col = texelFetch(u_src, ivec2(p.x & (u_size.x - 1), p.y & (u_size.y - 1)), 0);\n"
     "}\n";
+
+/* the twin's start (--interpolate): the target's pixels as they are */
+static const char *FS_TWIN =
+    "uniform highp sampler2D u_src;\n"
+    "layout(location = 0) out vec4 o_col;\n"
+    "void main() { o_col = texelFetch(u_src, ivec2(gl_FragCoord.xy), 0); }\n";
 
 /* the display: out's pixel (x, y), y from the top, is VRAM's display area
    at (org + (x, y) / S) */
@@ -771,7 +788,7 @@ static int box_overlap(const Box *a, const Box *b) {
 /* the texels and CLUT a textured primitive can read, brought down; uv the
    range of its texture coordinates */
 static void need_texture(PsxGl *gl, const PsxDrawState *st, int umin, int umax, int vmin, int vmax) {
-    if (!gl->dirty_gen)
+    if (!gl->dirty_gen || gl->twin) /* (the twin: VRAM's textures as they are) */
         return;
     if (st->tw_mask_x)
         umin = 0, umax = 255;
@@ -1238,6 +1255,22 @@ static void gl_line(void *ctx, const PsxPrim *p) {
 static void gl_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
     PsxGl *gl = ctx;
     flush(gl);
+    if (gl->twin) { /* only the twin's target */
+        static Quads tq;
+        FOR_PIECES(x, y, w, h, { quad_add(&tq, (float)px, (float)py, (float)(px + pw), (float)(py + ph)); });
+        glDisable(GL_SCISSOR_TEST);
+        glDisable(GL_BLEND);
+        glBindFramebuffer(GL_FRAMEBUFFER, draw_fbo(gl));
+        glViewport(0, 0, gl->hw, gl->hh);
+        glUseProgram(gl->prog_fillf);
+        set_vsize(gl->prog_fillf, VW, VH);
+        glUniform4f(glGetUniformLocation(gl->prog_fillf, "u_c"), (color & 31) * 32 / 1023.0f,
+                    ((color >> 5) & 31) * 32 / 1023.0f, ((color >> 10) & 31) * 32 / 1023.0f, (float)(color >> 15));
+        quads_draw(gl, &tq);
+        if (gl->ms_fbo)
+            gl->ms_dirty = 1;
+        return;
+    }
     gl->st.fills++;
     gl->st.flush_vram++;
     static Quads q;
@@ -1311,6 +1344,8 @@ static void gl_vram_read(void *ctx, int x, int y, int w, int h, uint16_t *out) {
 static void gl_vram_write(void *ctx, int x, int y, int w, int h, const uint16_t *data, uint16_t mask_set,
                           uint16_t mask_check) {
     PsxGl *gl = ctx;
+    if (gl->twin) /* (an in-between image draws, it doesn't upload) */
+        return;
     flush(gl);
     gl->st.uploads++;
     gl->st.flush_vram++;
@@ -1346,6 +1381,8 @@ static void gl_vram_write(void *ctx, int x, int y, int w, int h, const uint16_t 
 static void gl_vram_copy(void *ctx, int sx, int sy, int dx, int dy, int w, int h, uint16_t mask_set,
                          uint16_t mask_check) {
     PsxGl *gl = ctx;
+    if (gl->twin)
+        return;
     flush(gl);
     gl->st.copies++;
     gl->st.flush_vram++;
@@ -1406,8 +1443,98 @@ static void gl_vram_copy(void *ctx, int sx, int sy, int dx, int dy, int w, int h
 
 static void gl_display(void *ctx, const PsxDisplay *d) {
     PsxGl *gl = ctx;
-    gl->disp = *d;
+    if (gl->twin)
+        gl->tw_disp = *d;
+    else
+        gl->disp = *d;
 }
+
+/* ------------------------------------------------------------------ */
+/* the twin (--interpolate) */
+
+static void free_twin(PsxGl *gl) {
+    free_target(&gl->tw_hi_tex, &gl->tw_hi_fbo);
+    if (gl->tw_ms_fbo)
+        glDeleteFramebuffers(1, &gl->tw_ms_fbo);
+    if (gl->tw_ms_rb)
+        glDeleteRenderbuffers(1, &gl->tw_ms_rb);
+    gl->tw_ms_fbo = gl->tw_ms_rb = 0;
+    gl->tw_w = gl->tw_h = 0;
+}
+
+static void swap_targets(PsxGl *gl) {
+    GLuint t;
+    int d;
+    t = gl->hi_tex, gl->hi_tex = gl->tw_hi_tex, gl->tw_hi_tex = t;
+    t = gl->hi_fbo, gl->hi_fbo = gl->tw_hi_fbo, gl->tw_hi_fbo = t;
+    t = gl->ms_rb, gl->ms_rb = gl->tw_ms_rb, gl->tw_ms_rb = t;
+    t = gl->ms_fbo, gl->ms_fbo = gl->tw_ms_fbo, gl->tw_ms_fbo = t;
+    d = gl->ms_dirty, gl->ms_dirty = gl->tw_ms_dirty, gl->tw_ms_dirty = d;
+}
+
+void psxgl_twin_begin(PsxGl *gl, int x, int y, int w, int h, int disp_x, int disp_y) {
+    if (gl->twin)
+        return;
+    flush(gl);
+    resolve(gl);
+    int ms = gl->ms_fbo != 0;
+    if (gl->tw_w != gl->hw || gl->tw_h != gl->hh || gl->tw_msaa != ms) {
+        free_twin(gl);
+        make_target(&gl->tw_hi_tex, &gl->tw_hi_fbo, GL_RGB10_A2, gl->hw, gl->hh);
+        if (ms) {
+            GLint n = 0;
+            glBindRenderbuffer(GL_RENDERBUFFER, gl->ms_rb);
+            glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_SAMPLES, &n);
+            glGenRenderbuffers(1, &gl->tw_ms_rb);
+            glBindRenderbuffer(GL_RENDERBUFFER, gl->tw_ms_rb);
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER, n, GL_RGB10_A2, gl->hw, gl->hh);
+            glGenFramebuffers(1, &gl->tw_ms_fbo);
+            glBindFramebuffer(GL_FRAMEBUFFER, gl->tw_ms_fbo);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, gl->tw_ms_rb);
+        }
+        gl->tw_w = gl->hw, gl->tw_h = gl->hh, gl->tw_msaa = ms;
+    }
+    if (!gl->prog_twin) {
+        gl->prog_twin = link(gl, VS_QUAD, FS_TWIN);
+        glUseProgram(gl->prog_twin);
+        glUniform1i(glGetUniformLocation(gl->prog_twin, "u_src"), 1);
+    }
+    /* the area as the target has it, into the twin (its msaa target too) */
+    GLuint src = gl->hi_tex;
+    memcpy(gl->tw_dirty, gl->dirty, sizeof gl->dirty);
+    gl->tw_dirty_gen = gl->dirty_gen;
+    gl->tw_disp = gl->disp;
+    swap_targets(gl);
+    gl->twin = 1;
+    glBindFramebuffer(GL_FRAMEBUFFER, draw_fbo(gl));
+    glViewport(0, 0, gl->hw, gl->hh);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_BLEND);
+    glUseProgram(gl->prog_twin);
+    set_vsize(gl->prog_twin, VW, VH);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, src);
+    static Quads q;
+    FOR_PIECES(x, y, w, h, { quad_add(&q, (float)px, (float)py, (float)(px + pw), (float)(py + ph)); });
+    quads_draw(gl, &q);
+    if (gl->ms_fbo)
+        gl->ms_dirty = 1;
+    gl->disp.x = disp_x;
+    gl->disp.y = disp_y;
+}
+
+void psxgl_twin_end(PsxGl *gl) {
+    if (!gl->twin)
+        return;
+    flush(gl);
+    swap_targets(gl);
+    gl->twin = 0;
+    memcpy(gl->dirty, gl->tw_dirty, sizeof gl->dirty);
+    gl->dirty_gen = gl->tw_dirty_gen;
+    gl->disp = gl->tw_disp;
+}
+
+int psxgl_twin_active(const PsxGl *gl) { return gl->twin; }
 
 /* ------------------------------------------------------------------ */
 
@@ -1540,6 +1667,9 @@ void psxgl_destroy(PsxGl *gl) {
     if (!gl)
         return;
     gltext_free(gl->text);
+    free_twin(gl);
+    if (gl->prog_twin)
+        glDeleteProgram(gl->prog_twin);
     free_hi(gl);
     free_target(&gl->vram_tex, &gl->vram_fbo);
     free_target(&gl->tmp_tex, &gl->tmp_fbo);

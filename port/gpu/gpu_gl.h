@@ -118,6 +118,18 @@ const PsxGlStats *psxgl_stats(const PsxGl *gl);
    still current while this stays the same */
 uint32_t psxgl_vram_serial(const PsxGl *gl, int x, int y, int w, int h);
 
+/* In-between images (FutureTankSR's --interpolate, port/host/interp.c).
+   psxgl_twin_begin() starts drawing into a second target, the twin, a copy
+   of the target's VRAM area x, y, w, h (native pixels) as it is, and shows
+   the display from disp_x, disp_y; every primitive and fill then goes into
+   the twin, VRAM transfers and copies are dropped, textures are read from
+   the native image as it is.  psxgl_present() and psxgl_display_rgba()
+   show the twin until psxgl_twin_end(), which puts the target, its dirty
+   blocks and the display back as they were: VRAM is never changed. */
+void psxgl_twin_begin(PsxGl *gl, int x, int y, int w, int h, int disp_x, int disp_y);
+void psxgl_twin_end(PsxGl *gl);
+int psxgl_twin_active(const PsxGl *gl);
+
 #ifdef __cplusplus
 }
 #endif
