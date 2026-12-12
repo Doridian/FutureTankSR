@@ -48,7 +48,7 @@ typedef struct UnkStruct_800219C4_5C0 {
     /* 0x2A */ s16 unk2A; /* and how far */
     /* 0x2C */ u16 unk2C; /* taken off unk10.vy, then cleared */
     /* 0x2E */ s16 unk2E; /* index into D_800114CC */
-    /* 0x30 */ s16 unk30; /* the ground's slope under it, along x (2E710's func_800406AC) */
+    /* 0x30 */ s16 unk30; /* the ground's slope under it, along x (2E710's func_800406AC; D924's func_80023388 sums them) */
     /* 0x32 */ s16 unk32; /* and along z */
     /* 0x34 */ s16 unk34; /* unk36's previous value */
     /* 0x36 */ s16 unk36; /* written by 2E710's func_8003E80C: -1, 0 or 1 */
@@ -67,10 +67,11 @@ typedef struct UnkStruct_8001FADC {
     /* 0x68 */ UnkStruct_80057DE8 unk68; /* its speed (1CCE8's func_8002D4C8 drives it) */
     /* 0xA4 */ s16 unkA4;
     /* 0xA6 */ s16 unkA6;
-    /* 0xA8 */ u8 unkA8[0x4];
+    /* 0xA8 */ s32 unkA8;
     /* 0xAC */ u32 unkAC; /* a frame count (D_801F8538): when it goes (func_80029FA0) */
     /* 0xB0 */ struct UnkStruct_800219C4 *unkB0; /* the unit in it (2E710's func_800426F0) */
-    /* 0xB4 */ u8 unkB4[0xC];
+    /* 0xB4 */ struct UnkStruct_800219C4 *unkB4; /* a unit (D924's func_8002411C) */
+    /* 0xB8 */ SVECTOR unkB8; /* where it started (D924's func_80021420) */
 } UnkStruct_8001FADC;
 SIZE_CHECK(UnkStruct_8001FADC, 0xC0);
 
@@ -143,13 +144,15 @@ typedef struct UnkStruct_800219C4 {
     /* 0x248 */ UnkStruct_80057DE8 unk248;
     /* 0x284 */ s16 unk284;       /* unk6C.unkB4.vx's previous value (33060) */
     /* 0x286 */ s16 unk286;       /* unk6C.unkB4.vz's previous value */
-    /* 0x288 */ u8 unk288[0x8];
+    /* 0x288 */ s32 unk288;       /* unk6C.unk8's and unk6C.unk34's unk8 (D924's func_80023388) */
+    /* 0x28C */ s32 unk28C;       /* unk6C.unk60's unk8 */
     /* 0x290 */ u32 unk290;       /* a frame count (D_801F8538) */
     /* 0x294 */ s16 unk294[2];    /* toward each player (D_80101484) */
     /* 0x298 */ s16 unk298[2];    /* whether each player sees it */
     /* 0x29C */ s32 unk29C[2];    /* how far from each player */
     /* 0x2A4 */ s32 unk2A4[2];
-    /* 0x2AC */ u8 unk2AC[0x4];
+    /* 0x2AC */ s16 unk2AC;       /* an angle, stepped by unk2AE (D924's func_80023388) */
+    /* 0x2AE */ s16 unk2AE;
     /* 0x2B0 */ s16 unk2B0;       /* the ground's height under it */
     /* 0x2B2 */ s16 unk2B2;
     /* 0x2B4 */ s16 unk2B4;
@@ -173,7 +176,10 @@ typedef struct UnkStruct_800219C4 {
     /* 0x53C */ u8 unk53C[0x2];
     /* 0x53E */ s16 unk53E;
     /* 0x540 */ s32 unk540;       /* flags */
-    /* 0x544 */ u8 unk544[0xE];
+    /* 0x544 */ u32 unk544;       /* a frame count (D_801F8538): D924's func_8002411C sets unk55C's 300 ahead */
+    /* 0x548 */ s32 unk548;
+    /* 0x54C */ u32 unk54C;       /* a frame count (D_801F8538): D924's func_8002411C waits for it */
+    /* 0x550 */ u8 unk550[0x2];
     /* 0x552 */ s16 unk552;
     /* 0x554 */ s32 unk554;
     /* 0x558 */ struct UnkStruct_800219C4 *unk558; /* another unit: what it aims at, the nearest (34B68) */
@@ -191,7 +197,7 @@ typedef struct UnkStruct_800219C4 {
     /* 0x588 */ struct UnkStruct_801DFA34 *unk588; /* 5DD08's jagged lines it carries: to unk558 */
     /* 0x58C */ struct UnkStruct_801DFA34 *unk58C; /* another to unk558 */
     /* 0x590 */ struct UnkStruct_801DFA34 *unk590[4]; /* about its kind's first box, corner to corner */
-    /* 0x5A0 */ u8 unk5A0[0x4];
+    /* 0x5A0 */ u32 unk5A0;       /* a frame count (D_801F8538): D924's func_8002411C waits 7 past it */
     /* 0x5A4 */ s16 unk5A4;
     /* 0x5A6 */ s16 unk5A6;
     /* 0x5A8 */ s16 unk5A8;
@@ -199,9 +205,15 @@ typedef struct UnkStruct_800219C4 {
     /* 0x5AC */ s16 unk5AC;
     /* 0x5AE */ s16 unk5AE;
     /* 0x5B0 */ s32 unk5B0;       /* flags the scripts set and clear (1F950) */
-    /* 0x5B4 */ u8 unk5B4[0xC];
+    /* 0x5B4 */ u8 unk5B4[0x4];
+    /* 0x5B8 */ u32 unk5B8;       /* a frame count (D_801F8538): D924's func_80023388 waits for it */
+    /* 0x5BC */ s32 unk5BC;
     /* 0x5C0 */ UnkStruct_800219C4_5C0 unk5C0[4]; /* the wheels */
-    /* 0x6A0 */ u8 unk6A0[0x14];
+    /* 0x6A0 */ s32 unk6A0;       /* sounds whose volume D924's func_80023388 sets (49BA0's func_8005A280) */
+    /* 0x6A4 */ s32 unk6A4;
+    /* 0x6A8 */ s32 unk6A8;
+    /* 0x6AC */ s32 unk6AC;
+    /* 0x6B0 */ s32 unk6B0;
     /* 0x6B4 */ s16 unk6B4[4];
     /* 0x6BC */ s16 unk6BC[4];
     /* 0x6C4 */ s16 unk6C4[4];

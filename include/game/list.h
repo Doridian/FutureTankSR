@@ -68,7 +68,10 @@ SIZE_CHECK(UnkStruct_80057E58, 0x58);
 
 /* what D_80102CFC holds (D924's, 2E710's and 4B16C's; 3370's .data) */
 typedef struct UnkStruct_80102CFC {
-    /* 0x00 */ u8 unk0[0x48];
+    /* 0x00 */ s16 unk0;  /* how many unkC (4B16C's func_8005E1B4 steps through them) */
+    /* 0x02 */ u8 unk2[0xA];
+    /* 0x0C */ s16 *unkC; /* images (D_801F85A4's) */
+    /* 0x10 */ u8 unk10[0x38];
 } UnkStruct_80102CFC;
 SIZE_CHECK(UnkStruct_80102CFC, 0x48);
 extern UnkStruct_80102CFC D_80102CFC[];
