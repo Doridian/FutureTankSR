@@ -2539,37 +2539,33 @@ void func_80017964(void) {
 
 /* Reads a memory card file ("bu00:" + name) into buf, trying 7 times: 1
    when it did, -1 when not. */
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): the original sets the -1 it compares
-   with before the 7 */
 s8 func_800179AC(char *name, void *buf, s32 size) {
     char path[32];
     s32 fd;
     s32 i;
+    s32 err;
     s32 tries;
 
     strcpy(path, "bu00:");
     strcat(path, name);
     i = 0;
+    err = -1; /* fake: -1 in a variable set before the 7, so its register is loaded first (a literal is hoisted out of the loop after it) */
     for (tries = 7; i < tries; i++) {
         fd = open(path, 1);
-        if (fd == -1) {
-            close(fd);
+        if (fd == err) {
+            close(-1); /* fake: the -1 itself, not fd (equal here): close(fd) keeps fd in a0 */
             continue;
         }
         if (read(fd, buf, size) != size) {
             close(fd);
             continue;
         }
-        if (close(fd) != -1) {
+        if (close(fd) != err) {
             return 1;
         }
     }
     return -1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_800179AC);
-#endif
 
 /* the ASCII of D_80085C60's first 32, by index (func_80017B98): " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".
    The string is 3370's last .rodata, after func_80015388's jump tables
@@ -2826,8 +2822,6 @@ s32 func_80018284(UnkStruct_8008E6AC *pads, s32 i, s32 byte) {
     return pads->unk68[i].unk0[byte];
 }
 
-#ifdef NON_MATCHING
-/* 6 differing words (us 6, eu 6): the pad's byte is loaded after the four limits, not before */
 s32 func_800182AC(UnkStruct_8008E6AC *pads, s32 i, s32 byte) {
     s32 v = pads->unk68[i].unk0[byte];
     s32 lo = pads->unk68[i].unk28[byte];
@@ -2836,28 +2830,24 @@ s32 func_800182AC(UnkStruct_8008E6AC *pads, s32 i, s32 byte) {
     s32 hi = pads->unk68[i].unk138[byte];
     s32 below = lo - dlo;
     s32 above = hi - dhi;
-    s32 r;
 
     if (below < -31 && above >= 32) {
         if (v < lo) {
-            r = -0x1000;
+            v = -0x1000;
         } else if (v < dlo) {
-            r = ((dlo - v) << 12) / below;
+            v = ((dlo - v) << 12) / below;
         } else if (hi < v) {
-            r = 0x1000;
+            v = 0x1000;
         } else if (dhi < v) {
-            r = ((v - dhi) << 12) / above;
+            v = ((v - dhi) << 12) / above;
         } else {
-            r = 0;
+            v = 0;
         }
     } else {
-        r = 0;
+        v = 0;
     }
-    return r;
+    return v;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_800182AC);
-#endif
 
 void func_800183C0(UnkStruct_8008E6AC *pads, s32 i) {
     pads->unk68[i].unk28[6] = pads->unk68[i].unk0[6];
