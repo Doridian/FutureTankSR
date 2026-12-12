@@ -63,6 +63,13 @@ void port_cdrom_audio(void *ctx, int16_t out[2]);
    calls it last ---- */
 void port_vsync_hooks(void);
 
+/* ---- the memory cards (port/host/cards.c): slot 0 or 1's card image,
+   1024 frames of 128 bytes as the card stores them, NULL when the slot is
+   empty; port_card_flush() writes it to its file (at the end of each
+   operation that changed it) ---- */
+uint8_t *port_card_image(int slot);
+void port_card_flush(int slot);
+
 /* ---- the controllers (port/host/input.c) ---- */
 /* the pad in port `port` (0, 1) as the PlayStation's digital pad sends
    its buttons: active low, bit 0 SELECT ... bit 15 SQUARE */

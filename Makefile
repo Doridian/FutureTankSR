@@ -85,7 +85,7 @@ C_OBJS   := $(sort $(filter %.c.o,$(O_FILES)))
 CDSECTOR_LIB = build/tools/libcdsector.so
 
 .PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check spu-check snd-check \
-	shift-check shift-build symbols progress nonmatching-check port-equiv-check \
+	shift-check shift-build card-check symbols progress nonmatching-check port-equiv-check \
 	gte-check gte-oracle-check
 
 all: disc
@@ -232,6 +232,15 @@ shift-build:
 
 $(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh $(TOOLS_DIR)/pcsx_gpulog.patch $(TOOLS_DIR)/pcsx_spulog.patch
 	$(TOOLS_DIR)/get_psx_core.sh
+
+# The port's memory cards against the emulator's (tools/card_check.py,
+# docs/PORT.md "Memory cards"): a game saved in each from a blank card,
+# the two cards compared, each loaded in the other.  Needs the port built
+# for VERSION (build/port, or PORT=) and gdb.
+PORT ?= build/port/futuretanksr
+
+card-check: $(PSX_RUN)
+	$(PYTHON) $(TOOLS_DIR)/card_check.py $(VERSION) --port $(PORT)
 
 $(PSX_RUN): $(TOOLS_DIR)/src/psx_run.c $(PSX_CORE)
 	@mkdir -p $(dir $@)

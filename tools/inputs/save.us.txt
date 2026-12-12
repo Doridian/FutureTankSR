@@ -1,0 +1,24 @@
+# Controller 1 for tools/card_check.py (us, NTSC: 60 frames a second): a
+# game saved on the memory card in slot 1, in the emulator (psx_run) and in
+# the port alike (tools/src/psx_run.c has the format).
+#
+# New game one player and the first mission, as mission1.us.txt (in play
+# by 2300 in both).  The mission is won by the test, not the pad: at frame
+# 2500 card_check.py sets D_801F8548 to 5 and D_801F8544 to 14, what the
+# level script's "won" opcode does (src/1F950.c, 0x29), through psx_run's
+# $PSX_RUN_POKE and, in the port, gdb.  Then the level's movie (START
+# skips it), the mission's results by 3600 (TRIANGLE SAVE GAME, CROSS
+# CONTINUE), TRIANGLE: the save list (15 slots), CROSS: the first slot.
+# On a card without the game's files that is a new file, BASCUS-94902A
+# (one block; 0x800 bytes: the title "STEEL REIGN ALPHA", the icon, the
+# saved game at level 2), written by 4000.
+200  - every 60 START
+900  -
+1100 - every 90 CROSS
+2200 -
+2900 - every 60 START
+3100 -
+3700 TRIANGLE
+3706 -
+3900 CROSS
+3906 -

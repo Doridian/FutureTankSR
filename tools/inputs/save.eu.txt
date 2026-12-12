@@ -1,0 +1,21 @@
+# Controller 1 for tools/card_check.py (eu, PAL: 50 frames a second): a
+# game saved on the memory card in slot 1, in the emulator (psx_run) and in
+# the port alike (tools/src/psx_run.c has the format).
+#
+# New game one player and the first mission, as mission1.eu.txt (in play
+# by 2000 in both).  The mission is won by the test, not the pad: at frame
+# 2200 card_check.py sets D_801F8548 to 5 and D_801F8544 to 14, what the
+# level script's "won" opcode does (src/1F950.c, 0x29).  Then the level's
+# movie (START skips it), the mission's results (TRIANGLE SAVE GAME, CROSS
+# CONTINUE), TRIANGLE: the save list, CROSS: the first slot, a new file
+# BESCES-01023A, "Saved" for 2 seconds.
+200  - every 60 START
+900  -
+1000 - every 90 CROSS
+1900 -
+2600 - every 60 START
+2800 -
+3400 TRIANGLE
+3406 -
+3600 CROSS
+3606 -

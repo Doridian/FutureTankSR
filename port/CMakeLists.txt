@@ -113,7 +113,7 @@ add_library(sr_psyq_headers INTERFACE)
 target_compile_definitions(sr_psyq_headers INTERFACE ${PORT_DEFS})
 target_include_directories(sr_psyq_headers INTERFACE ${ROOT}/include ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set(PSYQ_SRCS
-    psyq/libapi.c psyq/libetc.c psyq/libcd.c psyq/libcd_stream.c psyq/libcard.c
+    psyq/libapi.c psyq/libetc.c psyq/libcd.c psyq/libcd_stream.c psyq/libcard.c psyq/bu.c
     psyq/libc.c psyq/unnamed.c)
 set(PSYQ_LIBS)
 # the GTE, its macros' functions and LIBGTE (port/gte/README.md)
@@ -144,6 +144,7 @@ target_compile_options(sr_psyq PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra 
 # ---- the host ----
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
+    host/cards.c
     ${GEN}/exe_fill.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})

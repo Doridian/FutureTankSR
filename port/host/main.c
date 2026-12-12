@@ -147,6 +147,8 @@ static void usage(void) {
             "  --dither          gl: the GPU's dithering at any scale\n"
             "  --wav FILE        the sound to a WAV file (44100 Hz stereo)\n"
             "  --no-sound        no audio device\n"
+            "  --card1 FILE      slot 1's memory card: a 128 KiB image (or none, blank)\n"
+            "  --card2 FILE      slot 2's (none by default)\n"
             "  -q                no log\n");
     exit(2);
 }
@@ -207,6 +209,8 @@ int main(int argc, char **argv) {
             wav = argv[++i];
         } else if (strcmp(a, "--no-sound") == 0) {
             host_no_sound = 1;
+        } else if (host_cards_option(argc, argv, &i)) {
+            /* --card1, --card2 (cards.c) */
         } else if (strcmp(a, "-q") == 0) {
             host_quiet = 1;
         } else if (a[0] == '-') {
@@ -231,6 +235,7 @@ int main(int argc, char **argv) {
     host_exe_fill();
     host_video_init(); /* (and the renderer) */
     host_audio_init(wav); /* the SPU, before the game's first sound call */
+    host_cards_init();
     if (timing_path) {
         port_timing_load(timing_path);
     }
