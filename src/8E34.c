@@ -19,16 +19,115 @@
 #include "D924.h"
 #include "8E34.h"
 
-/* 8E34's .sbss (a common: the file reaches it through $gp) */
-s32 D_801F8A4C; /* a level (the debug menus') */
+/* 8E34's .rdata: the menus' strings (the items' in .data, still asm in the
+   3370 piece, reach them as D_80010220 + an offset), then the functions'
+   (named, so they come before the jump tables, as in the original) */
+#if VERSION_EU
+const char D_80010220[] = "SteelReign 1.8";
+#else
+const char D_80010220[] = "SteelReign 1.4";
+#endif
+const char D_80010230[] = "Steel Reign";
+const char D_8001023C[] = "Lightning";
+const char D_80010248[] = "Vanguard";
+const char D_80010254[] = "Devastator";
+const char D_80010260[] = "Level1Tank";
+const char D_8001026C[] = "Level2Tank";
+const char D_80010278[] = "Level3Tank";
+const char D_80010284[] = "Helicopter";
+const char D_80010290[] = "Personnel";
+const char D_8001029C[] = "Top/Bottom";
+const char D_800102A8[] = "Left/Right";
+const char D_800102B4[] = "Super Shields: ";
+const char D_800102C4[] = "Split Screen: ";
+const char D_800102D4[] = "Super Tank: ";
+const char D_800102E4[] = "Test Sound";
+const char D_800102F0[] = "Show Vehicles";
+const char D_80010300[] = "Compile: ";
+const char D_8001030C[] = "Load Level: ";
+const char D_8001031C[] = "Build All";
+const char D_80010328[] = "Test Movie: ";
+const char D_80010338[] = "XA Sound: ";
+const char D_80010344[] = "VAB Sound: ";
+const char D_80010350[] = "Loop Sound: ";
+const char D_80010360[] = "CD Track: ";
+const char D_8001036C[] = "XA Volume: ";
+const char D_80010378[] = "VAB Volume: ";
+const char D_80010388[] = "Loop Volume: ";
+const char D_80010398[] = "First Person";
+const char D_800103A8[] = "On Turret";
+const char D_800103B4[] = "Behind Tank";
+const char D_800103C0[] = "Circling";
+const char D_800103CC[] = "Free Flying";
+const char D_800103D8[] = "<Unused>";
+const char D_800103E4[] = "HuntPack1";
+const char D_800103F0[] = "HuntPack2";
+const char D_800103FC[] = "HuntPack3";
+const char D_80010408[] = "HuntPack4";
+const char D_80010414[] = "Emplacement";
+const char D_80010420[] = "Special1";
+const char D_8001042C[] = "Special2";
+const char D_80010438[] = "Special3";
+const char D_80010444[] = "Special4";
+const char D_80010450[] = "PlayerDie";
+const char D_8001045C[] = "FixedModelDie";
+const char D_8001046C[] = "PlayerNormal";
+const char D_8001047C[] = "Differential";
+const char D_8001048C[] = "Original";
+const char D_80010498[] = "Diff No Models";
+const char D_800104A8[] = "Diff No Walls";
+const char D_800104B8[] = "Orig No Model";
+const char D_800104C8[] = "Orig No Walls";
+const char D_800104D8[] = "Enemy AI: ";
+const char D_800104E4[] = "Terrain: ";
+const char D_800104F0[] = "Show Timing: ";
+const char D_80010500[] = "Use Physics: ";
+const char D_80010510[] = "Show Memory";
+const char D_8001051C[] = "Show Stats";
+const char D_80010528[] = "Show Extents: ";
+const char D_80010538[] = "Show VRAM";
+const char D_80010544[] = "Show Animation";
+const char D_80010554[] = "Test Prims";
+const char D_80010560[] = "End Game: ";
+const char D_8001056C[] = "Chantemar Heap: ";
+const char D_80010580[] = "High Alloc: ";
+const char D_80010590[] = "Low Alloc: ";
+const char D_8001059C[] = "Differential: ";
+const char D_800105AC[] = "Non-Diff Prims: ";
+const char D_800105C0[] = "Available RAM: ";
+const char D_800105D0[] = "Level Total: ";
+const char D_800105E0[] = "Buildings: ";
+const char D_800105EC[] = "Bridges: ";
+const char D_800105F8[] = "Place3D: ";
+const char D_80010604[] = "Place2D: ";
+const char D_80010610[] = "SkyDome: ";
+const char D_8001061C[] = "Generators: ";
+const char D_8001062C[] = "Powerups: ";
+const char D_80010638[] = "TexLogical: ";
+const char D_80010648[] = "TexSET: ";
+const char D_80010654[] = "3D Models: ";
+const char D_80010660[] = "2D Models: ";
+const char D_8001066C[] = "Animations: ";
+const char D_8001067C[] = "Polygon Statistics";
+const char D_80010690[] = "Test Sounds";
+const char D_8001069C[] = "LEVEL 0 MENU";
+const char D_800106AC[] = "IN GAME MENU";
+const char D_800106BC[] = "ONE PLAYER AI";
+const char D_800106CC[] = "ARCADE MENU";
+const char D_800106D8[] = "ONE PLAYER TUNE FILE";
+const char D_800106F0[] = "TWO PLAYER AI";
+const char D_80010700[] = "TWO PLAYER TUNE FILE";
+const char D_80010718[] = "Memory Usage";
+const char D_80010728[] = "Level Breakdown";
+
+/* 8E34's .sbss (D_801F8A48 before it stays asm: crt0 keeps its return
+   address there) */
+static s32 D_801F8A4C; /* a level (the debug menus') */
 
 /* 8E34's .sdata (a common for now: the file reaches it through $gp):
-   the debug menu's title, "SteelReign 1.4" */
+   the debug menu's title, "SteelReign 1.4" (eu 1.8) */
 char *D_801F8658;
 
-/* D_8008EBD0.unkBC (the disc's tracks), which 8E34 reaches as a symbol of
-   its own */
-extern s16 D_8008EC8C;
 /* the primitives drawn last frame, by kind (.data, the 3370 piece) */
 extern volatile s32 D_8008E640; /* POLY_GT3 */
 extern volatile s32 D_8008E644; /* POLY_GT4 */
@@ -38,18 +137,30 @@ extern volatile s32 D_8008E650; /* POLY_G3 */
 extern volatile s32 D_8008E654; /* POLY_G4 */
 extern volatile s32 D_8008E658; /* POLY_F3 */
 extern volatile s32 D_8008E65C; /* POLY_F4 */
-/* D_800D8DE8.unkC (the heap's bottom when the level started loading), the
-   same way; the heap's bottom, D_80103050, is include/1F950.h's */
-extern s32 D_800D8DF4;
-/* the Memory Usage and Level Breakdown menus' first values (D_800906C0[0].unk14,
-   D_80090870[0].unk14), which func_8001A0E4 reaches as symbols of their own */
-extern s32 D_800906D4;
-extern s32 D_80090884;
 
-/* 8E34's .bss (still asm): the Polygon Statistics menu */
-extern UnkStruct_8001AED4 D_801F8AF8;
-/* 8E34's .rdata (still asm) */
-extern char D_8001067C[]; /* "Polygon Statistics" */
+/* 8E34's .bss: the Polygon Statistics menu */
+static UnkStruct_8001AED4 D_801F8AF8;
+
+/* Fields read and written through small inline functions: the original
+   reaches D_8008EBD0.unkBC, D_800D8DE8.unkC and the menus' first items
+   with an address of their own (lui/lw of the field), where a plain
+   D_8008EBD0.unkBC is computed from a register CSE already holds for the
+   struct (func_800194E8 then differs in 369 words). */
+
+/* the disc's tracks */
+static inline s16 tracks(UnkStruct_8008EBD0 *snd) {
+    return snd->unkBC;
+}
+
+/* the heap's bottom when the level started loading */
+static inline s32 level_bottom(UnkStruct_800D8DE8 *lvl) {
+    return lvl->unkC;
+}
+
+/* an item's value */
+static inline void set_value(UnkStruct_8001A460 *item, s32 value) {
+    item->unk14 = value;
+}
 
 /* The pads' buttons by Psy-Q's bits (16 a pad): 0x1000 up, 0x4000 down,
    0x8000 left, 0x2000 right, 0x40 cross, 0x800 start, 0x10 triangle.  An
@@ -236,8 +347,6 @@ void func_800190FC(void) {
                                D_8008E658 + D_8008E65C;
 }
 
-#ifdef NON_MATCHING
-/* 0 differing words (us 0, eu 0): its jump table is 8E34's .rdata, still asm */
 s32 func_80019228(s32 *seq, s32 *level) {
     s32 state;
     s32 code;
@@ -303,9 +412,6 @@ s32 func_80019228(s32 *seq, s32 *level) {
     }
     return state != D_801F8544;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/8E34", func_80019228);
-#endif
 
 /* The cheat codes (D_80090A68's sequences) */
 s32 func_8001944C(s32 *level) {
@@ -325,7 +431,7 @@ void func_800194A4(void) {
 
 /* Empty: func_800194E8 calls it for each level's menus, with whether the
    level's files are missing, the menu's title and the level. */
-void func_800194E0(s32 missing, s32 arg1, char *title, s32 level, s32 arg4, s32 players) {
+void func_800194E0(s32 missing, s32 arg1, const char *title, s32 level, s32 arg4, s32 players) {
 }
 
 /* The debug menu before a game (D_8008FF44's items: "Super Shields: ",
@@ -335,8 +441,6 @@ void func_800194E0(s32 missing, s32 arg1, char *title, s32 level, s32 arg4, s32 
    items: "XA Sound: ", "VAB Sound: ", "Loop Sound: ", "CD Track: ", their
    volumes, "Silence", "Reset", "Quit"); and "Build All": every level's
    menus and files in turn (func_800194E0). */
-#ifdef NON_MATCHING
-/* 0 differing words (us 0, eu 0): its jump tables are 8E34's .rdata, still asm */
 void func_800194E8(s32 *level) {
     UnkStruct_8001AED4 menu;
     UnkStruct_8001AED4 sounds;
@@ -380,7 +484,7 @@ void func_800194E8(s32 *level) {
             break;
         case 45:
             D_801F8580 = -1;
-            D_80103050 = D_800D8DF4;
+            D_80103050 = level_bottom(&D_800D8DE8);
             func_80012C48(movie);
             D_801F8544 = 7;
             break;
@@ -393,7 +497,7 @@ void func_800194E8(s32 *level) {
             s32 xavol;
             s32 vabvol;
 
-            sounds.unk8 = "Test Sounds";
+            sounds.unk8 = D_80010690;
             sounds.unk4 = D_800900D0;
             sounds.unk0 = 0;
             sounds.unkC = 0;
@@ -404,7 +508,7 @@ void func_800194E8(s32 *level) {
                 sounds.unk4[0].unk14 = xa;
                 sounds.unk4[1].unk14 = vab;
                 sounds.unk4[2].unk14 = loopsfx;
-                D_800900D0[3].unk1C = D_8008EC8C;
+                D_800900D0[3].unk1C = tracks(&D_8008EBD0);
                 sounds.unk4[3].unk14 = track;
                 xavol = D_8008EBD0.unk6;
                 sounds.unk4[4].unk14 = xavol;
@@ -467,12 +571,12 @@ void func_800194E8(s32 *level) {
         case 35:
             D_801F8584 = 0;
             D_801F8558 = 0;
-            func_800194E0(!func_80062424(&D_801DF20C, 0), 0, "LEVEL 0 MENU", 0, D_801F8584, 1);
+            func_800194E0(!func_80062424(&D_801DF20C, 0), 0, D_8001069C, 0, D_801F8584, 1);
             D_801F8580 = -1;
-            D_80103050 = D_800D8DF4;
-            func_800194E0(!func_80062424(&D_801DF20C, 1), 0, "IN GAME MENU", 1, D_801F8584, 1);
+            D_80103050 = level_bottom(&D_800D8DE8);
+            func_800194E0(!func_80062424(&D_801DF20C, 1), 0, D_800106AC, 1, D_801F8584, 1);
             D_801F8580 = -1;
-            D_80103050 = D_800D8DF4;
+            D_80103050 = level_bottom(&D_800D8DE8);
             i = 1;
             while (1) {
                 if (i >= 16) {
@@ -485,9 +589,9 @@ void func_800194E8(s32 *level) {
                         if (j >= D_800D62E0.unk20[i]) {
                             break;
                         }
-                        func_800194E0(!func_800351C4(i, j, 1), 0, "ONE PLAYER AI", i, j, 1);
+                        func_800194E0(!func_800351C4(i, j, 1), 0, D_800106BC, i, j, 1);
                         D_801F8580 = -1;
-                        D_80103050 = D_800D8DF4;
+                        D_80103050 = level_bottom(&D_800D8DE8);
                         j++;
                     }
                 }
@@ -502,9 +606,9 @@ void func_800194E8(s32 *level) {
                 if (D_800D62E0.unk0[i] != 0 || i == 11) {
                     missing = !func_80062424(&D_801DF20C, 0);
                     D_801F8560 = i;
-                    func_800194E0(missing, 0, "ARCADE MENU", i, D_801F8584, 1);
+                    func_800194E0(missing, 0, D_800106CC, i, D_801F8584, 1);
                     D_801F8580 = -1;
-                    D_80103050 = D_800D8DF4;
+                    D_80103050 = level_bottom(&D_800D8DE8);
                 }
                 i++;
             }
@@ -515,9 +619,9 @@ void func_800194E8(s32 *level) {
                     break;
                 }
                 if (D_800D62E0.unk0[i] != 0 || i == 11) {
-                    func_800194E0(!func_8002BEA0(i, 1), 0, "ONE PLAYER TUNE FILE", i, D_801F8584, 1);
+                    func_800194E0(!func_8002BEA0(i, 1), 0, D_800106D8, i, D_801F8584, 1);
                     D_801F8580 = -1;
-                    D_80103050 = D_800D8DF4;
+                    D_80103050 = level_bottom(&D_800D8DE8);
                 }
                 i++;
             }
@@ -528,9 +632,9 @@ void func_800194E8(s32 *level) {
                     break;
                 }
                 if (D_800D6324.unk0[i] != 0) {
-                    func_800194E0(!func_800351C4(i, D_801F8584, 2), 0, "TWO PLAYER AI", i, D_801F8584, 2);
+                    func_800194E0(!func_800351C4(i, D_801F8584, 2), 0, D_800106F0, i, D_801F8584, 2);
                     D_801F8580 = -1;
-                    D_80103050 = D_800D8DF4;
+                    D_80103050 = level_bottom(&D_800D8DE8);
                 }
                 i++;
             }
@@ -540,9 +644,9 @@ void func_800194E8(s32 *level) {
                     break;
                 }
                 if (D_800D6324.unk0[i] != 0) {
-                    func_800194E0(!func_8002BEA0(i, 2), i == 8, "TWO PLAYER TUNE FILE", i, D_801F8584, 2);
+                    func_800194E0(!func_8002BEA0(i, 2), i == 8, D_80010700, i, D_801F8584, 2);
                     D_801F8580 = -1;
-                    D_80103050 = D_800D8DF4;
+                    D_80103050 = level_bottom(&D_800D8DE8);
                 }
                 i++;
             }
@@ -554,9 +658,6 @@ void func_800194E8(s32 *level) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/8E34", func_800194E8);
-#endif
 
 /* The debug menu in a game (D_80090318's items: "View: ", "Enemy AI: ",
    "Terrain: ", "Show Timing: ", "Use Physics: ", ..., "Show Extents: ",
@@ -564,8 +665,6 @@ INCLUDE_ASM("asm/nonmatchings/8E34", func_800194E8);
    first player's view (its unkC), the settings; then, when D_801F8544 is
    13, the units "End Game: " (D_801F8548) says are destroyed, and for 0x24
    ("Enemy AI: ") a unit of that kind put on the map. */
-#ifdef NON_MATCHING
-/* 0 differing words (us 0, eu 0): its jump table is 8E34's .rdata, still asm */
 void func_80019D30(s32 *level) {
     UnkStruct_8001AED4 menu;
     s32 kind = 0x20;
@@ -685,12 +784,9 @@ void func_80019D30(s32 *level) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/8E34", func_80019D30);
-#endif
 
 #ifdef NON_MATCHING
-/* 30 differing words (us 30, eu 30): the Memory Usage menu's loads and stores are scheduled in another order */
+/* 18 differing words (us 18, eu 18): the Memory Usage menu's loads and stores are scheduled in another order */
 void func_8001A0E4(s32 *level) {
     while (1) {
         if (D_801F8544 == 13 || D_801F8544 == 14 || D_801F8544 == 8 || D_801F8544 == 9) {
@@ -713,17 +809,17 @@ void func_8001A0E4(s32 *level) {
         case 32: {
             UnkStruct_8001AED4 menu;
 
-            menu.unk0 = 0;
             menu.unk4 = D_800906C0;
-            menu.unk8 = "Memory Usage";
+            menu.unk0 = 0;
+            menu.unk8 = D_80010718;
             menu.unkC = 1;
-            D_800906D4 = 0x36DB8 * 4;
+            set_value(&D_800906C0[0], 0x36DB8 * 4);
             D_800906C0[1].unk14 = (0x36DB8 - D_8010304C.unk0) * 4;
+            D_800906C0[7].unk14 = D_801F8630 * 4;
             D_800906C0[4].unk14 = D_801F85E8 * 4;
             D_800906C0[2].unk14 = D_80103050 * 4;
             D_800906C0[6].unk14 = D_801F8618 * 4;
             D_800906C0[5].unk14 = D_801F85EC * 4;
-            D_800906C0[7].unk14 = D_801F8630 * 4;
             D_800906C0[8].unk14 = D_801F8634 * 4;
             D_800906C0[10].unk14 = (0x36DB8 - (D_801F861C + D_801F8630)) * 4;
             D_800906C0[9].unk14 = D_801F8628 * 4;
@@ -733,11 +829,11 @@ void func_8001A0E4(s32 *level) {
         case 33: {
             UnkStruct_8001AED4 menu;
 
-            D_80090884 = D_801F8618 * 4;
-            menu.unk0 = 0;
-            menu.unk8 = "Level Breakdown";
+            set_value(&D_80090870[0], D_801F8618 * 4);
+            menu.unk8 = D_80010728;
             menu.unkC = 1;
             menu.unk4 = D_80090870;
+            menu.unk0 = 0;
             D_80090870[1].unk14 = D_801F85F0 * 4;
             D_80090870[2].unk14 = D_801F85F4 * 4;
             D_80090870[3].unk14 = D_801F85F8 * 4;
@@ -955,10 +1051,28 @@ s32 func_8001A68C(UnkStruct_8001AED4 *menu, s32 i) {
     return -1;
 }
 
+/* A menu's text, before its title: the font, the size, the colour and where
+   (y, unless it is negative). */
+static inline void text_setup(UnkStruct_80062DA0 *t, s16 y) {
+    t->unk28 = &D_80085CD0;
+    t->unk4 = 2;
+    t->unk6 = 1;
+    t->unk10 = 200;
+    t->unk12 = 200;
+    t->unk14 = 200;
+    t->unk8 = 0;
+    t->unkC = 0x20;
+    t->unk0 = 0x20;
+    if (y >= 0) {
+        t->unk2 = y;
+        t->unkE = y;
+    }
+}
+
 /* Draws a menu: its title at y (unless y has bit 15), then its items, the
    one at the cursor in red. */
 #ifdef NON_MATCHING
-/* 21 differing words (us 21, eu 21): &menu->unk10 is computed first, with s1 saved before the other registers; the original computes it after the text's first fields */
+/* 3 differing words (us 3, eu 3): &menu->unk10 is computed after the stores of x, the original's before them */
 void func_8001AED4(UnkStruct_8001AED4 *menu, s16 y) {
     char buf[16];
     s32 i;
@@ -967,24 +1081,11 @@ void func_8001AED4(UnkStruct_8001AED4 *menu, s16 y) {
     s32 dim;
     s32 pale;
 
-    text = &menu->unk10;
-    text->unk28 = &D_80085CD0;
-    text->unk4 = 2;
-    text->unk6 = 1;
-    text->unk10 = 200;
-    text->unk12 = 200;
-    text->unk14 = 200;
-    text->unk0 = 0x20;
-    text->unkC = 0x20;
-    text->unk8 = 0;
-    if (y >= 0) {
-        text->unk2 = y;
-        text->unkE = y;
-    }
-    func_800628CC(text, menu->unk8, -1, -1);
-    func_800625FC(text);
-    text->unk0 = 0x40;
-    text->unkC = 0x40;
+    text_setup(&menu->unk10, y);
+    func_800628CC(&menu->unk10, menu->unk8, -1, -1);
+    func_800625FC(&menu->unk10);
+    menu->unk10.unk0 = 0x40;
+    menu->unk10.unkC = 0x40;
     i = 0;
     full = 0xFF;
     dim = 0x40;
