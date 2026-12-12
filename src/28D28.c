@@ -250,7 +250,7 @@ s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
 }
 
 #ifdef NON_MATCHING
-/* 14 differing words (us 14, eu 14): after func_8003D178, the original loads the heap's bottom before testing D_801F8A60 (and keeps the heap's address in another register) */
+/* 14 differing words (us 14, eu 14): after func_8003D178, the original loads the heap's bottom before testing D_801F8A60 (and keeps the heap's address in another register).  Reading heap_bottom() into a local before the test, for an inline that takes it in place of heap->unk4, gets both; what is left then is the words' copy (srl into v0, moved to v1), one word that shifts the rest */
 /* Reads a .LVL file's chunks in turn, each into words off the heap's top
    (given back after it is parsed); 0 if any is missing or bad. */
 s32 func_80038878(char *name) {
