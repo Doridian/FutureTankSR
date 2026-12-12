@@ -933,15 +933,14 @@ s32 func_80014688(char *name) {
     return loaded;
 }
 
-#ifdef NON_MATCHING
-/* 86 differing words (us 86, eu 86): the original keeps &D_8008EBD0 in a register only for the briefing */
-/* Plays a level's briefing (an XA channel), which a button may cut short:
-   an inline function, as the original's register use shows. */
-static inline void func_8001482C_briefing(UnkStruct_8008EBD0 *snd, s32 level) {
-    func_8005A408(snd);
-    func_8005A500(snd, level, 0);
-    func_8005A458(snd, 1, 0x1E0);
-    func_8005A438(snd);
+/* Plays one of the sound effects (an inline function: the original passes
+   &D_8008EBD0 as a constant each time, where calls of their own share a
+   register for it) */
+/* Plays one of the sound effects: an inline function, as the original's
+   code shows (it passes &D_8008EBD0 as a constant each time, where calls
+   of their own share one register for it, as the briefing's do). */
+static inline void play_sound(UnkStruct_8008EBD0 *snd, s32 id) {
+    func_8005A1CC(snd, id, 0xFF, 0xFF);
 }
 
 /* Shows the level's map (its TIM, LMAPDEMO.TIM in a demo) while the level
@@ -958,12 +957,16 @@ void func_8001482C(s32 level) {
         func_80014688(name);
     }
     func_80014398();
-    func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    play_sound(&D_8008EBD0, 0x1A);
     func_800385B8(&D_800D8DE8, level, D_801F8578);
     if (D_801F856C == 0 && D_801F8570 == 0 && level >= 1 && level <= 13) {
-        func_8001482C_briefing(&D_8008EBD0, level);
+        /* the briefing (an XA channel), which a button may cut short */
+        func_8005A408(&D_8008EBD0);
+        func_8005A500(&D_8008EBD0, level, 0);
+        func_8005A458(&D_8008EBD0, 1, 0x1E0);
+        func_8005A438(&D_8008EBD0);
     }
-    func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    play_sound(&D_8008EBD0, 0x1A);
     func_800145CC();
     func_80059D40(&D_8008EBD0, D_800D62E0.unk30[D_801F8580], 1, 1);
     if (D_801F8570 == 0) {
@@ -971,14 +974,11 @@ void func_8001482C(s32 level) {
             VSync(0);
             func_80017EEC(&D_8008E6AC);
         } while (func_80018F6C(&D_8008E6AC, 0) == 0);
-        func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+        play_sound(&D_8008EBD0, 0x1B);
     }
     func_8001B218(&D_80085CE8);
     D_801F8510 = 0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_8001482C);
-#endif
 
 /* 1 when any of the pads' unk14, unk18, unk1C is set (they cut the
    title pictures short). */
@@ -1006,7 +1006,7 @@ void func_80014A0C(void) {
     }
     i = 0;
     func_80014688(D_8001004C);
-    func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    play_sound(&D_8008EBD0, 0x1A);
     while (1) {
         if (i >= time) {
             break;
@@ -1014,18 +1014,18 @@ void func_80014A0C(void) {
         VSync(0);
         func_80017EEC(&D_8008E6AC);
         if (func_80014A0C_pads()) {
-            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+            play_sound(&D_8008EBD0, 0x1B);
             return;
         }
         if (func_80018F6C(&D_8008E6AC, 0) != 0) {
-            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+            play_sound(&D_8008EBD0, 0x1B);
             break;
         }
         i++;
     }
     i = 0;
     func_80014688(D_80010060);
-    func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+    play_sound(&D_8008EBD0, 0x1A);
     while (1) {
         if (i >= time) {
             break;
@@ -1033,11 +1033,11 @@ void func_80014A0C(void) {
         VSync(0);
         func_80017EEC(&D_8008E6AC);
         if (func_80014A0C_pads()) {
-            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+            play_sound(&D_8008EBD0, 0x1B);
             return;
         }
         if (func_80018F6C(&D_8008E6AC, 0) != 0) {
-            func_8005A1CC(&D_8008EBD0, 0x1B, 0xFF, 0xFF);
+            play_sound(&D_8008EBD0, 0x1B);
             return;
         }
         i++;
@@ -1288,7 +1288,7 @@ s32 func_8001524C(s32 level, s32 show) {
             func_80014688(D_80010030);
             func_80014398();
         }
-        func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+        play_sound(&D_8008EBD0, 0x1A);
         if (func_800385B8(&D_800D8DE8, level, 1) == 0 || D_801F8580 != level) {
             D_801F8544 = 7;
             ok = 0;
@@ -1877,7 +1877,7 @@ void func_80015388(void) {
                 func_80057180();
                 func_80061A38(form);
                 if (form->unk18[0] != sel[0] || form->unk18[1] != sel[1]) {
-                    func_8005A1CC(&D_8008EBD0, 0x1F, 0xFF, 0xFF);
+                    play_sound(&D_8008EBD0, 0x1F);
                     sel[0] = form->unk18[0];
                     sel[1] = form->unk18[1];
                 }
@@ -1915,10 +1915,10 @@ void func_80015388(void) {
                     if (func_80061E1C(form, choice) == 1) {
                         if (D_800D6324.unk0[level] != 0) {
                             D_801F8544 = 0xC;
-                            func_8005A1CC(&D_8008EBD0, 0x1F, 0xFF, 0xFF);
+                            play_sound(&D_8008EBD0, 0x1F);
                             break;
                         }
-                        func_8005A1CC(&D_8008EBD0, 5, 0xFF, 0xFF);
+                        play_sound(&D_8008EBD0, 5);
                     }
                     if (func_80061E1C(form, choice) == 2) {
                         D_801F8544 = 0xA;
@@ -1964,14 +1964,14 @@ void func_80015388(void) {
             }
             break;
         case 14:
-            func_8005A1CC(&D_8008EBD0, 0x1A, 0xFF, 0xFF);
+            play_sound(&D_8008EBD0, 0x1A);
             n = 5;
             while (1) {
                 if (!(n < 0x28)) {
                     break;
                 }
-                func_8005A1CC(&D_8008EBD0, 3, 0xFF, 0xFF);
-                func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
+                play_sound(&D_8008EBD0, 3);
+                play_sound(&D_8008EBD0, 8);
                 for (i = 0; i < n; i++) {
                     VSync(0);
                 }
@@ -2733,7 +2733,7 @@ void func_80017EEC(UnkStruct_8008E6AC *pads) {
     pads->unk0 = ~pads->unk0;
     if (func_80017EEC_only(pads, 0xF)) {
         if (pads->unk60 != 0) {
-            func_8005A1CC(&D_8008EBD0, 0x1F, 0xFF, 0xFF);
+            play_sound(&D_8008EBD0, 0x1F);
         }
         func_800181AC(pads);
     }
