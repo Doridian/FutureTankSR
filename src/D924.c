@@ -3335,12 +3335,6 @@ void func_80027120(UnkStruct_800219C4 *unit) {
     func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk1C);
 }
 
-#ifdef NON_MATCHING
-/* 51 differing words (us 51, eu 51): register allocation. The original
-   keeps sp in s1 and reuses it for the scaled speed (sp * f >> 12, with
-   the clamp's two mults), and side in s0, reused for the turned angle;
-   written that way here, unit takes s1 and the sine's parameter is
-   masked again (105 words) */
 void func_800272DC(UnkStruct_800219C4 *unit) {
     s16 ang[2];
     s32 d1;
@@ -3401,18 +3395,21 @@ void func_800272DC(UnkStruct_800219C4 *unit) {
                     f = 0x1000;
                 }
                 k = h - 0x410;
-                t = (((side - k) & 0xFFF) >> 2) + 5;
-                f = sp * f;
-                f >>= 12;
+                t = (side - k) & 0xFFF;
+                t >>= 2;
+                t += 5;
+                sp = (sp * f) >> 12;
                 func_80025370(unit, (side + 0x800) & 0xFFF);
-                unit->unk6C.unk8.unk24 = f;
+                unit->unk6C.unk8.unk24 = sp;
                 pos = unit->unk6C.unkBC;
                 func_80026A58_push(unit, &pos, unit->unk5C0[1].unk18.unkA + 5, (side + 0x800) & 0xFFF);
-                func_80026A58_turn(unit, t);
+                sp = t; /* fake: sp (dead here) as a copy of t, with the copy of h below, raises sp's allocation priority above unit's (sp in s1, unit in s2, as in the original) */
+                func_80026A58_turn(unit, sp);
             } else {
                 SVECTOR pos;
 
-                dir = side - h;
+                sp = h; /* fake: sp (dead here) as a copy of h: see the copy of t above */
+                dir = side - sp;
                 dir <<= 20;
                 dir >>= 21;
                 unit->unk6C.unk60.unk0.unk0.unk24 = 0;
@@ -3446,9 +3443,6 @@ void func_800272DC(UnkStruct_800219C4 *unit) {
         func_80025A70(unit);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_800272DC);
-#endif
 
 void func_80027968(UnkStruct_800219C4 *unit) {
     func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk18);
