@@ -155,6 +155,13 @@ uninitialised read), the port's correct code goes beside it under
 `#ifdef TARGET_PC`.  Prefer a natural spelling when one is found; a fake
 that only lowers a near miss's count, without matching, isn't worth it.
 
+An asm alias for the same variable is an accepted fake, for code the
+original reaches differently from the rest of its file: 4B16C's
+func_80060624 declares `extern s32 count[] __asm__("D_801F8A2C+0");` in
+its block, so GNU as (not maspsx) expands it with `lui` where the file
+otherwise uses `$gp`, with the plain assignment under `#ifdef TARGET_PC`.
+It names the same variable, so it isn't an extern standing in for a field.
+
 ## Pitfalls
 
 - **Inline functions.**  `func_800584B8` matched only once the heap

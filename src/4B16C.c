@@ -32,7 +32,8 @@ UnkStruct_800609B8 *D_801F8AA8;
    with lui and func_800628CC through $gp: what an assembler reading the
    file once does with data defined between the two (48A24's D_801F88F0,
    its own .sdata defined after its uses, is reached with lui).  maspsx
-   decides for the whole file, so one of the two can't match. */
+   decides for the whole file, so func_80060624 reaches them under other
+   names (a fake, see there). */
 s32 D_801F8A28;
 s32 D_801F8A2C;
 
@@ -1237,16 +1238,11 @@ void func_8005CD3C(UnkStruct_8005C79C *item) {
     func_8005CC60(item, (item->unk10 + item->unk45) * item->unk44);
 }
 
-#ifdef NON_MATCHING
-/* 124 differing words (us 124, eu 124): loop.c doesn't hoist &D_8008E5C0.unkA4.unk1C, which the
-   original keeps in a register (D_8008E5C0's address derived from it, lit on the stack).  The
-   register lives from its set to the limit's load, too short a life for a loop this long; with
-   the cursor copied through a second variable in between (p = q = ...unk1C) it lives one insn
-   longer and the function matches. */
 /* Draws a bar item: unk44 boxes, the first ones (its value's share) in its
    first colour, the others in its second. */
 void func_8005CD84(UnkStruct_8005C79C *item) {
     POLY_F4 *p;
+    POLY_F4 *q; /* fake: see the limit test */
     u32 *ot;
     s32 lit;
     s32 i;
@@ -1257,7 +1253,10 @@ void func_8005CD84(UnkStruct_8005C79C *item) {
     x = item->unkC.vx;
     y = item->unkC.vy;
     for (i = 0; i < item->unk44; i++) {
-        if ((p = D_8008E5C0.unkA4.unk1C) >= D_8008E5C0.unkC8.unk1C) {
+        /* fake: q, never read, makes the cursor's address live one insn longer, so
+           loop.c hoists &D_8008E5C0.unkA4.unk1C out of the loop as the original does
+           (the original keeps it in a register, lit on the stack) */
+        if ((p = (q = D_8008E5C0.unkA4.unk1C)) >= D_8008E5C0.unkC8.unk1C) {
             return;
         }
         SetSemiTrans(p, item->unk20_10);
@@ -1273,9 +1272,6 @@ void func_8005CD84(UnkStruct_8005C79C *item) {
         D_8008E5C0.unkA4.unk1C++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005CD84);
-#endif
 
 /* Draws an item's box, shaded from its four colours. */
 void func_8005CF9C(UnkStruct_8005C79C *item) {
@@ -1906,9 +1902,11 @@ static inline void g3_xy(POLY_G3 *p, s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32
 }
 
 #ifdef NON_MATCHING
-/* 4 differing words (us 4, eu 4): the arrow's cy >> 8 goes to cy's register (t0), the
-   original's to a temporary (a1); with a temporary, the arrow's green is scheduled before
-   its y again and the 8 lands in v1. */
+/* 2 differing words (us 2, eu 2): the arrow's vz >> 8 goes to cy's register (t0), the
+   original's to a temporary (a1, the load's).  A temporary is set once, so sched1 gives
+   it top priority (birthing_insn_p) and moves it, with y + h, below the green; the
+   8 then lands in v1.  The temporary would have to be local and set twice (combine
+   merges `t = vz; t >>= 8;`); a global one (shared with another block) goes elsewhere. */
 /* Draws the map: a frame (D_8008EE84[0] its sides, [1] its top and
    bottom); in a level with a map (D_801F8580), the first player as an
    arrow turned his way, spawn points 500..505 still to take (a blinking
@@ -1990,10 +1988,10 @@ void func_8005E528(UnkStruct_8005C79C *item) {
         cy = D_80101484.unk0[0]->unk6C.unkBC.vz >> 8;
         a = D_80101484.unk0[0]->unk6C.unkB4.vy;
         p->r0 = p->r1 = p->r2 = 8;
-        p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
-        p->b0 = p->b1 = p->b2 = 8;
         cx += x;
         cy = y + h - cy;
+        p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
+        p->b0 = p->b1 = p->b2 = 8;
         p->x0 = cx - ((trig_sin(a) * 5 + 0x400) >> 11);
         p->y0 = cy - ((trig_cos(a) * 5 + 0x800) >> 12);
         p->x1 = cx - ((trig_sin(a + 0x600) * 3 + 0x400) >> 11);
@@ -2668,10 +2666,18 @@ void func_8006032C(UnkStruct_800609B8 *form, UnkStruct_800600A8 *def) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 10 differing words (us 10, eu 10): its D_801F8A28 and D_801F8A2C are reached with lui, func_800628CC's through $gp (see their definitions) */
 /* Puts the units the items of kind 8 show back in D_800934AC's pool. */
 void func_80060624(UnkStruct_800609B8 *form) {
+#ifndef TARGET_PC
+    /* fake: D_801F8A28 and D_801F8A2C again, under the names "sym+0".  The original
+       reaches them with lui here and through $gp in func_800628CC (an assembler reading
+       the file once, the two defined between them: see their definitions); maspsx
+       decides per symbol for the whole file, but leaves a common's "sym+offset" to the
+       assembler, which expands it with lui.  Unsized, so GCC writes no `.extern
+       sym+0, 4` (which as rejects). */
+    extern s32 limit[] __asm__("D_801F8A28+0");
+    extern s32 count[] __asm__("D_801F8A2C+0");
+#endif
     UnkStruct_8005C79C *item;
 
     for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
@@ -2679,12 +2685,14 @@ void func_80060624(UnkStruct_800609B8 *form) {
             func_8002A6E4(&D_800934AC, item->unk48->unk10);
         }
     }
+#ifdef TARGET_PC
     D_801F8A2C = 0;
     D_801F8A28 = -1;
-}
 #else
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80060624);
+    count[0] = 0;  /* fake: D_801F8A2C = 0, see above */
+    limit[0] = -1; /* fake: D_801F8A28 = -1, see above */
 #endif
+}
 
 /* The item `id`. */
 UnkStruct_8005C79C *func_800606B8(UnkStruct_800609B8 *form, s32 id) {
