@@ -48,6 +48,15 @@ T_ADDR = 0x80010000
 HEADER = 0x800
 BSS = 0x801F8A48  # (the executable's file ends here: what is after is zeros)
 
+# Arrays the C declares without a size that are an array field of another
+# variable, its extent (to the next symbol) running on past that field: the
+# alias is of the field, the elements the code reads being only the field's.
+ALIAS_FIELD = {
+    # game/hud.h's D_8008EE4C.unk38[2], the map's frame's colours (4B16C and
+    # 34B68 read [0] and [1])
+    'D_8008EE84',
+}
+
 # Arrays the C declares without a size whose code reaches further than the
 # data the original gives them: the port defines them with this many.
 HOST_COUNT = {
@@ -503,6 +512,13 @@ def main():
         if psx_sizes.get(n):
             psx_sizes[n] = min(psx_sizes[n], extent(n))
 
+    def psx_elem_size(f, n):
+        probe = os.path.join(args.gen, 'tu', f[:-2] + '.size.c')
+        with open(probe, 'w') as o:
+            o.write('#include "%s"\n' % os.path.join(args.gen, 'tu', f))
+            o.write('char port_q0[sizeof(%s[0]) + 1];\n' % n)
+        return probe_values(args.clang, psx_flags, probe).get(0)
+
     def fields_of(rid):
         res = []
         for name, qt, bits, anon in types.records[rid][1]:
@@ -575,6 +591,12 @@ def main():
                     sc = types.classify(want[m][1])
                     expr = navigate(cand_types(want, tentative)[v][0], v, cand_types(want, tentative)[v][1], syms[m][0] - a, psx_sizes[m],
                                     sc[1] if sc[0] == 'array' else None)
+                    # (ALIAS_FIELD's: the array it begins, from its first element)
+                    if expr is None and sc[0] == 'array' and m in ALIAS_FIELD:
+                        es = psx_elem_size(want[m][0], m)
+                        if es:
+                            expr = navigate(cand_types(want, tentative)[v][0], v, cand_types(want, tentative)[v][1],
+                                            syms[m][0] - a, es, sc[1])
             if expr is None:
                 print('exe_data.py: warning: %s (0x%X bytes) holds %s at +0x%X: two objects on the host'
                       % (v, vsize, m, syms[m][0] - a))
