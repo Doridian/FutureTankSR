@@ -321,14 +321,14 @@ UnkStruct_80055C70 *func_80055EBC(UnkStruct_80055C70 *t) {
 }
 
 /* t's index in its tree, in depth-first order (-1 for none). */
-#ifdef NON_MATCHING
-/* 1 differing word (us 1, eu 1): the first call's delay slot reloads a0 from s1 */
 s16 func_80055F48(UnkStruct_80055C70 *t) {
     UnkStruct_80055C70 *p;
     s16 index;
     s16 i;
 
-    if (t == NULL || func_8005604C(t) == NULL) {
+    if (t == NULL) {
+        index = -1;
+    } else if (func_8005604C(t) == NULL) {
         index = -1;
     } else {
         p = func_8005604C(t);
@@ -344,9 +344,6 @@ s16 func_80055F48(UnkStruct_80055C70 *t) {
     }
     return index;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/46130", func_80055F48);
-#endif
 
 /* t's depth. */
 s16 func_80055FCC(UnkStruct_80055C70 *t) {
