@@ -1369,11 +1369,13 @@ void func_8002119C(UnkStruct_800219C4 *unit, s16 *pitch, s16 *yaw, SVECTOR *from
 }
 
 #ifdef NON_MATCHING
-/* 7 differing words (us 7, eu 7): register allocation */
+/* 4 differing words (us 4, eu 4): the original loads the position into
+   the register of its address (unit + i), after the row's address */
 void func_800212DC(UnkStruct_800219C4 *unit, SVECTOR *out, s32 i) {
-    u8 j = D_800D2F60[i][unit->unk478[i]];
+    u8 *row = D_800D2F60[i];
 
-    *out = unit->unk490[j];
+    i = unit->unk478[i];
+    *out = unit->unk490[row[i]];
 }
 #else
 INCLUDE_ASM("asm/nonmatchings/D924", func_800212DC);
@@ -1392,14 +1394,18 @@ s32 func_80021330(UnkStruct_800219C4 *unit) {
 }
 
 #ifdef NON_MATCHING
-/* 19 differing words (us 19, eu 19): register allocation */
+/* 16 differing words (us 16, eu 16): the row's address is loaded first
+   (the original's comes after unit + i, in v1) and the vector's halves
+   take a3 and t0 for v1 and a3 */
 void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i, UnkStruct_80043310 *view) {
-    u8 j = D_800D2F60[i][unit->unk478[i]];
+    u8 *row = D_800D2F60[i];
+    s32 j = row[unit->unk478[i]];
 
     *out = unit->unk490[j];
     *arg2 = unit->unk510[j];
     unit->unk478[i] = (unit->unk478[i] + 1) & 3;
-    if (!((unit->unk48C >> D_800D2F60[i][unit->unk478[i]]) & 1)) {
+    j = row[unit->unk478[i]];
+    if (!((unit->unk48C >> j) & 1)) {
         unit->unk478[i] = 0;
     }
 }
