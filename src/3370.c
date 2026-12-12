@@ -91,11 +91,26 @@ typedef s32 (*UnprototypedSlotsFn)(UnkStruct_800D62E0 *slots);
 
 /* "\STEEL\L0\CF_DVLC.BIN;1", the first of 3370's .rodata strings */
 extern char D_80010000[];
-/* D_800D8DE8.unkC and the heap's unk4 (D_8010304C.unk4), which
-   func_8001482C reaches as symbols of their own (as 1F950 does): its
-   accesses don't share the structs' addresses */
-extern s32 D_800D8DF4;
-extern s32 D_80103050;
+/* D_800D8DE8.unkC and the heap's unk4 (D_8010304C.unk4), which most of
+   3370 reaches through small inline functions taking the struct's address
+   (as 8E34 does): each access gets its own lui, not one CSE shares with
+   the struct's other fields */
+static inline s32 level_bottom(UnkStruct_800D8DE8 *lvl) {
+    return lvl->unkC;
+}
+
+static inline void level_set_bottom(UnkStruct_800D8DE8 *lvl, s32 bottom) {
+    lvl->unkC = bottom;
+}
+
+/* D_8008EBD0.unkC0 (the track numbers' offset), as main reaches it */
+static inline void track_set_offset(UnkStruct_8008EBD0 *snd, s16 offset) {
+    snd->unkC0 = offset;
+}
+
+static inline void heap_set_bottom(UnkStruct_8010304C *heap, s32 bottom) {
+    heap->unk4 = bottom;
+}
 
 /* "\STEEL\L#\LMAP#A1.TIM;1": a level's map (1C4B8's patterns) */
 extern char D_80010018[];
@@ -121,9 +136,6 @@ extern s32 D_801F85C8[2];
 extern s32 D_801F8640;
 extern s32 D_801F8644;
 extern s32 D_801F8648;
-/* D_8008EBD0.unkC0 (the track numbers' offset), which main reaches as a
-   symbol of its own */
-extern s16 D_8008EC90;
 #if VERSION_EU
 /* eu's splash screen, before the movie */
 extern char D_80010078_eu[];
@@ -701,8 +713,8 @@ void func_800130C8(UnkStruct_8008527C *game) {
             D_801F8544 = 0x2F;
         }
     }
-    if (D_801F8630 < (u32)(D_80103050 - D_801F861C)) {
-        D_801F8630 = D_80103050 - D_801F861C;
+    if (D_801F8630 < (u32)(heap_bottom(&D_8010304C) - D_801F861C)) {
+        D_801F8630 = heap_bottom(&D_8010304C) - D_801F861C;
     }
     if (D_801F8534 == 0) {
         DrawSync(0);
@@ -939,7 +951,7 @@ void func_8001482C(s32 level) {
 
     func_8002C43C(D_80010018, name, level, D_801F8584, 1);
     D_801F8580 = -1;
-    D_80103050 = D_800D8DF4;
+    heap_set_bottom(&D_8010304C, level_bottom(&D_800D8DE8));
     if (D_801F8570 != 0) {
         func_80014688(D_80010030);
     } else {
@@ -1271,7 +1283,7 @@ s32 func_8001524C(s32 level, s32 show) {
             D_801F8560 = func_8002BD2C(&D_800D62E0);
         }
         D_801F8580 = -1;
-        D_80103050 = D_800D8DF4;
+        heap_set_bottom(&D_8010304C, level_bottom(&D_800D8DE8));
         if (show) {
             func_80014688(D_80010030);
             func_80014398();
@@ -1931,7 +1943,7 @@ void func_80015388(void) {
         case 12:
             func_8005B434(&D_801014A4);
             D_801F8580 = -1;
-            D_80103050 = D_800D8DF4;
+            heap_set_bottom(&D_8010304C, level_bottom(&D_800D8DE8));
             func_80014398();
             func_800385B8(&D_800D8DE8, level, 2);
             func_8001B218(&D_80085CE8);
@@ -2096,11 +2108,11 @@ s32 main(void) {
     SetMem(2);
     func_8001428C();
     func_8001BA78(&D_80085CE8);
-    D_801F85E8 = D_80103050;
+    D_801F85E8 = heap_bottom(&D_8010304C);
     func_80059588(&D_8008EBD0);
     func_8006241C(&D_801DF20C);
-    D_801F85E8 = D_80103050 - D_801F85E8;
-    D_800D8DF4 = D_80103050;
+    D_801F85E8 = heap_bottom(&D_8010304C) - D_801F85E8;
+    level_set_bottom(&D_800D8DE8, heap_bottom(&D_8010304C));
     func_800599B0(&D_8008EBD0);
     func_80059A14(&D_8008EBD0);
     func_80059A14(&D_8008EBD0);
@@ -2108,7 +2120,7 @@ s32 main(void) {
     D_801F856C = 0;
     D_801F8570 = 0;
     D_801F8574 = -1;
-    D_8008EC90 = 0;
+    track_set_offset(&D_8008EBD0, 0);
 #if VERSION_EU
     SetDispMask(1);
     func_80014688(D_80010078_eu);
