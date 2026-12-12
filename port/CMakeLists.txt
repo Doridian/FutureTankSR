@@ -103,8 +103,8 @@ target_compile_options(sr_game PRIVATE -std=gnu89 ${PORT_C_FLAGS}
     -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast
     -Wno-error=incompatible-pointer-types-discards-qualifiers)
 
-# ---- the Psy-Q libraries the game calls (port/psyq; port/gte and port/gpu,
-# P2's and P3's, replace stub_gte.c and stub_gpu.c when they are there) ----
+# ---- the Psy-Q libraries the game calls (port/psyq, port/gpu; port/gte,
+# P2's, replaces stub_gte.c when it is there) ----
 # the headers they need (include/, port/include, the version): sr_psyq_headers
 add_library(sr_psyq_headers INTERFACE)
 target_compile_definitions(sr_psyq_headers INTERFACE ${PORT_DEFS})
@@ -119,12 +119,11 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/gte/CMakeLists.txt)
 else()
     list(APPEND PSYQ_SRCS psyq/stub_gte.c)
 endif()
-if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/gpu/CMakeLists.txt)
-    add_subdirectory(gpu)
-    list(APPEND PSYQ_LIBS psx_gpu)
-else()
-    list(APPEND PSYQ_SRCS psyq/stub_gpu.c)
-endif()
+# the GPU and libgpu (port/gpu/README.md): the software renderer, the
+# host's picture (libgpu_port.h)
+add_subdirectory(gpu)
+target_link_libraries(psx_gpu PUBLIC sr_psyq_headers)
+list(APPEND PSYQ_LIBS psx_gpu)
 add_library(sr_psyq STATIC ${PSYQ_SRCS})
 target_link_libraries(sr_psyq PUBLIC sr_psyq_headers)
 target_compile_options(sr_psyq PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)

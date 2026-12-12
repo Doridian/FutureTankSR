@@ -202,7 +202,7 @@ typedef struct UnkStruct_80069730 {
     /* 0x48 */ u32 unk48;         /* the quads' colour and code (0x3C) */
     /* 0x4C */ s32 unk4C;         /* the normal clip's result */
     /* 0x50 */ s32 unk50;         /* the depth */
-    /* 0x54 */ OT_TAG *unk54;     /* the ordering table */
+    /* 0x54 */ OTTag *unk54;     /* the ordering table */
     /* 0x58 */ struct UnkStruct_800D8DE8_5F8 *unk58; /* the cell */
     /* 0x5C */ s16 *unk5C;        /* the layer's images */
     /* 0x60 */ struct UnkStruct_80064E7C *unk60; /* the cell's layers */

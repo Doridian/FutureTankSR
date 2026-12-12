@@ -1291,7 +1291,7 @@ void func_8005CD3C(UnkStruct_8005C79C *item) {
 void func_8005CD84(UnkStruct_8005C79C *item) {
     POLY_F4 *p;
     POLY_F4 *q; /* fake: see the limit test */
-    OT_TAG *ot;
+    OTTag *ot;
     s32 lit;
     s32 i;
     s16 x;
@@ -1324,7 +1324,7 @@ void func_8005CD84(UnkStruct_8005C79C *item) {
 /* Draws an item's box, shaded from its four colours. */
 void func_8005CF9C(UnkStruct_8005C79C *item) {
     POLY_G4 *p;
-    OT_TAG *ot;
+    OTTag *ot;
 
     p = D_8008E5C0.unkA4.unk14;
     if (p < D_8008E5C0.unkC8.unk14) {
@@ -1455,7 +1455,7 @@ void func_8005D328(UnkStruct_8005C8D4 *pic, s16 image) {
     s32 h;
     s32 x;
     s32 y;
-    OT_TAG *ot;
+    OTTag *ot;
 
     centre = 1;
     if (image < 0) {
@@ -1515,7 +1515,7 @@ void func_8005D514(UnkStruct_8005C79C *item, s16 image, s32 centre, s32 turns, s
     u8 b;
     u8 c;
     u8 d;
-    OT_TAG *ot;
+    OTTag *ot;
 
     if (image < 0) {
         return;
@@ -1605,7 +1605,7 @@ void func_8005D514(UnkStruct_8005C79C *item, s16 image, s32 centre, s32 turns, s
 void func_8005D814(UnkStruct_8005C79C *item) {
     LINE_G2 *p;
     s32 i;
-    OT_TAG *ot;
+    OTTag *ot;
 
     if (D_8008E5C0.unkA4.unkC >= D_8008E5C0.unkC8.unkC) {
         return;
@@ -1720,7 +1720,7 @@ void func_8005DE90(UnkStruct_8005C79C *item) {
     s32 x;
     s32 y0;
     s32 y;
-    OT_TAG *ot;
+    OTTag *ot;
 
     image = -1;
     switch (item->unkA) {
@@ -1963,7 +1963,7 @@ void func_8005E528(UnkStruct_8005C79C *item) {
     s32 h;
     s32 i;
     s32 j;
-    OT_TAG *ot;
+    OTTag *ot;
     /* fake: t holds the arrow's vz >> 8 and, at the end, SetSemiTrans's
        argument.  Set in two blocks, it isn't a temporary sched1 births
        first (which pulled y + h - t below the green), and global-alloc
@@ -2286,7 +2286,7 @@ void func_8005F314(UnkStruct_8005C79C *item) {
 void func_8005F4F0(UnkStruct_8005C79C *item) {
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
-    OT_TAG *ot;
+    OTTag *ot;
     s32 i;
     s32 none;
     s32 x;
@@ -3844,7 +3844,7 @@ void func_800628CC(UnkStruct_80062DA0 *text, char *s, s16 x, s16 y) {
             p->v3 = img->unk24[1] + text->unk28->unk4[i].unk1 + text->unk28->unk1;
             setRGB0(p, text->unk10, text->unk12, text->unk14);
             if (D_801F8A28 < 0 || D_801F8A2C++ < D_801F8A28) {
-                OT_TAG *ot = D_8008E5C0.unk0 + text->unk1C;
+                OTTag *ot = D_8008E5C0.unk0 + text->unk1C;
                 addPrim(ot, p);
                 D_8008E5C0.unkA4.unkC++;
             }
@@ -3890,7 +3890,7 @@ void func_80062DFC(UnkStruct_80062DA0 *text) {
                text->unk20 - 4, text->unk26 + 2, text->unk24 + 4, text->unk26 + 2);
         setRGB0(p, 0, 0, 0);
         {
-            OT_TAG *ot = D_8008E5C0.unk0 + text->unk1C;
+            OTTag *ot = D_8008E5C0.unk0 + text->unk1C;
             addPrim(ot + 1, p);
         }
         D_8008E5C0.unkA4.unk1C++;

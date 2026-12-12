@@ -159,7 +159,7 @@ void func_8001B888(UnkStruct_80085CE8 *s) {
     setaddr(&s->unk88D4->unk4000, &s->unk88D4->unk0[0x7FF]);
     setaddr(&s->unk88D4->unk2000[0], &s->unk88D4->unk4000);
     setaddr(&s->unk88D4->unk4040, &s->unk88D4->unk2000[0x7FF]);
-    s->unk88D8.unk4 = (OT_TAG *) &s->unk88D4->unk4040;
+    s->unk88D8.unk4 = (OTTag *) &s->unk88D4->unk4040;
 }
 
 void func_8001B930(UnkStruct_80085CE8 *s) {
@@ -170,7 +170,7 @@ void func_8001B930(UnkStruct_80085CE8 *s) {
     setaddr(&s->unk88D4->unk4000, &s->unk88D4->unk0[0x7FF]);
     setaddr(&s->unk88D4->unk2000[0], &s->unk88D4->unk4000);
     setaddr(&s->unk88D4->unk4040, &s->unk88D4->unk2000[0x7FF]);
-    s->unk88D8.unk4 = (OT_TAG *) &s->unk88D4->unk4040;
+    s->unk88D8.unk4 = (OTTag *) &s->unk88D4->unk4040;
 }
 
 /* Sets the display up: both buffers' environments, the ordering tables'
@@ -490,26 +490,26 @@ void func_8001CE44(UnkStruct_80085CE8 *s) {
 
 /* the ordering-table entry an entry links to */
 #ifdef TARGET_PC
-#define OT_NEXT(p) ((OT_TAG *) (p)->addr)
+#define OT_NEXT(p) ((OTTag *) (p)->addr)
 #else
-#define OT_NEXT(p) ((OT_TAG *) ((*(p) & 0xFFFFFF) | 0x80000000))
+#define OT_NEXT(p) ((OTTag *) ((*(p) & 0xFFFFFF) | 0x80000000))
 #endif
 
 /* Unlinks the ordering table's runs of empty entries. */
 void func_8001D078(UnkStruct_80085CE8 *s) {
-    OT_TAG *p;
-    OT_TAG *q;
-    OT_TAG *r;
-    OT_TAG *end;
+    OTTag *p;
+    OTTag *q;
+    OTTag *r;
+    OTTag *end;
 
     p = s->unk88D8.unk4;
     for (;;) {
-        if (p == (OT_TAG *) s->unk88D4) {
+        if (p == (OTTag *) s->unk88D4) {
             return;
         }
         q = OT_NEXT(p);
         if (p - q == 1) {
-            end = (OT_TAG *) s->unk88D4;
+            end = (OTTag *) s->unk88D4;
             for (;;) {
                 if (q == end) {
                     goto done;

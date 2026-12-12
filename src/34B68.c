@@ -116,7 +116,7 @@ void func_80044368(UnkStruct_800D8DE8 *map, s32 y) {
     s32 otz;
     UnkStruct_800D8DE8_5F8 *cell;
     POLY_G4 *p;
-    OT_TAG *ot;
+    OTTag *ot;
     s32 i;
     s32 x;
     s32 z;
@@ -782,7 +782,7 @@ void func_80046B68(UnkStruct_8003D178 *model, s32 clut, u16 bright, UnkStruct_80
     UnkStruct_801F85A4 *img;
     POLY_GT4 *p;
     POLY_GT3 *p3;
-    OT_TAG *ot;
+    OTTag *ot;
     s32 i;
     s32 j;
 
@@ -1237,7 +1237,7 @@ void func_80049128(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
         gte_avsz3();
         gte_stotz(&otz);
         if (otz > 0 && otz < 0x800) {
-            OT_TAG *ot1;
+            OTTag *ot1;
 
             f4 = D_8008E5C0.unkA4.unk1C;
             if (f4 >= D_8008E5C0.unkC8.unk1C) {
@@ -1294,7 +1294,7 @@ void func_80049128(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
             pos.d.vy = D_80091304[unit->unk8].unk1C.vy * cam->unk40 / sz;
             ft4 = D_8008E5C0.unkA4.unkC;
             if (ft4 < D_8008E5C0.unkC8.unkC) {
-                OT_TAG *ot2;
+                OTTag *ot2;
 
                 ft4->clut = img->unk0[0];
                 ft4->tpage = img->unk20;
@@ -1774,7 +1774,7 @@ void func_8004D5AC(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
                 wh.vy = D_80091304[p->unk8].unk1C.vy * cam->unk40 / sz;
                 ft4 = D_8008E5C0.unkA4.unkC;
                 if (ft4 < D_8008E5C0.unkC8.unkC) {
-                    OT_TAG *ot;
+                    OTTag *ot;
 
                     ft4->clut = img->unk0[0];
                     ft4->tpage = img->unk20;
@@ -1863,7 +1863,7 @@ void func_8004E47C(UnkStruct_800D8DE8 *map) {
     POLY_FT4 *p1;
     LINE_G2 *l;
     UnkStruct_801F85A4 *img;
-    OT_TAG *ot;
+    OTTag *ot;
     s32 len;
     s32 i;
 
@@ -1944,7 +1944,7 @@ void func_8004E47C(UnkStruct_800D8DE8 *map) {
                     setRGB0(p, 0x80, 0x80, 0x80);
                     setRGB0(p1, 0x80, 0x80, 0x80);
                     {
-                        OT_TAG *ot2 = D_8008E5C0.unk0 + w->unk0;
+                        OTTag *ot2 = D_8008E5C0.unk0 + w->unk0;
 
                         addPrim(ot2, p);
                         addPrim(ot2, p1);
@@ -2084,7 +2084,7 @@ void func_8004F540(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
     UnkStruct_800927FC_28 *spr;
     UnkStruct_801F85A4 *img;
     POLY_FT4 *p;
-    OT_TAG *ot;
+    OTTag *ot;
     u8 clut;
     s32 i;
     s32 x;
@@ -2167,7 +2167,7 @@ void func_8004FB54(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
     UnkStruct_8001EC14 *n;
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
-    OT_TAG *ot;
+    OTTag *ot;
     s32 i;
     s16 a;
     s16 c;
@@ -2269,7 +2269,7 @@ void func_800500D4(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
     UnkStruct_8001E62C *n;
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
-    OT_TAG *ot;
+    OTTag *ot;
 
     for (n = D_800BA84C.unk2200; n != NULL; n = n->next) {
         w->unk4 = n->unk8.unk48;
@@ -2315,7 +2315,7 @@ void func_80050424(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
     UnkStruct_8001F240 *n;
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
-    OT_TAG *ot;
+    OTTag *ot;
 
     n = D_800C7B64.unk9000;
     while (1) {
@@ -2373,7 +2373,7 @@ void func_800507AC(UnkStruct_800D8DE8 *arg0, UnkStruct_80050B00 *w, UnkStruct_80
     UnkStruct_8001F550 *n;
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
-    OT_TAG *ot;
+    OTTag *ot;
 
     for (n = D_800D0B6C.unk500; n != NULL; n = n->next) {
         w->unk4 = n->unk8->unk6C.unkBC;
@@ -2442,7 +2442,7 @@ void func_80050BA8(UnkStruct_8003D178 *model, s32 colour, s32 one) {
     UnkStruct_801F85A4 *img;
     POLY_FT4 *p;
     POLY_FT3 *p3;
-    OT_TAG *ot;
+    OTTag *ot;
     s32 i;
     s32 j;
 
@@ -2671,7 +2671,7 @@ void func_80051A10(s32 right, UnkStruct_8001D124 *arg1) {
         }
         setRGB0(p, D_8008EE4C.unk68.r, D_8008EE4C.unk68.g, D_8008EE4C.unk68.b);
         {
-            OT_TAG *ot = D_8008E5C0.unk0;
+            OTTag *ot = D_8008E5C0.unk0;
             addPrim(ot + 1, p);
         }
         p = ++D_8008E5C0.unkA4.unk1C;
@@ -2687,7 +2687,7 @@ void func_80051A10(s32 right, UnkStruct_8001D124 *arg1) {
         }
         setRGB0(p, D_8008EE4C.unk6C.r, D_8008EE4C.unk6C.g, D_8008EE4C.unk6C.b);
         {
-            OT_TAG *ot = D_8008E5C0.unk0;
+            OTTag *ot = D_8008E5C0.unk0;
             addPrim(ot + 1, p);
         }
         D_8008E5C0.unkA4.unk1C++;
@@ -2722,7 +2722,7 @@ void func_80051CD8(s32 right, UnkStruct_8001D124 *arg1) {
                 setRGB0(p, D_8008EE4C.unk24.r, D_8008EE4C.unk24.g, D_8008EE4C.unk24.b);
             }
             {
-                OT_TAG *ot = D_8008E5C0.unk0;
+                OTTag *ot = D_8008E5C0.unk0;
                 addPrim(ot + 1, p);
             }
             p = ++D_8008E5C0.unkA4.unk1C;
@@ -2738,7 +2738,7 @@ void func_80051CD8(s32 right, UnkStruct_8001D124 *arg1) {
             }
             setRGB0(p, D_8008EE4C.unk24.r, D_8008EE4C.unk24.g, D_8008EE4C.unk24.b);
             {
-                OT_TAG *ot = D_8008E5C0.unk0;
+                OTTag *ot = D_8008E5C0.unk0;
                 addPrim(ot + 1, p);
             }
             D_8008E5C0.unkA4.unk1C++;
@@ -2749,7 +2749,7 @@ void func_80051CD8(s32 right, UnkStruct_8001D124 *arg1) {
 void func_80052024(s32 right, s16 image, s32 arg2) {
     POLY_FT4 *p;
     UnkStruct_801F85A4 *img;
-    OT_TAG *ot;
+    OTTag *ot;
 
     if (image >= 0) {
         if (D_8008E5C0.unkA4.unkC < D_8008E5C0.unkC8.unkC) {
@@ -2807,7 +2807,7 @@ void func_800522A8(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
             y = D_801F8A84 - ((dist * trig_cos(angle)) >> 12);
             setXY4(p, x - 1, y - 1, x + 1, y - 1, x - 1, y + 1, x + 1, y + 1);
             {
-                OT_TAG *ot = D_8008E5C0.unk0;
+                OTTag *ot = D_8008E5C0.unk0;
                 addPrim(ot + 1, p);
             }
             D_8008E5C0.unkA4.unk1C++;
@@ -2901,7 +2901,7 @@ void func_800524CC(UnkStruct_800219C4 *arg0, SVECTOR pos, CVECTOR color) {
                 p->v2 = img->unk24[5];
                 p->v3 = img->unk24[7];
                 {
-                    OT_TAG *ot = D_8008E5C0.unk0;
+                    OTTag *ot = D_8008E5C0.unk0;
                     addPrim(ot + 1, p);
                 }
                 D_8008E5C0.unkA4.unkC++;
@@ -2931,7 +2931,7 @@ void func_80052A88_eu(void) {
         p->b0 = 0;
         p->b1 = 0xFF;
         {
-            OT_TAG *ot = D_8008E5C0.unk0;
+            OTTag *ot = D_8008E5C0.unk0;
             addPrim(ot + 1, p);
         }
         D_8008E5C0.unkA4.unk20++;
@@ -2948,7 +2948,7 @@ void func_80052A88_eu(void) {
         p->b0 = 0;
         p->b1 = 0xFF;
         {
-            OT_TAG *ot = D_8008E5C0.unk0;
+            OTTag *ot = D_8008E5C0.unk0;
             addPrim(ot + 1, p);
         }
         D_8008E5C0.unkA4.unk20++;
@@ -3080,7 +3080,7 @@ found:
             p->x2 = x - 3;
             p->y2 = y + 4;
             {
-                OT_TAG *ot = D_8008E5C0.unk0;
+                OTTag *ot = D_8008E5C0.unk0;
                 addPrim(ot + 1, p);
             }
             D_8008E5C0.unkA4.unk10++;
@@ -3097,7 +3097,7 @@ found:
         p->g0 = p->g1 = D_8008EE84[0].g;
         p->b0 = p->b1 = D_8008EE84[0].b;
         {
-            OT_TAG *ot = D_8008E5C0.unk0;
+            OTTag *ot = D_8008E5C0.unk0;
             addPrim(ot + 1, p);
         }
         p = ++D_8008E5C0.unkA4.unk20;
@@ -3108,7 +3108,7 @@ found:
         p->g0 = p->g1 = D_8008EE84[0].g;
         p->b0 = p->b1 = D_8008EE84[0].b;
         {
-            OT_TAG *ot = D_8008E5C0.unk0;
+            OTTag *ot = D_8008E5C0.unk0;
             addPrim(ot + 1, p);
         }
         p = ++D_8008E5C0.unkA4.unk20;
@@ -3119,7 +3119,7 @@ found:
         p->g0 = p->g1 = D_8008EE84[1].g;
         p->b0 = p->b1 = D_8008EE84[1].b;
         {
-            OT_TAG *ot = D_8008E5C0.unk0;
+            OTTag *ot = D_8008E5C0.unk0;
             addPrim(ot + 1, p);
         }
         p = ++D_8008E5C0.unkA4.unk20;
@@ -3130,7 +3130,7 @@ found:
         p->g0 = p->g1 = D_8008EE84[1].g;
         p->b0 = p->b1 = D_8008EE84[1].b;
         {
-            OT_TAG *ot = D_8008E5C0.unk0;
+            OTTag *ot = D_8008E5C0.unk0;
             addPrim(ot + 1, p);
         }
         D_8008E5C0.unkA4.unk20++;
@@ -3182,7 +3182,7 @@ found:
                     f4->x3 = x + 2;
                     f4->y3 = y + 1;
                     {
-                        OT_TAG *ot = D_8008E5C0.unk0;
+                        OTTag *ot = D_8008E5C0.unk0;
                         addPrim(ot + 1, f4);
                     }
                     D_8008E5C0.unkA4.unk1C++;
@@ -3228,7 +3228,7 @@ found:
         p->g0 = D_8008EE4C.unk70.g;
         p->b0 = D_8008EE4C.unk70.b;
         {
-            OT_TAG *ot = D_8008E5C0.unk0;
+            OTTag *ot = D_8008E5C0.unk0;
             addPrim(ot + 1, p);
         }
         D_8008E5C0.unkA4.unkC++;
@@ -3261,7 +3261,7 @@ void func_80053B2C(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
             p->v3 = img->unk24[7];
             setRGB0(p, D_8008EE4C.unk74.r, D_8008EE4C.unk74.g, D_8008EE4C.unk74.b);
             {
-                OT_TAG *ot = D_8008E5C0.unk0;
+                OTTag *ot = D_8008E5C0.unk0;
                 addPrim(ot + 1, p);
             }
             D_8008E5C0.unkA4.unkC++;
@@ -3302,7 +3302,7 @@ void func_80053DE0(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
             p->v3 = img->unk24[7];
             setRGB0(p, D_8008EE4C.unk74.r, D_8008EE4C.unk74.g, D_8008EE4C.unk74.b);
             {
-                OT_TAG *ot = D_8008E5C0.unk0;
+                OTTag *ot = D_8008E5C0.unk0;
                 addPrim(ot + 1, p);
             }
             D_8008E5C0.unkA4.unkC++;
@@ -3575,7 +3575,7 @@ void func_80054820(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
     UnkStruct_801F85A4 *img;
     POLY_FT4 *p;
     POLY_GT4 *q;
-    OT_TAG *ot;
+    OTTag *ot;
     s32 i;
     s32 j;
     s32 k;

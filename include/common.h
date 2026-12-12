@@ -70,7 +70,7 @@ typedef u32 uintptr_t;
 
 /* After every struct of the game's: fails to compile if a field moved.
    The sizes are the PlayStation's, with 4-byte pointers and 4-byte
-   ordering-table tags: the port (TARGET_PC: other pointers, and OT_TAG a
+   ordering-table tags: the port (TARGET_PC: other pointers, and OTTag a
    pointer and a length) doesn't check them. */
 #if defined(TARGET_PC)
 #define SIZE_CHECK(type, size) typedef char SIZE_CHECK_##type[1]

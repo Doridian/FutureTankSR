@@ -1063,7 +1063,7 @@ void func_80070C94(UnkStruct_80070C94 *tmp, UnkStruct_801DFA34 *line, UnkStruct_
     s32 w;
     s32 width;
     POLY_FT4 *p;
-    OT_TAG *ot;
+    OTTag *ot;
     UnkStruct_801F85A4 *img;
 
     gte_sttr(tmp->unk64.t);

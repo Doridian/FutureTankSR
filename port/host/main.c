@@ -10,7 +10,7 @@
 #include <time.h>
 
 #include "host.h"
-#include "psx_gpu_host.h"
+#include "libgpu_port.h"
 
 #ifdef PORT_HAVE_SDL
 #include <SDL.h>
@@ -184,7 +184,7 @@ int main(int argc, char **argv) {
     }
     port_log("FutureTankSR: %s, %s's disc (%s)\n", disc, port_disc_version(), port_disc_exe_name());
     host_exe_fill();
-    port_gpu_init();
+    libgpu_port_init(NULL); /* the software renderer (--renderer soft) */
     host_video_init();
     /* crt0: InitHeap (the game's own arena is its .data: port/psyq/libapi.c
        does nothing), then main; main's return is the end */

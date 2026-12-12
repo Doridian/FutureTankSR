@@ -10,7 +10,6 @@
 void port_libapi_vblank(void);
 
 static void (*vsync_cb)(void);
-static s32 video_mode = MODE_NTSC;
 static u32 vsync_last;
 
 /* one vertical blank: what its interrupt does */
@@ -109,13 +108,4 @@ u32 PadRead(s32 id) {
 void PadStop(void) {
 }
 
-s32 SetVideoMode(s32 mode) {
-    s32 old = video_mode;
-
-    video_mode = mode;
-    return old;
-}
-
-s32 GetVideoMode(void) {
-    return video_mode;
-}
+/* (SetVideoMode and GetVideoMode: port/gpu/libgpu.c has them) */

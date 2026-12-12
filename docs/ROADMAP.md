@@ -210,11 +210,26 @@ in NOTICES.md.
       the port builds its NON_MATCHING C (functionally equivalent), the
       PlayStation build keeps its asm.  It need not match first.
 - [ ] **Psy-Q's libraries replaced** by a platform layer with their APIs:
-      - libgpu/libgs: ordering tables and primitives drawn by a renderer
-        of ours (a software one that follows the GPU's rules exactly, as
-        the reference, and an accelerated one); VRAM as an image the
-        renderer owns; TIM uploads, CLUTs, texture pages, semi-transparency
-        and dithering as the GPU does them.
+      - libgpu/libgs: ordering tables and primitives handed to a
+        renderer interface, primitive by primitive (not a stream of
+        VRAM writes), so a back end can draw them at any resolution.
+        Two back ends, as DozerEncore's (its docs/PORT.md, "Graphics"):
+        - **the software renderer**, the reference: it follows the GPU's
+          rules exactly (VRAM as a 1024x512 image, TIM uploads, CLUTs,
+          texture pages, semi-transparency, dithering, the mask bit),
+          checked against the emulator's VRAM; headless runs and the
+          tests use it;
+        - **the 3D-accelerated renderer**, the default with a window:
+          OpenGL 3.3 core natively and the same code on WebGL 2 in the
+          browser (phase 7), so one shader path serves both.  VRAM stays
+          an image it owns (uploads, CLUT and 4/8-bit texture lookups in
+          the shader, render-to-VRAM effects read back where the game
+          uses them), but the primitives are drawn at the window's
+          resolution with the precise GTE's sub-pixel vertices.  Every
+          enhancement below is built on it; the software renderer stays
+          1x and exact.  It is checked against the software one (the same
+          frames, at 1x with the enhancements off, within a tolerance
+          that the differences are written down for).
       - libgte: the GTE's operations in C, bit-exact in the default mode
         (the game's simulation may depend on them), with a precise path for
         rendering (below).
@@ -233,18 +248,52 @@ in NOTICES.md.
       (the shift check's harness, phase 2), sanitizers, a big-endian and
       a 32-bit host, as in DozerEncore.
 - [ ] **Enhancements**, each on by default in a window, each with a
-      `--no-` option, none of them changing the simulation:
-      - **higher frame rates**: the simulation at its own rate, rendering
-        interpolated between its frames (cameras, objects, the GTE's
-        inputs), up to the display's refresh;
+      `--no-` option, none of them changing the simulation (the gameplay
+      digest is the same with every one on or off), all of them in the
+      accelerated renderer and so in the browser too.  DozerEncore's
+      docs/PORT.md ("Frame rate", "Widescreen", "Graphics" and
+      docs/FONTS.md) did each of these for Blast Corps and is the model:
+      - **higher frame rates**: the simulation at its own rate (30 or 60
+        Hz, 25 or 50 in eu, as the game paces itself, lag frames
+        included), rendering interpolated between its frames (cameras,
+        objects, the GTE's inputs, the 2D overlay where it moves) up to
+        the display's refresh (`--interpolate`);
       - **widescreen**: a wider projection (the GTE's `H` and screen
-        offsets), with the 2D overlay (HUD, menus) kept in 4:3 or anchored
-        to the edges, and culling widened to match;
-      - **higher resolution**: the renderer at the window's resolution;
+        offsets) to the window's shape (`--aspect window`), with the 2D
+        overlay (HUD, radar, menus) kept in 4:3 or anchored to the edges,
+        full-screen pictures (TIMs) pillarboxed, and culling widened so
+        nothing pops in at the sides;
+      - **higher resolution**: the renderer at the window's resolution,
+        with multisampling (`PORT_GL_MSAA`);
+      - **real fonts in place of the bitmap ones** (`--hd-text [FONT]`):
+        wherever the game draws text through its text routines
+        (game/text.h: 4B16C's cursor, one POLY_FT4 a character), the
+        glyphs come from an outline font (a freely licensed one fitted
+        to each of the game's fonts' metrics, chosen in docs/FONTS.md,
+        which inventories the game's fonts) rendered at the window's
+        resolution, with the game's positions, colours and
+        semi-transparency kept; text baked into images (TIMs, menu art)
+        stays the image's, or a resource pack's;
       - **the PlayStation's artefacts optional**: sub-pixel vertices (no
-        wobble, from the precise GTE path), perspective-correct texturing,
-        no affine seams, optional dithering, texture filtering;
-      - higher-resolution text and the 2D art scaled cleanly.
+        wobble, from the precise GTE path), perspective-correct
+        texturing, no affine seams or T-junction cracks, optional
+        dithering, texture filtering (with the CLUT lookup first, so
+        filtering never mixes palette indices), 24-bit colour;
+      - the 2D art scaled cleanly (an integer or sharp-bilinear scale,
+        or a resource pack's replacement).
+      - **a longer draw distance** (`--draw-distance`): the fog and the
+        far plane pushed out, where the game's culling is only visual (to
+        be checked in the C first: whatever culls the simulation, AI or
+        collisions stays the game's, so the digest doesn't change);
+      - **better sound**: the SPU's voices resampled at a higher quality
+        than its Gaussian interpolation (`--no-hq-audio` for the
+        original's), the music and XA at the host's rate.
+- [ ] **Skipping the logos and the introductions** (`--skip-intro`, as
+      DozerEncore's "Skipping the logos and the introductions"): straight
+      to the title, the simulation's state the same as after them.
+- [ ] **Performance**: a measured optimization pass, native and above all
+      in the browser (DozerEncore's docs/PORT.md, "Performance", took five
+      rounds), with the gameplay digest unchanged.
 - [ ] **Resource packs** (replacement textures, as DozerEncore's) and
       later mod support.
 - [ ] **Multiplayer: every player sees their own full view.**  The
@@ -261,7 +310,10 @@ in NOTICES.md.
 
 - [ ] The port in the browser (Emscripten, GitHub Pages): the page asks for
       the player's disc image once and keeps it in the browser's storage,
-      as DozerEncore's and Fuse64's pages do.
+      as DozerEncore's and Fuse64's pages do.  The accelerated renderer on
+      WebGL 2 with every enhancement of phase 6 (widescreen, higher frame
+      rates, higher resolution, real fonts), at full speed on an ordinary
+      laptop; the software renderer only as a fallback.
 - [ ] Packages built by CI on every push and attached to `v*` releases:
       an AppImage for Linux (x86-64, arm64), an `.exe` for Windows, an app
       for macOS, and a zip of the page.  None of them carries any of the

@@ -1,5 +1,5 @@
-/* FutureTankSR: the picture.  The display area of VRAM (port/gpu's, through
-   port/include/psx_gpu_host.h) as 32-bit pixels, to a window (SDL) or,
+/* FutureTankSR: the picture.  The display area of VRAM (port/gpu's
+   software renderer, psxsoft_display_rgba()) as 32-bit pixels, to a window (SDL) or,
    headless, to BMP screenshots and a hash of each frame.  The window's
    events go to input.c.  Adapted from Fuse64's port/host/video.c (the same
    author, AGPL-3.0: NOTICES.md): its window, its BMP writer and its hash;
@@ -9,7 +9,7 @@
 #include <string.h>
 
 #include "host.h"
-#include "psx_gpu_host.h"
+#include "libgpu_port.h"
 
 #ifdef PORT_HAVE_SDL
 #include <SDL.h>
@@ -29,43 +29,26 @@ int host_quit_requested(void) {
     return quit;
 }
 
-/* 15-bit colour (5 bits each, red lowest) to 8 bits each, as the PlayStation
-   puts it on the screen (the low bits a copy of the high ones) */
-static uint32_t rgb15(uint16_t c) {
-    uint32_t r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
-
-    r = (r << 3) | (r >> 2);
-    g = (g << 3) | (g >> 2);
-    b = (b << 3) | (b >> 2);
-    return (r << 16) | (g << 8) | b;
-}
-
-/* the display area of VRAM into pic: black while the display is off */
+/* the displayed picture (port/gpu's software renderer) into pic: black
+   while the display is off */
 static void make_picture(void) {
-    const uint16_t *vram = port_gpu_vram();
-    PortGpuDisplay d;
-    int x, y;
+    static uint32_t rgba[PSXGPU_DISPLAY_MAX_W * PSXGPU_DISPLAY_MAX_H];
+    const PsxSoft *soft = libgpu_port_soft();
+    int w = 0, h = 0;
+    int i;
 
-    port_gpu_display(&d);
-    pic_w = d.w > 0 && d.w <= 640 ? d.w : 320;
-    pic_h = d.h > 0 && d.h <= 512 ? d.h : 240;
-    for (y = 0; y < pic_h; y++) {
-        for (x = 0; x < pic_w; x++) {
-            uint32_t c = 0;
+    if (soft == NULL || !psxsoft_display_rgba(soft, rgba, &w, &h) || w > 640 || h > 512) {
+        pic_w = 320;
+        pic_h = 240;
+        memset(pic, 0, sizeof(pic));
+        return;
+    }
+    pic_w = w;
+    pic_h = h;
+    for (i = 0; i < w * h; i++) {
+        const uint8_t *c = (const uint8_t *) &rgba[i];
 
-            if (d.enabled) {
-                if (d.rgb24) {
-                    /* three bytes a pixel from the halfwords at x * 1.5 */
-                    const uint8_t *row = (const uint8_t *) &vram[((d.y + y) & 511) * 1024];
-                    int bx = (d.x * 2 + x * 3) & 2047;
-
-                    c = ((uint32_t) row[bx] << 16) | ((uint32_t) row[(bx + 1) & 2047] << 8) | row[(bx + 2) & 2047];
-                } else {
-                    c = rgb15(vram[((d.y + y) & 511) * 1024 + ((d.x + x) & 1023)]);
-                }
-            }
-            pic[y * pic_w + x] = c;
-        }
+        pic[i] = ((uint32_t) c[0] << 16) | ((uint32_t) c[1] << 8) | c[2];
     }
 }
 

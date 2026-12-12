@@ -12,28 +12,33 @@ typedef struct RECT {
     s16 w, h;
 } RECT;
 
-/* An ordering table's entry, and every primitive's first word (Psy-Q's
-   headers have u_long): the next primitive's address (24 bits) and the
-   primitive's length in words (8 bits).  On the port a 24-bit address
-   can't name a host object, so the tag is a host pointer and the length
-   beside it (docs/PORT.md, "Primitives and ordering tables"): the macros
-   below and libgpu's functions are the only code that looks inside, and
-   the end of a list (the GPU's 0xFFFFFF) is a null pointer. */
+/* An ordering table's entry, and every primitive's first word: the next
+   primitive's address and the primitive's length in words.
+
+   TARGET_PC (the port, port/gpu/README.md): a host pointer can't fit 24
+   bits, so the tag is two host words, the next primitive's address (NULL
+   ends a list, where the PlayStation has 0xFFFFFF) and the length; the
+   primitive's GPU words follow the tag as they do on the PlayStation, so
+   its fields keep their order and libgpu's DrawOTag sends the `len` words
+   after the tag. */
 #ifdef TARGET_PC
-typedef struct OT_TAG {
-    void *addr; /* the next primitive or entry; NULL: the list's end */
-    u32 len;    /* the primitive's length in words, after the tag */
-} OT_TAG;
+#include <stdint.h>
+typedef struct OTTag {
+    void *addr;
+    uintptr_t len;
+} OTTag;
+#else
+typedef u32 OTTag;
+#endif
 
 /* a primitive's tag, then its first colour and its GPU code */
+#ifdef TARGET_PC
 typedef struct P_TAG {
-    OT_TAG tag;
+    void *addr;
+    uintptr_t len;
     u8 r0, g0, b0, code;
 } P_TAG;
 #else
-typedef u32 OT_TAG;
-
-/* a primitive's tag, then its first colour and its GPU code */
 typedef struct P_TAG {
     u32 addr : 24;
     u32 len : 8;
@@ -42,7 +47,7 @@ typedef struct P_TAG {
 #endif
 
 typedef struct DR_ENV {
-    OT_TAG tag;
+    OTTag tag;
     u32 code[15];
 } DR_ENV;
 
@@ -67,7 +72,7 @@ typedef struct DISPENV {
 } DISPENV;
 
 typedef struct POLY_F3 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     s16 x1, y1;
@@ -75,7 +80,7 @@ typedef struct POLY_F3 {
 } POLY_F3;
 
 typedef struct POLY_F4 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     s16 x1, y1;
@@ -84,7 +89,7 @@ typedef struct POLY_F4 {
 } POLY_F4;
 
 typedef struct POLY_FT3 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     u8 u0, v0;
@@ -98,7 +103,7 @@ typedef struct POLY_FT3 {
 } POLY_FT3;
 
 typedef struct POLY_FT4 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     u8 u0, v0;
@@ -115,7 +120,7 @@ typedef struct POLY_FT4 {
 } POLY_FT4;
 
 typedef struct POLY_G3 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     u8 r1, g1, b1, pad1;
@@ -125,7 +130,7 @@ typedef struct POLY_G3 {
 } POLY_G3;
 
 typedef struct POLY_G4 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     u8 r1, g1, b1, pad1;
@@ -137,7 +142,7 @@ typedef struct POLY_G4 {
 } POLY_G4;
 
 typedef struct POLY_GT3 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     u8 u0, v0;
@@ -153,7 +158,7 @@ typedef struct POLY_GT3 {
 } POLY_GT3;
 
 typedef struct POLY_GT4 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     u8 u0, v0;
@@ -173,14 +178,14 @@ typedef struct POLY_GT4 {
 } POLY_GT4;
 
 typedef struct LINE_F2 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     s16 x1, y1;
 } LINE_F2;
 
 typedef struct LINE_G2 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     u8 r1, g1, b1, p1;
@@ -188,7 +193,7 @@ typedef struct LINE_G2 {
 } LINE_G2;
 
 typedef struct LINE_F3 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     s16 x1, y1;
@@ -197,7 +202,7 @@ typedef struct LINE_F3 {
 } LINE_F3;
 
 typedef struct LINE_F4 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     s16 x1, y1;
@@ -207,7 +212,7 @@ typedef struct LINE_F4 {
 } LINE_F4;
 
 typedef struct SPRT {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     u8 u0, v0;
@@ -216,7 +221,7 @@ typedef struct SPRT {
 } SPRT;
 
 typedef struct SPRT_16 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     u8 u0, v0;
@@ -226,14 +231,14 @@ typedef struct SPRT_16 {
 typedef SPRT_16 SPRT_8;
 
 typedef struct TILE {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     s16 w, h;
 } TILE;
 
 typedef struct TILE_16 {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
 } TILE_16;
@@ -242,32 +247,32 @@ typedef TILE_16 TILE_8;
 typedef TILE_16 TILE_1;
 
 typedef struct DR_MODE {
-    OT_TAG tag;
+    OTTag tag;
     u32 code[2];
 } DR_MODE;
 
 typedef struct DR_TPAGE {
-    OT_TAG tag;
+    OTTag tag;
     u32 code[1];
 } DR_TPAGE;
 
 typedef struct DR_AREA {
-    OT_TAG tag;
+    OTTag tag;
     u32 code[2];
 } DR_AREA;
 
 typedef struct DR_OFFSET {
-    OT_TAG tag;
+    OTTag tag;
     u32 code[2];
 } DR_OFFSET;
 
 typedef struct DR_MOVE {
-    OT_TAG tag;
+    OTTag tag;
     u32 code[5];
 } DR_MOVE;
 
 typedef struct DR_LOAD {
-    OT_TAG tag;
+    OTTag tag;
     u32 code[3];
     u32 p[13];
 } DR_LOAD;
@@ -296,12 +301,12 @@ s32 ClearImage2(RECT *rect, u8 r, u8 g, u8 b);
 s32 LoadImage(RECT *rect, u32 *p);
 s32 StoreImage(RECT *rect, u32 *p);
 s32 MoveImage(RECT *rect, s32 x, s32 y);
-OT_TAG *ClearOTag(OT_TAG *ot, s32 n);
-OT_TAG *ClearOTagR(OT_TAG *ot, s32 n);
+OTTag *ClearOTag(OTTag *ot, s32 n);
+OTTag *ClearOTagR(OTTag *ot, s32 n);
 void DrawPrim(void *p);
-void DrawOTag(OT_TAG *p);
+void DrawOTag(OTTag *p);
 DRAWENV *PutDrawEnv(DRAWENV *env);
-void DrawOTagEnv(OT_TAG *p, DRAWENV *env);
+void DrawOTagEnv(OTTag *p, DRAWENV *env);
 DRAWENV *GetDrawEnv(DRAWENV *env);
 DISPENV *PutDispEnv(DISPENV *env);
 DISPENV *GetDispEnv(DISPENV *env);
@@ -314,8 +319,8 @@ u16 GetTPage(s32 tp, s32 abr, s32 x, s32 y);
 u16 GetClut(s32 x, s32 y);
 void *NextPrim(void *p);
 s32 IsEndPrim(void *p);
-void AddPrim(OT_TAG *ot, void *p);
-void AddPrims(OT_TAG *ot, void *p0, void *p1);
+void AddPrim(void *ot, void *p);
+void AddPrims(void *ot, void *p0, void *p1);
 void CatPrim(void *p0, void *p1);
 void TermPrim(void *p);
 void SetSemiTrans(void *p, s32 abe);
@@ -352,28 +357,21 @@ TIM_IMAGE *ReadTIM(TIM_IMAGE *timimg);
 /* The documented primitive macros.  addPrim links p in at the head of the
    ordering table entry ot (the library's AddPrim() as a macro). */
 #ifdef TARGET_PC
-/* the same on the port's tags (above); addPrim's ordering table must be an
-   OT_TAG (a function, so that the compiler says when it isn't) */
-#define setaddr(p, _addr) (((P_TAG *) (p))->tag.addr = (void *) (_addr))
-#define getaddr(p) (((P_TAG *) (p))->tag.addr)
-#define getlen(p) (u8) (((P_TAG *) (p))->tag.len)
-#define getcode(p) (u8) (((P_TAG *) (p))->code)
-#define nextPrim(p) (((P_TAG *) (p))->tag.addr)
-#define isendprim(p) (((P_TAG *) (p))->tag.addr == NULL)
-static inline void port_addPrim(OT_TAG *ot, void *p) {
-    ((P_TAG *) p)->tag.addr = ot->addr;
-    ot->addr = p;
-}
-#define addPrim(ot, p) port_addPrim(ot, p)
+/* through OTTag: an ordering table's entries are no more than that */
+#define setaddr(p, _addr) (((OTTag *) (p))->addr = (void *) (_addr))
+#define getaddr(p) (((OTTag *) (p))->addr)
+#define nextPrim(p) (((OTTag *) (p))->addr)
+#define isendprim(p) (((OTTag *) (p))->addr == NULL)
+#define getlen(p) (u8) (((OTTag *) (p))->len)
 #else
 #define setaddr(p, _addr) (((P_TAG *) (p))->addr = (u32) (_addr))
 #define getaddr(p) (u32) (((P_TAG *) (p))->addr)
-#define getlen(p) (u8) (((P_TAG *) (p))->len)
-#define getcode(p) (u8) (((P_TAG *) (p))->code)
 #define nextPrim(p) (void *) ((*(u32 *) (p) & 0x00FFFFFF) | 0x80000000)
 #define isendprim(p) ((*(u32 *) (p) & 0x00FFFFFF) == 0x00FFFFFF)
-#define addPrim(ot, p) setaddr(p, getaddr(ot)), setaddr(ot, p)
+#define getlen(p) (u8) (((P_TAG *) (p))->len)
 #endif
+#define getcode(p) (u8) (((P_TAG *) (p))->code)
+#define addPrim(ot, p) setaddr(p, getaddr(ot)), setaddr(ot, p)
 #define setRGB0(p, r, g, b) ((p)->r0 = (r), (p)->g0 = (g), (p)->b0 = (b))
 #define setRGB1(p, r, g, b) ((p)->r1 = (r), (p)->g1 = (g), (p)->b1 = (b))
 #define setRGB2(p, r, g, b) ((p)->r2 = (r), (p)->g2 = (g), (p)->b2 = (b))
@@ -387,7 +385,7 @@ static inline void port_addPrim(OT_TAG *ot, void *p) {
 /* A rectangle filled with one colour, ignoring the drawing area (GPU
    command 0x02). */
 typedef struct BLK_FILL {
-    OT_TAG tag;
+    OTTag tag;
     u8 r0, g0, b0, code;
     s16 x0, y0;
     s16 w, h;
@@ -396,7 +394,7 @@ typedef struct BLK_FILL {
 void SetDrawEnv(DR_ENV *dr_env, DRAWENV *env);
 
 #ifdef TARGET_PC
-#define setlen(p, _len) (((P_TAG *) (p))->tag.len = (u8) (_len))
+#define setlen(p, _len) (((OTTag *) (p))->len = (u8) (_len))
 #else
 #define setlen(p, _len) (((P_TAG *) (p))->len = (u8) (_len))
 #endif

@@ -608,7 +608,7 @@ s32 func_800370A4(void) {
        tag that links to the next primitive; the end of the list with
        another length than 4 is a primitive at 0x80FFFFFF on the
        PlayStation, which isn't memory, and here -1 */
-    OT_TAG tag;
+    OTTag tag;
     P_TAG *p;
     s32 n;
 
@@ -670,7 +670,7 @@ s32 func_800370A4(void) {
             }
         }
 #ifdef TARGET_PC
-        tag = p->tag;
+        tag = *(OTTag *) p;
 #else
         p = *(u32 *) p;
 #endif
