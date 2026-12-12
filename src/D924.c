@@ -336,7 +336,173 @@ void func_8001E688(UnkStruct_8001E62C *p, UnkStruct_800219C4 *by, s32 kind, UnkS
     func_8001E6A8(p, by, kind, anim, NULL);
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001E6A8);
+/* The heading a unit's weapon points: its own plus its turret's. */
+static inline void func_8002411C_heading(s16 *out, UnkStruct_800219C4 *unit) {
+    *out = (unit->unk6C.unkB4.vy + (unit->unk20C.unk0.unk2C >> 12)) & 0xFFF;
+}
+
+/* A unit's heading (its own plus its turret's) turned by turn, within a turn. */
+static inline void func_8002119C_heading(s16 *out, UnkStruct_800219C4 *unit, s16 turn) {
+    *out = (turn + (unit->unk6C.unkB4.vy + (unit->unk20C.unk0.unk2C >> 12))) & 0xFFF;
+}
+
+/* *v kept within 0..n-1: whether it was. */
+static inline s32 func_80021420_clamp(s32 *v, s32 n) {
+    if (*v < 0) {
+        *v = 0;
+        return 0;
+    }
+    if (*v >= n) {
+        *v = n - 1;
+        return 0;
+    }
+    return 1;
+}
+
+/* *v kept below n: whether it was. */
+static inline s32 func_80021420_below(s32 *v, s32 n) {
+    if (*v >= n) {
+        *v = n - 1;
+        return 0;
+    }
+    return 1;
+}
+
+/* A random number from n up to (not including) 2 * n. */
+static inline s32 func_8001E6A8_more(s32 n) {
+    return func_8001F2C8_rand(n) + n;
+}
+
+/* A random number from -2 * n up to (not including) -n. */
+static inline s32 func_8001E6A8_spread(s32 n) {
+    return func_8001F2C8_rand(n) - 2 * n;
+}
+
+void func_8001E6A8(UnkStruct_8001E62C *p, UnkStruct_800219C4 *by, s32 kind, UnkStruct_80102C9C *anim, UnkStruct_80043310 *view) {
+    SVECTOR from;
+    s16 h;
+    s16 pitch;
+    s16 yaw;
+    s16 dir;
+    s32 dy;
+    s32 d;
+    s32 ok;
+    s16 v;
+    s32 n;
+    s32 speed;
+    s16 tilt;
+    UnkStruct_800219C4 *t;
+    UnkStruct_8002BB90 *msg;
+
+    n = D_801F885C;
+    func_8005779C(&p->unk60);
+    p->unk60.unk8 = anim;
+    p->unk60.unk10 = D_801F8538;
+    p->unk60.unk10 -= ((u32) n % p->unk60.unk8->unk0) << p->unk60.unk8->unk2;
+    D_801F885C += 2;
+    p->unk80 = by;
+    p->unk74 = kind;
+    func_80021380(by, &from, &h, kind, view);
+    func_8002119C(by, &pitch, &yaw, &from, h);
+    func_8002119C_heading(&dir, by, yaw);
+    p->unk78 = 0x30;
+    p->unk7A = 0x30;
+    p->unk7C.b = 0x80;
+    p->unk7C.g = 0x80;
+    p->unk7C.r = 0x80;
+    if (kind == 3) {
+        speed = 0x18;
+        t = by->unk558;
+        p->unk84 = D_801F8538 + 180;
+        if (func_80021330(by) != kind) {
+            if (p->unk80 != NULL && t != NULL && func_80021330(by) != kind) {
+                SVECTOR pos = t->unk6C.unkBC;
+                s16 dx;
+                s16 dz;
+
+                pos.vy += D_80091304[t->unk8].unk14.vy;
+                dx = pos.vx - from.vx;
+                dz = pos.vz - from.vz;
+                dy = pos.vy - from.vy;
+                d = SquareRoot0(dx * dx + dz * dz);
+                ok = 0;
+                dy = (dy >> 6) + 24;
+                if (func_80021420_clamp(&dy, 48)) {
+                    d >>= 6;
+                    if (func_80021420_below(&d, 48)) {
+                        ok = 1;
+                    }
+                }
+                if (ok) {
+                    v = D_800D50E0.unk0[dy][d];
+                    if (v != 0x800) {
+                        pitch = v;
+                    }
+                }
+            } else {
+                pitch += 0x38;
+            }
+        }
+        func_80057EE4(&p->unk8, &from, speed, pitch, dir);
+        p->unk8.unk8.unk0.unk20 = 0x200;
+    } else if (kind == 7) {
+        switch (p->unk80->unk8) {
+            case 0:
+            case 1:
+            case 2:
+            case 4:
+            case 5:
+            case 7:
+            case 8:
+            case 11:
+            case 12:
+            case 13:
+            case 14:
+            case 15:
+                break;
+            case 6:
+                speed = (p->unk80->unk6C.unk8.unk18 >> 12) + func_8001E6A8_more(8);
+                p->unk84 = D_801F8538 + 60;
+                func_80057EE4(&p->unk8, &from, speed, pitch + func_8001E6A8_spread(11), dir + func_8001E6A8_spread(11));
+                p->unk8.unk8.unk0.unk20 = 0;
+                break;
+            case 9:
+                speed = (p->unk80->unk6C.unk8.unk18 >> 12) + func_8001E6A8_more(8);
+                p->unk84 = D_801F8538 + 120;
+                func_80057EE4(&p->unk8, &from, speed, pitch, dir);
+                p->unk7C.r = 0xFF;
+                p->unk8.unk8.unk0.unk20 = 0;
+                p->unk7C.b = 0;
+                p->unk7C.g = 0;
+                p->unk78 <<= 1;
+                p->unk7A <<= 1;
+                break;
+            case 3:
+            case 10:
+                p->unk84 = D_801F8538 + 120;
+                func_80057EE4(&p->unk8, &from, 0x20, pitch, dir);
+                p->unk8.unk8.unk0.unk20 = 0;
+                break;
+        }
+    } else {
+        p->unk84 = D_801F8538 + 120;
+        func_80057EE4(&p->unk8, &from, 0x20, pitch, dir);
+        p->unk8.unk8.unk0.unk20 = 0;
+    }
+    msg = func_8002BB90_new();
+    if (msg != NULL) {
+        s16 heading;
+
+        msg->unk4 = 4;
+        func_8002411C_heading(&heading, by);
+        tilt = (u32) by->unk248.unk0.unk2C >> 12;
+        msg->unk1C.vz = 0;
+        msg->unk1C.vx = tilt;
+        msg->unk1C.vy = heading;
+        msg->unk14 = from;
+        msg->unk6 = p->unk74;
+    }
+}
 
 void func_8001EC14(UnkStruct_8001EC14 *p) {
     func_80055930((UnkStruct_80055930 *) p);
@@ -915,38 +1081,6 @@ void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i, Unk
 #else
 INCLUDE_ASM("asm/nonmatchings/D924", func_80021380);
 #endif
-
-/* The heading a unit's weapon points: its own plus its turret's. */
-static inline void func_8002411C_heading(s16 *out, UnkStruct_800219C4 *unit) {
-    *out = (unit->unk6C.unkB4.vy + (unit->unk20C.unk0.unk2C >> 12)) & 0xFFF;
-}
-
-/* A unit's heading (its own plus its turret's) turned by turn, within a turn. */
-static inline void func_8002119C_heading(s16 *out, UnkStruct_800219C4 *unit, s16 turn) {
-    *out = (turn + (unit->unk6C.unkB4.vy + (unit->unk20C.unk0.unk2C >> 12))) & 0xFFF;
-}
-
-/* *v kept within 0..n-1: whether it was. */
-static inline s32 func_80021420_clamp(s32 *v, s32 n) {
-    if (*v < 0) {
-        *v = 0;
-        return 0;
-    }
-    if (*v >= n) {
-        *v = n - 1;
-        return 0;
-    }
-    return 1;
-}
-
-/* *v kept below n: whether it was. */
-static inline s32 func_80021420_below(s32 *v, s32 n) {
-    if (*v >= n) {
-        *v = n - 1;
-        return 0;
-    }
-    return 1;
-}
 
 void func_80021420(UnkStruct_8001FADC *p, UnkStruct_800219C4 *by, s32 kind, UnkStruct_80043310 *view, s32 arg4) {
     SVECTOR from;
