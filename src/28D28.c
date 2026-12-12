@@ -917,7 +917,7 @@ loop:
 }
 
 #ifdef NON_MATCHING
-/* 411 differing words (us 411, eu 411): one word short, which shifts the rest; aligned, ~32 words differ: before the CLUTs' loop the magic constant and the spills schedule otherwise, clut's spill slot is 0x78 in the original (0x68 here: the original has two more spill slots before it, unused), and the fading's local registers rotate (a0-a2) */
+/* 23 differing words (us 23, eu 23): in the fading loop, (r - cr) * j, (g - cg) * j and the colour's halfword rotate through a0-a2 */
 s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     RECT rect;
     u16 x0;
@@ -929,7 +929,6 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     s32 r;
     s32 g;
     s32 b;
-    u16 *clut;
     s32 i;
     s32 j;
     s32 k;
@@ -965,7 +964,6 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     x0 = D_801F8A64;
     buf = heap_alloc_top_words(&D_8010304C, 0x80);
     count = n;
-    clut = cluts;
     i = 0;
     while (1) {
         if (i >= count) {
@@ -984,7 +982,7 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
         rect.h = 1;
         b = D_800D8DE8.unk3C.b;
         LoadImage(&rect, (u32 *) data);
-        *clut = GetClut(rect.x, rect.y);
+        cluts[i] = GetClut(rect.x, rect.y);
         if (D_800D8DE8.unk40 == 0) {
             j = 1;
             do {
@@ -1022,7 +1020,6 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
                 j++;
             } while (j < 16);
         }
-        clut++;
         chunk->unk4 += 0x200;
         i++;
     }
