@@ -64,6 +64,7 @@ SIZE_CHECK(UnkStruct_80062DA0, 0x2C);
 
 extern UnkStruct_80085CC4 D_80085CC4;
 extern UnkStruct_80085CC4 D_80085CD0;
+extern UnkStruct_80085CC4 D_80085CDC;
 
 void func_800625A0(UnkStruct_80085CC4 *font, UnkStruct_800625A0 *file, s16 image);
 /* the height of a line */

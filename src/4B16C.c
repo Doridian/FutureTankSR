@@ -70,6 +70,8 @@ const char D_80011D64[] = "\\STEEL\\MENU\\MENUGAME.MNU;1";
 
 /* .sdata, not C yet */
 extern char D_801F89D8[]; /* "(Empty)" */
+extern char D_801F89E0[]; /* "Saving" */
+extern char D_801F89E8[]; /* "Loading" */
 
 /* The next word of a stream. */
 static inline s32 stream_word(UnkStruct_800593A0 *stream) {
@@ -91,6 +93,13 @@ static inline void text_moveto(UnkStruct_80062DA0 *t, s16 x, s16 y) {
         t->unk2 = y;
         t->unkE = y;
     }
+}
+
+/* A text cursor's characters' size, unshifted. */
+static inline void text_size(UnkStruct_80062DA0 *t, s16 w, s16 h) {
+    t->unk8 = 0;
+    t->unk4 = w;
+    t->unk6 = h;
 }
 
 /* A text cursor's colour. */
@@ -1308,9 +1317,241 @@ INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005D814);
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005DC38);
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005DE90);
+/* The screen's height (PAL's in eu) */
+#if VERSION_EU
+#define SCREEN_H 256
+#else
+#define SCREEN_H 240
+#endif
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005E1B4);
+/* Draws an item of kind 29..34: one of the level's images, tiled over
+   the screen from the item's place. */
+void func_8005DE90(UnkStruct_8005C79C *item) {
+    POLY_FT4 *p;
+    UnkStruct_801F85A4 *img;
+    s32 image;
+    s32 x0;
+    s32 x;
+    s32 y0;
+    s32 y;
+    u32 *ot;
+
+    image = -1;
+    switch (item->unkA) {
+    case 29:
+        image = 45;
+        break;
+    case 30:
+        image = 46;
+        break;
+    case 31:
+        image = 47;
+        break;
+    case 32:
+        image = 48;
+        break;
+    case 33:
+        image = 49;
+        break;
+    case 34:
+        image = 50;
+        break;
+    }
+    if (image < 0) {
+        return;
+    }
+    image = D_800D8DE8.unk70[image];
+    if (image < 0) {
+        return;
+    }
+    x0 = item->unkC - (item->unk10 >> 1);
+    y0 = item->unkE - (item->unk12 >> 1);
+    while (x0 > 0) {
+        x0 -= item->unk10;
+    }
+    while (y0 > 0) {
+        y0 -= item->unk12;
+    }
+    for (y = y0; y < SCREEN_H; y += item->unk12) {
+        for (x = x0; x < 512; x += item->unk10) {
+            p = D_8008E5C0.unkA4.unkC;
+            if (p >= D_8008E5C0.unkC8.unkC) {
+                return;
+            }
+            SetSemiTrans(p, item->unk20_10);
+            img = &D_801F85A4[image];
+            p->clut = img->unk0[0];
+            p->tpage = img->unk20;
+            p->x0 = x;
+            p->y0 = y;
+            p->x1 = x + item->unk10;
+            p->y1 = y;
+            p->x2 = x;
+            p->y2 = y + item->unk12;
+            p->x3 = x + item->unk10;
+            p->y3 = y + item->unk12;
+            p->u0 = img->unk24[0];
+            p->u1 = img->unk24[2];
+            p->u2 = img->unk24[4];
+            p->u3 = img->unk24[6];
+            p->v0 = img->unk24[1];
+            p->v1 = img->unk24[3];
+            p->v2 = img->unk24[5];
+            p->v3 = img->unk24[7];
+            setRGB0(p, item->unk28[0].r, item->unk28[0].g, item->unk28[0].b);
+            ot = D_8008E5C0.unk4;
+            addPrim(ot, p);
+            D_8008E5C0.unkA4.unkC++;
+        }
+    }
+}
+
+/* Draws an item of kind 0..34's picture: an animation (26), an arrow
+   (24, 25), one of the level's images (12..23, 27..34), or one sized as
+   image 0 with image 0 over it (0..11). */
+void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
+    s32 plain;
+    s32 one;
+    s32 sized;
+    s32 frame;
+    UnkStruct_80102CFC *anim;
+    UnkStruct_801F85A4 *img;
+
+    plain = -1;
+    one = -1;
+    sized = 53;
+    frame = 0;
+    switch (item->unkA) {
+    case 26:
+        anim = &D_80102CFC[0];
+        if (D_801F8538 >= item->unk38.time || D_801F8538 < item->unk38.time - item->unk46) {
+            item->unk3C++;
+            if (item->unk3C >= anim->unk0) {
+                item->unk3C = 0;
+            }
+            item->unk38.time = D_801F8538 + item->unk46;
+        }
+        func_8005D514(item, anim->unkC[item->unk3C], 0, item->unk47, 0, 0);
+        break;
+    case 24:
+        func_8005D514(item, D_800D8DE8.unk70[13], 1, 0, 0, 0);
+        break;
+    case 25:
+        func_8005D514(item, D_800D8DE8.unk70[13], 1, 0, 1, 0);
+        break;
+    case 27:
+        plain = item->unk3C + 21;
+        break;
+    case 28:
+        plain = item->unk3C + 29;
+        break;
+    case 29:
+        plain = 45;
+        break;
+    case 30:
+        plain = 46;
+        break;
+    case 31:
+        plain = 47;
+        break;
+    case 32:
+        plain = 48;
+        break;
+    case 33:
+        plain = 49;
+        break;
+    case 34:
+        plain = 50;
+        break;
+    case 12:
+        one = 7;
+        break;
+    case 13:
+        one = 8;
+        break;
+    case 14:
+        one = 6;
+        break;
+    case 15:
+        one = 5;
+        break;
+    case 16:
+        one = 10;
+        break;
+    case 17:
+        one = 11;
+        break;
+    case 18:
+        one = 12;
+        break;
+    case 19:
+        one = 9;
+        break;
+    case 20:
+        one = 1;
+        break;
+    case 21:
+        one = 2;
+        break;
+    case 22:
+        one = 3;
+        break;
+    case 23:
+        one = 4;
+        break;
+    case 0:
+        sized = 7;
+        break;
+    case 1:
+        sized = 8;
+        break;
+    case 2:
+        sized = 6;
+        break;
+    case 3:
+        sized = 5;
+        break;
+    case 4:
+        sized = 10;
+        break;
+    case 5:
+        sized = 11;
+        break;
+    case 6:
+        sized = 12;
+        break;
+    case 7:
+        sized = 9;
+        break;
+    case 8:
+        sized = 1;
+        break;
+    case 9:
+        sized = 2;
+        break;
+    case 10:
+        sized = 3;
+        break;
+    case 11:
+        sized = 4;
+        break;
+    }
+    if (plain >= 0) {
+        func_8005D514(item, D_800D8DE8.unk70[plain], 0, 0, 0, on_corner);
+    }
+    if (one >= 0) {
+        func_8005D514(item, D_800D8DE8.unk70[one], 1, 0, 0, on_corner);
+    }
+    if (sized != 53) {
+        if (D_800D8DE8.unk70[0] >= 0) {
+            img = &D_801F85A4[D_800D8DE8.unk70[0]];
+            item->unk10 = img->unk2C;
+            item->unk12 = img->unk32;
+        }
+        func_8005D514(item, D_800D8DE8.unk70[sized], 1, 0, 0, on_corner);
+        func_8005D514(item, D_800D8DE8.unk70[frame], 1, 0, 0, on_corner);
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005E528);
 
@@ -1526,7 +1767,98 @@ void func_8005F810(UnkStruct_8005C924 *text) {
     func_800626F0(&t, text->unkC, 0, 0);
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005F8D0);
+/* Draws an item, by its kind. */
+void func_8005F8D0(UnkStruct_8005C79C *item) {
+    UnkStruct_80062DA0 t;
+    char buf[16];
+    s32 n;
+
+    if (item->unk20_12) {
+        return;
+    }
+    func_80062DA0(&t, 0);
+    switch (item->unk9) {
+    case 0:
+        t.unk28 = &D_80085CDC;
+        break;
+    case 1:
+        t.unk28 = &D_80085CD0;
+        break;
+    case 2:
+        t.unk28 = &D_80085CC4;
+        break;
+    }
+    text_size(&t, item->unk18, item->unk1A);
+    text_colour(&t, item->unk28[0].r, item->unk28[0].g, item->unk28[0].b);
+    text_moveto(&t, item->unkC, item->unkE);
+    switch (item->unk8) {
+    case 0:
+    case 1:
+        if (item->unk12 == 0) {
+            item->unk12 = func_800625D0(&t);
+        }
+        if (func_8002BCB8(&D_800D62E0) != 0 || item->unk1C >= -1) {
+            func_800626F0(&t, item->unk14, item->unk10, item->unkB);
+        }
+        if (item->unk8 == 1 && item->unk1C < -1) {
+            item->unk20_8 = func_8002BCB8(&D_800D62E0);
+        }
+        break;
+    case 3:
+    case 4:
+        func_8005C6CC(item->unk3C, buf);
+        if (item->unk20_11) {
+            n = strlen(buf);
+            buf[n] = '%';
+            buf[n + 1] = 0;
+        }
+        func_800628CC(&t, buf, -1, -1);
+        break;
+    case 6:
+        if (item->unk12 == 0) {
+            item->unk12 = func_800625D0(&t);
+        }
+        func_800626F0(&t, item->unk38.unk38[item->unk3C], item->unk10, item->unkB);
+        if (item->unk20_9) {
+            func_8005CC60(item, item->unk10);
+        }
+        break;
+    case 2:
+        func_8005CD84(item);
+        break;
+    case 5:
+        func_8005CD3C(item);
+        break;
+    case 14:
+        func_8005DE90(item);
+        break;
+    case 15:
+        func_8005DC38(item);
+        break;
+    case 12:
+        if (D_801F8AA8->unk34 != 0) {
+            break;
+        }
+    case 7:
+        func_8005E1B4(item, 0);
+        break;
+    case 13:
+        func_8005E528(item);
+        break;
+    case 8:
+        func_8005CBB8(item);
+        break;
+    case 9:
+        func_8005F4F0(item);
+        break;
+    case 10:
+        func_8005F314(item);
+        break;
+    case 11:
+        func_8005CF9C(item);
+        break;
+    }
+}
 
 /* Kind 8: shows the vehicle its paired item's value names, if it is loaded. */
 void func_8005FC30(UnkStruct_8005C79C *item) {
@@ -2088,7 +2420,67 @@ void func_80061804(UnkStruct_800609B8 *form) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800618B4);
+/* The memory card's state as a message on the screen; in state 0 asks
+   whether to format the card. */
+void func_800618B4(UnkStruct_800609B8 *form) {
+    UnkStruct_80062DA0 t;
+    const char *msg;
+
+    msg = NULL;
+    switch (D_801DED1C.unk4) {
+    case 0:
+        if (func_80061AF8(form, D_80011C7C)) {
+            D_801DED1C.unk4 = 1;
+            D_801DED1C.unk0 = 3;
+        } else {
+            D_801DED1C.unk4 = 4;
+        }
+        break;
+    case 1:
+        msg = D_80011C94;
+        break;
+    case 2:
+        msg = D_80011CA0;
+        break;
+    case 3:
+        msg = D_80011CB0;
+        break;
+    case 4:
+        msg = D_80011CBC;
+        break;
+    case 6:
+        msg = D_801F89E0;
+        break;
+    case 7:
+        msg = D_801F89E8;
+        break;
+#if VERSION_EU
+    case 11:
+        msg = D_80011CFC_eu;
+        break;
+#endif
+    case 8:
+        msg = D_80011CD4;
+        break;
+    case 9:
+        msg = D_80011CF0;
+        break;
+    case 10:
+        msg = D_80011D0C;
+        break;
+    }
+    if (msg != NULL) {
+        func_80062DA0(&t, 0);
+        t.unk4 = 1;
+        t.unk6 = 1;
+        t.unk28 = &D_80085CD0;
+        t.unk8 = 0;
+        text_colour(&t, 0x80, 0x80, 0x80);
+        func_80062DDC(&t);
+        func_80062794(&t, msg);
+        func_80062DFC(&t);
+    }
+}
 
 /* A frame of the form: its sound, the memory card, the pads, drawing. */
 void func_80061A38(UnkStruct_800609B8 *form) {
