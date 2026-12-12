@@ -18,6 +18,8 @@
 #include "3370.h"
 #include "259C4.h"
 #include "game/level.h"
+#include "game/trig.h"
+#include "1F950.h"
 #include "1CCE8.h"
 #include "game/pad.h"
 #include "8E34.h"
@@ -1897,7 +1899,229 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
     }
 }
 
+#ifdef NON_MATCHING
+/* 81 differing words (us 81, eu 81): registers: the arrow's colour, the spawn points' triangle, and the places' loop, which keeps &D_80101484.unk10 in a register */
+/* Draws the map: a frame (D_8008EE84[0] its sides, [1] its top and
+   bottom); in a level with a map (D_801F8580), the first player as an
+   arrow turned his way, spawn points 500..505 still to take (a blinking
+   triangle where they or their units are; the menu's item for the one to
+   take first), the places the scripts flag, and the map's image. */
+void func_8005E528(UnkStruct_8005C79C *item) {
+    UnkStruct_801F85A4 *img;
+    SVECTOR pos;
+    s32 x;
+    s32 y;
+    s32 w;
+    s32 h;
+    s32 i;
+    s32 j;
+    u32 *ot;
+
+    x = item->unkC.vx;
+    y = item->unkC.vy;
+    if (D_801F8580 > 0) {
+        img = &D_801F85A4[D_800D8DE8.unkBC];
+        w = (img->unk2C - 32) * 2;
+        h = img->unk32 - 32;
+    } else {
+        w = item->unk10;
+        h = item->unk12;
+    }
+    if (D_8008E5C0.unkA4.unk20 + 4 < D_8008E5C0.unkC8.unk20) {
+        LINE_G2 *l;
+
+        l = D_8008E5C0.unkA4.unk20;
+        l->x0 = l->x1 = x;
+        l->y0 = y;
+        l->y1 = y + h;
+        l->r0 = l->r1 = D_8008EE84[0].r;
+        l->g0 = l->g1 = D_8008EE84[0].g;
+        l->b0 = l->b1 = D_8008EE84[0].b;
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, l);
+        D_8008E5C0.unkA4.unk20++;
+        l = D_8008E5C0.unkA4.unk20;
+        l->x0 = l->x1 = x + w;
+        l->y0 = y;
+        l->y1 = y + h;
+        l->r0 = l->r1 = D_8008EE84[0].r;
+        l->g0 = l->g1 = D_8008EE84[0].g;
+        l->b0 = l->b1 = D_8008EE84[0].b;
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, l);
+        D_8008E5C0.unkA4.unk20++;
+        l = D_8008E5C0.unkA4.unk20;
+        l->x0 = x;
+        l->x1 = x + w;
+        l->y0 = l->y1 = y;
+        l->r0 = l->r1 = D_8008EE84[1].r;
+        l->g0 = l->g1 = D_8008EE84[1].g;
+        l->b0 = l->b1 = D_8008EE84[1].b;
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, l);
+        D_8008E5C0.unkA4.unk20++;
+        l = D_8008E5C0.unkA4.unk20;
+        l->x0 = x;
+        l->x1 = x + w;
+        l->y0 = l->y1 = y + h;
+        l->r0 = l->r1 = D_8008EE84[1].r;
+        l->g0 = l->g1 = D_8008EE84[1].g;
+        l->b0 = l->b1 = D_8008EE84[1].b;
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, l);
+        D_8008E5C0.unkA4.unk20++;
+    }
+    if (D_801F8580 > 0 && D_8008E5C0.unkA4.unk10 < D_8008E5C0.unkC8.unk10) {
+        POLY_G3 *p;
+        s32 cx;
+        s32 cy;
+        s16 a;
+
+        p = D_8008E5C0.unkA4.unk10;
+        cx = (D_80101484.unk0[0]->unk6C.unkBC.vx >> 7) + x;
+        cy = y + h - (D_80101484.unk0[0]->unk6C.unkBC.vz >> 8);
+        a = D_80101484.unk0[0]->unk6C.unkB4.vy;
+        p->r0 = p->r1 = p->r2 = 8;
+        p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
+        p->b0 = p->b1 = p->b2 = 8;
+        p->x0 = cx - ((trig_sin(a) * 5 + 0x400) >> 11);
+        p->y0 = cy - ((trig_cos(a) * 5 + 0x800) >> 12);
+        p->x1 = cx - ((trig_sin(a + 0x600) * 3 + 0x400) >> 11);
+        p->y1 = cy - ((trig_cos(a + 0x600) * 3 + 0x800) >> 12);
+        p->x2 = cx - ((trig_sin(a - 0x600) * 3 + 0x400) >> 11);
+        p->y2 = cy - ((trig_cos(a - 0x600) * 3 + 0x800) >> 12);
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, p);
+        D_8008E5C0.unkA4.unk10++;
+    }
+    i = 0;
+    while (1) {
+        s32 dx;
+        s32 dy;
+
+        j = 0;
+        if (i >= 6) {
+            break;
+        }
+        if (D_800D1EFC[i].unk4 == 0) {
+            i++;
+            continue;
+        }
+        pos = D_800D1EFC[i].unk8;
+        if (D_801F8580 > 0) {
+            while (1) {
+                if (j >= D_80101484.unk8) {
+                    break;
+                }
+                if (D_80101484.unk14[j].unk0.unk0 == i + 500) {
+                    UnkStruct_800219C4 *unit;
+
+                    for (unit = D_800B77AC; unit != NULL; unit = unit->next) {
+                        if (unit->unk564 == &D_80101484.unk14[j]) {
+                            pos = unit->unk6C.unkBC;
+                        }
+                    }
+                }
+                j++;
+            }
+        }
+        dx = pos.vx * w / (D_801F85E0 << 8);
+        dy = pos.vz * h / (D_801F85E4 << 8);
+        if (D_800D1EFC[i].unk0 == 0) {
+            UnkStruct_8005C79C *mark;
+
+            mark = D_801F8AA8->unk14;
+            if (mark != NULL) {
+                mark->unkC.vx = dx + x - (mark->unk10 >> 1);
+                mark = D_801F8AA8->unk14;
+                mark->unkC.vy = y + h - dy - (mark->unk12 >> 1);
+                func_8005F8D0(D_801F8AA8->unk14);
+            }
+        } else if (D_8008E5C0.unkA4.unk10 < D_8008E5C0.unkC8.unk10) {
+            POLY_G3 *p;
+
+            p = D_8008E5C0.unkA4.unk10;
+            dx += x;
+            dy = y + h - dy;
+            p->r0 = p->r1 = p->r2 = (D_801F8538 & 0x3F) * 4;
+            p->g0 = p->g1 = p->g2 = 8;
+            p->b0 = p->b1 = p->b2 = 8;
+            p->x1 = dx + 3;
+            p->x0 = p->x2 = dx - 3;
+            p->y0 = dy;
+            p->y1 = p->y2 = dy + 3;
+            ot = D_8008E5C0.unk0 + 1;
+            addPrim(ot, p);
+            D_8008E5C0.unkA4.unk10++;
+        }
+        i++;
+    }
+    j = 0;
+    while (1) {
+        UnkStruct_801014A0 *place;
+
+        if (j >= D_80101484.unk10) {
+            break;
+        }
+        place = &D_80101484.unk1C[j];
+        if (place->unkA != 0) {
+            POLY_G3 *p;
+            s32 cx;
+            s32 cy;
+
+            p = D_8008E5C0.unkA4.unk10;
+            cx = (place->unk0 >> 7) + x;
+            cy = y + h - (place->unk4 >> 8);
+            p->r0 = p->r1 = p->r2 = (D_801F8538 & 0x3F) * 4;
+            p->y0 = cy;
+            p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
+            p->x2 = p->x0 = cx - 3;
+            p->x1 = cx + 3;
+            p->y1 = cy + 3;
+            p->y2 = cy + 3;
+            p->b0 = p->b1 = p->b2 = (D_801F8538 & 0x3F) * 4;
+            ot = D_8008E5C0.unk0 + 1;
+            addPrim(ot, p);
+            D_8008E5C0.unkA4.unk10++;
+        }
+        j++;
+    }
+    {
+        POLY_FT4 *q;
+
+        q = D_8008E5C0.unkA4.unkC;
+        if (D_801F8580 > 0 && q < D_8008E5C0.unkC8.unkC) {
+            SetSemiTrans(q, item->unk20_10);
+            q->clut = img->unk0[0];
+            q->tpage = img->unk20;
+            q->x0 = x;
+            q->y0 = y;
+            q->x1 = x + w;
+            q->y1 = y;
+            q->x2 = x;
+            q->y2 = y + h;
+            q->x3 = x + w;
+            q->y3 = y + h;
+            q->u0 = img->unk24[0] + 16;
+            q->u1 = img->unk24[2] - 16;
+            q->u2 = img->unk24[4] + 16;
+            q->u3 = img->unk24[6] - 16;
+            q->v0 = img->unk24[1] + 16;
+            q->v1 = img->unk24[3] + 16;
+            q->v2 = img->unk24[5] - 16;
+            q->v3 = img->unk24[7] - 16;
+            q->r0 = item->unk28[0].r;
+            q->g0 = item->unk28[0].g;
+            q->b0 = item->unk28[0].b;
+            ot = D_8008E5C0.unk0 + 1;
+            addPrim(ot, q);
+            D_8008E5C0.unkA4.unkC++;
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005E528);
+#endif
 
 #ifdef NON_MATCHING
 /* 6 differing words (us 6, eu 6): the colour in v1, the original's in v0, and &t's addiu scheduled before its stores */

@@ -227,6 +227,11 @@ extern char *D_801DECDC[];  /* the files' titles' words: " ALPHA", " BRAVO", ...
 extern s32 D_801F8AF0;      /* a common, after the libraries' .sbss */
 extern UnkStruct_801DF20C D_801DF20C;
 extern u8 D_8010171C[];     /* by a vehicle's number: it may be chosen (func_8005FD88) */
+/* colours in .data (the 3370 piece; zero there, set where the asm doesn't
+   name them), declared without a size (func_8005E528 keeps the address of
+   [0] in a register, as GCC does for an array of unknown size): [0] the
+   map's frame's sides, [1] its top and bottom (func_8005E528) */
+extern CVECTOR D_8008EE84[];
 
 /* What 3370 defines that 4B16C calls (not C yet). */
 s32 func_80016ED0(void);   /* 0 when the card's events can't be opened */
