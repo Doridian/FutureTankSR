@@ -374,8 +374,17 @@ void func_800363B4(UnkStruct_800363B4 *rows) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 180 differing words (us 180, eu 180): the clamps' u16 limits are hoisted out of the loop, the original's aren't */
+/* f, no more than m (the limit taken first, f only if below it) */
+#define func_8003643C_limit(f, m) \
+    {                             \
+        s32 v = (m);              \
+                                  \
+        if ((f) < v) {            \
+            v = (f);              \
+        }                         \
+        (f) = v;                  \
+    }
+
 /* Keeps rows' rows inside the level (up to row maxx, values up to maxz):
    a row past maxx goes into the next, a row the same as the one before
    goes into it. */
@@ -384,9 +393,9 @@ void func_8003643C(UnkStruct_800363B4 *rows, u16 maxx, u16 maxz) {
     s32 j;
 
     for (i = 0; i < rows->unk0; i++) {
-        rows->unk6[i].unk2 = rows->unk6[i].unk2 < maxz ? rows->unk6[i].unk2 : maxz;
-        rows->unk6[i].unk4 = rows->unk6[i].unk4 < maxz ? rows->unk6[i].unk4 : maxz;
-        rows->unk6[i].unk0 = rows->unk6[i].unk0 < maxx ? rows->unk6[i].unk0 : maxx;
+        func_8003643C_limit(rows->unk6[i].unk2, maxz);
+        func_8003643C_limit(rows->unk6[i].unk4, maxz);
+        func_8003643C_limit(rows->unk6[i].unk0, maxx);
         rows->unk6[i].unk2 = rows->unk6[i].unk2 < 0 ? 0 : rows->unk6[i].unk2;
         rows->unk6[i].unk4 = rows->unk6[i].unk4 < 0 ? 0 : rows->unk6[i].unk4;
         rows->unk6[i].unk0 = rows->unk6[i].unk0 < 0 ? 0 : rows->unk6[i].unk0;
@@ -396,7 +405,7 @@ void func_8003643C(UnkStruct_800363B4 *rows, u16 maxx, u16 maxz) {
             if (rows->unk6[i].unk0 <= maxx) {
                 break;
             }
-            rows->unk6[i].unk2 = rows->unk6[i].unk2 < rows->unk6[i + 1].unk2 ? rows->unk6[i].unk2 : rows->unk6[i + 1].unk2;
+            rows->unk6[i].unk2 = rows->unk6[i + 1].unk2 > rows->unk6[i].unk2 ? rows->unk6[i].unk2 : rows->unk6[i + 1].unk2;
             rows->unk6[i].unk4 = rows->unk6[i + 1].unk4 < rows->unk6[i].unk4 ? rows->unk6[i].unk4 : rows->unk6[i + 1].unk4;
             for (j = i; j < rows->unk0 - 1; j++) {
                 rows->unk6[j] = rows->unk6[j + 1];
@@ -411,7 +420,7 @@ void func_8003643C(UnkStruct_800363B4 *rows, u16 maxx, u16 maxz) {
             if (rows->unk6[i].unk0 != rows->unk6[i - 1].unk0) {
                 break;
             }
-            rows->unk6[i - 1].unk2 = rows->unk6[i].unk2 < rows->unk6[i - 1].unk2 ? rows->unk6[i].unk2 : rows->unk6[i - 1].unk2;
+            rows->unk6[i - 1].unk2 = rows->unk6[i - 1].unk2 > rows->unk6[i].unk2 ? rows->unk6[i].unk2 : rows->unk6[i - 1].unk2;
             rows->unk6[i - 1].unk4 = rows->unk6[i - 1].unk4 < rows->unk6[i].unk4 ? rows->unk6[i].unk4 : rows->unk6[i - 1].unk4;
             for (j = i + 1; j < rows->unk0; j++) {
                 rows->unk6[j - 1] = rows->unk6[j];
@@ -422,9 +431,6 @@ void func_8003643C(UnkStruct_800363B4 *rows, u16 maxx, u16 maxz) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/259C4", func_8003643C);
-#endif
 
 /* The rows of cells the camera sees out to r, into the level's unk28698
    (func_80035BA8, on D_8008EBC4's stack). */
