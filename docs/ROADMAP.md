@@ -263,7 +263,9 @@ in NOTICES.md.
 - [ ] **Deterministic from the start**: headless runs against committed
       references, the gameplay state's digest equal to an emulator's
       (the shift check's harness, phase 2), sanitizers, a big-endian and
-      a 32-bit host, as in DozerEncore.
+      a 32-bit host, as in DozerEncore.  (The 32-bit host: wasm32 under
+      node gives native's pictures and sound over mission1, docs/PORT.md
+      "WebAssembly".)
 - [ ] **Enhancements**, each on by default in a window, each with a
       `--no-` option, none of them changing the simulation (the gameplay
       digest is the same with every one on or off), all of them in the
@@ -310,7 +312,15 @@ in NOTICES.md.
         wobble, from the precise GTE path), perspective-correct
         texturing, no affine seams or T-junction cracks, optional
         dithering, texture filtering (with the CLUT lookup first, so
-        filtering never mixes palette indices), 24-bit colour;
+        filtering never mixes palette indices), 24-bit colour.
+        *Written* (docs/PORT.md, "The precise GTE path"): the GTE
+        projected again in floating point through gte_watch.h, kept by
+        each SXY's address (88% of the polygons every corner, 6% the
+        others clamped), `PsxGlPrecise` hints composed with
+        `--interpolate`'s; sub-pixel vertices, perspective-correct
+        texturing, bilinear after the CLUT (`--filter`, off by default),
+        true colour, dithering off above scale 1; the land's LOD
+        T-junctions are its mesh's and stay;
       - the 2D art scaled cleanly (an integer or sharp-bilinear scale,
         or a resource pack's replacement).
       - **a longer draw distance** (`--draw-distance`): the fog and the
@@ -345,7 +355,16 @@ in NOTICES.md.
       as DozerEncore's and Fuse64's pages do.  The accelerated renderer on
       WebGL 2 with every enhancement of phase 6 (widescreen, higher frame
       rates, higher resolution, real fonts), at full speed on an ordinary
-      laptop; the software renderer only as a fallback.
+      laptop; the software renderer only as a fallback.  *Written*
+      (docs/PORT.md, "WebAssembly"): the Emscripten build (node headless,
+      and the page with SDL2, WebGL 2 and Asyncify), the page (the disc
+      as .cue + .bin, .bin or the Redump .zip, kept in IndexedDB; the card
+      in IDBFS; the options as settings; full screen, keyboard, gamepads),
+      node's and the page's pictures equal to native's over mission1, 60
+      frames/s in headless Chromium with every enhancement on.  Left:
+      GitHub Pages, the software renderer chosen by itself where WebGL 2
+      is the CPU's, an AudioWorklet for the sound, a real laptop's
+      numbers.
 - [ ] Packages built by CI on every push and attached to `v*` releases:
       an AppImage for Linux (x86-64, arm64), an `.exe` for Windows, an app
       for macOS, and a zip of the page.  None of them carries any of the

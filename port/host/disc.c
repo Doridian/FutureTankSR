@@ -18,6 +18,9 @@
 
 typedef struct Track {
     FILE *f;         /* its .bin */
+#ifdef PORT_WASM_WEB
+    int web;         /* or the page's file (web.c: in the browser's storage) */
+#endif
     long base;       /* its INDEX 01 in the .bin, in bytes */
     uint32_t start;  /* its INDEX 01, an absolute sector */
     uint32_t count;  /* sectors from INDEX 01 to the .bin's end */
@@ -46,6 +49,32 @@ static long file_size(FILE *f) {
     return n;
 }
 
+/* a .bin: a file, or in the page one of the files the player gave, which
+   stay in the browser's storage (web.c); its size in sectors, 0 if it
+   can't be opened */
+static long bin_open(Track *tr, const char *path) {
+#ifdef PORT_WASM_WEB
+    double size;
+
+    tr->web = host_web_file_open(path, &size);
+    if (tr->web > 0) {
+        tr->f = NULL;
+        return (long) (size / RAW);
+    }
+#endif
+    tr->f = fopen(path, "rb");
+    return tr->f ? file_size(tr->f) / RAW : -1;
+}
+
+static int bin_read(const Track *tr, long off, void *buf) {
+#ifdef PORT_WASM_WEB
+    if (tr->web > 0) {
+        return host_web_file_read(tr->web, off, buf, RAW);
+    }
+#endif
+    return tr->f && fseek(tr->f, off, SEEK_SET) == 0 && fread(buf, 1, RAW, tr->f) == RAW;
+}
+
 /* a .cue: each FILE its .bin (relative to the .cue), each TRACK's INDEX 01;
    with one .bin per track (Redump's), each track starts where the ones
    before it end, pregaps (INDEX 00) included */
@@ -54,7 +83,8 @@ static int load_cue(const char *path) {
     char line[1024];
     char dir[1024];
     const char *slash;
-    FILE *cur = NULL;
+    Track cur = { 0 };
+    int have = 0;
     long cur_sectors = 0;
     uint32_t file_start = 150; /* the current .bin's first sector */
     int t = 0;
@@ -79,21 +109,21 @@ static int load_cue(const char *path) {
                 port_fatal("%s: a FILE line without a quoted name\n", path);
             }
             *e = '\0';
-            if (cur) {
+            if (have) {
                 file_start += (uint32_t) cur_sectors;
             }
             snprintf(full, sizeof(full), "%s%s", dir, q + 1);
-            cur = fopen(full, "rb");
-            if (!cur) {
+            cur_sectors = bin_open(&cur, full);
+            if (cur_sectors < 0) {
                 port_fatal("can't open %s (the .cue's)\n", full);
             }
-            cur_sectors = file_size(cur) / RAW;
+            have = 1;
         } else if (strncmp(p, "TRACK", 5) == 0) {
             t = atoi(p + 5);
-            if (t < 1 || t > MAX_TRACKS || !cur) {
+            if (t < 1 || t > MAX_TRACKS || !have) {
                 port_fatal("%s: track %d\n", path, t);
             }
-            tracks[t].f = cur;
+            tracks[t] = cur;
             tracks[t].audio = strstr(p, "AUDIO") != NULL;
             tracks[t].mode1 = strstr(p, "MODE1") != NULL;
             if (t > ntracks) {
@@ -118,7 +148,7 @@ static Track *track_of(uint32_t lba, long *off) {
     for (t = 1; t <= ntracks; t++) {
         Track *tr = &tracks[t];
 
-        if (tr->f && lba >= tr->start && lba < tr->start + tr->count) {
+        if (tr->count && lba >= tr->start && lba < tr->start + tr->count) {
             *off = tr->base + (long) (lba - tr->start) * RAW;
             return tr;
         }
@@ -134,7 +164,7 @@ int port_disc_read_raw(uint32_t lba, void *buf, uint32_t n) {
         long off;
         Track *tr = track_of(lba + i, &off);
 
-        if (!tr || fseek(tr->f, off, SEEK_SET) != 0 || fread(dst, 1, RAW, tr->f) != RAW) {
+        if (!tr || !bin_read(tr, off, dst)) {
             return 0;
         }
         dst += RAW;
@@ -295,14 +325,13 @@ void host_disc_open(const char *path) {
             port_fatal("%s: not a disc's .cue\n", path);
         }
     } else {
-        FILE *f = fopen(path, "rb");
+        long sectors = bin_open(&tracks[1], path);
 
-        if (!f) {
+        if (sectors < 0) {
             port_fatal("can't open %s\n", path);
         }
-        tracks[1].f = f;
         tracks[1].start = 150;
-        tracks[1].count = (uint32_t) (file_size(f) / RAW);
+        tracks[1].count = (uint32_t) sectors;
         ntracks = 1;
     }
     cnf = host_disc_load("SYSTEM.CNF;1", &size);

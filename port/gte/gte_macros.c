@@ -19,8 +19,41 @@ static PsxGte gte;
 /* the watcher (gte_watch.h), or NULL */
 const PortGteWatch *port_gtewatch;
 
+/* port_gtewatch_add's watchers, called in turn through `fan` */
+#define WATCHERS 4
+static const PortGteWatch *watchers[WATCHERS];
+static int nwatchers;
+
+static void fan_load(int slot, const void *src) {
+    for (int i = 0; i < nwatchers; i++)
+        watchers[i]->load(slot, src);
+}
+
+static void fan_rtp(const PsxGte *g, int n) {
+    for (int i = 0; i < nwatchers; i++)
+        watchers[i]->rtp(g, n);
+}
+
+static void fan_store(void *dst, unsigned reg) {
+    for (int i = 0; i < nwatchers; i++)
+        watchers[i]->store(dst, reg);
+}
+
+static const PortGteWatch fan = {fan_load, fan_rtp, fan_store};
+
 void port_gtewatch_set(const PortGteWatch *w) {
+    nwatchers = 0;
+    if (w)
+        watchers[nwatchers++] = w;
     port_gtewatch = w;
+}
+
+int port_gtewatch_add(const PortGteWatch *w) {
+    if (nwatchers == WATCHERS)
+        return 0;
+    watchers[nwatchers++] = w;
+    port_gtewatch = nwatchers == 1 ? w : &fan;
+    return 1;
 }
 
 PsxGte *port_gte(void) {

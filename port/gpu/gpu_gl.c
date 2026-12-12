@@ -74,17 +74,24 @@ static const char *VS_DRAW =
     "layout(location = 6) in ivec2 a_db;\n"
     "layout(location = 7) in uvec4 a_tex;\n"
     "layout(location = 8) in uvec4 a_tw;\n"
+    "layout(location = 9) in vec3 a_pu;\n"
+    "layout(location = 10) in vec3 a_pv;\n"
+    "layout(location = 11) in vec3 a_pw;\n"
+    "layout(location = 12) in uvec4 a_uvb;\n"
     "uniform float u_vscale;\n"
     "uniform vec2 u_size;\n"
     "flat out vec2 v_core;\n"
     "flat out uvec4 v_c0, v_c1, v_tex, v_tw;\n"
     "flat out ivec4 v_dx, v_dy;\n"
     "flat out ivec2 v_db;\n"
+    "flat out vec3 v_pu, v_pv, v_pw;\n"
+    "flat out uvec4 v_uvb;\n"
     "void main() {\n"
     "    vec2 w = a_pos * u_vscale + 0.5;\n"
     "    gl_Position = vec4(w / u_size * 2.0 - 1.0, 0.0, 1.0);\n"
     "    v_core = a_core; v_c0 = a_c0; v_c1 = a_c1; v_tex = a_tex; v_tw = a_tw;\n"
     "    v_dx = a_dx; v_dy = a_dy; v_db = a_db;\n"
+    "    v_pu = a_pu; v_pv = a_pv; v_pw = a_pw; v_uvb = a_uvb;\n"
     "}\n";
 
 static const char *FS_DRAW =
@@ -97,19 +104,43 @@ static const char *FS_DRAW =
     "uniform int u_mask_check;\n"
     "uniform int u_dither;\n"   /* 0: never, 1: where the primitive has it */
     "uniform ivec2 u_dorg;\n"   /* added to the native pixel for the dithering's pattern */
+    "uniform int u_true;\n"     /* above scale 1: the colours unrounded (gl_precise.c) */
     "flat in vec2 v_core;\n"
     "flat in uvec4 v_c0, v_c1, v_tex, v_tw;\n"
     "flat in ivec4 v_dx, v_dy;\n"
     "flat in ivec2 v_db;\n"
+    "flat in vec3 v_pu, v_pv, v_pw;\n"
+    "flat in uvec4 v_uvb;\n"
     "layout(location = 0) out vec4 o_col;\n"
     "uint vr(int x, int y) { return texelFetch(u_vram, ivec2(x & 1023, y & 511), 0).r; }\n"
     "int to5(int v, int d) { return clamp(v + d, 0, 255) >> 3; }\n"
     "const int dm[16] = int[16](-4, 0, -3, 1, 2, -2, 3, -1, -3, 1, -4, 0, 3, -1, 2, -2);\n"
+    /* the texel at u, v of the primitive's page: through the texture window,
+       then the CLUT */
+    "uint texel(uint u, uint v) {\n"
+    "    u = (u & ~(v_tw.x * 8u)) | ((v_tw.z & v_tw.x) * 8u);\n"
+    "    v = (v & ~(v_tw.y * 8u)) | ((v_tw.w & v_tw.y) * 8u);\n"
+    "    u &= 255u; v &= 255u;\n"
+    "    int tx = int(v_tex.x & 1023u), ty = int(v_tex.y) + int(v);\n"
+    "    uint depth = v_tex.x >> 12;\n"
+    "    if (depth == 0u) {\n"
+    "        uint w = vr(tx + int(u >> 2), ty);\n"
+    "        return vr(int(v_tex.z) + int((w >> ((u & 3u) * 4u)) & 15u), int(v_tex.w));\n"
+    "    } else if (depth == 1u) {\n"
+    "        uint w = vr(tx + int(u >> 1), ty);\n"
+    "        return vr(int(v_tex.z) + int((w >> ((u & 1u) * 8u)) & 255u), int(v_tex.w));\n"
+    "    }\n"
+    "    return vr(tx + int(u), ty);\n"
+    "}\n"
+    "vec3 rgb5(uint t) { return vec3(uvec3(t, t >> 5, t >> 10) & 31u); }\n"
     "void main() {\n"
-    "    uint fl = v_c1.y;\n"
+    "    uint fl = v_c1.y, ef = v_c1.z;\n"
     "    ivec2 hp = ivec2(gl_FragCoord.xy);\n"
     "    ivec2 np;\n"            /* the native pixel */
     "    uint u, v, r, g, b;\n"
+    "    bool tc = false;\n"     /* the true colour: fc, cf */
+    "    vec3 fc = vec3(0.0);\n" /* the colour unrounded (0..255) */
+    "    vec2 uvf = vec2(0.0);\n" /* filtering: the sample's texture coordinates */
     "    if (u_scale == 1 || (fl & 32u) != 0u) {\n"
     /* the software renderer's arithmetic: 12 fraction bits, 12 of padding */
     "        np = u_scale == 1 ? hp : hp / u_scale;\n"
@@ -131,21 +162,37 @@ static const char *FS_DRAW =
     "        float qb = float(v_c1.x) + 0.5 + float(v_db.x) * (1.0 / 4096.0) * p.x + float(v_db.y) * (1.0 / 4096.0) * p.y;\n"
     "        uvec4 iq = uvec4(ivec4(floor(q))) & 255u;\n"
     "        u = iq.x; v = iq.y; r = iq.z; g = iq.w; b = uint(int(floor(qb))) & 255u;\n"
+    "        tc = u_true != 0;\n"
+    "        fc = clamp(vec3(q.z, q.w, qb) - 0.5, 0.0, 255.0);\n"
+    /* the precise path's texture coordinates (gl_precise.c): perspective-
+       correct, within the triangle's range; filtering samples at the
+       sub-pixel's centre */
+    "        if (ef != 0u) {\n"
+    "            vec2 pc = (ef & 2u) != 0u ? p + bu : p;\n"
+    "            if ((ef & 1u) != 0u) {\n"
+    "                float w = v_pw.x + v_pw.y * pc.x + v_pw.z * pc.y;\n"
+    "                uvf = vec2(v_pu.x + v_pu.y * pc.x + v_pu.z * pc.y, v_pv.x + v_pv.y * pc.x + v_pv.z * pc.y) / w;\n"
+    "            } else {\n"
+    "                uvf = vec2(v_c0.xy) + dx.xy * pc.x + dy.xy * pc.y;\n"
+    "            }\n"
+    "            if ((ef & 2u) == 0u) {\n"
+    "                uvec2 iu = uvec2(clamp(uvf + bu, vec2(v_uvb.xz), vec2(v_uvb.yw) + 0.999));\n"
+    "                u = iu.x; v = iu.y;\n"
+    "            }\n"
+    "        }\n"
     "    }\n"
     "    ivec2 dp = np + u_dorg;\n"
     "    int d = (u_dither != 0 && (fl & 8u) != 0u) ? dm[(dp.y & 3) * 4 + (dp.x & 3)] : 0;\n"
     "    int c5r, c5g, c5b;\n"
+    "    vec3 cf;\n"             /* the true colour's 5-bit components, unrounded */
     "    bool semi = (fl & 4u) != 0u;\n"
     "    uint bit15 = 0u;\n"
     "    bool glyph = (fl & 64u) != 0u;\n"
     "    float cov = 1.0, gsh = 0.0;\n"
     "    if ((fl & 1u) != 0u) {\n"
-    "        u = (u & ~(v_tw.x * 8u)) | ((v_tw.z & v_tw.x) * 8u);\n"
-    "        v = (v & ~(v_tw.y * 8u)) | ((v_tw.w & v_tw.y) * 8u);\n"
-    "        u &= 255u; v &= 255u;\n"
-    "        int tx = int(v_tex.x & 1023u), ty = int(v_tex.y) + int(v);\n"
-    "        uint depth = v_tex.x >> 12;\n"
     "        uint t;\n"
+    "        vec3 tf;\n"         /* the texel's components (filtered: unrounded) */
+    "        bool filt = (ef & 2u) != 0u && !glyph;\n"
     /* --hd-text: the glyph's coverage at the pixel's centre (its atlas
        image is kf texels a native pixel from the quad's corner: red the
        ink's, green its shadow's), the ink texel's colour */
@@ -156,23 +203,37 @@ static const char *FS_DRAW =
     "            cov = cs.r; gsh = cs.g * (1.0 - cs.r);\n"
     "            if (cov + gsh < 0.5 / 255.0) discard;\n"
     "            t = v_tw.x | (v_tw.y << 8u);\n"
-    "        } else if (depth == 0u) {\n"
-    "            uint w = vr(tx + int(u >> 2), ty);\n"
-    "            t = vr(int(v_tex.z) + int((w >> ((u & 3u) * 4u)) & 15u), int(v_tex.w));\n"
-    "        } else if (depth == 1u) {\n"
-    "            uint w = vr(tx + int(u >> 1), ty);\n"
-    "            t = vr(int(v_tex.z) + int((w >> ((u & 1u) * 8u)) & 255u), int(v_tex.w));\n"
+    "        } else if (filt) {\n"
+    /* bilinear: the four texels around the sample, each through the window
+       and the CLUT, within the triangle's range; transparent texels (0)
+       weigh nothing, and outweighing the rest make the pixel transparent;
+       the semi-transparency bit is the weightier side's */
+    "            vec2 s = uvf - 0.5;\n"
+    "            vec2 f0 = floor(s), fr = s - f0;\n"
+    "            ivec2 lo = ivec2(v_uvb.xz), hi = ivec2(v_uvb.yw);\n"
+    "            uvec2 a = uvec2(clamp(ivec2(f0), lo, hi)), c = uvec2(clamp(ivec2(f0) + 1, lo, hi));\n"
+    "            uvec4 tt = uvec4(texel(a.x, a.y), texel(c.x, a.y), texel(a.x, c.y), texel(c.x, c.y));\n"
+    "            vec4 wo = vec4((1.0 - fr.x) * (1.0 - fr.y), fr.x * (1.0 - fr.y), (1.0 - fr.x) * fr.y, fr.x * fr.y)\n"
+    "                * vec4(notEqual(tt, uvec4(0u)));\n"
+    "            float al = wo.x + wo.y + wo.z + wo.w;\n"
+    "            if (al < 0.5) discard;\n"
+    "            tf = (rgb5(tt.x) * wo.x + rgb5(tt.y) * wo.y + rgb5(tt.z) * wo.z + rgb5(tt.w) * wo.w) / al;\n"
+    "            float sb = dot(vec4(tt >> 15), wo) / al;\n"
+    "            t = sb >= 0.5 ? 0x8000u : 1u;\n"
     "        } else {\n"
-    "            t = vr(tx + int(u), ty);\n"
+    "            t = texel(u, v);\n"
     "        }\n"
     "        if (t == 0u) discard;\n"
+    "        if (!filt) tf = rgb5(t);\n"
     "        bit15 = t >> 15;\n"
     "        semi = semi && bit15 != 0u;\n"
-    "        int tr = int(t & 31u), tg = int((t >> 5) & 31u), tb = int((t >> 10) & 31u);\n"
+    "        int tr = int(tf.r + 0.5), tg = int(tf.g + 0.5), tb = int(tf.b + 0.5);\n"
     "        if ((fl & 2u) != 0u) {\n"
     "            c5r = tr; c5g = tg; c5b = tb;\n"
+    "            cf = tf;\n"
     "        } else {\n"
     "            c5r = to5((tr * int(r)) >> 4, d); c5g = to5((tg * int(g)) >> 4, d); c5b = to5((tb * int(b)) >> 4, d);\n"
+    "            cf = min(tf * fc / 128.0, 31.875);\n"
     "        }\n"
     /* a glyph's shadow (its texel tw.zw), under the ink */
     "        if (gsh > 0.0) {\n"
@@ -189,7 +250,9 @@ static const char *FS_DRAW =
     "        }\n"
     "    } else {\n"
     "        c5r = to5(int(r), d); c5g = to5(int(g), d); c5b = to5(int(b), d);\n"
+    "        cf = fc / 8.0;\n"
     "    }\n"
+    "    tc = tc && !glyph;\n"
     /* a glyph's edge (part coverage) is blended in pass 2 like a semi-
        transparent pixel: the GPU's colour (blended, if semi-transparent),
        then that much of it over what is there */
@@ -198,6 +261,14 @@ static const char *FS_DRAW =
     "    if (semi || edge) {\n"
     "        vec4 dc = texelFetch(u_dst, hp, 0);\n"
     "        if (u_mask_check != 0 && dc.a > 0.5) discard;\n"
+    "        if (tc) {\n"
+    "            vec3 bf = dc.rgb * (1023.0 / 32.0), of;\n"
+    "            if (u_abr == 0) of = (bf + cf) * 0.5;\n"
+    "            else if (u_abr == 1) of = bf + cf;\n"
+    "            else if (u_abr == 2) of = bf - cf;\n"
+    "            else of = bf + cf * 0.25;\n"
+    "            cf = clamp(of, 0.0, 1023.0 / 32.0);\n"
+    "        } else {\n"
     "        ivec3 bg = ivec3(uvec3(dc.rgb * 1023.0 + 0.5) >> 5), fg = ivec3(c5r, c5g, c5b), o;\n"
     "        if (!semi) o = fg;\n"
     "        else if (u_abr == 0) o = (bg + fg) >> 1;\n"
@@ -207,9 +278,10 @@ static const char *FS_DRAW =
     "        o = clamp(o, 0, 31);\n"
     "        if (edge) o = ivec3(floor(vec3(bg) + vec3(o - bg) * cov + 0.5));\n"
     "        c5r = o.r; c5g = o.g; c5b = o.b;\n"
+    "        }\n"
     "    }\n"
     "    if ((fl & 16u) != 0u) bit15 = 1u;\n"
-    "    o_col = vec4(vec3(c5r, c5g, c5b) * (32.0 / 1023.0), float(bit15));\n"
+    "    o_col = vec4((tc ? cf : vec3(c5r, c5g, c5b)) * (32.0 / 1023.0), float(bit15));\n"
     "}\n";
 
 /* the quads the other programs draw: native positions */
@@ -276,6 +348,7 @@ static const char *FS_DISP =
     "uniform int u_mode;\n"     /* 0 15-bit, 1 24-bit, 2 off */
     "uniform ivec2 u_size;\n"   /* out's size */
     "uniform int u_xpad;\n"     /* the picture starts this many pixels in */
+    "uniform int u_true;\n"     /* the target's 10 bits shown (true colour), not its 5 */
     "layout(location = 0) out vec4 o_col;\n"
     "uint vr(int x, int y) { return texelFetch(u_vram, ivec2(x & 1023, y & 511), 0).r; }\n"
     "void main() {\n"
@@ -296,7 +369,7 @@ static const char *FS_DISP =
     "    ivec2 q = u_org * u_scale + p;\n"
     "    vec4 h = texelFetch(u_hi, ivec2(q.x % hs.x, q.y % hs.y), 0);\n"
     "    uvec3 c5 = uvec3(h.rgb * 1023.0 + 0.5) >> 5;\n"
-    "    o_col = vec4(vec3((c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
+    "    o_col = vec4(u_true != 0 ? min(h.rgb * (1023.0 * 33.0 / 32640.0), 1.0) : vec3((c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
     "}\n";
 
 static GLuint compile(PsxGl *gl, GLenum type, const char *src) {
@@ -653,6 +726,7 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
     glUniform1i(gl->u_draw_mask_check, b->mask_check);
     glUniform1i(gl->u_draw_dither, gl->dither_opt < 0 ? s == 1 : gl->dither_opt);
     glUniform2i(gl->u_draw_dorg, d->dox, d->doy);
+    glUniform1i(gl->u_draw_true, psxgl__true_color(gl));
     if (gl->text) {
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, gltext_texture(gl->text));
@@ -839,11 +913,14 @@ typedef struct {
     float x, y;
     int ix, iy;
     int u, v, r, g, b;
+    float w;                      /* 1 / depth (the precise hint's), or 0 */
 } TV;
 
 /* one triangle, as gpu_soft.c's draw_triangle decides what it draws and
-   its plane */
-static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int flags, int precise) {
+   its plane; precise: its vertices' x, y are sub-pixel (gl_precise.c), pr
+   its precise hint (perspective, filtering) or NULL */
+static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int flags, int precise,
+                const PsxGlPrecise *pr) {
     TV v[3] = {a, bb, c};
     unsigned cv;
     if (v[1].ix <= v[0].ix)
@@ -865,13 +942,16 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
     }
 #undef TSWAP
     const TV *core = &v[cv >> 1];
-    if (v[0].iy == v[2].iy || v[2].iy - v[0].iy >= 512)
+    if (v[2].iy - v[0].iy >= 512)
         return;
     if (iabs(v[2].ix - v[0].ix) >= 1024 || iabs(v[2].ix - v[1].ix) >= 1024 || iabs(v[1].ix - v[0].ix) >= 1024)
         return;
     const TV *A = &v[0], *B = &v[1], *C = &v[2];
     int64_t denom = (int64_t)(B->ix - A->ix) * (C->iy - B->iy) - (int64_t)(C->ix - B->ix) * (B->iy - A->iy);
-    if (!denom)
+    double fden = (double)(B->x - A->x) * (C->y - B->y) - (double)(C->x - B->x) * (B->y - A->y);
+    /* (a triangle the integers make flat has an area of its own with the
+       precise vertices: drawn, so no crack is left where it was) */
+    if (precise ? fden == 0 : (!denom || v[0].iy == v[2].iy))
         return;
     Box box = {A->ix, A->iy, A->ix, C->iy - 1};
     for (int i = 0; i < 3; i++) {
@@ -879,8 +959,16 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
         if (v[i].ix > box.x1) box.x1 = v[i].ix;
     }
     box.x1--;
-    if (precise) { /* the precise vertices may reach a pixel further */
-        box.x0--, box.y0--, box.x1++, box.y1++;
+    if (precise) { /* the precise vertices may reach further: their own box */
+        float x0 = A->x, x1 = A->x, y0 = A->y, y1 = A->y;
+        for (int i = 1; i < 3; i++) {
+            if (v[i].x < x0) x0 = v[i].x;
+            if (v[i].x > x1) x1 = v[i].x;
+            if (v[i].y < y0) y0 = v[i].y;
+            if (v[i].y > y1) y1 = v[i].y;
+        }
+        box.x0 = (int)__builtin_floorf(x0) - 1, box.x1 = (int)__builtin_ceilf(x1) + 1;
+        box.y0 = (int)__builtin_floorf(y0) - 1, box.y1 = (int)__builtin_ceilf(y1) + 1;
     }
     if (!clip_box(&p->st, &box))
         return;
@@ -893,14 +981,15 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
     t.c1[0] = (uint8_t)core->b;
 #define DX(f) (int32_t)((((int64_t)(B->f - A->f) * (C->iy - B->iy) - (int64_t)(C->f - B->f) * (B->iy - A->iy)) * 4096) / denom)
 #define DY(f) (int32_t)((((int64_t)(B->ix - A->ix) * (C->f - B->f) - (int64_t)(C->ix - B->ix) * (B->f - A->f)) * 4096) / denom)
-    t.dx[0] = DX(u), t.dx[1] = DX(v), t.dx[2] = DX(r), t.dx[3] = DX(g), t.db[0] = DX(b);
-    t.dy[0] = DY(u), t.dy[1] = DY(v), t.dy[2] = DY(r), t.dy[3] = DY(g), t.db[1] = DY(b);
+    if (denom) {
+        t.dx[0] = DX(u), t.dx[1] = DX(v), t.dx[2] = DX(r), t.dx[3] = DX(g), t.db[0] = DX(b);
+        t.dy[0] = DY(u), t.dy[1] = DY(v), t.dy[2] = DY(r), t.dy[3] = DY(g), t.db[1] = DY(b);
+    }
 #undef DX
 #undef DY
     if (precise) {
         /* the plane from the precise positions, in floating point */
-        double fden = (double)(B->x - A->x) * (C->y - B->y) - (double)(C->x - B->x) * (B->y - A->y);
-        if (fden != 0) {
+        {
 #define FDX(f) (int32_t)(((double)(B->f - A->f) * (C->y - B->y) - (double)(C->f - B->f) * (B->y - A->y)) * 4096 / fden)
 #define FDY(f) (int32_t)(((double)(B->x - A->x) * (C->f - B->f) - (double)(C->x - B->x) * (B->f - A->f)) * 4096 / fden)
             t.dx[0] = FDX(u), t.dx[1] = FDX(v), t.dx[2] = FDX(r), t.dx[3] = FDX(g), t.db[0] = FDX(b);
@@ -909,6 +998,11 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
 #undef FDY
             t.cx = core->x, t.cy = core->y;
         }
+    }
+    if (pr && (flags & VF_TEXTURED)) {
+        float px[3] = {A->x, B->x, C->x}, py[3] = {A->y, B->y, C->y}, pw[3] = {A->w, B->w, C->w};
+        int pu[3] = {A->u, B->u, C->u}, pv[3] = {A->v, B->v, C->v};
+        psxgl__precise_tri(gl, &t, pr, px, py, pu, pv, pw);
     }
     for (int i = 0; i < 3; i++) {
         out[i] = t;
@@ -987,14 +1081,14 @@ int psxgl_text_set(PsxGl *gl, int font, const unsigned char *ttf, const PsxGlTex
     return gltext_set_font(gl->text, font, ttf, shadow);
 }
 
-/* the polygon's triangles into b; (fdx, fdy) moves the precise vertices
-   (gl_wide.c's primitives are moved, their hints aren't) */
-static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p, float fdx, float fdy) {
+/* the polygon's triangles into b (the precise hint's offsets are from the
+   primitive's vertices, so gl_wide.c's moved ones keep them) */
+static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) {
     const PsxGlGlyph *gh = psxhint_find(p->hint, PSXGL_GLYPH_MAGIC);
     if (gh && gl->text && glyph_quad(gl, b, p, gh))
         return;
-    const PsxGlPrecise *pr = psxhint_find(p->hint, PSXGL_PRECISE_MAGIC);
-    int precise = pr != NULL;
+    const PsxGlPrecise *pr = psxgl__precise(gl, p);
+    int precise = pr && (pr->moved || gl->enh.subpixel);
     TV v[4];
     int n = p->nverts;
     int umin = 255, umax = 0, vmin = 255, vmax = 0;
@@ -1002,8 +1096,9 @@ static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p, float fdx, float 
         const PsxVertex *s = &p->v[i];
         const PsxVertex *cs = (p->flags & PSXPRIM_SHADED) ? s : &p->v[0];
         v[i].ix = s->x, v[i].iy = s->y;
-        v[i].x = precise ? pr->x[i] + fdx : (float)s->x;
-        v[i].y = precise ? pr->y[i] + fdy : (float)s->y;
+        v[i].x = precise ? (float)s->x + pr->dx[i] : (float)s->x;
+        v[i].y = precise ? (float)s->y + pr->dy[i] : (float)s->y;
+        v[i].w = pr ? pr->w[i] : 0;
         v[i].u = s->u, v[i].v = s->v;
         v[i].r = cs->r, v[i].g = cs->g, v[i].b = cs->b;
         if (s->u < umin) umin = s->u;
@@ -1014,20 +1109,18 @@ static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p, float fdx, float 
     if ((b->hi || gl->wide_only) && (p->flags & PSXPRIM_TEXTURED))
         need_texture(gl, &p->st, umin, umax, vmin, vmax);
     int flags = prim_flags(gl, p, 1);
-    tri(gl, b, p, v[0], v[1], v[2], flags, precise);
+    tri(gl, b, p, v[0], v[1], v[2], flags, precise, pr);
     if (n == 4)
-        tri(gl, b, p, v[1], v[2], v[3], flags, precise);
+        tri(gl, b, p, v[1], v[2], v[3], flags, precise, pr);
 }
 
-void psxgl__poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p, float fdx, float fdy) {
-    poly_into(gl, b, p, fdx, fdy);
-}
+void psxgl__poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) { poly_into(gl, b, p); }
 
 static void gl_polygon(void *ctx, const PsxPrim *p) {
     PsxGl *gl = ctx;
     gl->st.prims++;
     if (!gl->wide_only)
-        poly_into(gl, &gl->hb, p, 0, 0);
+        poly_into(gl, &gl->hb, p);
     if (gl->wide)
         psxgl__wide_prim(gl, p, 0);
 }
@@ -1578,6 +1671,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     gl->u_draw_abr = glGetUniformLocation(gl->prog_draw, "u_abr");
     gl->u_draw_dither = glGetUniformLocation(gl->prog_draw, "u_dither");
     gl->u_draw_dorg = glGetUniformLocation(gl->prog_draw, "u_dorg");
+    gl->u_draw_true = glGetUniformLocation(gl->prog_draw, "u_true");
     glUseProgram(gl->prog_down);
     glUniform1i(glGetUniformLocation(gl->prog_down, "u_hi"), 1);
     gl->u_down_scale = glGetUniformLocation(gl->prog_down, "u_scale");
@@ -1592,6 +1686,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     gl->u_disp_mode = glGetUniformLocation(gl->prog_disp, "u_mode");
     gl->u_disp_size = glGetUniformLocation(gl->prog_disp, "u_size");
     gl->u_disp_xpad = glGetUniformLocation(gl->prog_disp, "u_xpad");
+    gl->u_disp_true = glGetUniformLocation(gl->prog_disp, "u_true");
     glUseProgram(gl->prog_copy);
     glUniform1i(glGetUniformLocation(gl->prog_copy, "u_src"), 2);
     gl->u_copy_off = glGetUniformLocation(gl->prog_copy, "u_off");
@@ -1620,6 +1715,14 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     glVertexAttribIPointer(7, 4, GL_UNSIGNED_SHORT, sz, (void *)offsetof(GlVtx, tex));
     glEnableVertexAttribArray(8);
     glVertexAttribIPointer(8, 4, GL_UNSIGNED_BYTE, sz, (void *)offsetof(GlVtx, tw));
+    glEnableVertexAttribArray(9);
+    glVertexAttribPointer(9, 3, GL_FLOAT, GL_FALSE, sz, (void *)offsetof(GlVtx, pu));
+    glEnableVertexAttribArray(10);
+    glVertexAttribPointer(10, 3, GL_FLOAT, GL_FALSE, sz, (void *)offsetof(GlVtx, pv));
+    glEnableVertexAttribArray(11);
+    glVertexAttribPointer(11, 3, GL_FLOAT, GL_FALSE, sz, (void *)offsetof(GlVtx, pw));
+    glEnableVertexAttribArray(12);
+    glVertexAttribIPointer(12, 4, GL_UNSIGNED_BYTE, sz, (void *)offsetof(GlVtx, uvb));
     glGenVertexArrays(1, &gl->qvao);
     glGenBuffers(1, &gl->qvbo);
     glBindVertexArray(gl->qvao);
@@ -1770,6 +1873,7 @@ int psxgl__display_into(PsxGl *gl, int pad, int *wp, int *hp) {
     glUniform1i(gl->u_disp_mode, mode);
     glUniform2i(gl->u_disp_size, w + 2 * pad, h);
     glUniform1i(gl->u_disp_xpad, pad);
+    glUniform1i(gl->u_disp_true, psxgl__true_color(gl));
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, gl->vram_tex);
     glActiveTexture(GL_TEXTURE1);
