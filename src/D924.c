@@ -2401,7 +2401,7 @@ void func_8002411C(UnkStruct_800219C4 *unit, s32 weapon, UnkStruct_80043310 *cam
                     msg->unk1C.vz = 0;
                     msg->unk6 = weapon;
                     msg->unk5 = 5;
-                    msg->unk8 = unit->unk55C->unk568;
+                    msg->unk8.value = unit->unk55C->unk568;
                     msg->unkC = ((u32) unit->unk55C->unk584 >> 6) & 1;
                 }
             }
@@ -2519,7 +2519,7 @@ void func_8002411C(UnkStruct_800219C4 *unit, s32 weapon, UnkStruct_80043310 *cam
                                 msg->unk1C.vz = 0;
                                 msg->unk6 = weapon;
                                 msg->unk5 = 5;
-                                msg->unk8 = D_8009344C[D_801F857C + 1][i]->unk568;
+                                msg->unk8.value = D_8009344C[D_801F857C + 1][i]->unk568;
                                 msg->unkC = ((u32) D_8009344C[D_801F857C + 1][i]->unk584 >> 6) & 1;
                             }
                         }
@@ -2588,7 +2588,7 @@ void func_8002411C(UnkStruct_800219C4 *unit, s32 weapon, UnkStruct_80043310 *cam
                             msg->unk1C.vz = 0;
                             msg->unk6 = weapon;
                             msg->unk5 = 5;
-                            msg->unk8 = unit->unk55C->unk568;
+                            msg->unk8.value = unit->unk55C->unk568;
                             msg->unkC = ((u32) unit->unk55C->unk584 >> 6) & 1;
                         }
                     }

@@ -644,10 +644,10 @@ void func_800567E4(u8 *dst, u8 *src, s32 size) {
             if (stop > limit) {
                 return;
             }
-            while (dst < stop && ((u32) dst & 3)) {
+            while (dst < stop && ((uintptr_t) dst & 3)) {
                 *dst++ = 0;
             }
-            words = (u8 *) ((u32) stop & ~3);
+            words = (u8 *) ((uintptr_t) stop & ~3);
             if (dst < words) {
                 w = (u32 *) dst;
                 do {

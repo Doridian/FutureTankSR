@@ -597,7 +597,7 @@ s32 func_8006EE34(UnkStruct_8001E154 *obj, UnkStruct_800219C4 *unit) {
                     e->unk1C.vz = 0;
                     e->unk6 = obj->unkBC;
                     e->unk5 = 5;
-                    e->unk8 = unit->unk568;
+                    e->unk8.value = unit->unk568;
                     e->unkC = (unit->unk584 & 0x40) != 0;
                 }
                 return 1;
@@ -620,7 +620,7 @@ s32 func_8006EE34(UnkStruct_8001E154 *obj, UnkStruct_800219C4 *unit) {
                     e->unk1C.vz = 0;
                     e->unk6 = obj->unkBC;
                     e->unk5 = 5;
-                    e->unk8 = unit->unk568;
+                    e->unk8.value = unit->unk568;
                     e->unkC = (unit->unk584 & 0x40) != 0;
                 }
                 return 1;
@@ -664,7 +664,7 @@ s32 func_8006EE34(UnkStruct_8001E154 *obj, UnkStruct_800219C4 *unit) {
                     e->unk1C.vz = 0;
                     e->unk6 = obj->unkBC;
                     e->unk5 = 5;
-                    e->unk8 = unit->unk568;
+                    e->unk8.value = unit->unk568;
                     e->unkC = (unit->unk584 & 0x40) != 0;
                 }
                 return 1;
@@ -828,7 +828,7 @@ s32 func_800700F0(UnkStruct_8001E62C *obj, UnkStruct_800219C4 *unit) {
                 e->unk1C.vz = 0;
                 e->unk6 = obj->unk74;
                 e->unk5 = 5;
-                e->unk8 = unit->unk568;
+                e->unk8.value = unit->unk568;
                 e->unkC = (unit->unk584 & 0x40) != 0;
             }
             return 1;
@@ -893,7 +893,7 @@ void func_800706B0(UnkStruct_800D8DE8 *map) {
                     e->unk14 = obj->unk8.unk48;
                     e->unk6 = obj->unk60->unk0;
                     e->unk5 = obj->unk68;
-                    e->unk8 = 0;
+                    e->unk8.value = 0;
                     e->unkC = 0;
                 }
             }
@@ -1037,7 +1037,7 @@ void func_80070C94(UnkStruct_80070C94 *tmp, UnkStruct_801DFA34 *line, UnkStruct_
     s32 w;
     s32 width;
     POLY_FT4 *p;
-    u32 *ot;
+    OT_TAG *ot;
     UnkStruct_801F85A4 *img;
 
     gte_sttr(tmp->unk64.t);

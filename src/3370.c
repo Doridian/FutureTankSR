@@ -24,6 +24,8 @@
 #include "B9E8.h"
 #include "259C4.h"
 #include "3370.h"
+#include "8E34.h"
+#include "34B68.h"
 
 /* us's value or eu's: eu is PAL, 256 lines to us's 240. */
 #if VERSION_EU

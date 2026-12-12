@@ -22,6 +22,16 @@ typedef double f64;
 #define NULL ((void *) 0)
 #endif
 
+/* An integer as wide as a pointer, for the arithmetic the game does on
+   addresses (alignment, distances): u32 on the PlayStation (the same type,
+   so the same code), the host's uintptr_t on the port, where a pointer
+   may not fit in 32 bits (docs/PORT.md, "Where pointers are 8 bytes"). */
+#ifdef TARGET_PC
+#include <stdint.h>
+#else
+typedef u32 uintptr_t;
+#endif
+
 /* The version being built: exactly one is 1.  The C is us's; eu's
    differences are `#if VERSION_EU` (docs/DECOMPILING.md, "Versions"). */
 #ifndef VERSION_US

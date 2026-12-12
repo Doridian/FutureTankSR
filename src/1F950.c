@@ -168,7 +168,7 @@ s32 func_8002F468(UnkStruct_8002F184 *ctx) {
 
 s32 func_8002F48C(UnkStruct_8002F184 *ctx) {
     if (ctx->unk78 != NULL) {
-        return ctx->unk78->unk8;
+        return ctx->unk78->unk8.value;
     }
     return 0;
 }
@@ -372,7 +372,7 @@ void func_8002F978(UnkStruct_8002F184 *ctx, s32 delay, s32 kind, s32 unused, s32
     event->unk4 = kind;
     event->unk5 = arg4;
     event->unk6 = arg5;
-    event->unk8 = arg6;
+    event->unk8.value = arg6;
     event->unkC = arg7;
     event->unk10 = D_801F8538 + delay;
     if (ctx->unk78 != NULL) {
@@ -532,12 +532,12 @@ void func_800309F0(UnkStruct_8002F184 *ctx) {
         if (event->unk4 == 2) {
             kind = D_800D2190.unk0[event->unk6].unk4;
             if (kind < 0x7A) {
-                ((UnkStruct_800D8DE8_5F8 *) event->unk8)->unk10.unk5000->unk10 = kind;
+                event->unk8.cell->unk10.unk5000->unk10 = kind;
             }
         } else if (event->unk4 == 3) {
             kind = D_800D2D18.unk0[event->unk6].unk0;
             if (kind < 0x48) {
-                ((UnkStruct_800D8DE8_5F8 *) event->unk8)->unk10.unk4000->unk8 = kind;
+                event->unk8.cell->unk10.unk4000->unk8 = kind;
             }
         }
     } else {
@@ -730,7 +730,7 @@ s32 func_8003106C(UnkStruct_8002F184 *ctx, u32 flag) {
 
 s32 func_80031094(UnkStruct_8002F184 *ctx) {
     /* 0 when there is no unit: the null pointer itself */
-    s32 speed = (s32) ctx->unk8;
+    s32 speed = (s32) (uintptr_t) ctx->unk8;
 
     if (ctx->unk8 != NULL) {
         speed = ctx->unk8->unk6C.unk8.unk24;
@@ -903,7 +903,7 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         D_800D6368.unk4C = arg1;
         saved48 = D_800D6368.unk48;
         D_800D6368.unk48 = ctx->unk78->unk6;
-        what = (UnkStruct_800D8DE8_5F8 *) ctx->unk78->unk8;
+        what = ctx->unk78->unk8.cell;
         D_800D6368.unk10 = (D_800D6368.unk10 + what->unk10.unk5000->unk8.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + what->unk10.unk5000->unk8.vy) & 0xFFF;
         &ax;

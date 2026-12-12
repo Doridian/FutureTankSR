@@ -34,7 +34,15 @@ s32 D_801F8A6C; /* the vehicle being loaded */
 
 /* The next halfword of a chunk. */
 static inline u16 chunk_u16(UnkStruct_80038878 *chunk) {
+#ifdef TARGET_PC
+    /* (a cast as an lvalue is GCC 2's extension) */
+    u16 v = *(u16 *) chunk->unk4;
+
+    chunk->unk4 += sizeof(u16);
+    return v;
+#else
     return *((u16 *) chunk->unk4)++;
+#endif
 }
 
 /* The next byte of a chunk. */
@@ -65,12 +73,28 @@ static inline u8 *chunk_at(UnkStruct_80038878 *chunk) {
 
 /* The next signed halfword of a chunk. */
 static inline s16 chunk_s16(UnkStruct_80038878 *chunk) {
+#ifdef TARGET_PC
+    /* (a cast as an lvalue is GCC 2's extension) */
+    s16 v = *(s16 *) chunk->unk4;
+
+    chunk->unk4 += sizeof(s16);
+    return v;
+#else
     return *((s16 *) chunk->unk4)++;
+#endif
 }
 
 /* The next word of a chunk. */
 static inline s32 chunk_s32(UnkStruct_80038878 *chunk) {
+#ifdef TARGET_PC
+    /* (a cast as an lvalue is GCC 2's extension) */
+    s32 v = *(s32 *) chunk->unk4;
+
+    chunk->unk4 += sizeof(s32);
+    return v;
+#else
     return *((s32 *) chunk->unk4)++;
+#endif
 }
 
 /* Takes n halfwords, in words, off the heap's bottom, NULL (and
@@ -387,7 +411,11 @@ s32 func_80038CA8(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
             return 0;
         }
     }
+#ifdef TARGET_PC
+    return *size = chunk_s32(chunk);
+#else
     return *size = *((s32 *) chunk->unk4)++;
+#endif
 }
 
 /* The level header: the level's settings, its fonts' images, the sky,

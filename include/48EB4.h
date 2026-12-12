@@ -67,7 +67,7 @@ typedef struct UnkStruct_80102EE4 {
     /* 0x00 */ DRAWENV unk0;
     /* 0x5C */ DISPENV unk5C;
     /* 0x70 */ u8 unk70[0x10];
-    /* 0x80 */ u32 unk80[4];
+    /* 0x80 */ OT_TAG unk80[4]; /* an ordering table */
 } UnkStruct_80102EE4;
 SIZE_CHECK(UnkStruct_80102EE4, 0x90);
 

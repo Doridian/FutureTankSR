@@ -159,7 +159,7 @@ void func_8001B888(UnkStruct_80085CE8 *s) {
     setaddr(&s->unk88D4->unk4000, &s->unk88D4->unk0[0x7FF]);
     setaddr(&s->unk88D4->unk2000[0], &s->unk88D4->unk4000);
     setaddr(&s->unk88D4->unk4040, &s->unk88D4->unk2000[0x7FF]);
-    s->unk88D8.unk4 = (u32 *) &s->unk88D4->unk4040;
+    s->unk88D8.unk4 = (OT_TAG *) &s->unk88D4->unk4040;
 }
 
 void func_8001B930(UnkStruct_80085CE8 *s) {
@@ -170,7 +170,7 @@ void func_8001B930(UnkStruct_80085CE8 *s) {
     setaddr(&s->unk88D4->unk4000, &s->unk88D4->unk0[0x7FF]);
     setaddr(&s->unk88D4->unk2000[0], &s->unk88D4->unk4000);
     setaddr(&s->unk88D4->unk4040, &s->unk88D4->unk2000[0x7FF]);
-    s->unk88D8.unk4 = (u32 *) &s->unk88D4->unk4040;
+    s->unk88D8.unk4 = (OT_TAG *) &s->unk88D4->unk4040;
 }
 
 /* Sets the display up: both buffers' environments, the ordering tables'
@@ -477,35 +477,39 @@ void func_8001CABC(UnkStruct_80085CE8 *s) {
 
 /* Counts the primitives this frame used of each pool. */
 void func_8001CE44(UnkStruct_80085CE8 *s) {
-    s->unk88D8.unk80.unk0 = ((u32) s->unk88D8.unkA4.unk0 - (u32) s->unk88D8.unk58->unk4.unk0) / sizeof(POLY_GT3);
-    s->unk88D8.unk80.unk4 = ((u32) s->unk88D8.unkA4.unk4 - (u32) s->unk88D8.unk58->unk4.unk4) / sizeof(POLY_GT4);
-    s->unk88D8.unk80.unk8 = ((u32) s->unk88D8.unkA4.unk8 - (u32) s->unk88D8.unk58->unk4.unk8) / sizeof(POLY_FT3);
-    s->unk88D8.unk80.unkC = ((u32) s->unk88D8.unkA4.unkC - (u32) s->unk88D8.unk58->unk4.unkC) / sizeof(POLY_FT4);
-    s->unk88D8.unk80.unk10 = ((u32) s->unk88D8.unkA4.unk10 - (u32) s->unk88D8.unk58->unk4.unk10) / sizeof(POLY_G3);
-    s->unk88D8.unk80.unk14 = ((u32) s->unk88D8.unkA4.unk14 - (u32) s->unk88D8.unk58->unk4.unk14) / sizeof(POLY_G4);
-    s->unk88D8.unk80.unk18 = ((u32) s->unk88D8.unkA4.unk18 - (u32) s->unk88D8.unk58->unk4.unk18) / sizeof(POLY_F3);
-    s->unk88D8.unk80.unk1C = ((u32) s->unk88D8.unkA4.unk1C - (u32) s->unk88D8.unk58->unk4.unk1C) / sizeof(POLY_F4);
-    s->unk88D8.unk80.unk20 = ((u32) s->unk88D8.unkA4.unk20 - (u32) s->unk88D8.unk58->unk4.unk20) / sizeof(LINE_G2);
+    s->unk88D8.unk80.unk0 = ((uintptr_t) s->unk88D8.unkA4.unk0 - (uintptr_t) s->unk88D8.unk58->unk4.unk0) / sizeof(POLY_GT3);
+    s->unk88D8.unk80.unk4 = ((uintptr_t) s->unk88D8.unkA4.unk4 - (uintptr_t) s->unk88D8.unk58->unk4.unk4) / sizeof(POLY_GT4);
+    s->unk88D8.unk80.unk8 = ((uintptr_t) s->unk88D8.unkA4.unk8 - (uintptr_t) s->unk88D8.unk58->unk4.unk8) / sizeof(POLY_FT3);
+    s->unk88D8.unk80.unkC = ((uintptr_t) s->unk88D8.unkA4.unkC - (uintptr_t) s->unk88D8.unk58->unk4.unkC) / sizeof(POLY_FT4);
+    s->unk88D8.unk80.unk10 = ((uintptr_t) s->unk88D8.unkA4.unk10 - (uintptr_t) s->unk88D8.unk58->unk4.unk10) / sizeof(POLY_G3);
+    s->unk88D8.unk80.unk14 = ((uintptr_t) s->unk88D8.unkA4.unk14 - (uintptr_t) s->unk88D8.unk58->unk4.unk14) / sizeof(POLY_G4);
+    s->unk88D8.unk80.unk18 = ((uintptr_t) s->unk88D8.unkA4.unk18 - (uintptr_t) s->unk88D8.unk58->unk4.unk18) / sizeof(POLY_F3);
+    s->unk88D8.unk80.unk1C = ((uintptr_t) s->unk88D8.unkA4.unk1C - (uintptr_t) s->unk88D8.unk58->unk4.unk1C) / sizeof(POLY_F4);
+    s->unk88D8.unk80.unk20 = ((uintptr_t) s->unk88D8.unkA4.unk20 - (uintptr_t) s->unk88D8.unk58->unk4.unk20) / sizeof(LINE_G2);
 }
 
 /* the ordering-table entry an entry links to */
-#define OT_NEXT(p) ((u32 *) ((*(p) & 0xFFFFFF) | 0x80000000))
+#ifdef TARGET_PC
+#define OT_NEXT(p) ((OT_TAG *) (p)->addr)
+#else
+#define OT_NEXT(p) ((OT_TAG *) ((*(p) & 0xFFFFFF) | 0x80000000))
+#endif
 
 /* Unlinks the ordering table's runs of empty entries. */
 void func_8001D078(UnkStruct_80085CE8 *s) {
-    u32 *p;
-    u32 *q;
-    u32 *r;
-    u32 *end;
+    OT_TAG *p;
+    OT_TAG *q;
+    OT_TAG *r;
+    OT_TAG *end;
 
     p = s->unk88D8.unk4;
     for (;;) {
-        if (p == (u32 *) s->unk88D4) {
+        if (p == (OT_TAG *) s->unk88D4) {
             return;
         }
         q = OT_NEXT(p);
         if (p - q == 1) {
-            end = (u32 *) s->unk88D4;
+            end = (OT_TAG *) s->unk88D4;
             for (;;) {
                 if (q == end) {
                     goto done;
@@ -521,7 +525,11 @@ void func_8001D078(UnkStruct_80085CE8 *s) {
                 break;
             }
         done:
+#ifdef TARGET_PC
+            setaddr(p, q);
+#else
             *p = (*p & 0xFF000000) | ((u32) q & 0xFFFFFF);
+#endif
         }
         p = q;
     }

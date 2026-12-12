@@ -78,7 +78,7 @@ typedef struct UnkStruct_80044630 {
     /* 0x28 */ s32 unk28;                    /* the face's normal clip */
     /* 0x2C */ u8 unk2C[8];
     /* 0x34 */ s32 unk34;                    /* its depth */
-    /* 0x38 */ u32 *unk38;                   /* the ordering table */
+    /* 0x38 */ OT_TAG *unk38;                /* the ordering table */
     /* 0x3C */ POLY_GT4 *unk3C;              /* the next primitive */
     /* 0x40 */ u16 *unk40;                   /* the faces' images (D_801F85A4's) */
     /* 0x44 */ UnkStruct_800D8DE8_5F8 *unk44; /* the cell */
@@ -136,7 +136,7 @@ typedef struct UnkStruct_80044F7C {
     /* 0x2C */ s32 unk2C;                    /* 1: its rows are halved, else quartered */
     /* 0x30 */ u8 unk30[0xC];
     /* 0x3C */ s32 unk3C;                    /* the face's depth */
-    /* 0x40 */ u32 *unk40;                   /* the ordering table */
+    /* 0x40 */ OT_TAG *unk40;                /* the ordering table */
     /* 0x44 */ POLY_GT4 *unk44;              /* the next primitive */
     /* 0x48 */ u16 *unk48;                   /* the faces' images (D_801F85A4's) */
     /* 0x4C */ UnkStruct_800D8DE8_5F8 *unk4C; /* the cell */
