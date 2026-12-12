@@ -916,8 +916,9 @@ loop:
     return 1;
 }
 
-#ifdef NON_MATCHING
-/* 23 differing words (us 23, eu 23): in the fading loop, (r - cr) * j, (g - cg) * j and the colour's halfword rotate through a0-a2 */
+/* A kind 2 .LVL file's CLUTs, loaded into VRAM, each with 15 more fading
+   it toward D_800D8DE8.unk3C (unless unk40), then the player's images
+   (D_801F85A8), their CLUT indices made CLUTs. */
 s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     RECT rect;
     u16 x0;
@@ -999,7 +1000,10 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
                     cb += (b - cb) * j / 15;
                     src++;
                     k++;
-                    *dst = (c & 0x8000) | ((cb >> 3) << 10) | ((cg >> 3) << 5) | (cr >> 3);
+                    cr >>= 3;
+                    cg >>= 3;
+                    cb >>= 3;
+                    *dst = (c & 0x8000) | (cb << 10) | (cg << 5) | cr;
                     dst++;
                 } while (k < 0x100);
                 if (0x100 - x < w) {
@@ -1073,9 +1077,6 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     *size = chunk_s32(chunk);
     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_8003B38C);
-#endif
 
 /* A .LVL file's CLUTs, loaded into VRAM (two of them kept in the level),
    then the images (D_801F85A4), where the level's and the animations' are
