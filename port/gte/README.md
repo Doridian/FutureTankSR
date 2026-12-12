@@ -211,7 +211,12 @@ branch on its own (`mips-linux-gnu-as`); each runs in an R3000A
 interpreter (`tools/src/r3000_gte.h`, branch and load delays, the port's
 GTE as its coprocessor 2) and its `port_gte_*` function on the host, from
 the same registers and the same argument bytes: 20,000 cases per macro,
-the bytes and all 64 registers equal.  Assumes a little-endian host.
+the bytes and all 64 registers equal.  The primitives' corners are
+compared by field: the port's primitives start with a host tag (OTTag,
+16 bytes on LP64), so the asm's buffer must hold SXY0-SXY2 at the
+PlayStation's corners and nothing else changed, the host's struct the
+same values in x0/y0..x2/y2 and nothing else changed.  Assumes a
+little-endian host.
 
 **LIBGTE against Psy-Q's asm** (`tools/src/equiv_libgte.c`, needs the
 extracted executable; `equiv_libgte EXE symbol_addrs.<v>.txt`): the

@@ -84,7 +84,7 @@ C_OBJS   := $(sort $(filter %.c.o,$(O_FILES)))
 # sector framing in C (tools/cdsector.py falls back to Python)
 CDSECTOR_LIB = build/tools/libcdsector.so
 
-.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs \
+.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check \
 	shift-check shift-build symbols progress nonmatching-check port-equiv-check \
 	gte-check gte-oracle-check
 
@@ -230,7 +230,7 @@ shift-build:
 	$(MAKE) VERSION=$(VERSION) SHIFT=0
 	$(MAKE) VERSION=$(VERSION) SHIFT=1
 
-$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh
+$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh $(TOOLS_DIR)/pcsx_gpulog.patch
 	$(TOOLS_DIR)/get_psx_core.sh
 
 $(PSX_RUN): $(TOOLS_DIR)/src/psx_run.c $(PSX_CORE)
@@ -310,12 +310,44 @@ $(EQUIV_LIBGTE): $(TOOLS_DIR)/src/equiv_libgte.c $(GTE_DEPS)
 	@mkdir -p $(dir $@)
 	$(GTE_TOOL_CC) -o $@ $(TOOLS_DIR)/src/equiv_libgte.c $(GTE_PORT_SRC) -lm
 
+# port/gpu's replay test: the original disc run with mission1's input as
+# for the shift check, the GPU's input recorded over GPU_FRAMES (psx_run's
+# $$PSX_RUN_GPULOG, tools/pcsx_gpulog.patch) into build/<v>/gpu.log (about
+# 70 KB a frame: it holds the game's data, never committed), and replayed
+# into port/gpu's software renderer, VRAM compared after every frame
+# (port/gpu/README.md).
+GPU_FRAMES ?= 1-7800
+comma      := ,
+GPU_REPLAY  = build/tools/gpu_replay
+GPU_LOG     = $(BUILD_DIR)/gpu.log
+
+gpu-check: $(PSX_RUN) $(GPU_REPLAY)
+	PSX_RUN_GPULOG=$(GPU_LOG) PSX_RUN_GPULOG_FRAMES=$(GPU_FRAMES) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
+		$(BUILD_DIR)/gpu-run $(lastword $(subst -, ,$(subst $(comma), ,$(GPU_FRAMES)))) \
+		$(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+	$(GPU_REPLAY) $(GPU_REPLAY_FLAGS) $(GPU_LOG)
+
+$(GPU_REPLAY): port/gpu/tools/gpu_replay.c port/gpu/gpu.c port/gpu/gpu_soft.c $(wildcard port/gpu/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O2 -g -Wall -o $@ port/gpu/tools/gpu_replay.c port/gpu/gpu.c port/gpu/gpu_soft.c
+
+# port/gpu's disc-free tests (the rasteriser's rules, libgpu's ordering
+# tables), built straight from their sources (port/gpu/README.md)
+GPU_TEST     = build/tools/test_gpu
+GPU_TEST_SRC = port/gpu/tests/test_gpu.c port/gpu/libgpu.c port/gpu/gpu.c port/gpu/gpu_soft.c
+
+$(GPU_TEST): $(GPU_TEST_SRC) $(wildcard port/gpu/*.h) include/psyq/libgpu.h include/common.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O1 -g -Wall -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1 -I include -I port/gpu \
+		-o $@ $(GPU_TEST_SRC)
+
 # what CI checks without a disc
-selftest: $(CDSECTOR_LIB) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin
+selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin
 	$(PYTHON) $(TOOLS_DIR)/disc.py selftest
 	$(GTE_ORACLE) $(GTE_CASES)
 	$(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(GTE_MACROS).txt
 	$(PYTHON) -m py_compile $(TOOLS_DIR)/*.py
+	$(GPU_TEST)
 
 clean:
 	rm -rf asm assets build/us build/eu $(BASENAME).*.ld undefined_*_auto.*.txt .version

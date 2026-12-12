@@ -9,11 +9,20 @@
  * interpreter (tools/src/r3000_gte.h) and its port_gte_* function on the
  * host, from the same GTE registers and the same bytes at the same
  * arguments; the bytes and all 64 GTE registers must be equal after.
+ * The primitives' (stsxy3_*) differ: the port's primitives have a host
+ * tag (OTTag, include/psyq/libgpu.h), so their corners are elsewhere than
+ * the asm's offsets; there the asm's buffer must be what it was but for
+ * SXY0-SXY2 at the PlayStation's corners (the host offsets less the tag's
+ * growth), the host's struct what it was but for the same values in its
+ * x0/y0, x1/y1, x2/y2.
  * Every macro of gte.h must have its function here, and the reverse.
  * Assumes a little-endian host (the bytes compared as the PlayStation
  * lays them out).  Exit status 1 on any difference.
  */
 #define TOOL "gte_macros_check"
+#include <stddef.h>
+
+#include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 
 #include "r3000_gte.h"
@@ -22,15 +31,20 @@
 #define BUF  DATA       /* three argument buffers, 0x100 bytes apart */
 #define BUFN 64
 
-enum kind { K_NONE, K_P1, K_P3, K_VAL, K_MATRIX };
+enum kind { K_NONE, K_P1, K_P3, K_VAL, K_MATRIX, K_PRIM };
 
 typedef struct Macro {
     const char *name;
     enum kind kind;
     void (*fn)();
+    size_t corner[3]; /* K_PRIM: x0, x1, x2's offsets in the host's type */
+    size_t first;     /* K_PRIM: the first field after the tag */
 } Macro;
 
-#define M(name, kind) {#name, kind, (void (*)()) port_gte_##name}
+#define M(name, kind) {#name, kind, (void (*)()) port_gte_##name, {0, 0, 0}, 0}
+#define MP(name, type)                                                                   \
+    {#name, K_PRIM, (void (*)()) port_gte_##name,                                       \
+     {offsetof(type, x0), offsetof(type, x1), offsetof(type, x2)}, offsetof(type, r0)}
 static const Macro table[] = {
     M(SetRotMatrix, K_MATRIX), M(SetTransMatrix, K_MATRIX), M(SetLightMatrix, K_MATRIX),
     M(ldtr_v, K_P1),   M(ldfc_sv, K_P1),  M(sttr, K_P1),     M(ldv0, K_P1),     M(ldv3, K_P3),
@@ -40,8 +54,8 @@ static const Macro table[] = {
     M(llv0tr, K_NONE),
     M(stclmv, K_P1),   M(stsv, K_P1),     M(stlvl, K_P1),    M(stlvnl, K_P1),   M(stsxy, K_P1),
     M(stsz, K_P1),     M(stsxy3, K_P3),   M(stopz, K_P1),    M(stotz, K_P1),
-    M(stsxy3_g4, K_P1), M(stsxy3_gt4, K_P1), M(stsxy3_gt3, K_P1), M(stsxy3_ft3, K_P1),
-    M(stsxy3_ft4, K_P1), M(stsxy3_f4, K_P1),
+    MP(stsxy3_g4, POLY_G4), MP(stsxy3_gt4, POLY_GT4), MP(stsxy3_gt3, POLY_GT3),
+    MP(stsxy3_ft3, POLY_FT3), MP(stsxy3_ft4, POLY_FT4), MP(stsxy3_f4, POLY_F4),
 };
 #define N_MACROS (sizeof(table) / sizeof(table[0]))
 
@@ -53,6 +67,43 @@ static union {
     MATRIX m;
     u8 b[BUFN];
 } host[3];
+
+static void put_sxy(u8 *p, size_t off, u32 v) {
+    s16 h[2];
+    h[0] = (s16) v;
+    h[1] = (s16) (v >> 16);
+    memcpy(p + off, h, sizeof(h));
+}
+
+/* a stsxy3_* macro: compared by field (above) */
+static void case_prim(unsigned i) {
+    const Macro *m = &table[i];
+    u8 ram_want[BUFN], host_want[BUFN];
+    int k, j;
+
+    gte_both_random();
+    for (j = 0; j < BUFN; j++) {
+        ram_want[j] = (u8) rnd();
+        host[0].b[j] = host_want[j] = (u8) rnd();
+    }
+    memcpy(mem(BUF, BUFN), ram_want, BUFN);
+    setup(BUF, 0, 0, 0);
+    run(CODE + offset[i]);
+    ((void (*)(void *)) m->fn)(host[0].b);
+    for (k = 0; k < 3; k++) {
+        u32 v = psx_gte_read_data(port_gte(), 12 + (unsigned) k);
+        /* on the PlayStation the tag is one word */
+        put_sxy(ram_want, m->corner[k] - m->first + 4, v);
+        put_sxy(host_want, m->corner[k], v);
+    }
+    if (memcmp(mem(BUF, BUFN), ram_want, BUFN) != 0) {
+        fail("gte_%s: the asm's bytes aren't SXY0-SXY2 at the PlayStation's corners", m->name);
+    } else if (memcmp(host[0].b, host_want, BUFN) != 0) {
+        fail("gte_%s: the host's primitive isn't SXY0-SXY2 in x0/y0..x2/y2", m->name);
+    } else if (gte_compare(m->name)) {
+        n_cases[i]++;
+    }
+}
 
 static void case_macro(unsigned i) {
     const Macro *m = &table[i];
@@ -129,7 +180,7 @@ int main(int argc, char **argv) {
     if (failures) return 1;
 
     for (i = 0; i < N_MACROS; i++) {
-        for (r = 0; r < 20000; r++) case_macro(i);
+        for (r = 0; r < 20000; r++) table[i].kind == K_PRIM ? case_prim(i) : case_macro(i);
     }
     printf("gte_macros_check: %u macros, 20000 cases each; %ld differ\n", found, failures);
     return failures ? 1 : 0;
