@@ -782,10 +782,6 @@ s32 func_8003C588(s32 arg0) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): the layers' loop adds a row's offset and the pointer the other way round.
-   It matches (0 words) with UnkStruct_80064E7C's unk4 as a zero-length array of a struct of four s16
-   (`layers->unk4[k].unk0[m]`), which needs 53F38's four uses of unk4 changed too: left for a merge */
 s32 func_8003C5EC(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *size) {
     char tag[8];
     UnkStruct_800D8DE8_5F8 *cell;
@@ -900,9 +896,9 @@ s32 func_8003C5EC(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
                             if (m >= 4) {
                                 break;
                             }
-                            (cell->unk10.unk53F38->unk4 + k)[0][m] = chunk_u16(chunk);
-                            if ((cell->unk10.unk53F38->unk4 + k)[0][m] < 0) {
-                                (cell->unk10.unk53F38->unk4 + k)[0][m] = 0;
+                            cell->unk10.unk53F38->unk4[k].unk0[m] = chunk_u16(chunk);
+                            if (cell->unk10.unk53F38->unk4[k].unk0[m] < 0) {
+                                cell->unk10.unk53F38->unk4[k].unk0[m] = 0;
                             }
                             m++;
                         }
@@ -1007,9 +1003,6 @@ s32 func_8003C5EC(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     *size = 0;
     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_8003C5EC);
-#endif
 
 /* A .LVL file's vehicles' models (an "SMPM" chunk: each vehicle's tree of
    parts, with their lists), then the things after them (D_800927FC). */
