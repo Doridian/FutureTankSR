@@ -301,6 +301,26 @@ static inline UnkStruct_8001F550 *func_8002B370_free(UnkStruct_800D0B6C *pool) {
     return pool->unk504;
 }
 
+/* A free object of D_800B803C's pool. */
+static inline UnkStruct_8001FADC *func_8002AA74_free(UnkStruct_800B803C *pool) {
+    return pool->unkC04;
+}
+
+/* A free object of D_800B8C44's pool. */
+static inline UnkStruct_8001E154 *func_8002AC7C_free(UnkStruct_800B8C44 *pool) {
+    return pool->unk1C04;
+}
+
+/* A free object of D_800C7B64's pool. */
+static inline UnkStruct_8001F240 *func_8002B0F0_free(UnkStruct_800C7B64 *pool) {
+    return pool->unk9004;
+}
+
+/* A free object of D_800BA84C's pool. */
+static inline UnkStruct_8001E62C *func_8002AEC4_free(UnkStruct_800BA84C *pool) {
+    return pool->unk2204;
+}
+
 /* 3370's .data */
 extern s32 D_801F8590[];
 /* D924's .sdata */
@@ -323,12 +343,13 @@ UnkStruct_800219C4 *func_8001D7C4(UnkStruct_8001D7C4 *p);
 UnkStruct_800219C4 *func_8001D8D4(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *target, SVECTOR *pos);
 void func_8001DA78(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *unit);
 void func_8001DB40(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit, UnkStruct_80043310 *view);
+void func_8001DC80(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit);
 void func_8001E154(UnkStruct_8001E154 *p);
-void func_8001E1C0(UnkStruct_800219C4 *unit, s32 arg1, s32 arg2);
-void func_8001E1E4(UnkStruct_800219C4 *unit, s32 arg1, s32 arg2, s32 arg3);
+void func_8001E1C0(UnkStruct_8001E154 *p, UnkStruct_800219C4 *by, s32 kind);
+void func_8001E1E4(UnkStruct_8001E154 *p, UnkStruct_800219C4 *by, UnkStruct_80043310 *view, s32 kind);
 void func_8001E62C(UnkStruct_8001E62C *p);
-void func_8001E688(UnkStruct_800219C4 *unit, s32 arg1, s32 arg2, s32 arg3);
-void func_8001E6A8(UnkStruct_800219C4 *unit, s32 arg1, s32 arg2, s32 arg3, s32 arg4);
+void func_8001E688(UnkStruct_8001E62C *p, UnkStruct_800219C4 *by, s32 kind, UnkStruct_80102C9C *anim);
+void func_8001E6A8(UnkStruct_8001E62C *p, UnkStruct_800219C4 *by, s32 kind, UnkStruct_80102C9C *anim, UnkStruct_80043310 *view);
 void func_8001EC14(UnkStruct_8001EC14 *p);
 void func_8001ECC4(UnkStruct_8001EC14 *p, SVECTOR *pos, UnkStruct_800D6368 *def);
 void func_8001EFC4(UnkStruct_8001EFC4 *p);
@@ -354,7 +375,8 @@ UnkStruct_800219C4 *func_8002092C(UnkStruct_8001FADC *p); /* the unit it hits, o
 void func_8002119C(UnkStruct_800219C4 *unit, s16 *pitch, s16 *yaw, SVECTOR *from, s16 h);
 void func_800212DC(UnkStruct_800219C4 *unit, SVECTOR *out, s32 i);
 s32 func_80021330(UnkStruct_800219C4 *unit);
-void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i);
+void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i, UnkStruct_80043310 *view);
+void func_80021420(UnkStruct_8001FADC *p, UnkStruct_800219C4 *by, s32 kind, UnkStruct_80043310 *view, s32 arg4);
 void func_800219C4(UnkStruct_800219C4 *unit);
 void func_80021B78(UnkStruct_800219C4 *unit);
 void func_80021BA8(UnkStruct_800219C4 *unit, s32 kind, s32 scale);

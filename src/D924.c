@@ -307,7 +307,155 @@ void func_8001DB40(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit, UnkStruct_80
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001DC80);
+/* The sound of a pickup taken. */
+static inline void func_8001DC80_ding(void) {
+    func_8005A1CC(&D_8008EBD0, 0x1F, 0xFF, 0xFF);
+}
+
+void func_8001DC80(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit) {
+    s32 d;
+    s32 i;
+    s32 less6CC;
+    s32 less6BC;
+    s32 n;
+    s32 msg;
+    s32 full;
+    UnkStruct_8001D124 *w;
+
+    d = func_8001DA78_dist(unit->unk6C.unkBC.vx - p->unk0.unk4.vx, unit->unk6C.unkBC.vz - p->unk0.unk4.vz);
+    if (p->unk44 != 0 && d < 0x5C
+        && unit->unk5C0[0].unk36 + unit->unk5C0[1].unk36 + unit->unk5C0[2].unk36 + unit->unk5C0[3].unk36 <= 0) {
+        if (p->unk3C == 11) {
+            less6CC = 0;
+            less6BC = 0;
+            for (i = 0; i < 4; i++) {
+                if (unit->unk6B4[i] < unit->unk6BC[i]) {
+                    less6BC = 1;
+                }
+                if (unit->unk6C4[i] < unit->unk6CC[i]) {
+                    less6CC = 1;
+                }
+            }
+            if (less6CC || less6BC) {
+                p->unk44 = 0;
+                p->unk0.unk2C = D_801F8538;
+                func_800231A8(unit);
+                func_8005A644(&D_8008EBD0, 2, unit->unk568, 0);
+                func_8001DC80_ding();
+                func_8005B9C0(&D_801014A4, p->unk0.unk0);
+            } else if (func_8005A6C8(&D_8008EBD0, 0) != 2) {
+                func_8005A644(&D_8008EBD0, 3, unit->unk568, 0);
+            }
+        } else if (p->unk3C == 8) {
+            n = (p->unk0.unk0 % 100) & 0xF;
+            msg = 0;
+            switch (n) {
+                case 3:
+                    msg = 0x23;
+                    break;
+                case 4:
+                    msg = 0x24;
+                    break;
+                case 5:
+                    msg = 0x25;
+                    break;
+                case 6:
+                    msg = 0x26;
+                    break;
+                case 7:
+                    msg = 0x27;
+                    break;
+                case 8:
+                    msg = 0x28;
+                    break;
+                case 9:
+                    msg = 0x29;
+                    break;
+                case 10:
+                    msg = 0x2A;
+                    break;
+            }
+            p->unk44 = 0;
+            if (msg != 0) {
+                func_8001DC80_ding();
+                func_8005A644(&D_8008EBD0, msg, unit->unk568, 0);
+                D_8010171C[n] = 1;
+            }
+        } else {
+            w = &unit->unk7A8[p->unk3C];
+            full = 0;
+            if (w->unkA > 0) {
+                if (w->unkC >= w->unkA) {
+                    full = 1;
+                } else {
+                    w->unk1 = 1;
+                    w->unk2 = 0;
+                    w->unkC += w->unkE;
+                    if (w->unkC > w->unkA) {
+                        w->unkC = w->unkA;
+                    }
+                    unit->unk7A4 = p->unk3C;
+                }
+            }
+            if (w->unk0 == 0) {
+                func_8005A644(&D_8008EBD0, 6, unit->unk568, 0);
+            } else if (full) {
+                switch (p->unk3C) {
+                    case 5:
+                    case 6:
+                    case 17:
+                        func_8005A644(&D_8008EBD0, 5, unit->unk568, 0);
+                        break;
+                    case 0:
+                    case 1:
+                    case 2:
+                    case 3:
+                    case 4:
+                    case 7:
+                    case 8:
+                    case 9:
+                    case 10:
+                        func_8005A644(&D_8008EBD0, 4, unit->unk568, 0);
+                        break;
+                }
+            } else {
+                func_8001DC80_ding();
+                p->unk44 = 0;
+                p->unk0.unk2C = D_801F8538;
+                switch (p->unk3C) {
+                    case 0:
+                        func_8005A644(&D_8008EBD0, 0xE, unit->unk568, 0);
+                        break;
+                    case 1:
+                        func_8005A644(&D_8008EBD0, 0xF, unit->unk568, 0);
+                        break;
+                    case 2:
+                        func_8005A644(&D_8008EBD0, 0xB, unit->unk568, 0);
+                        break;
+                    case 3:
+                        func_8005A644(&D_8008EBD0, 0xC, unit->unk568, 0);
+                        break;
+                    case 7:
+                        func_8005A644(&D_8008EBD0, 0x10, unit->unk568, 0);
+                        break;
+                    case 9:
+                        func_8005A644(&D_8008EBD0, 0x11, unit->unk568, 0);
+                        break;
+                    case 10:
+                        func_8005A644(&D_8008EBD0, 0xD, unit->unk568, 0);
+                        break;
+                    case 5:
+                        func_8005A644(&D_8008EBD0, 0xA, unit->unk568, 0);
+                        break;
+                    case 6:
+                        func_8005A644(&D_8008EBD0, 9, unit->unk568, 0);
+                        break;
+                }
+                func_8005B9C0(&D_801014A4, p->unk0.unk0);
+            }
+        }
+    }
+}
 
 void func_8001E154(UnkStruct_8001E154 *p) {
     func_80055930((UnkStruct_80055930 *) p);
@@ -317,11 +465,113 @@ void func_8001E154(UnkStruct_8001E154 *p) {
     p->unkB8 = 0;
 }
 
-void func_8001E1C0(UnkStruct_800219C4 *unit, s32 arg1, s32 arg2) {
-    func_8001E1E4(unit, arg1, 0, arg2);
+void func_8001E1C0(UnkStruct_8001E154 *p, UnkStruct_800219C4 *by, s32 kind) {
+    func_8001E1E4(p, by, NULL, kind);
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001E1E4);
+/* The heading a unit's weapon points: its own plus its turret's. */
+static inline void func_8002411C_heading(s16 *out, UnkStruct_800219C4 *unit) {
+    *out = (unit->unk6C.unkB4.vy + (unit->unk20C.unk0.unk2C >> 12)) & 0xFFF;
+}
+
+/* A unit's heading (its own plus its turret's) turned by turn, within a turn. */
+static inline void func_8002119C_heading(s16 *out, UnkStruct_800219C4 *unit, s16 turn) {
+    *out = (turn + (unit->unk6C.unkB4.vy + (unit->unk20C.unk0.unk2C >> 12))) & 0xFFF;
+}
+
+/* a starts playing anim. */
+static inline void func_8001E1E4_play(UnkStruct_8005779C *a, UnkStruct_80102C9C *anim) {
+    func_8005779C(a);
+    a->unk8 = anim;
+    a->unk10 = D_801F8538;
+}
+
+void func_8001E1E4(UnkStruct_8001E154 *p, UnkStruct_800219C4 *by, UnkStruct_80043310 *view, s32 kind) {
+    s32 speed;
+    s16 rise;
+    SVECTOR from;
+    s16 h;
+    s16 pitch;
+    s16 yaw;
+    s16 dir;
+    s16 t;
+    UnkStruct_8002BB90 *msg;
+
+    speed = 0x40;
+    rise = 0x30;
+    p->unkBC = kind;
+    switch (kind) {
+        case 4:
+            p->unkC8 = D_801F8538 + 60;
+            p->unkC0.r = 0xFF;
+            p->unkC0.g = 0xFF;
+            p->unkC0.b = 0xFF;
+            p->unkC4.r = 0x20;
+            p->unkC4.g = 0x20;
+            p->unkC4.b = 0x20;
+            break;
+        case 7:
+            speed = 0x5C;
+            p->unkC8 = D_801F8538 + 120;
+            p->unkC0.r = 0xFF;
+            p->unkC0.g = 0;
+            p->unkC0.b = 0;
+            p->unkC4.r = 0x20;
+            p->unkC4.g = 0;
+            p->unkC4.b = 0;
+            rise = 0x20;
+            if (D_80102C9C[6].unkC == NULL) {
+                func_8001E1E4_play(&p->unkCC, &D_80102C9C[4]);
+            } else {
+                func_8001E1E4_play(&p->unkCC, &D_80102C9C[6]);
+            }
+            break;
+        case 15:
+            p->unkC8 = D_801F8538 + 70;
+            p->unkC0.r = 0xFF;
+            p->unkC0.g = 0xFF;
+            p->unkC0.b = 0xFF;
+            p->unkC4.r = 0x20;
+            p->unkC4.g = 0x20;
+            p->unkC4.b = 0x20;
+            if (D_80102C9C[6].unkC == NULL) {
+                func_8001E1E4_play(&p->unkCC, &D_80102C9C[4]);
+            } else {
+                func_8001E1E4_play(&p->unkCC, &D_80102C9C[6]);
+            }
+            break;
+    }
+    p->unkB8 = by;
+    func_80021380(by, &from, &h, kind, view);
+    {
+        SVECTOR pos = from;
+
+        func_8002119C(by, &pitch, &yaw, &from, h);
+        func_8002119C_heading(&dir, by, yaw);
+        pos.vy -= (speed * trig_sin(pitch)) >> 12;
+        t = (speed * trig_cos(pitch)) >> 12;
+        pos.vx -= (t * trig_sin(dir)) >> 12;
+        pos.vz += (t * trig_cos(dir)) >> 12;
+        func_80057EE4(&p->unk8, &pos, rise, pitch, dir);
+        func_80057EE4(&p->unk60, &from, rise, pitch, dir);
+        p->unk8.unk8.unk0.unk20 = 0;
+        p->unk60.unk8.unk0.unk20 = 0;
+    }
+    msg = func_8002BB90_new();
+    if (msg != NULL) {
+        s16 heading;
+        s16 tilt;
+
+        msg->unk4 = 4;
+        tilt = (u32) by->unk248.unk0.unk2C >> 12;
+        func_8002411C_heading(&heading, by);
+        msg->unk1C.vz = 0;
+        msg->unk1C.vx = tilt;
+        msg->unk1C.vy = heading;
+        msg->unk14 = from;
+        msg->unk6 = p->unkBC;
+    }
+}
 
 void func_8001E62C(UnkStruct_8001E62C *p) {
     func_80055930((UnkStruct_80055930 *) p);
@@ -332,11 +582,167 @@ void func_8001E62C(UnkStruct_8001E62C *p) {
     p->unk7A = 0x30;
 }
 
-void func_8001E688(UnkStruct_800219C4 *unit, s32 arg1, s32 arg2, s32 arg3) {
-    func_8001E6A8(unit, arg1, arg2, arg3, 0);
+void func_8001E688(UnkStruct_8001E62C *p, UnkStruct_800219C4 *by, s32 kind, UnkStruct_80102C9C *anim) {
+    func_8001E6A8(p, by, kind, anim, NULL);
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001E6A8);
+/* *v kept within 0..n-1: whether it was. */
+static inline s32 func_80021420_clamp(s32 *v, s32 n) {
+    if (*v < 0) {
+        *v = 0;
+        return 0;
+    }
+    if (*v >= n) {
+        *v = n - 1;
+        return 0;
+    }
+    return 1;
+}
+
+/* *v kept below n: whether it was. */
+static inline s32 func_80021420_below(s32 *v, s32 n) {
+    if (*v >= n) {
+        *v = n - 1;
+        return 0;
+    }
+    return 1;
+}
+
+/* A random number from n up to (not including) 2 * n. */
+static inline s32 func_8001E6A8_more(s32 n) {
+    return func_8001F2C8_rand(n) + n;
+}
+
+/* A random number from -2 * n up to (not including) -n. */
+static inline s32 func_8001E6A8_spread(s32 n) {
+    return func_8001F2C8_rand(n) - 2 * n;
+}
+
+void func_8001E6A8(UnkStruct_8001E62C *p, UnkStruct_800219C4 *by, s32 kind, UnkStruct_80102C9C *anim, UnkStruct_80043310 *view) {
+    SVECTOR from;
+    s16 h;
+    s16 pitch;
+    s16 yaw;
+    s16 dir;
+    s32 dy;
+    s32 d;
+    s32 ok;
+    s16 v;
+    s32 n;
+    s32 speed;
+    s16 tilt;
+    UnkStruct_800219C4 *t;
+    UnkStruct_8002BB90 *msg;
+
+    n = D_801F885C;
+    func_8005779C(&p->unk60);
+    p->unk60.unk8 = anim;
+    p->unk60.unk10 = D_801F8538;
+    p->unk60.unk10 -= ((u32) n % p->unk60.unk8->unk0) << p->unk60.unk8->unk2;
+    D_801F885C += 2;
+    p->unk80 = by;
+    p->unk74 = kind;
+    func_80021380(by, &from, &h, kind, view);
+    func_8002119C(by, &pitch, &yaw, &from, h);
+    func_8002119C_heading(&dir, by, yaw);
+    p->unk78 = 0x30;
+    p->unk7A = 0x30;
+    p->unk7C.b = 0x80;
+    p->unk7C.g = 0x80;
+    p->unk7C.r = 0x80;
+    if (kind == 3) {
+        speed = 0x18;
+        t = by->unk558;
+        p->unk84 = D_801F8538 + 180;
+        if (func_80021330(by) != kind) {
+            if (p->unk80 != NULL && t != NULL && func_80021330(by) != kind) {
+                SVECTOR pos = t->unk6C.unkBC;
+                s16 dx;
+                s16 dz;
+
+                pos.vy += D_80091304[t->unk8].unk14.vy;
+                dx = pos.vx - from.vx;
+                dz = pos.vz - from.vz;
+                dy = pos.vy - from.vy;
+                d = SquareRoot0(dx * dx + dz * dz);
+                ok = 0;
+                dy = (dy >> 6) + 24;
+                if (func_80021420_clamp(&dy, 48)) {
+                    d >>= 6;
+                    if (func_80021420_below(&d, 48)) {
+                        ok = 1;
+                    }
+                }
+                if (ok) {
+                    v = D_800D50E0.unk0[dy][d];
+                    if (v != 0x800) {
+                        pitch = v;
+                    }
+                }
+            } else {
+                pitch += 0x38;
+            }
+        }
+        func_80057EE4(&p->unk8, &from, speed, pitch, dir);
+        p->unk8.unk8.unk0.unk20 = 0x200;
+    } else if (kind == 7) {
+        switch (p->unk80->unk8) {
+            case 0:
+            case 1:
+            case 2:
+            case 4:
+            case 5:
+            case 7:
+            case 8:
+            case 11:
+            case 12:
+            case 13:
+            case 14:
+            case 15:
+                break;
+            case 6:
+                speed = (p->unk80->unk6C.unk8.unk18 >> 12) + func_8001E6A8_more(8);
+                p->unk84 = D_801F8538 + 60;
+                func_80057EE4(&p->unk8, &from, speed, pitch + func_8001E6A8_spread(11), dir + func_8001E6A8_spread(11));
+                p->unk8.unk8.unk0.unk20 = 0;
+                break;
+            case 9:
+                speed = (p->unk80->unk6C.unk8.unk18 >> 12) + func_8001E6A8_more(8);
+                p->unk84 = D_801F8538 + 120;
+                func_80057EE4(&p->unk8, &from, speed, pitch, dir);
+                p->unk7C.r = 0xFF;
+                p->unk8.unk8.unk0.unk20 = 0;
+                p->unk7C.b = 0;
+                p->unk7C.g = 0;
+                p->unk78 <<= 1;
+                p->unk7A <<= 1;
+                break;
+            case 3:
+            case 10:
+                p->unk84 = D_801F8538 + 120;
+                func_80057EE4(&p->unk8, &from, 0x20, pitch, dir);
+                p->unk8.unk8.unk0.unk20 = 0;
+                break;
+        }
+    } else {
+        p->unk84 = D_801F8538 + 120;
+        func_80057EE4(&p->unk8, &from, 0x20, pitch, dir);
+        p->unk8.unk8.unk0.unk20 = 0;
+    }
+    msg = func_8002BB90_new();
+    if (msg != NULL) {
+        s16 heading;
+
+        msg->unk4 = 4;
+        func_8002411C_heading(&heading, by);
+        tilt = (u32) by->unk248.unk0.unk2C >> 12;
+        msg->unk1C.vz = 0;
+        msg->unk1C.vx = tilt;
+        msg->unk1C.vy = heading;
+        msg->unk14 = from;
+        msg->unk6 = p->unk74;
+    }
+}
 
 void func_8001EC14(UnkStruct_8001EC14 *p) {
     func_80055930((UnkStruct_80055930 *) p);
@@ -654,7 +1060,209 @@ void func_8001FB48(UnkStruct_8001FADC *p, s32 kind) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001FBBC);
+/* Sparks where p is (of kind) and halfway back to where it was (of
+   kind2; unkB8, worked out in mid), which then moves up to where it is.
+   A macro: its arguments are worked out at each use, its mid is the
+   caller's. */
+#define FUNC_8001FBBC_TRAIL(p, q, mid, kind, kind2)                                 \
+    do {                                                                            \
+        q = func_8002B0F0_free(&D_800C7B64);                                        \
+        if (q != NULL) {                                                            \
+            func_8001F2C8(q, &(p)->unk10.unk48, kind);                              \
+            func_8002B0F0(&D_800C7B64, q);                                          \
+        }                                                                           \
+        (mid).vx = ((p)->unkB8.vx + (p)->unk10.unk48.vx) >> 1;                      \
+        (mid).vy = ((p)->unkB8.vy + (p)->unk10.unk48.vy) >> 1;                      \
+        (mid).vz = ((p)->unkB8.vz + (p)->unk10.unk48.vz) >> 1;                      \
+        q = func_8002B0F0_free(&D_800C7B64);                                        \
+        if (q != NULL) {                                                            \
+            func_8001F2C8(q, &(mid), kind2);                                        \
+            func_8002B0F0(&D_800C7B64, q);                                          \
+        }                                                                           \
+        (p)->unkB8 = (p)->unk10.unk48;                                              \
+    } while (0)
+
+/* Keeps *cur and *to within a turn: how far *to is past *cur. */
+static inline s16 func_8001FBBC_wrap(s16 *to, s16 *cur) {
+    *cur &= 0xFFF;
+    *to &= 0xFFF;
+    return *to - *cur;
+}
+
+/* p turns toward its target (unkB4), lim at most each way, aiming unkA6
+   off.  A macro, as FUNC_8001FBBC_TRAIL; step is compared as an s16. */
+#define FUNC_8001FBBC_HOME(p, lim)                                                  \
+    do {                                                                            \
+        UnkStruct_800219C4 *t = (p)->unkB4;                                         \
+        s16 dz = t->unk6C.unkBC.vz - (p)->unk10.unk48.vz - (p)->unkA6;              \
+        s16 dx = t->unk6C.unkBC.vx - (p)->unk10.unk48.vx - (p)->unkA6;              \
+        s16 dy = t->unk6C.unkBC.vy + t->unk532 - (p)->unk10.unk48.vy - (p)->unkA6;  \
+        s16 d = SquareRoot0(dz * dz + dx * dx);                                     \
+        s16 a;                                                                      \
+        s32 step;                                                                   \
+                                                                                    \
+        a = ratan2(-dx, dz);                                                        \
+        step = func_8001FBBC_wrap(&a, &(p)->unk10.unk44);                           \
+        if (step > 0x800) {                                                         \
+            step -= 0x1000;                                                         \
+        } else if (step < -0x800) {                                                 \
+            step += 0x1000;                                                         \
+        }                                                                           \
+        if ((s16) step > (lim)) {                                                   \
+            step = (lim);                                                           \
+        } else if ((s16) step < -(lim)) {                                           \
+            step = -(lim);                                                          \
+        }                                                                           \
+        (p)->unk10.unk44 = ((p)->unk10.unk44 + step) & 0xFFF;                       \
+        a = ratan2(-dy, d);                                                         \
+        step = func_8001FBBC_wrap(&a, &(p)->unk10.unk46);                           \
+        if (step > 0x800) {                                                         \
+            step -= 0x1000;                                                         \
+        } else if (step < -0x800) {                                                 \
+            step += 0x1000;                                                         \
+        }                                                                           \
+        if ((s16) step > (lim)) {                                                   \
+            step = (lim);                                                           \
+        } else if ((s16) step < -(lim)) {                                           \
+            step = -(lim);                                                          \
+        }                                                                           \
+        func_80058004(&(p)->unk10, (s16) ((p)->unk10.unk46 + step));                \
+    } while (0)
+
+void func_8001FBBC(UnkStruct_8001FADC *p) {
+    s16 on;
+    s16 y;
+    s16 g;
+    UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_800219C4 *u;
+    UnkStruct_800219C4 *next;
+    UnkStruct_8001F240 *q;
+    s32 late;
+
+    if (p->unkC == 18) {
+        p->unk10.unk42 = 0;
+    } else if (p->unkC == 5) {
+        p->unk10.unk44 = p->unk68.unk0.unk2C >> 12;
+        p->unkA4 = (p->unkA4 + D_801F8540 * 8) & 0xFFF;
+        y = func_8003E80C(&D_800D8DE8, p->unk10.unk48.vx, p->unk10.unk48.vz, p->unk10.unk48.vy, &on) - 0x20;
+        p->unk10.unk48.vy = y;
+        p->unk10.unk8.unk2C = y << 12;
+    } else if (p->unkC == 9) {
+        if (p->unkA8 == 0) {
+            g = func_8003DF10(&D_800D8DE8, p->unk10.unk48.vx, p->unk10.unk48.vz);
+            p->unk10.unk46 += D_801F8540 << 6;
+            if (g < p->unk10.unk48.vy) {
+                p->unkA8 = 1;
+                p->unk10.unk48.vy = g - 8;
+            } else {
+                s32 cx = p->unk10.unk48.vx >> 8;
+                s32 cz = p->unk10.unk48.vz >> 8;
+
+                cell = &D_800D8DE8.unk5F8[cx][cz];
+                if ((cell->unk0 & 0x7000) == 0x1000) {
+                    if (cell->unk10.unk1000->unk0 < p->unk10.unk48.vy && cell->unk10.unk1000->unk0 >= p->unk10.unk50.vy) {
+                        goto hit;
+                    }
+                } else if ((cell->unk0 & 0x7000) == 0x2000 && g - (cell->unk10.unk2000->unk0 << 8) < p->unk10.unk48.vy) {
+                hit:
+                    p->unk10.unk48 = p->unk10.unk50;
+                    p->unkA8 = 1;
+                }
+            }
+            if (p->unkA8 == 1) {
+                func_8005A1CC(&D_8008EBD0, 7, 0xFF, 0xFF);
+                func_80057E9C(&p->unk10);
+                func_80057E24(&p->unk68);
+                p->unkAC = D_801F8538 + 99;
+            }
+        } else if (p->unkA8 == 1) {
+            if (p->unkAC - 9 < D_801F8538) {
+                func_8003F9C0(&D_800D8DE8, &p->unk10.unk48, p->unkB0);
+                func_8003F7B0(&D_800D8DE8, &p->unk10.unk48, p->unkC);
+                func_8005A1CC(&D_8008EBD0, 9, 0xFF, 0xFF);
+                u = D_800B77AC;
+                while (1) {
+                    if (u == NULL) {
+                        break;
+                    }
+                    next = u->next;
+                    if (func_8001DA78_dist(u->unk6C.unkBC.vx - p->unk10.unk48.vx, u->unk6C.unkBC.vz - p->unk10.unk48.vz) <= 0x100) {
+                        func_80029944(u, p->unkB0, 9, (rand() << 13) >> 16);
+                    }
+                    u = next;
+                }
+                if (p->unkB0 != NULL) {
+                    p->unkB0->unk57C++;
+                }
+                p->unkA8 = 2;
+                p->unkAC = D_801F8538 - 1;
+            }
+        }
+    } else if (p->unkC == 10) {
+        s16 dx = p->unk10.unk48.vx - p->unk10.unk50.vx;
+        s16 dz = p->unk10.unk48.vz - p->unk10.unk50.vz;
+
+        p->unk10.unk44 = p->unk68.unk0.unk2C >> 12;
+        p->unkA4 = (p->unkA4 + (D_801F8540 << 6)) & 0xFFF;
+        p->unk10.unk46 = ratan2(p->unk10.unk50.vy - p->unk10.unk48.vy, SquareRoot0(dx * dx + dz * dz));
+    } else if (p->unkC == 17) {
+        SVECTOR mid;
+
+        FUNC_8001FBBC_TRAIL(p, q, mid, 8, 7);
+    } else if (p->unkC == 7) {
+        if (p->unkB0 != NULL) {
+            switch (p->unkB0->unk8) {
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 5:
+                case 6:
+                case 9:
+                case 10:
+                case 11:
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                    break;
+                case 0: {
+                    SVECTOR mid;
+
+                    FUNC_8001FBBC_TRAIL(p, q, mid, 9, 9);
+                    if (p->unkB0 != NULL && p->unkB4 != NULL) {
+                        FUNC_8001FBBC_HOME(p, 0xB6);
+                    }
+                    break;
+                }
+                case 7:
+                    {
+                        SVECTOR mid;
+
+                        FUNC_8001FBBC_TRAIL(p, q, mid, 12, 12);
+                    }
+                    break;
+                case 8: {
+                    SVECTOR mid;
+
+                    late = D_801F8538 > p->unkB0->unk54C;
+                    FUNC_8001FBBC_TRAIL(p, q, mid, late ? 12 : 5, late ? 12 : 5);
+                    if (p->unkB0 != NULL && p->unkB4 != NULL && late) {
+                        FUNC_8001FBBC_HOME(p, 0xB6);
+                    }
+                    break;
+                }
+            }
+        }
+    } else if (p->unkC == 6) {
+        SVECTOR mid;
+
+        FUNC_8001FBBC_TRAIL(p, q, mid, 5, 5);
+        if (p->unkB0 != NULL && p->unkB4 != NULL) {
+            FUNC_8001FBBC_HOME(p, 0x5B);
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002092C);
 
@@ -700,7 +1308,7 @@ s32 func_80021330(UnkStruct_800219C4 *unit) {
 
 #ifdef NON_MATCHING
 /* 19 differing words (us 19, eu 19): register allocation */
-void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i) {
+void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i, UnkStruct_80043310 *view) {
     u8 j = D_800D2F60[i][unit->unk478[i]];
 
     *out = unit->unk490[j];
@@ -714,7 +1322,166 @@ void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i) {
 INCLUDE_ASM("asm/nonmatchings/D924", func_80021380);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80021420);
+void func_80021420(UnkStruct_8001FADC *p, UnkStruct_800219C4 *by, s32 kind, UnkStruct_80043310 *view, s32 arg4) {
+    SVECTOR from;
+    s16 h;
+    s16 pitch;
+    s16 yaw;
+    s16 dir;
+    s32 dy;
+    s32 d;
+    s16 speed;
+    s32 rate;
+    s32 ok;
+    s16 v;
+    UnkStruct_8002BB90 *msg;
+
+    func_80021380(by, &from, &h, kind, view);
+    func_8002119C(by, &pitch, &yaw, &from, h);
+    func_8002119C_heading(&dir, by, yaw);
+    p->unkA8 = 0;
+    p->unkB0 = by;
+    p->unkB4 = by->unk558;
+    p->unkC = kind;
+    if (kind == 5) {
+        speed = 0x18;
+        p->unk8 = 0x20;
+        p->unk68.unk0.unk2C = dir << 12;
+        pitch = 0;
+        if (D_801F8550 != 0) {
+            p->unkAC = D_801F8538 + 5000;
+        } else {
+            p->unkAC = D_801F8538 + 480;
+        }
+        rate = 0;
+        func_8001FB48(p, 1);
+    } else if (kind == 6) {
+        speed = 0x20;
+        rate = 0;
+        p->unk8 = 0x20;
+        p->unkA6 = arg4;
+        p->unkAC = D_801F8538 + 120;
+    } else if (kind == 7) {
+        if (p->unkB0 != NULL) {
+            switch (p->unkB0->unk8) {
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 5:
+                case 6:
+                case 9:
+                case 10:
+                case 11:
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                    break;
+                case 0:
+                    p->unk8 = 0x20;
+                    p->unkA6 = 0;
+                    p->unkAC = D_801F8538 + 180;
+                    pitch += func_8001F2C8_rand(0x200);
+                    speed = 0x18;
+                    rate = 0;
+                    dir += func_8001F2C8_rand(0x2AA) - 0x155;
+                    break;
+                case 7:
+                    speed = 0x20;
+                    rate = 0;
+                    p->unk8 = 0x20;
+                    p->unkA6 = 0;
+                    p->unkAC = D_801F8538 + 120;
+                    break;
+                case 8:
+                    p->unk8 = 0x20;
+                    speed = 0x12;
+                    p->unkA6 = 0;
+                    p->unkAC = D_801F8538 + 240;
+                    rate = 0;
+                    if (p->unkB0->unk548 != 0) {
+                        dir += 0xE3;
+                    } else {
+                        dir -= 0xE3;
+                    }
+                    break;
+            }
+        }
+    } else if (kind == 17) {
+        speed = 0x10;
+        pitch = by->unk248.unk0.unk2C >> 12;
+        p->unk8 = 0x72;
+        rate = 0;
+        p->unkA6 = 0;
+        p->unkAC = D_801F8538 + 240;
+    } else if (kind == 10) {
+        p->unk8 = 0x21;
+        p->unk68.unk0.unk2C = dir << 12;
+        func_8001FB48(p, 2);
+        speed = 0x18;
+        if (p->unk68.unk0.unk0.unk2A == 0) {
+            p->unk68.unk0.unk0.unk24 = 0;
+            p->unk68.unk0.unk0.unk20 = 0;
+        }
+        rate = 0x200;
+        p->unkA6 = arg4;
+        p->unkAC = D_801F8538 + 360;
+        if (func_80021330(by) != 3) {
+            UnkStruct_800219C4 *t;
+
+            if (p->unkB0 != NULL && (t = p->unkB4) != NULL) {
+                s16 dx;
+                s16 dz;
+
+                dy = t->unk6C.unkBC.vy - from.vy;
+                dx = p->unkB4->unk6C.unkBC.vx - from.vx;
+                dz = p->unkB4->unk6C.unkBC.vz - from.vz;
+                d = SquareRoot0(dx * dx + dz * dz);
+                ok = 0;
+                dy = (dy >> 6) + 24;
+                if (func_80021420_clamp(&dy, 48)) {
+                    d >>= 6;
+                    if (func_80021420_below(&d, 48)) {
+                        ok = 1;
+                    }
+                }
+                if (ok) {
+                    v = D_800D50E0.unk0[dy][d];
+                    if (v != 0x800) {
+                        pitch = v;
+                    }
+                }
+            } else {
+                pitch += 0x38;
+            }
+        }
+    } else if (kind == 9) {
+        speed = 6;
+        rate = 0x200;
+        p->unk8 = 0x39;
+        pitch = 0x155;
+        dir += 0x155;
+        p->unkAC = D_801F8538 + 240;
+    }
+    func_80057EE4(&p->unk10, &from, speed, pitch, dir);
+    p->unk10.unk8.unk0.unk20 = rate;
+    p->unkB8 = from;
+    msg = func_8002BB90_new();
+    if (msg != NULL) {
+        s16 heading;
+        s16 tilt;
+
+        msg->unk4 = 4;
+        func_8002411C_heading(&heading, by);
+        tilt = (u32) by->unk248.unk0.unk2C >> 12;
+        msg->unk1C.vz = 0;
+        msg->unk1C.vx = tilt;
+        msg->unk1C.vy = heading;
+        msg->unk14 = from;
+        msg->unk6 = p->unkC;
+    }
+}
 
 void func_800219C4(UnkStruct_800219C4 *unit) {
     SVECTOR v;
@@ -861,9 +1628,722 @@ void func_80023348(UnkStruct_800219C4 *unit, s32 k) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_80023388);
+/* Keeps an angle within a turn. */
+static inline void func_80023388_wrap(s16 *a) {
+    *a &= 0xFFF;
+}
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8002411C);
+void func_80023388(UnkStruct_800219C4 *unit) {
+    SVECTOR pos;
+    s16 h;
+    s16 angle;
+    UnkStruct_8001F240 *q;
+    UnkStruct_8001FADC *obj;
+    UnkStruct_800219C4 *t;
+    s32 sound5;
+    s32 i;
+    s32 vol;
+    s16 dx;
+    s16 dz;
+    s16 d;
+
+    sound5 = 0;
+    if (unit->unk540 & 0x400) {
+        if (unit->unk2B6 != 0) {
+            if (unit->unk48.unkC < unit->unk48.unk8->unk8) {
+                if (unit->unk8 != 0x78) {
+                    func_800579E0(&unit->unk48.unk0);
+                    func_8005789C(&unit->unk48, &D_80102C9C[20]);
+                    func_80057990(&unit->unk48);
+                    unit->unk8 = 0x78;
+                }
+            } else if (unit->unk8 != 0x79) {
+                func_800579E0(&unit->unk48.unk0);
+                func_8005789C(&unit->unk48, &D_80102C9C[21]);
+                func_80057990(&unit->unk48);
+                unit->unk8 = 0x79;
+            }
+        } else if (unit->unk6C.unk8.unk24 != 0) {
+            if (unit->unk8 != 0x76) {
+                func_800579E0(&unit->unk48.unk0);
+                func_8005789C(&unit->unk48, &D_80102C9C[18]);
+                func_80057990(&unit->unk48);
+                unit->unk8 = 0x76;
+            }
+        } else if (unit->unk8 != 0x77) {
+            func_800579E0(&unit->unk48.unk0);
+            func_8005789C(&unit->unk48, &D_80102C9C[19]);
+            func_80057990(&unit->unk48);
+            unit->unk8 = 0x77;
+        }
+    }
+    if (unit->unk2B6 != 0) {
+        if (unit->unk568 > 0) {
+            func_80028C44(unit);
+        }
+        unit->unk580 = NULL;
+        unit->unk584 &= ~0x20;
+        unit->unk584 &= ~8;
+        unit->unk584 &= ~0x10;
+        return;
+    }
+    if (unit->unk2B4 < unit->unk2B2) {
+        unit->unk2B4 += 20;
+        if (unit->unk2B4 > unit->unk2B2) {
+            unit->unk2B4 = unit->unk2B2;
+        }
+    } else if (unit->unk2B4 > unit->unk2B2) {
+        unit->unk2B4 -= 20;
+        if (unit->unk2B4 < unit->unk2B2) {
+            unit->unk2B4 = unit->unk2B2;
+        }
+    }
+    if (D_800D2190.unk0[unit->unk8].unk12 != 0 && unit->unk6C.unk8.unk24 > 0) {
+        unit->unk584 |= 0x400;
+    }
+    if ((unit->unk584 & 0x20) && D_801F8538 > unit->unk544) {
+        unit->unk584 &= ~0x20;
+    }
+    if (unit->unk568 != 0) {
+        if (D_801F8580 == 1 && D_801F8578 == D_801F8580 && D_801F8538 > 180 && D_801F8538 < 360 && D_801F8570 == 0) {
+            func_8005A644(&D_8008EBD0, 0x1B, unit->unk568, 0);
+        }
+        if (unit->unk580 != NULL) {
+            func_8005A280(&D_8008EBD0, 4, 0x7F);
+        } else {
+            func_8005A280(&D_8008EBD0, 4, 0);
+        }
+        if (unit->unk6C.unk8.unk24 > 0) {
+            vol = (unit->unk6C.unk8.unk18 << 7) / unit->unk6C.unk8.unk24;
+            func_8005A280(&D_8008EBD0, unit->unk6A8, 0);
+            func_8005A280(&D_8008EBD0, unit->unk6A4, 0);
+            func_8005A280(&D_8008EBD0, unit->unk6A0, vol);
+        } else if (unit->unk6C.unk8.unk24 < 0) {
+            func_8005A280(&D_8008EBD0, unit->unk6A8, 0);
+            func_8005A280(&D_8008EBD0, unit->unk6A0, 0);
+            func_8005A280(&D_8008EBD0, unit->unk6A4, 0x7F);
+        } else {
+            func_8005A280(&D_8008EBD0, unit->unk6A0, 0);
+            func_8005A280(&D_8008EBD0, unit->unk6A4, 0);
+            func_8005A280(&D_8008EBD0, unit->unk6A8, 0x7F);
+        }
+        if (unit->unk6C.unk34.unk24 == 0) {
+            func_8005A280(&D_8008EBD0, unit->unk6B0, 0);
+        } else {
+            func_8005A280(&D_8008EBD0, unit->unk6B0, 0x7F);
+        }
+        if (unit->unk6C.unk60.unk0.unk0.unk20 != 0) {
+            func_8005A280(&D_8008EBD0, unit->unk6AC, 0x7F);
+        } else {
+            func_8005A280(&D_8008EBD0, unit->unk6AC, 0);
+        }
+        if (unit->unk5A4 != 0) {
+            if (unit->unk5AE != 3) {
+                func_8005A14C(&D_8008EBD0, 0x19, 0x3C);
+            }
+            func_8005A280(&D_8008EBD0, 0x11, 0x7F);
+        } else if (unit->unk5A6 != 0) {
+            func_8005A280(&D_8008EBD0, 0x11, 0x7F);
+        } else {
+            func_8005A280(&D_8008EBD0, 0x11, 0);
+        }
+        if (unit->unk558 != NULL && unit->unk558->unk8 == 0x13) {
+            func_8005A280(&D_8008EBD0, 6, 0x7F - (unit->unk558->unk29C[unit->unk568 - 1] >> 4));
+        } else {
+            func_8005A280(&D_8008EBD0, 6, 0);
+        }
+        t = unit->unk558;
+        if (t != NULL && t->unk8 == 0x14) {
+            func_8005A280(&D_8008EBD0, 5, 0x7F - (t->unk29C[unit->unk568 - 1] >> 4));
+            sound5 = 1;
+        } else {
+            func_8005A280(&D_8008EBD0, 5, 0);
+        }
+        switch (unit->unk8) {
+            case 0:
+            case 1:
+            case 3:
+            case 4:
+            case 5:
+            case 8:
+            case 9:
+            case 10:
+            case 11:
+            case 12:
+            case 13:
+            case 14:
+            case 15:
+                break;
+            case 2:
+                if (!(unit->unk584 & 8)) {
+                    func_80021BA8(unit, unit->unk8, 1);
+                    if (!sound5) {
+                        func_8005A280(&D_8008EBD0, 5, 0);
+                    }
+                } else {
+                    if (unit->unk5AA != 0 || unit->unk5A4 != 0) {
+                        func_80021BA8(unit, unit->unk8, 1);
+                    } else {
+                        func_80021BA8(unit, unit->unk8, 2);
+                    }
+                    func_8005A280(&D_8008EBD0, 5, 0x7F);
+                    func_80021380(unit, &pos, &h, 6, NULL);
+                    q = func_8002B0F0_free(&D_800C7B64);
+                    if (q != NULL) {
+                        func_8001F2C8(q, &pos, unit->unk5A4 != 0 ? 11 : 10);
+                        func_8002B0F0(&D_800C7B64, q);
+                    }
+                    func_80021380(unit, &pos, &h, 6, NULL);
+                    q = func_8002B0F0_free(&D_800C7B64);
+                    if (q != NULL) {
+                        func_8001F2C8(q, &pos, unit->unk5A4 != 0 ? 11 : 10);
+                        func_8002B0F0(&D_800C7B64, q);
+                    }
+                }
+                break;
+            case 6:
+                if (unit->unk584 & 0x10) {
+                    func_8005A280(&D_8008EBD0, 5, 0x7F);
+                } else if (!sound5) {
+                    func_8005A280(&D_8008EBD0, 5, 0);
+                }
+                break;
+            case 7:
+                if (unit->unk54C != 0 && unit->unk54C < D_801F8538) {
+                    unit->unk54C = 0;
+                    obj = func_8002AA74_free(&D_800B803C);
+                    if (obj != NULL) {
+                        func_80021420(obj, unit, 7, NULL, 0);
+                        func_8002AA74(&D_800B803C, obj);
+                        func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                    }
+                }
+                break;
+        }
+    }
+    {
+        s16 step = unit->unk2AE;
+
+        unit->unk2AC = (unit->unk2AC + step) & 0xFFF;
+    }
+    for (i = 0; i < 18; i++) {
+        func_8001D184(&unit->unk7A8[i]);
+    }
+    if (unit->unk580 != NULL && unit->unk580->unkAC != 0 && unit->unk580->unkAC - 10 < D_801F8538) {
+        unit->unk580 = NULL;
+    }
+    unit->unk6C.unk8.unk8 = unit->unk288;
+    unit->unk6C.unk34.unk8 = unit->unk288;
+    unit->unk6C.unk60.unk0.unk0.unk8 = unit->unk28C;
+    if (unit->unk13C.unk8.unk2A == 0) {
+        unit->unk13C.unk8.unk24 = 0;
+        unit->unk13C.unk8.unk20 = 0;
+    }
+    if (unit->unk13C.unk34.unk2A == 0) {
+        unit->unk13C.unk34.unk24 = 0;
+        unit->unk13C.unk34.unk20 = 0;
+    }
+    if (unit->unk13C.unk60.unk0.unk0.unk2A == 0) {
+        unit->unk13C.unk60.unk0.unk0.unk24 = 0;
+        unit->unk13C.unk60.unk0.unk0.unk20 = 0;
+    }
+    if (unit->unk5A4 != 0) {
+        if (unit->unk5AE != 3) {
+            unit->unk13C.unkA0 = 0;
+            func_8005A14C(&D_8008EBD0, 0x19, 0x3C);
+        }
+        unit->unk13C.unk60.unk0.unk2C = 0;
+        unit->unk13C.unk8.unkC = unit->unk5A4 << 8;
+        unit->unk13C.unk8.unk18 = unit->unk5A4 << 8;
+        unit->unk6C.unk8.unk8 = unit->unk288 * (unit->unk5A4 + 2) * 2;
+        unit->unk6C.unk34.unk8 = unit->unk288 * (unit->unk5A4 + 2) * 2;
+        unit->unk6C.unk60.unk0.unk0.unk8 = unit->unk28C * unit->unk5A4;
+        if (unit->unk13C.unk8.unk2A == 0) {
+            unit->unk13C.unk8.unk20 = unit->unk13C.unk8.unkC;
+        }
+        if (unit->unk13C.unk8.unk24 < 0) {
+            unit->unk13C.unk8.unk24 = 0;
+        }
+        unit->unk5AE = 3;
+        if (unit->unk568 != 0 && unit->unk13C.unkA0 > 0x40000) {
+            if (D_801F8578 == 1) {
+                D_801F8548 = 4;
+            }
+            unit->unk2B6 = 1;
+            func_80028D28(unit, (unit->unk13C.unkA0 * 16) >> 16);
+        }
+    } else if (unit->unk5AA != 0) {
+        dx = unit->unk5C0[0].unk30 + unit->unk5C0[1].unk30 + unit->unk5C0[2].unk30 + unit->unk5C0[3].unk30;
+        dz = unit->unk5C0[0].unk32 + unit->unk5C0[1].unk32 + unit->unk5C0[2].unk32 + unit->unk5C0[3].unk32;
+        if (unit->unk5AE == 2) {
+            unit->unk6C.unk9C += unit->unk13C.unk9C;
+            unit->unk6C.unkA0 += unit->unk13C.unkA0;
+        } else {
+            unit->unk13C.unk8.unk8 = unit->unk6C.unk8.unk8;
+            unit->unk13C.unk8.unkC = unit->unk6C.unk8.unkC;
+            unit->unk13C.unk8.unk10 = unit->unk6C.unk8.unk10;
+            unit->unk13C.unk8.unk14 = unit->unk6C.unk8.unk14;
+            unit->unk13C.unk8.unk18 = unit->unk6C.unk8.unk18;
+            unit->unk13C.unk8.unk1C = unit->unk6C.unk8.unk1C;
+        }
+        unit->unk13C.unk9C = 0;
+        unit->unk13C.unkA0 = 0;
+        if (dx == 0 && dz == 0) {
+            angle = (u32) unit->unk6C.unk60.unk0.unk2C >> 12;
+        } else {
+            angle = ratan2(-dx, dz);
+        }
+        func_80023388_wrap(&angle);
+        unit->unk13C.unk60.unk0.unk2C = angle << 12;
+        d = func_8001DA78_dist(dx, dz);
+        if (d < 0x200) {
+            d = 0x100;
+            unit->unk6C.unk8.unk2A = 0;
+            unit->unk6C.unk34.unk2A = 0;
+        } else {
+            unit->unk6C.unk8.unk20 = 0;
+            unit->unk6C.unk8.unk2A = 10;
+            unit->unk6C.unk34.unk20 = 0;
+            unit->unk6C.unk34.unk2A = 10;
+        }
+        unit->unk13C.unk8.unkC = d << 2;
+        if (unit->unk13C.unk8.unk2A == 0) {
+            unit->unk13C.unk8.unk20 = unit->unk13C.unk8.unkC;
+        }
+        if (unit->unk13C.unk8.unk24 < 0) {
+            unit->unk13C.unk8.unk24 = 0;
+        }
+        unit->unk5AE = 2;
+    } else if (unit->unk5A6 != 0) {
+        unit->unk5AE = 4;
+    } else if (unit->unk5A8 != 0 && !(unit->unk540 & 1)) {
+        unit->unk5AE = 5;
+        if (unit->unk6C.unk8.unk24 != 0 && D_801F8538 > unit->unk5B8 && func_8001F2C8_rand(12) < unit->unk5A8) {
+            unit->unk5B8 = D_801F8538 + 30;
+            func_8005A1CC(&D_8008EBD0, 9, 0xFF, 0xFF);
+            func_80029944(unit, NULL, 9, (rand() << 13) >> 16);
+            func_8003ED90(&D_800D8DE8, &unit->unk5C0[0].unk10, 0);
+            func_8003ED90(&D_800D8DE8, &unit->unk5C0[1].unk10, 0);
+            func_8003ED90(&D_800D8DE8, &unit->unk5C0[2].unk10, 0);
+            func_8003ED90(&D_800D8DE8, &unit->unk5C0[3].unk10, 0);
+        }
+    } else {
+        unit->unk5AE = 0;
+    }
+    if (D_800D8DE8.unk5F8[unit->unk6C.unkBC.vx >> 8][unit->unk6C.unkBC.vz >> 8].unk0 & 0x80) {
+        if (unit->unk5BC == 0) {
+            func_8005A644(&D_8008EBD0, 7, unit->unk568, 0);
+            unit->unk5BC = 1;
+        }
+    } else {
+        unit->unk5BC = 0;
+    }
+}
+
+void func_8002411C(UnkStruct_800219C4 *unit, s32 weapon, UnkStruct_80043310 *camera, s32 arg3) {
+    UnkStruct_8001D124 *w = &unit->unk7A8[weapon];
+    UnkStruct_800219C4 *t;
+    UnkStruct_800219C4 *to;
+    UnkStruct_8002BB90 *msg;
+    UnkStruct_8001E154 *beam;
+    UnkStruct_8001E62C *shot;
+    UnkStruct_8001FADC *obj;
+    s16 angle;
+    s16 pitch;
+    s32 i;
+
+    if (arg3 != 0) {
+        if (!func_8001D234(w)) {
+            return;
+        }
+        switch (weapon) {
+        case 0:
+        case 1:
+            t = unit->unk55C;
+            if (t != NULL) {
+                angle = ratan2((s16) (unit->unk6C.unkBC.vx - t->unk6C.unkBC.vx),
+                               -(s16) (unit->unk6C.unkBC.vz - t->unk6C.unkBC.vz));
+                func_8001D124(w);
+                func_80029944(unit->unk55C, unit, weapon, angle);
+                if (weapon == 0) {
+                    unit->unk584 |= 0x101;
+                } else {
+                    unit->unk584 |= 0x202;
+                }
+                msg = func_8002BB90_new();
+                if (msg != NULL) {
+                    s16 yaw;
+
+                    msg->unk4 = 4;
+                    func_8002411C_heading(&yaw, unit);
+                    pitch = (u32) unit->unk248.unk0.unk2C >> 12;
+                    msg->unk1C.vz = 0;
+                    msg->unk1C.vx = pitch;
+                    msg->unk1C.vy = yaw;
+                    msg->unk14 = unit->unk6C.unkBC;
+                    msg->unk6 = weapon;
+                }
+                msg = func_8002BB90_new();
+                if (msg != NULL) {
+                    msg->unk4 = 1;
+                    to = unit->unk55C;
+                    msg->unk14.vx = to->unk6C.unkBC.vx + to->unk530;
+                    msg->unk14.vy = to->unk6C.unkBC.vy + to->unk532;
+                    msg->unk14.vz = to->unk6C.unkBC.vz + to->unk534;
+                    msg->unk1C.vx = 0;
+                    msg->unk1C.vy = 0;
+                    msg->unk1C.vz = 0;
+                    msg->unk6 = weapon;
+                    msg->unk5 = 5;
+                    msg->unk8 = unit->unk55C->unk568;
+                    msg->unkC = ((u32) unit->unk55C->unk584 >> 6) & 1;
+                }
+            }
+            break;
+        case 4:
+            unit->unk584 |= 0x80;
+            if (unit->unk5A0 + 7 < D_801F8538) {
+                unit->unk5A0 = D_801F8538;
+                beam = func_8002AC7C_free(&D_800B8C44);
+                if (beam != NULL) {
+                    if (unit->unk568 != 0) {
+                        func_8001E1E4(beam, unit, camera, 15);
+                    } else {
+                        func_8001E1E4(beam, unit, camera, 4);
+                    }
+                    func_8002AC7C(&D_800B8C44, beam);
+                    func_8001D124(w);
+                }
+            }
+            break;
+        case 7:
+            switch (unit->unk8) {
+                case 0:
+                case 5:
+                case 7:
+                case 8:
+                case 9:
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                    break;
+                case 1:
+                    unit->unk584 |= 0x80;
+                    if (D_801F8538 > unit->unk54C) {
+                        unit->unk54C = D_801F8538 + 7;
+                        beam = func_8002AC7C_free(&D_800B8C44);
+                        if (beam != NULL) {
+                            if (unit->unk568 != 0) {
+                                func_8001E1E4(beam, unit, camera, 7);
+                            } else {
+                                func_8001E1E4(beam, unit, camera, weapon);
+                            }
+                            func_8002AC7C(&D_800B8C44, beam);
+                            func_8001D124(w);
+                        }
+                    }
+                    break;
+                case 2:
+                    unit->unk584 |= 8;
+                    unit->unk548 = D_801F8538 + 9;
+                    func_8001D124(w);
+                    if (*(s32 *) &unit->unk5A4 == 0) { /* unk5A4 and unk5A6 at once */
+                        unit->unk6C.unk8.unk2A = 0;
+                        if (unit->unk6C.unk8.unk20 >= 0) {
+                            unit->unk6C.unk8.unk20 = unit->unk6C.unk8.unkC;
+                            if (unit->unk6C.unk8.unk24 < 0) {
+                                unit->unk6C.unk8.unk24 = 0;
+                            }
+                        } else {
+                            unit->unk6C.unk8.unk20 = unit->unk6C.unk8.unk10;
+                            if (unit->unk6C.unk8.unk24 > 0) {
+                                unit->unk6C.unk8.unk24 = 0;
+                            }
+                        }
+                        unit->unk6C.unk8.unk2A = 9;
+                    }
+                    break;
+                case 3:
+                    shot = func_8002AEC4_free(&D_800BA84C);
+                    if (shot != NULL) {
+                        func_8001E6A8(shot, unit, weapon, &D_80102C9C[1], camera);
+                        func_8002AEC4(&D_800BA84C, shot);
+                        func_8005A1CC(&D_8008EBD0, 0, 0xFF, 0xFF);
+                        func_8001D124(w);
+                    }
+                    break;
+                case 4:
+                    i = 0;
+                    while (1) {
+                        if (i >= 4) {
+                            break;
+                        }
+                        if (D_8009344C[D_801F857C + 1][i] != NULL) {
+                            if (i == 0) {
+                                func_8001D124(w);
+                            }
+                            t = D_8009344C[D_801F857C + 1][i];
+                            func_80029944(D_8009344C[D_801F857C + 1][i], unit, weapon,
+                                          ratan2((s16) (unit->unk6C.unkBC.vx - t->unk6C.unkBC.vx),
+                                                 -(s16) (unit->unk6C.unkBC.vz - t->unk6C.unkBC.vz)));
+                            unit->unk584 |= 0x204;
+                            msg = func_8002BB90_new();
+                            if (msg != NULL) {
+                                s16 yaw;
+
+                                msg->unk4 = 4;
+                                func_8002411C_heading(&yaw, unit);
+                                pitch = (u32) unit->unk248.unk0.unk2C >> 12;
+                                msg->unk1C.vz = 0;
+                                msg->unk1C.vx = pitch;
+                                msg->unk1C.vy = yaw;
+                                msg->unk14 = unit->unk6C.unkBC;
+                                msg->unk6 = weapon;
+                            }
+                            msg = func_8002BB90_new();
+                            if (msg != NULL) {
+                                msg->unk4 = 1;
+                                to = D_8009344C[D_801F857C + 1][i];
+                                msg->unk14.vx = to->unk6C.unkBC.vx + to->unk530;
+                                msg->unk14.vy = to->unk6C.unkBC.vy + to->unk532;
+                                msg->unk14.vz = to->unk6C.unkBC.vz + to->unk534;
+                                msg->unk1C.vx = 0;
+                                msg->unk1C.vy = 0;
+                                msg->unk1C.vz = 0;
+                                msg->unk6 = weapon;
+                                msg->unk5 = 5;
+                                msg->unk8 = D_8009344C[D_801F857C + 1][i]->unk568;
+                                msg->unkC = ((u32) D_8009344C[D_801F857C + 1][i]->unk584 >> 6) & 1;
+                            }
+                        }
+                        i++;
+                    }
+                    break;
+                case 6:
+                    unit->unk584 |= 0x10;
+                    shot = func_8002AEC4_free(&D_800BA84C);
+                    if (shot != NULL) {
+                        func_8001E6A8(shot, unit, weapon, &D_80102C9C[4], camera);
+                        func_8002AEC4(&D_800BA84C, shot);
+                        func_8001D124(w);
+                    }
+                    shot = func_8002AEC4_free(&D_800BA84C);
+                    if (shot != NULL) {
+                        func_8001E6A8(shot, unit, weapon, &D_80102C9C[1], camera);
+                        func_8002AEC4(&D_800BA84C, shot);
+                        func_8001D124(w);
+                    }
+                    break;
+                case 10:
+                    shot = func_8002AEC4_free(&D_800BA84C);
+                    if (shot != NULL) {
+                        func_8001E6A8(shot, unit, weapon, &D_80102C9C[0], camera);
+                        func_8002AEC4(&D_800BA84C, shot);
+                        func_8005A1CC(&D_8008EBD0, 0, 0xFF, 0xFF);
+                        func_8001D124(w);
+                    }
+                    break;
+                case 11:
+                    if (unit->unk55C != NULL) {
+                        unit->unk55C->unk584 |= 0x20;
+                        unit->unk55C->unk544 = D_801F8538 + 300;
+                        t = unit->unk55C;
+                        ratan2((s16) (unit->unk6C.unkBC.vx - t->unk6C.unkBC.vx),
+                               -(s16) (unit->unk6C.unkBC.vz - t->unk6C.unkBC.vz));
+                        func_8001D124(w);
+                        if (weapon == 0) {
+                            unit->unk584 |= 0x101;
+                        } else {
+                            unit->unk584 |= 0x202;
+                        }
+                        msg = func_8002BB90_new();
+                        if (msg != NULL) {
+                            s16 yaw;
+
+                            msg->unk4 = 4;
+                            func_8002411C_heading(&yaw, unit);
+                            pitch = (u32) unit->unk248.unk0.unk2C >> 12;
+                            msg->unk1C.vz = 0;
+                            msg->unk1C.vx = pitch;
+                            msg->unk1C.vy = yaw;
+                            msg->unk14 = unit->unk6C.unkBC;
+                            msg->unk6 = weapon;
+                        }
+                        msg = func_8002BB90_new();
+                        if (msg != NULL) {
+                            msg->unk4 = 1;
+                            to = unit->unk55C;
+                            msg->unk14.vx = to->unk6C.unkBC.vx + to->unk530;
+                            msg->unk14.vy = to->unk6C.unkBC.vy + to->unk532;
+                            msg->unk14.vz = to->unk6C.unkBC.vz + to->unk534;
+                            msg->unk1C.vx = 0;
+                            msg->unk1C.vy = 0;
+                            msg->unk1C.vz = 0;
+                            msg->unk6 = weapon;
+                            msg->unk5 = 5;
+                            msg->unk8 = unit->unk55C->unk568;
+                            msg->unkC = ((u32) unit->unk55C->unk584 >> 6) & 1;
+                        }
+                    }
+                    break;
+            }
+            break;
+        }
+        return;
+    }
+    if (!func_8001D234(w)) {
+        func_8005A1CC(&D_8008EBD0, 5, 0xFF, 0xFF);
+        return;
+    }
+    switch (weapon) {
+        default:
+            return;
+        case 2:
+            shot = func_8002AEC4_free(&D_800BA84C);
+            if (shot != NULL) {
+                func_8001E6A8(shot, unit, weapon, &D_80102C9C[0], camera);
+                func_8002AEC4(&D_800BA84C, shot);
+                func_8005A1CC(&D_8008EBD0, 1, 0xFF, 0xFF);
+                func_8001D124(w);
+            }
+            return;
+        case 3:
+            shot = func_8002AEC4_free(&D_800BA84C);
+            if (shot != NULL) {
+                func_8001E6A8(shot, unit, weapon, &D_80102C9C[1], camera);
+                func_8002AEC4(&D_800BA84C, shot);
+                func_8005A1CC(&D_8008EBD0, 0, 0xFF, 0xFF);
+                func_8001D124(w);
+            }
+            return;
+        case 5:
+            unit->unk580 = func_8002AA74_free(&D_800B803C);
+            if (unit->unk580 != NULL) {
+                func_80021420(unit->unk580, unit, weapon, camera, 0);
+                func_8002AA74(&D_800B803C, unit->unk580);
+                func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                func_8001D124(w);
+            }
+            return;
+        case 6:
+        case 17:
+            obj = func_8002AA74_free(&D_800B803C);
+            if (obj != NULL) {
+                func_80021420(obj, unit, weapon, camera, unit->unk53E);
+                func_8002AA74(&D_800B803C, obj);
+                func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                func_8001D124(w);
+            }
+            return;
+        case 7:
+            switch (unit->unk8) {
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 6:
+                case 10:
+                case 11:
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                default:
+                    return;
+                case 0:
+                    i = 0;
+                    while (1) {
+                        if (i >= 4) {
+                            break;
+                        }
+                        obj = func_8002AA74_free(&D_800B803C);
+                        if (obj != NULL) {
+                            func_80021420(obj, unit, weapon, camera, unit->unk53E);
+                            if (D_8009344C[D_801F857C + 1][i] != NULL) {
+                                obj->unkB4 = D_8009344C[D_801F857C + 1][i];
+                            }
+                            func_8002AA74(&D_800B803C, obj);
+                            func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                            if (i == 0) {
+                                func_8001D124(w);
+                            }
+                        }
+                        i++;
+                    }
+                    return;
+                case 5:
+                    unit->unk580 = func_8002AA74_free(&D_800B803C);
+                    if (unit->unk580 != NULL) {
+                        func_80021420(unit->unk580, unit, 10, camera, 0);
+                        func_8002AA74(&D_800B803C, unit->unk580);
+                        func_8005A1CC(&D_8008EBD0, 2, 0xFF, 0xFF);
+                        break;
+                    }
+                    return;
+                case 7:
+                    obj = func_8002AA74_free(&D_800B803C);
+                    if (obj != NULL) {
+                        func_80021420(obj, unit, weapon, camera, unit->unk53E);
+                        func_8002AA74(&D_800B803C, obj);
+                        func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                        func_8001D124(w);
+                    }
+                    unit->unk54C = D_801F8538 + 30;
+                    return;
+                case 8:
+                    unit->unk548 = 1;
+                    unit->unk54C = D_801F8538 + 15;
+                    obj = func_8002AA74_free(&D_800B803C);
+                    if (obj != NULL) {
+                        func_80021420(obj, unit, weapon, camera, unit->unk53E);
+                        func_8002AA74(&D_800B803C, obj);
+                        func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                        func_8001D124(w);
+                    }
+                    unit->unk548 = 0;
+                    obj = func_8002AA74_free(&D_800B803C);
+                    if (obj != NULL) {
+                        func_80021420(obj, unit, weapon, camera, unit->unk53E);
+                        func_8002AA74(&D_800B803C, obj);
+                        func_8005A1CC(&D_8008EBD0, 4, 0xFF, 0xFF);
+                        func_8001D124(w);
+                    }
+                    return;
+                case 9:
+                    shot = func_8002AEC4_free(&D_800BA84C);
+                    if (shot != NULL) {
+                        func_8001E6A8(shot, unit, weapon, &D_80102C9C[1], camera);
+                        func_8002AEC4(&D_800BA84C, shot);
+                        func_8005A1CC(&D_8008EBD0, 0, 0xFF, 0xFF);
+                        func_8001D124(w);
+                    }
+                    return;
+            }
+            break;
+        case 9:
+            obj = func_8002AA74_free(&D_800B803C);
+            if (obj != NULL) {
+                func_80021420(obj, unit, weapon, camera, 0);
+                func_8002AA74(&D_800B803C, obj);
+                func_8005A1CC(&D_8008EBD0, 6, 0xFF, 0xFF);
+                func_8001D124(w);
+            }
+            return;
+        case 10:
+            obj = func_8002AA74_free(&D_800B803C);
+            if (obj != NULL) {
+                func_80025344(unit);
+                func_80021420(obj, unit, weapon, camera, 0);
+                func_8002AA74(&D_800B803C, obj);
+                func_8005A1CC(&D_8008EBD0, 2, 0xFF, 0xFF);
+                break;
+            }
+            return;
+    }
+    func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
+    func_8001D124(w);
+}
 
 void func_80024F7C(UnkStruct_800219C4 *unit) {
     func_8002411C(unit, unit->unk7A0, NULL, 0);
