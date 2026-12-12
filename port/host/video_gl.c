@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "host.h"
+#include "hdtext.h"
 #include "libgpu_port.h"
 
 #if defined(PORT_HAVE_SDL) && defined(PORT_HAVE_GL)
@@ -82,6 +83,25 @@ int host_gl_init(void) {
     port_log("gl: %s, %s; scale %d%s, msaa %d\n", (const char *) glGetString(GL_RENDERER),
              (const char *) glGetString(GL_VERSION), psxgl_scale(gl), host_gl_scale > 0 ? "" : host_headless ? " (headless: --scale N for more)" : " (the window's)",
              host_gl_msaa);
+    /* --hd-text: the game's three fonts from the outline font (hdtext.c
+       recognizes their characters; the renderer draws them above scale 1) */
+    if (hdtext_on < 0)
+        hdtext_on = 1;
+    if (hdtext_on) {
+        const unsigned char *ttf = hdtext_font();
+        int ok = 1;
+        for (int i = 0; i < HDTEXT_FONTS; i++) {
+            PsxGlTextShadow sh = {0, 0, 0};
+            hdtext_shadow(i, &sh.dx, &sh.dy, &sh.level);
+            ok &= psxgl_text_set(gl, i, ttf, &sh);
+        }
+        if (!ok) {
+            port_log("hd-text: not a font the renderer can read: the game's text as it is\n");
+            for (int i = 0; i < HDTEXT_FONTS; i++)
+                psxgl_text_set(gl, i, NULL, NULL);
+            hdtext_on = 0;
+        }
+    }
     PsxRenderer r = psxgl_renderer(gl);
     libgpu_port_init(&r);
     return 1;

@@ -55,6 +55,9 @@ futuretanksr [options] DISC.cue
   --msaa N          gl: N-sample multisampling
   --no-dither       gl: no dithering (the default above scale 1)
   --dither          gl: the GPU's dithering at any scale
+  --hd-text [FONT]  gl above scale 1: the game's text from an outline font (the
+                    default; FONT a .ttf/.otf, else the built-in Rajdhani Bold)
+  --no-hd-text      gl: the game's text as its bitmap fonts draw it
   --wav FILE        the sound to a WAV file (44100 Hz stereo, 16 bits)
   --no-sound        no audio device (the sound is still made, for --wav)
   --card1 FILE      slot 1's memory card: a 128 KiB card image (or none, blank)
@@ -506,7 +509,8 @@ vertical blank's sound and CD drive), `disc.c` (the cue sheet, raw and data sect
 picture from port/gpu's software renderer, `psxsoft_display_rgba()`, or
 the GL renderer's, to an SDL window, BMP shots and a hash per frame),
 `video_gl.c` (`--renderer gl`: the window's OpenGL context, or
-headless an offscreen one, and the renderer), `input.c` (keyboard,
+headless an offscreen one, and the renderer), `hdtext.c` (`--hd-text`:
+the game's characters recognized for the GL renderer, docs/FONTS.md), `input.c` (keyboard,
 controllers, `--input`'s scripts), `cards.c` (the memory cards' files).
 
 ### The renderers
@@ -535,7 +539,14 @@ front end libgpu feeds (port/gpu/README.md):
   the context can't be had (no GL 3.3, no SDL, a build with `PORT_GL`
   off), the port says so and draws with the software renderer.
   Sub-pixel vertices have their hook (`PsxGlPrecise` in `PsxPrim.hint`),
-  nothing fills it yet.
+  nothing fills it yet.  Above scale 1 the game's text is drawn from an
+  outline font (`--hd-text`, docs/FONTS.md): the host's `hdtext.c`
+  recognizes each character's `POLY_FT4` by its font's image and cell
+  (from the port's side, src/ untouched) and hints it as a
+  `PsxGlGlyph`; the renderer fits Rajdhani Bold's glyph to the bitmap
+  glyph's ink and draws it anti-aliased with the game's colour,
+  semi-transparency and font 2's drop shadow.  Text baked into images
+  (the briefing, LOADING) stays as it is.
 
 ## Planned
 
@@ -548,8 +559,9 @@ The GL renderer's next steps: the GTE's precise vertices into its
 ### Enhancements
 
 Each on by default with a window, each with its `--no-` option, none of
-them changing the simulation, all of them in the GL renderer (only the
-higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
+them changing the simulation, all of them in the GL renderer (the
+higher resolution and HD text are written; docs/ROADMAP.md, Phase 6, has
+them in full):
 
 - `--interpolate` (`--no-interpolate`): rendering interpolated between
   the simulation's frames up to the display's refresh;
@@ -559,7 +571,8 @@ higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
 - higher resolution: the renderer at the window's, with multisampling
   (written: `--scale`, `--msaa`, above);
 - `--hd-text [FONT]` (`--no-hd-text`): the game's text from an outline
-  font fitted to its bitmap fonts' metrics;
+  font fitted to its bitmap fonts' metrics (written, above; the debug
+  menu's text not yet seen);
 - the PlayStation's artefacts optional (sub-pixel vertices, perspective-
   correct texturing, dithering, filtering);
 - `--draw-distance`, `--no-hq-audio`, `--skip-intro`.

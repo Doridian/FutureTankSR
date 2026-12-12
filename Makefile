@@ -402,10 +402,12 @@ gl-check: $(GL_REPLAY)
 	nice -n 10 $(GL_REPLAY) --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
 	nice -n 10 $(GL_REPLAY) --es --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
 
-$(GL_REPLAY): port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gpu.c port/gpu/gpu_soft.c $(wildcard port/gpu/*.h)
+GL_REPLAY_SRC  = port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gl_text.c port/gpu/text_fit.c \
+		port/gpu/gpu.c port/gpu/gpu_soft.c
+
+$(GL_REPLAY): $(GL_REPLAY_SRC) $(wildcard port/gpu/*.h)
 	@mkdir -p $(dir $@)
-	$(CC) -std=c11 -O2 -g -Wall -o $@ port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gpu.c \
-		port/gpu/gpu_soft.c $$(pkg-config --cflags --libs sdl2 epoxy)
+	$(CC) -std=c11 -O2 -g -Wall -o $@ $(GL_REPLAY_SRC) $$(pkg-config --cflags --libs sdl2 epoxy) -lm
 
 # port/gpu's disc-free tests (the rasteriser's rules, libgpu's ordering
 # tables), built straight from their sources (port/gpu/README.md)
@@ -416,6 +418,15 @@ $(GPU_TEST): $(GPU_TEST_SRC) $(wildcard port/gpu/*.h) include/psyq/libgpu.h incl
 	@mkdir -p $(dir $@)
 	$(CC) -std=c11 -O1 -g -Wall -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1 -I include -I port/gpu \
 		-o $@ $(GPU_TEST_SRC)
+
+# --hd-text's fitting (port/gpu/text_fit.c) with the built-in font
+TEXT_FIT_TEST = build/tools/test_text_fit
+HDTEXT_FONT   = port/fonts/Rajdhani-Bold.ttf
+
+$(TEXT_FIT_TEST): port/gpu/tests/test_text_fit.c port/gpu/text_fit.c port/gpu/text_fit.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O1 -g -Wall -ffp-contract=off -I port/gpu -o $@ port/gpu/tests/test_text_fit.c \
+		port/gpu/text_fit.c -lm
 
 # The port against the emulator (docs/PORT.md, "Checking the port against
 # the emulator"): the original disc in PCSX-ReARMed and the port
@@ -565,13 +576,14 @@ $(SPU_TEST): $(SPU_TEST_SRC) $(wildcard port/spu/*.h)
 	$(CC) -std=c11 -O1 -g -Wall -DTARGET_PC -DVERSION_US=1 -I port/spu -o $@ $(SPU_TEST_SRC) -lm
 
 # what CI checks without a disc
-selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(SPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(MDEC_TEST) $(XA_TEST) \
+selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(TEXT_FIT_TEST) $(SPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(MDEC_TEST) $(XA_TEST) \
 		av-oracle-check
 	$(PYTHON) $(TOOLS_DIR)/disc.py selftest
 	$(GTE_ORACLE) $(GTE_CASES)
 	$(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(GTE_MACROS).txt
 	$(PYTHON) -m py_compile $(TOOLS_DIR)/*.py
 	$(GPU_TEST)
+	$(TEXT_FIT_TEST) $(HDTEXT_FONT)
 	$(MDEC_TEST)
 	$(XA_TEST)
 	$(SPU_TEST)

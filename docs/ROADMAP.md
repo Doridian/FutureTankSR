@@ -290,7 +290,12 @@ in NOTICES.md.
         which inventories the game's fonts) rendered at the window's
         resolution, with the game's positions, colours and
         semi-transparency kept; text baked into images (TIMs, menu art)
-        stays the image's, or a resource pack's;
+        stays the image's, or a resource pack's.  *Written* (docs/
+        FONTS.md): the three fonts (20, 12 and 9 lines, one squared
+        techno sans) from Rajdhani Bold (OFL), recognized from the port's
+        side by their image's CLUT, page and cells, fitted per glyph to
+        the bitmap's ink box and weight, font 2's baked-in drop shadow
+        kept; the debug menu's text not yet seen;
       - **the PlayStation's artefacts optional**: sub-pixel vertices (no
         wobble, from the precise GTE path), perspective-correct
         texturing, no affine seams or T-junction cracks, optional
