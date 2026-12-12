@@ -300,7 +300,7 @@ $(GTE_ORACLE): $(TOOLS_DIR)/src/gte_oracle.c $(TOOLS_DIR)/src/gte_oracle_pcsx.c 
 
 $(GTE_MACROS).bin: $(TOOLS_DIR)/gte_macros_asm.py include/psyq/gte.h
 	@mkdir -p $(dir $@)
-	python3 $(TOOLS_DIR)/gte_macros_asm.py include/psyq/gte.h $(GTE_MACROS) $(AS)
+	$(PYTHON) $(TOOLS_DIR)/gte_macros_asm.py include/psyq/gte.h $(GTE_MACROS) $(AS)
 
 $(GTE_MACROS_CHECK): $(TOOLS_DIR)/src/gte_macros_check.c $(GTE_DEPS)
 	@mkdir -p $(dir $@)
