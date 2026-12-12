@@ -73,6 +73,10 @@ static const struct {
     [PORT_T_PUTDISPENV] = {"PutDispEnv", "PutDispEnv", "RS"},
     [PORT_T_LOADIMAGE] = {"LoadImage", "LoadImage", "RS"},
     [PORT_T_DRAWOTAG] = {"DrawOTag", "DrawOTag", "RS"},
+    /* game functions whose entry is where the game reads its counter of
+       vertical blanks mid-frame (port_timing_mark): 34B68's radar, which
+       blinks by it */
+    [PORT_T_RADAR] = {"func_80055514", "func_80055514", "ES"},
     /* checked, not replayed (port_timing_check) */
     [PORT_T_RAND] = {"rand", "rand", "R"},
     [PORT_T_SRAND] = {"srand", "srand", "E"},
@@ -288,6 +292,22 @@ void port_timing_check(int hook, uint32_t value) {
 
 /* (common.h) the frame of the emulator's next call, which comes right
    after: what the game's counter of vertical blanks says there */
+/* (common.h) the frame of the emulator's entry into fn, a hook's symbol */
+void port_timing_mark(const char *fn) {
+    int h;
+
+    if (!active) {
+        return;
+    }
+    for (h = 0; h < PORT_TIMING_HOOKS; h++) {
+        if (strcmp(hooks[h].psx, fn) == 0 && hooks[h].flags[0] == 'E') {
+            port_timing_call(h, 'E', -1, NULL);
+            return;
+        }
+    }
+    port_fatal("port_timing_mark: no hook for %s\n", fn);
+}
+
 void port_timing_now(void) {
     size_t i;
 

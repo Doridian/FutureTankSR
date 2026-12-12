@@ -3826,10 +3826,10 @@ void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1, s32 arg2)
     s32 top;
     s32 bottom;
 
-    if (arg1->unk580 == 0) {
 #ifdef TARGET_PC
-        port_timing_now(); /* (the frame's drawing took time the port's doesn't) */
+    port_timing_mark("func_80055514"); /* (the blink below: the frame's drawing took time the port's doesn't) */
 #endif
+    if (arg1->unk580 == 0) {
         D_801F8A8C = (D_801F8538 & 0x10) >> 4;
         if (arg0->unkDA[0][0] >= 0) {
             img = &D_801F85A4[arg0->unkDA[0][0]];
