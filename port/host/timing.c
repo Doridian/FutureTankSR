@@ -60,6 +60,11 @@ static const struct {
        CdReadyCallback): made by the emulator's interrupts */
     [PORT_T_DRAWSYNC_CB] = {"DrawSyncCallback", "func_800141C8", "I"},
     [PORT_T_CDREADY_CB] = {"CdReadyCallback", "func_8005666C", "I"},
+    /* (3370's VSyncCallback function: the emulator can lose a vertical
+       blank's interrupt, as in us's frame 6943, where 28D28's LoadImages
+       keep the GPU's DMA interrupt busy; the port runs it after the blanks
+       the emulator did, port_timing_vsync_callback) */
+    [PORT_T_VSYNC_CB] = {"VSyncCallback", "func_800141DC", "I"},
     [PORT_T_CDSEARCHFILE] = {"CdSearchFile", "CdSearchFile", "R"},
     [PORT_T_CDINIT] = {"CdInit", "CdInit", "R"},
     /* the frame only: when the game's CPU time shows (the screen changing
@@ -87,6 +92,8 @@ static size_t nwords;
 static int active;
 static uint32_t log_from = 1, log_to; /* $PORT_TIMING_LOG=A-B: each call in frames A-B */
 static void (*deliver[PORT_TIMING_HOOKS])(uint32_t a0, uint32_t a1);
+static uint8_t *vsync_cb_frames; /* a bit a frame: the VSyncCallback function ran in it */
+static uint32_t vsync_cb_n;
 static const uint32_t *mem_last[PORT_TIMING_HOOKS];
 static uint32_t mem_last_n[PORT_TIMING_HOOKS];
 
@@ -177,6 +184,20 @@ void port_timing_load(const char *path) {
         } else {
             n = sscanf(line + used, "%lu %lu", &a, &b);
             (void) n;
+        }
+        if (h == PORT_T_VSYNC_CB) {
+            if (frame >= vsync_cb_n) {
+                uint32_t n = ((uint32_t) frame + 4096) & ~7u;
+
+                vsync_cb_frames = realloc(vsync_cb_frames, n / 8 + 1);
+                if (!vsync_cb_frames) {
+                    port_fatal("out of memory\n");
+                }
+                memset(vsync_cb_frames + vsync_cb_n / 8, 0, n / 8 + 1 - vsync_cb_n / 8);
+                vsync_cb_n = n;
+            }
+            vsync_cb_frames[frame / 8] |= 1 << (frame % 8);
+            continue;
         }
         ev[nev].frame = (uint32_t) frame;
         ev[nev].a = (uint32_t) a;
@@ -278,6 +299,18 @@ void port_timing_now(void) {
             return;
         }
     }
+}
+
+int port_timing_vsync_callback(uint32_t frame) {
+    uint32_t f = frame + 1;
+
+    if (!active || !vsync_cb_frames) {
+        return -1;
+    }
+    if (f >= vsync_cb_n) {
+        return 1; /* (past the trace's end: as the port would) */
+    }
+    return vsync_cb_frames[f / 8] >> (f % 8) & 1;
 }
 
 int port_timing_following(void) {
