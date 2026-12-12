@@ -647,6 +647,9 @@ void func_800130C8(UnkStruct_8008527C *game) {
             }
             unit = unit->next;
         }
+#ifdef TARGET_PC
+        port_timing_now(); /* the step is the frame's time, which the port's work doesn't take */
+#endif
         if (last < D_801F8538) {
             d = D_801F8538 - last;
         } else {

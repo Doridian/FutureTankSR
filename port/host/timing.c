@@ -264,6 +264,22 @@ void port_timing_check(int hook, uint32_t value) {
     }
 }
 
+/* (common.h) the frame of the emulator's next call, which comes right
+   after: what the game's counter of vertical blanks says there */
+void port_timing_now(void) {
+    size_t i;
+
+    if (!active) {
+        return;
+    }
+    for (i = cur; i < nev; i++) {
+        if (ev[i].kind != 'I' && ev[i].kind != 'M') {
+            sync_to(ev[i].frame);
+            return;
+        }
+    }
+}
+
 int port_timing_following(void) {
     return active;
 }

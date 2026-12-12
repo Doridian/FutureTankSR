@@ -32,6 +32,11 @@ typedef double f64;
    blank's callback steps) calls this on the port, which has no interrupts:
    it runs the next vertical blank (port/psyq/libetc.c). */
 void port_idle(void);
+/* Where the game reads that counter after a frame's work, with no library
+   call before it to bring the port to the emulator's frame (--timing:
+   port/host/timing.c), this does: the frame of the emulator's next call.
+   Without --timing, nothing. */
+void port_timing_now(void);
 #else
 typedef u32 uintptr_t;
 #endif
