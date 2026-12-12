@@ -76,7 +76,7 @@ void func_8001A544(UnkStruct_8001A460 *item, s32 sound);
 void func_8001A624(UnkStruct_8001AED4 *menu);
 /* A frame of a menu with pad i: what the item chosen gives, or -1. */
 s32 func_8001A68C(UnkStruct_8001AED4 *menu, s32 i);
-void func_8001AED4(UnkStruct_8001AED4 *menu, s16 y);
+void func_8001AED4(UnkStruct_8001AED4 *menu, s32 y);
 void func_8001B0CC(UnkStruct_8001AED4 *menu);
 s32 func_8001B130(UnkStruct_8001AED4 *menu, s32 i);
 
