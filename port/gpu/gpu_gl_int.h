@@ -1,0 +1,147 @@
+/* FutureTankSR: the GL renderer's insides (gpu_gl.c), shared with the wide
+ * picture (gl_wide.c).  Not an interface: only port/gpu's GL files include
+ * it. */
+#ifndef PORT_GPU_GL_INT_H
+#define PORT_GPU_GL_INT_H
+
+#ifdef __EMSCRIPTEN__
+#include <GLES3/gl3.h>
+#else
+#include <epoxy/gl.h>
+#endif
+
+#include "gpu_gl.h"
+
+#define VW PSXGPU_VRAM_W
+#define VH PSXGPU_VRAM_H
+#define BLK 16                    /* the dirty blocks, native pixels */
+#define BW (VW / BLK)             /* 64: a row of blocks is one uint64_t */
+#define BH (VH / BLK)
+#define MAX_VERTS 49152           /* a batch, in vertices (triangles x 3) */
+#define MAX_SEMI 96               /* semi-transparent primitives' boxes a batch checks against */
+
+/* one vertex of a triangle; everything but the position is the triangle's */
+typedef struct {
+    float x, y;                   /* native position (the offset added) */
+    float cx, cy;                 /* the plane's origin: the core vertex */
+    uint8_t c0[4];                /* the plane at the core: u, v, r, g */
+    uint8_t c1[4];                /* b, flags, -, - */
+    int32_t dx[4];                /* d/dx of u, v, r, g: 12 fraction bits */
+    int32_t dy[4];
+    int32_t db[2];                /* db/dx, db/dy */
+    uint16_t tex[4];              /* tpage_x | depth << 12, tpage_y, clut_x, clut_y */
+    uint8_t tw[4];                /* texture window: mask x, y, offset x, y (units of 8) */
+} GlVtx;
+
+typedef struct {
+    int x0, y0, x1, y1;           /* inclusive */
+} Box;
+
+/* a batch of triangles for one image (port/gpu/README.md, "The GL
+   renderer": a batch ends at a change of drawing area or mask check, a
+   primitive overlapping an earlier semi-transparent one, or when full) */
+typedef struct GlBatch {
+    GlVtx *v;
+    int nv;
+    int abr, mask_check, semi;    /* its semi-transparency mode, mask check, any semi prims */
+    Box clip;
+    Box semis[MAX_SEMI];
+    int nsemi;
+    int open;
+    int hi;                       /* the target's batch (its blocks get dirty) */
+} GlBatch;
+
+/* what a batch is drawn into */
+typedef struct GlDest {
+    GLuint fbo;                   /* drawn into: the multisampled one, or the image's */
+    GLuint copy_fbo, copy_tex;    /* pass 2's copy of it, the image's size */
+    int pw, ph;                   /* its size in pixels */
+    int dox, doy;                 /* where native (0, 0) of the dithering's pattern is */
+    int *ms_dirty;                /* set when drawn into a multisampled one */
+} GlDest;
+
+typedef struct GlWide GlWide;
+
+struct PsxGl {
+    int es;                       /* an ES 3.0 context (GLSL ES 3.00) */
+    int scale, max_scale, msaa, dither_opt;
+    int hw, hh;                   /* hi's size */
+
+    GLuint vram_tex, vram_fbo;
+    GLuint hi_tex, hi_fbo;        /* the target (resolved, with msaa) */
+    GLuint ms_rb, ms_fbo;         /* msaa: what is drawn into */
+    int ms_dirty;                 /* drawn into ms since the last resolve */
+    GLuint tmp_tex, tmp_fbo;      /* VRAM-to-VRAM copies' buffer at native size, R16UI */
+    GLuint thi_tex, thi_fbo;      /* and at hi's, RGB10_A2 */
+    GLuint out_tex, out_fbo;      /* the display, RGBA8 */
+    int out_w, out_h;
+
+    GLuint prog_draw, prog_down, prog_up, prog_disp, prog_copy, prog_fillu, prog_fillf;
+    GLint u_draw_mask_check, u_draw_scale, u_draw_vscale, u_draw_size, u_draw_pass, u_draw_abr, u_draw_dither,
+        u_draw_dorg;
+    GLint u_down_scale, u_up_scale, u_up_size;
+    GLint u_disp_scale, u_disp_org, u_disp_mode, u_disp_size, u_disp_xpad;
+    GLint u_copy_off, u_copy_size;
+    GLuint vao, vbo, qvao, qvbo;
+
+    GlBatch hb;                   /* the target's batch */
+
+    uint64_t dirty[BH];           /* blocks of hi newer than vram */
+    uint32_t wserial[BH][BW];     /* each block's last write (wcount then) */
+    uint32_t wcount;
+    struct GlText *text;          /* --hd-text's atlas, or NULL */
+    unsigned dirty_gen;           /* changes when a block gets dirty */
+
+    PsxDisplay disp;
+    uint32_t *rgba;
+    size_t rgba_cap;
+    uint16_t *rowbuf;
+    size_t rowbuf_cap;
+    PsxGlStats st;
+
+    GlWide *wide;                 /* the wide picture (gl_wide.c), NULL when off */
+    int wide_only;                /* primitives drawn into the wide picture alone */
+    double aspect;                /* psxgl_set_aspect's (0: off) */
+};
+
+/* quads for the copy programs (native or hi positions) */
+typedef struct {
+    float v[6 * 2 * 64];
+    int n;
+} Quads;
+
+/* gpu_gl.c's, for gl_wide.c */
+GLuint psxgl__link(PsxGl *gl, const char *vs, const char *fs);
+extern const char *psxgl__vs_quad;
+void psxgl__make_target(GLuint *tex, GLuint *fbo, GLenum fmt, int w, int h);
+void psxgl__free_target(GLuint *tex, GLuint *fbo);
+/* a multisampled renderbuffer and its framebuffer of w x h, n samples; 0 if it can't be had */
+int psxgl__make_ms(GLuint *rb, GLuint *fbo, int n, int w, int h);
+void psxgl__quad_add(Quads *q, float x0, float y0, float x1, float y1);
+void psxgl__quads_draw(PsxGl *gl, Quads *q);
+void psxgl__set_vsize(GLuint prog, float w, float h);
+void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d);
+void psxgl__resolve(PsxGl *gl);
+/* a primitive's triangles into a batch, as for the target (the texture
+   already brought down); (fdx, fdy) moves a polygon's precise vertices */
+void psxgl__poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p, float fdx, float fdy);
+void psxgl__line_into(PsxGl *gl, GlBatch *b, const PsxPrim *p);
+void psxgl__rect_into(PsxGl *gl, GlBatch *b, const PsxPrim *p);
+/* the display into out (sized *wp x *hp) as gpu_gl.c draws it, at x pad
+   pixels in (out's size w + 2 pad); 0 when the display is empty */
+int psxgl__display_into(PsxGl *gl, int pad, int *wp, int *hp);
+/* out (RGBA8, filtered) made w x h */
+void psxgl__out_size(PsxGl *gl, int w, int h);
+
+/* gl_wide.c's, for gpu_gl.c */
+void psxgl__wide_free(PsxGl *gl);
+void psxgl__wide_prim(PsxGl *gl, const PsxPrim *p, int kind); /* kind: 0 polygon, 1 line, 2 rectangle */
+void psxgl__wide_flush(PsxGl *gl);
+void psxgl__wide_fill(PsxGl *gl, int x, int y, int w, int h, uint16_t color);
+void psxgl__wide_mirror(PsxGl *gl, int x, int y, int w, int h, int upload); /* hi's rectangle into the screens */
+void psxgl__wide_rescale(PsxGl *gl);
+/* the display, wide: 1 if done (out as render_display leaves it) */
+int psxgl__wide_display(PsxGl *gl, int *wp, int *hp);
+int psxgl__wide_display_size(const PsxGl *gl, int *w, int *h);
+
+#endif /* PORT_GPU_GL_INT_H */
