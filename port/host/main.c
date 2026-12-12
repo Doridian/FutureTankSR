@@ -155,6 +155,7 @@ void port_host_vblank(void) {
     if (host_quit_requested() || (host_max_frames > 0 && port_vblanks >= (uint32_t) host_max_frames)) {
         port_log("stopped at frame %u (picture %08x)\n", port_vblanks, host_frame_hash());
         host_interp_report();
+        host_distance_report();
         exit(0);
     }
     if (host_headless) {
@@ -252,6 +253,8 @@ static void usage(void) {
             "  --no-widescreen   gl: 4:3 (as --aspect 4:3)\n"
             "  --hud edges       the HUD at the wide picture's sides (the default); centre: where\n"
             "                    the game puts it\n"
+            "  --draw-distance N the world drawn N times as far (1: the game's, the default; up\n"
+            "                    to max, 2.5), the fog pushed out with it\n"
             "  --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro\n"
             "                    movie or logos (the default with a window, without --input)\n"
             "  --no-skip-intro   show them\n"
@@ -376,6 +379,12 @@ int main(int argc, char **argv) {
             wav = argv[++i];
         } else if (strcmp(a, "--no-sound") == 0) {
             host_no_sound = 1;
+        } else if (strcmp(a, "--draw-distance") == 0 && i + 1 < argc) {
+            i++;
+            host_draw_distance = strcmp(argv[i], "max") == 0 ? 0 : atof(argv[i]);
+            if (strcmp(argv[i], "max") != 0 && host_draw_distance < 1) {
+                port_fatal("--draw-distance %s: a number from 1 (the game's) or max\n", argv[i]);
+            }
         } else if (strcmp(a, "--skip-intro") == 0) {
             host_skip_intro = 1;
         } else if (strcmp(a, "--no-skip-intro") == 0) {
@@ -414,6 +423,7 @@ int main(int argc, char **argv) {
     hdtext_attach();
     host_audio_init(wav); /* the SPU, before the game's first sound call */
     host_cards_init();
+    host_distance_init();
     if (timing_path) {
         port_timing_load(timing_path);
     }
