@@ -916,7 +916,7 @@ loop:
 }
 
 #ifdef NON_MATCHING
-/* 464 differing words (us 464, eu 464): register allocation from the first loop on (the original spills more, other registers) */
+/* 421 differing words (us 421, eu 421): register allocation from the start (the chunk and the row count swap registers, the original spills more) and the CLUT loops' addressing */
 s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     RECT rect;
     u16 x0;
@@ -942,7 +942,7 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     s32 cr;
     s32 cg;
     s32 cb;
-    u16 *hdr;
+    u16 rows;
     UnkStruct_801F85A4 *img;
     u16 m;
     s32 at;
@@ -951,14 +951,13 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     s32 t;
     s32 u;
 
-    hdr = (u16 *) chunk->unk4;
     n = chunk_u16(chunk);
-    chunk->unk4 += 2;
+    rows = chunk_u16(chunk);
     cluts = heap_alloc_top_words(&D_8010304C, n * 8);
     if (cluts == NULL) {
         return 0;
     }
-    row = hdr[1];
+    row = rows;
     chunk->unk4 += 4;
     y0 = D_801F8A68;
     x = 0;
@@ -1045,8 +1044,7 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     if (D_801F85A8[D_801F857C] == NULL) {
         return 0;
     }
-    memcpy(D_801F85A8[D_801F857C], chunk->unk4, m * sizeof(UnkStruct_801F85A4));
-    chunk->unk4 += m * sizeof(UnkStruct_801F85A4);
+    chunk_read(chunk, D_801F85A8[D_801F857C], m * sizeof(UnkStruct_801F85A4));
     for (t = 0; t < m; t++) {
         D_801F85A8[D_801F857C][t].unk20 = D_801F8A50[D_800D8DE8.unk4[D_801F857C]];
         if (D_800D8DE8.unk8[D_801F857C] == 0) {
