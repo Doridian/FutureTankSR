@@ -15,7 +15,10 @@
 # stamps (srcheck_set_spu_log()), its sample clock (srcheck_spu_cycles())
 # and srcheck_spu_config() for the options a recording runs with, for
 # psx_run's $PSX_RUN_SPULOG (port/spu's replay test); dfsound's registers.c
-# and dma.c are turned from CRLF to LF first, for the patch.  None of it
+# and dma.c are turned from CRLF to LF first, for the patch.  It also has
+# a hook on the instructions the interpreter runs in a range
+# (srcheck_set_pc_hook()), for $PSX_RUN_SPULOG_CALLS and $PSX_RUN_TRACE
+# (the calls the port's --timing follows, docs/PORT.md).  None of it
 # changes what the core does when the recorders are off.
 #
 # Needs: curl, a C compiler, make.  Output:

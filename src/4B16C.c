@@ -1800,7 +1800,9 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
     s32 one;
     s32 sized;
     s32 frame;
+#ifndef TARGET_PC
     UnkStruct_80102CFC *anim;
+#endif
     UnkStruct_801F85A4 *img;
 
     plain = -1;
@@ -1809,7 +1811,17 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
     frame = 0;
     switch (item->unkA) {
     case 26:
+#ifdef TARGET_PC
+        /* D_80102CFC is D_80102C9C[4..] on the PlayStation, which the
+           level's loader (28D28) fills; on the port it is an object of its
+           own, never filled, until the two types are one (docs/PORT.md,
+           "Left to do"): the same two fields from D_80102C9C[4] (the
+           menus' cursor) */
+        {
+            UnkStruct_80102C9C *anim = &D_80102C9C[4];
+#else
         anim = &D_80102CFC[0];
+#endif
         if (D_801F8538 >= item->unk38.time || D_801F8538 < item->unk38.time - item->unk46) {
             item->unk3C++;
             if (item->unk3C >= anim->unk0) {
@@ -1817,16 +1829,10 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
             }
             item->unk38.time = D_801F8538 + item->unk46;
         }
+        func_8005D514(item, anim->unkC[item->unk3C], 0, item->unk47, 0, 0);
 #ifdef TARGET_PC
-        /* D_80102CFC is D_80102C9C[4..] on the PlayStation, which the
-           animations' loader (46130) fills; on the port it is an object
-           of its own, never filled, until the two types are one
-           (docs/PORT.md, "Left to do"): nothing drawn */
-        if (anim->unkC == NULL) {
-            break;
         }
 #endif
-        func_8005D514(item, anim->unkC[item->unk3C], 0, item->unk47, 0, 0);
         break;
     case 24:
         func_8005D514(item, D_800D8DE8.unk70[13], 1, 0, 0, 0);

@@ -22,7 +22,8 @@ cmake --build build/port
 build/port/futuretanksr "disc/us/Steel Reign (USA).cue"
 ```
 
-CMake's options: `PORT_VERSION` (`us`, the default, or `eu`: the tree must
+CMake's options: `PORT_GL` (on: the OpenGL renderer, which needs
+libepoxy and `PORT_SDL`), `PORT_VERSION` (`us`, the default, or `eu`: the tree must
 be extracted for it, `.version`), `PORT_SDL` (on: a window and input
 through SDL2; off: headless only) and `PORT_SANITIZE` (AddressSanitizer
 and UndefinedBehaviorSanitizer, for the game's C and the host alike).
@@ -44,7 +45,16 @@ futuretanksr [options] DISC.cue
   --shots DIR       a BMP of the picture every --shot-every frames (60)
   --shot-every N
   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)
-  --renderer soft   the renderer (soft: port/gpu's; gl: planned)
+  --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)
+  --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE, below)
+  --timing-hooks    list the calls --timing follows, for psx_run, and exit
+  --renderer R      soft (port/gpu's software renderer, headless's default) or gl
+                    (OpenGL 3.3, the default with a window)
+  --scale N         gl: the internal resolution, N times the PlayStation's
+  --scale window    gl: the window's (the default; headless: 1)
+  --msaa N          gl: N-sample multisampling
+  --no-dither       gl: no dithering (the default above scale 1)
+  --dither          gl: the GPU's dithering at any scale
   --wav FILE        the sound to a WAV file (44100 Hz stereo, 16 bits)
   --no-sound        no audio device (the sound is still made, for --wav)
   --card1 FILE      slot 1's memory card: a 128 KiB card image (or none, blank)
@@ -84,8 +94,21 @@ LEVELS.XA, the CD's music track, the sound effects), the mission lost and
 started again.  The run is the port's own: without the precise
 interrupts and the drive's seek times it diverges from the emulator's
 (it reaches the intro movie about 290 frames sooner), so the emulator's
-frame numbers (the script's comments) are only a guide.  The
-ground is not drawn on the first mission's first frames (it is later).
+frame numbers (the script's comments) are only a guide.
+
+With the emulator's timing (`make port-check`, below) it is frame for
+frame the emulator's: us's frames 8 to 2042 are the emulator's pictures,
+pixel for pixel (the intro movie, the logos, the title, the menus with
+their cursor, the prototype selection, the loads, and the first mission's
+first 40 frames); from 2043 a few small polygons of the mission's models
+are missing on the port, more and more until 2085 (where they are all
+gone and the pictures are the same again, to 2150), and so on, 2778 of
+the 7793 frames compared the same.  `rand()`'s numbers are the
+emulator's until frame 3152, where the emulator's game makes a call the
+port's doesn't: the game's state has left the emulator's by then.  eu's
+frames 8 to 1523 are the emulator's (to the first mission's loading
+screen, where the CD-wait loop's polls fall one frame later on the
+port); its `rand()` leaves the emulator's at frame 1892.
 The run is the same every time, picture and sound (`--hash`, `--wav`);
 the sanitizer build (`PORT_SANITIZE`) runs it to the end too, with no AddressSanitizer error, and the
 UndefinedBehaviorSanitizer reports below ("Left to do"), which is also
@@ -97,13 +120,79 @@ sound), the logos, the title, the main menu, the prototype selection, the
 first mission loaded and played and lost, as us's, at 50 Hz (882 samples
 a vertical blank, libsnd's 6 ticks every 5), the display 256 lines high
 (512x256 in the menus and the mission, 320x256 for the movie and the
-anti-piracy screen: the emulator's sizes).  The port runs about 200 frames
-ahead of the emulator there (the intro movie's text at the port's 700 is
-the emulator's 900).  Its run is the same every time too.
+anti-piracy screen: the emulator's sizes).  Its run is the same every
+time too; with the emulator's timing it is the emulator's frame for frame
+to frame 1523 (below, "Checking the port against the emulator").
 
 Saving and loading work in both versions: tools/card_check.py (below,
 "Memory cards") saves a game in the port and in the emulator, and each
 loads the other's.
+
+### Checking the port against the emulator
+
+```
+make VERSION=us port-check                          # ~40 s; build/us/port-check/
+make VERSION=us port-check PORT_CHECK_FLAGS="--dump DIR --list 3"
+make VERSION=eu PORT_BUILD=build/port-eu port-check # (an eu tree extracted)
+```
+
+runs the original disc in PCSX-ReARMed (psx_run) and the port, both with
+`tools/inputs/mission1.<v>.txt` for `PORT_FRAMES` (7800) frames, each
+recording every word its GPU is fed, and compares them frame by frame
+with `port_check` (port/tools/port_check.c): each frame's picture (the
+display area of VRAM, as the display registers show it) and VRAM.  It
+reports the first frame whose picture differs: on each side the commands
+of that frame (polygons, lines, rectangles, uploads, E1-E6, GP1 words),
+the display, the rectangle of pixels that differ; `--dump DIR` writes
+both pictures and VRAMs (PPM) and both sides' GP0 commands one a line
+(without the bits the GPU doesn't read: the top byte of a Gouraud
+polygon's later colours, the top half of the third and fourth texture
+coordinates, which the game leaves as they were) for `diff`; `--align`
+shows which of the emulator's frames each of the port's shows;
+`--frames A-B`, `--at F`, `--list N`, `--vram` (VRAM, not the picture,
+decides).  The recordings are psx_run's `$PSX_RUN_GPULOG` format (its
+header has it); the port writes it with `--gpulog`.  Frames 1-7 are
+left out: the emulator's HLE BIOS has the display on (640x480) before
+the executable runs, the port has no BIOS.
+
+The game's frames depend on time: its mission loop's step is how many
+vertical blanks the last frame took, the CD-wait loop draws a square for
+every poll of a read, 259C4 loads images only when `DrawSync(1)` says the
+GPU is done, the XA player waits for a callback.  The port's work takes
+no time, so on its own it can't be frame for frame the emulator's.  So
+the emulator's run also writes a trace (psx_run's `$PSX_RUN_TRACE`,
+through the core's interpreter hook, tools/pcsx_spulog.patch): every
+call the game's code (3370's text to 624C8's) makes of the library
+functions the port lists with `--timing-hooks` (VSync, DrawSync, the CD's
+syncs and commands with their result bytes, CdGetSector's words,
+CdSearchFile, CdInit, GetRCnt, TestEvent; the DrawSync and CdReady
+callbacks from anywhere; rand and srand), with its frame and what it
+returned.  With `--timing TRACE` (port/host/timing.c) each such call of
+the port's takes the emulator's next call of the same function, runs
+vertical blanks until the port's frame is the emulator's, and returns the
+emulator's answer; the callbacks are made when the emulator's were.
+SetDispMask, PutDispEnv, LoadImage and DrawOTag are points that only
+bring the frame (when the emulator's next call is theirs), where the
+game's CPU time shows without any answer.  `rand()` and `srand()` aren't
+replayed but checked: the first number that differs from the emulator's
+is reported, the first sign that the game's state has left the
+emulator's.  Everything else is the port's own, so what still differs is
+a bug in the port.  Without `--timing` (`PORT_TIMING=`) the comparison
+is of the port's own run (`--align` then shows how its timing drifts).
+
+The emulator's frame n ends where its n-th `retro_run` does, just before
+the vertical blank; the port's frame n ends at its n-th blank
+(`port_vblanks == n`).  The script's buttons for frame n are the ones the
+BIOS reads in the blank that starts it, as psx_run's.
+
+Bugs this found, now fixed: B9E8's POLY_GT4 pools (0x12C00 bytes on the
+host) overran `D_801E7D08` (0x10000) into .sdata, which made the
+player's camera an unknown mode and nothing 3D was drawn (exe_data's
+`HOST_COUNT`); `ClearOTag`'s terminator is Psy-Q's 4-NOP primitive; the
+menus' cursor (4B16C's `D_80102CFC`, below); the map's and radar's frame
+colours (`D_8008EE84`, an alias of `D_8008EE4C.unk38` now:
+`ALIAS_FIELD`); eu's .sdata past us's `.bss` start, which wasn't filled
+(the eu port crashed loading its first level).
 
 ## How it works
 
@@ -176,7 +265,7 @@ At startup `port/host/exefill.c` reads the disc's executable (SYSTEM.CNF's
 boot file), checks the checksum and fills the variables; LIBGTE's tables
 (ratan2's) come from it too.  us: 108 variables, 85 KB, 141 pointers;
 eu: 109, 85 KB, 141.  Where the executable's data ends (what follows is
-the .sbss and .bss: zeros) is the link's `main_SBSS_START`, each
+the .sbss and .bss: zeros) is the link's `main_bss_VRAM`, each
 version's own; of the link's names for one address the C's is the one a
 pointer resolves to (eu's link also has `D_801F8E84_eu`, us's
 `D_801F8968`).
@@ -414,39 +503,61 @@ would be the check.
 first-call log), `audio.c` (the SPU's output to SDL and `--wav`, the
 vertical blank's sound and CD drive), `disc.c` (the cue sheet, raw and data sectors, ISO
 9660, SYSTEM.CNF), `exefill.c` (the executable's data), `video.c` (the
-picture from port/gpu's software renderer, `psxsoft_display_rgba()`, to
-an SDL window, BMP shots and a hash per frame), `input.c` (keyboard,
+picture from port/gpu's software renderer, `psxsoft_display_rgba()`, or
+the GL renderer's, to an SDL window, BMP shots and a hash per frame),
+`video_gl.c` (`--renderer gl`: the window's OpenGL context, or
+headless an offscreen one, and the renderer), `input.c` (keyboard,
 controllers, `--input`'s scripts), `cards.c` (the memory cards' files).
+
+### The renderers
+
+As DozerEncore's (its docs/PORT.md, "Graphics"), the back ends are chosen
+by `--renderer`; both are port/gpu's `PsxRenderer`s behind the one GPU
+front end libgpu feeds (port/gpu/README.md):
+
+- `--renderer soft`: the software renderer, the reference, exact to the
+  GPU's rules; the default headless, and what the tests use.
+- `--renderer gl`: OpenGL 3.3 core, and the same C and GLSL on OpenGL ES
+  3.0 (WebGL 2 in phase 7); the default with a window, and headless on
+  request (SDL's offscreen driver: EGL, no display).  VRAM is an `R16UI`
+  image on the card, which the shaders take texels and CLUTs from, and a
+  colour target at `--scale` times native that the primitives are drawn
+  into, kept coherent by 16x16 dirty blocks (port/gpu/README.md, "The GL
+  renderer", has how: the planes evaluated as the software renderer does,
+  semi-transparency blended in the shader in two passes).  At scale 1
+  with dithering it draws what the software renderer draws: `make
+  gl-check` finds every frame of mission1's emulator recording equal on
+  radeonsi (a few edge pixels differ on llvmpipe), and the port's
+  headless run hashes the same with either.  Above it the polygons'
+  edges, textures and lines are drawn at the target's resolution, with
+  `--msaa`, without dithering by default; the window shows the display
+  area 4:3, filtered.  `--scale window` follows the window's height.  If
+  the context can't be had (no GL 3.3, no SDL, a build with `PORT_GL`
+  off), the port says so and draws with the software renderer.
+  Sub-pixel vertices have their hook (`PsxGlPrecise` in `PsxPrim.hint`),
+  nothing fills it yet.
 
 ## Planned
 
 ### Renderers
 
-As DozerEncore's (its docs/PORT.md, "Graphics"): a graphics front end in
-`port/host` with back ends chosen by `--renderer`:
-
-- `--renderer soft`: port/gpu's software renderer, the reference, exact to
-  the GPU's rules (written: P3's), the one headless runs and the tests
-  use;
-- `--renderer gl` (planned): OpenGL 3.3 core, and the same code on WebGL 2
-  in the browser (phase 7), the default with a window: VRAM an image it
-  owns, the primitives drawn at the window's resolution with the precise
-  GTE's sub-pixel vertices (port/gpu's `PsxPrim.hint` carries them).
-  The SDL window gets a GL context when it is chosen; headless runs keep
-  the software renderer.
+The GL renderer's next steps: the GTE's precise vertices into its
+`PsxGlPrecise` hook, texture filtering after the CLUT lookup, WebGL 2
+(phase 7: the GLSL already compiles and runs as GLSL ES 3.00).
 
 ### Enhancements
 
 Each on by default with a window, each with its `--no-` option, none of
-them changing the simulation, all of them in the GL renderer (planned,
-none written; docs/ROADMAP.md, Phase 6, has them in full):
+them changing the simulation, all of them in the GL renderer (only the
+higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
 
 - `--interpolate` (`--no-interpolate`): rendering interpolated between
   the simulation's frames up to the display's refresh;
 - `--aspect window` (and `--aspect W:H`): a wider
   projection to the window's shape, the 2D overlay kept in 4:3 or at the
   edges, full-screen pictures pillarboxed;
-- higher resolution: the renderer at the window's, with multisampling;
+- higher resolution: the renderer at the window's, with multisampling
+  (written: `--scale`, `--msaa`, above);
 - `--hd-text [FONT]` (`--no-hd-text`): the game's text from an outline
   font fitted to its bitmap fonts' metrics;
 - the PlayStation's artefacts optional (sub-pixel vertices, perspective-
@@ -468,14 +579,20 @@ none written; docs/ROADMAP.md, Phase 6, has them in full):
   set again).
 - **Aliases the port can't make**: `exe_data.py` warns where a variable
   the C declares lies inside another's data but spans several of its
-  parts, so the two are separate objects on the port.  The one that shows:
-  `D_80102CFC` (game/list.h's `UnkStruct_80102CFC`, 0x48 bytes) is
-  `D_80102C9C[4..6]` (`UnkStruct_80102C9C`, 0x18 bytes each) on the
-  PlayStation; until it is retyped as those, the animation it gives 4B16C's
-  `func_8005E1B4` is empty and nothing is drawn for it.  The others
-  (`D_8008EE84`, `D_80090318`, `D_800926FC`, `D_8009344C`,
+  parts, so the two are separate objects on the port.  `D_80102CFC`
+  (game/list.h's `UnkStruct_80102CFC`, 0x48 bytes) is `D_80102C9C[4..6]`
+  (`UnkStruct_80102C9C`, 0x18 bytes each) on the PlayStation; until it is
+  retyped as those, 4B16C's `func_8005E1B4` (the menus' cursor) reads
+  `D_80102C9C[4]` under `TARGET_PC` (D924 and 2E710 only pass its
+  address on).  `D_8008EE84` is `D_8008EE4C.unk38` (exe_data's
+  `ALIAS_FIELD`).  The others (`D_80090318`, `D_800926FC`, `D_8009344C`,
   `D_800CFFC4`, `D_8010171C`) need the same look; D924's reach from
   `D_800CFFC4[500..]` into `D_800D1EFC` already has a `TARGET_PC` branch.
+- **The frames that still differ from the emulator's** (`make
+  port-check`): us's from 2043 (a few of the mission's models' polygons
+  missing on the port), the game's state apart by frame 3152 (`rand()`);
+  eu's from 1524 (the CD-wait loop's polls a frame late), its state apart
+  by 1892.
 - **Out-of-bounds reads UBSan reports** that read a neighbouring field on
   both (B9E8's third display buffer, 28D28's and 4B16C's `unk70[16]`
   read to 0x35, 53F38's `POLY_GT3[16]` to 17, 49BA0's index -1): each
@@ -487,8 +604,8 @@ none written; docs/ROADMAP.md, Phase 6, has them in full):
   allocations are word-aligned (the sanitizer build leaves alignment
   out).  1C4B8's one allocation of an array of pointers is sized by
   `sizeof`; others may need the same.
-- **eu**: compared with the emulator only by eye (its screens, the movie's
-  pace); the frame-for-frame work being done for us is still to do for it.
+- **eu**: runs mission1.eu.txt to its end; checked against the emulator
+  to frame 1523 (`make port-check`, above).
 - **Determinism**: a gameplay digest against the emulator's, committed
   references for headless runs, a big-endian and a 32-bit host.
-- The renderers and enhancements above; WebAssembly (phase 7).
+- The enhancements above; WebAssembly (phase 7).

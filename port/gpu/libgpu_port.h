@@ -35,6 +35,32 @@ PsxSoft *libgpu_port_soft(void);
 typedef const void *(*LibgpuPrimHint)(const void *prim);
 void libgpu_port_set_prim_hint(LibgpuPrimHint hook);
 
+/* The recorder: what libgpu feeds the GPU, written to a file in the format
+   of tools/src/psx_run.c's $PSX_RUN_GPULOG (GP0 words, GP1 words, GPUREAD
+   words, and at each frame's end its number and VRAM's changes), so that
+   the port's run can be compared with an emulator's (port/tools/
+   port_check.c).  libgpu_port_log_open() starts it (a range from frame 1,
+   the state and VRAM as they are), 0 if the file can't be written;
+   libgpu_port_log_frame() ends a frame (from the host's vertical blank). */
+int libgpu_port_log_open(const char *path);
+void libgpu_port_log_frame(uint32_t frame);
+void libgpu_port_log_close(void);
+
+/* The host's timing (FutureTankSR's --timing, port/host/timing.c): when
+   set, fn(call, &value) is called at the start of each of these calls of
+   the game's, DrawSync() returning the value if fn returns non-zero, and
+   the DrawSyncCallback() function is no longer called at the end of each
+   operation but by the host, with libgpu_port_drawsync_callback(). */
+enum {
+    LIBGPU_T_DRAWSYNC,
+    LIBGPU_T_SETDISPMASK,
+    LIBGPU_T_PUTDISPENV,
+    LIBGPU_T_LOADIMAGE,
+    LIBGPU_T_DRAWOTAG
+};
+void libgpu_port_set_timing(int (*fn)(int call, uint32_t *value));
+void libgpu_port_drawsync_callback(void);
+
 #ifdef __cplusplus
 }
 #endif

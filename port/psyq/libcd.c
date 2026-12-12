@@ -39,6 +39,16 @@
 #include "libcd_int.h"
 #include "xa.h"
 
+/* --timing: the result bytes the emulator's call gave */
+static void timing_result(int hook, u8 *result) {
+    uint32_t n;
+    const uint32_t *w = port_timing_words(hook, &n);
+
+    if (w != NULL && result != NULL) {
+        memcpy(result, w, n * 4 < 8 ? n * 4 : 8);
+    }
+}
+
 enum { DRIVE_PAUSED, DRIVE_READING, DRIVE_PLAYING };
 
 static int drive = DRIVE_PAUSED;
@@ -145,7 +155,7 @@ static void read_sector(void) {
     if (!port_disc_read_raw((uint32_t) (cd_pos + 150), raw, 1)) {
         port_log("libcd: read past the disc's end (sector %d)\n", cd_pos);
         halt();
-        if (ready_cb != NULL) {
+        if (ready_cb != NULL && !port_timing_following()) {
             result[0] = status() | CdlStatError;
             ready_cb(CdlDiskError, result);
         }
@@ -165,7 +175,8 @@ static void read_sector(void) {
         return;
     }
     memcpy(sector, raw, sizeof(sector));
-    if (ready_cb != NULL) {
+    /* (with --timing, the emulator's callbacks instead) */
+    if (ready_cb != NULL && !port_timing_following()) {
         result[0] = status();
         ready_cb(CdlDataReady, result);
     }
@@ -179,7 +190,7 @@ static void play_sector(void) {
     if (play_track != 0 && lba >= port_disc_track_end(play_track) && (cd_mode & CdlModeAP)) {
         /* the track's end: CdlModeAP pauses, with a DataEnd */
         drive = DRIVE_PAUSED;
-        if (ready_cb != NULL) {
+        if (ready_cb != NULL && !port_timing_following()) {
             result[0] = status();
             ready_cb(CdlDataEnd, result);
         }
@@ -239,6 +250,11 @@ void port_cdrom_audio(void *ctx, int16_t out[2]) {
 /* ---- the library ---- */
 
 s32 CdInit(void) {
+    uint32_t v;
+
+    /* --timing: the frame the emulator's ended in (it resets the drive and
+       waits for it) */
+    (void) port_timing_call(PORT_T_CDINIT, 'R', -1, &v);
     halt();
     cd_pos = 0;
     cd_mode = 0;
@@ -273,9 +289,15 @@ s32 CdLastCom(void) {
 }
 
 s32 CdSync(s32 mode, u8 *result) {
+    uint32_t v;
+
     (void) mode;
     if (result != NULL) {
         result[0] = status();
+    }
+    if (port_timing_call(PORT_T_CDSYNC, 'R', -1, &v)) {
+        timing_result(PORT_T_CDSYNC, result);
+        return (s32) v;
     }
     return CdlComplete;
 }
@@ -283,9 +305,15 @@ s32 CdSync(s32 mode, u8 *result) {
 /* the drive's sectors come to CdReadyCallback's function as they are
    read: a poll sees none waiting */
 s32 CdReady(s32 mode, u8 *result) {
+    uint32_t v;
+
     (void) mode;
     if (result != NULL) {
         result[0] = status();
+    }
+    if (port_timing_call(PORT_T_CDREADY, 'R', -1, &v)) {
+        timing_result(PORT_T_CDREADY, result);
+        return (s32) v;
     }
     return CdlNoIntr;
 }
@@ -297,9 +325,21 @@ CdlCB CdSyncCallback(CdlCB func) {
     return old;
 }
 
+/* --timing: the emulator's CdReadyCallback calls (its interrupts), in
+   place of the port's drive's */
+static void timing_ready_cb(uint32_t intr, uint32_t result) {
+    static u8 res[8];
+
+    (void) result;
+    if (ready_cb != NULL) {
+        ready_cb((u8) intr, res);
+    }
+}
+
 CdlCB CdReadyCallback(CdlCB func) {
     CdlCB old = ready_cb;
 
+    port_timing_set_callback(PORT_T_CDREADY_CB, timing_ready_cb);
     ready_cb = func;
     return old;
 }
@@ -332,7 +372,7 @@ s32 CdPosToInt(CdlLOC *p) {
 
 /* a command with a position (libcd sends CdlSetloc first when there is
    one) */
-s32 CdControl(u8 com, u8 *param, u8 *result) {
+static s32 control_now(u8 com, u8 *param, u8 *result) {
     last_com = com;
     switch (com) {
         case CdlNop:
@@ -401,12 +441,33 @@ s32 CdControl(u8 com, u8 *param, u8 *result) {
     return 1;
 }
 
+/* the command; with --timing, what the emulator's gave (0: the drive
+   didn't take it, and the game sends it again) */
+static s32 control(int hook, u8 com, u8 *param, u8 *result) {
+    uint32_t v;
+    s32 r;
+
+    if (!port_timing_call(hook, 'R', -1, &v)) {
+        return control_now(com, param, result);
+    }
+    if (v == 0) {
+        return 0;
+    }
+    r = control_now(com, param, result);
+    timing_result(hook, result);
+    return r;
+}
+
+s32 CdControl(u8 com, u8 *param, u8 *result) {
+    return control(PORT_T_CDCONTROL, com, param, result);
+}
+
 s32 CdControlF(u8 com, u8 *param) {
-    return CdControl(com, param, NULL);
+    return control(PORT_T_CDCONTROLF, com, param, NULL);
 }
 
 s32 CdControlB(u8 com, u8 *param, u8 *result) {
-    return CdControl(com, param, result);
+    return control(PORT_T_CDCONTROLB, com, param, result);
 }
 
 /* the CD controller's volumes into the SPU: CD left to SPU left, left to
@@ -420,10 +481,20 @@ s32 CdMix(void *vol) {
    data bytes (2340 from the header on with CdlModeSize1, 2328 from the
    data on with CdlModeSize0) */
 s32 CdGetSector(void *madr, s32 size) {
+    uint32_t v, nw;
+    const uint32_t *w;
     size_t off = (cd_mode & CdlModeSize1) && !(cd_mode & CdlModeSize0) ? 12 : 24;
     size_t max = sizeof(sector) - off;
     size_t n = (size_t) size * 4;
 
+    /* --timing: the words the emulator's call got */
+    if (port_timing_call(PORT_T_CDGETSECTOR, 'R', -1, &v)) {
+        w = port_timing_words(PORT_T_CDGETSECTOR, &nw);
+        if (w != NULL) {
+            memcpy(madr, w, (size_t) (nw < (uint32_t) size ? nw : (uint32_t) size) * 4);
+        }
+        return (s32) v;
+    }
     memcpy(madr, sector + off, n < max ? n : max);
     return 1;
 }
@@ -457,7 +528,11 @@ CdlFILE *CdSearchFile(CdlFILE *fp, char *name) {
     uint32_t size;
     const char *base;
     s32 i;
+    uint32_t v;
 
+    /* --timing: the frame the emulator's search ended in (the BIOS reads
+       the directory from the disc: the intro's took 28 frames) */
+    (void) port_timing_call(PORT_T_CDSEARCHFILE, 'R', -1, &v);
     if (!port_disc_find(name, &lba, &size)) {
         port_log("libcd: CdSearchFile(\"%s\"): not on the disc\n", name);
         return NULL;
@@ -481,6 +556,11 @@ CdlFILE *CdSearchFile(CdlFILE *fp, char *name) {
    sync and header), read at once; the drive is paused after them, as
    libcd leaves it */
 s32 CdRead(s32 sectors, u32 *buf, s32 mode) {
+    uint32_t v;
+
+    if (port_timing_call(PORT_T_CDREAD, 'R', -1, &v) && v == 0) {
+        return 0;
+    }
     halt();
     cd_mode = (u8) mode;
     if (mode & CdlModeSize1) {
@@ -504,9 +584,17 @@ s32 CdRead(s32 sectors, u32 *buf, s32 mode) {
 }
 
 s32 CdReadSync(s32 mode, u8 *result) {
+    uint32_t v;
+
     (void) mode;
     if (result != NULL) {
         result[0] = status();
+    }
+    /* --timing: the sectors still to come when the emulator's call was
+       made (each poll of 48A24's loop draws and flips the screen) */
+    if (port_timing_call(PORT_T_CDREADSYNC, 'R', -1, &v)) {
+        timing_result(PORT_T_CDREADSYNC, result);
+        return (s32) v;
     }
     return 0;
 }

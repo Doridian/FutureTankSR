@@ -16,6 +16,8 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "libgpu_port.h"
@@ -30,8 +32,15 @@ static DISPENV disp_env; /* the last PutDispEnv()'s */
 static void (*drawsync_cb)(void);
 static s32 graph_debug, video_mode;
 
-/* the end of every ordering table ClearOTag()/ClearOTagR() make */
-static OTTag ot_end;
+/* the end of every ordering table ClearOTag()/ClearOTagR() make: Psy-Q's
+   is a primitive of 4 words, all GP0(00) (no-ops), whose next is the end
+   (0x04FFFFFF, then zeros: libgpu's data, D_801E2528 in us).  DrawOTag
+   sends its 4 words, and the game's walk of the table (259C4's
+   func_800370A4) expects to end on it. */
+static struct {
+    OTTag tag;
+    u32 nop[4];
+} ot_end = {{NULL, 4}, {0, 0, 0, 0}};
 
 void libgpu_port_init(const PsxRenderer *r) {
     PsxRenderer rr;
@@ -63,12 +72,164 @@ PsxSoft *libgpu_port_soft(void) {
 
 void libgpu_port_set_prim_hint(LibgpuPrimHint hook) { prim_hint = hook; }
 
-static void gp0(u32 w) { psxgpu_gp0(g(), w); }
-static void gp1(u32 w) { psxgpu_gp1(g(), w); }
+/* ------------------------------------------------------------------ */
+/* the recorder (libgpu_port_log_open): tools/src/psx_run.c's format */
 
-/* the end of a queued operation */
-static void queue_done(void) {
+static FILE *glog;
+static u32 *glog_gp0;      /* GP0 words not yet written: one record */
+static size_t glog_n, glog_cap;
+static u16 *glog_vram;     /* VRAM as the last VRAM record left it */
+
+static void glog_put(u32 kind, const u32 *w, size_t n) {
+    u32 head = kind << 24 | (u32) n;
+    fwrite(&head, 4, 1, glog);
+    fwrite(w, 4, n, glog);
+}
+
+static void glog_flush(void) {
+    if (glog_n) {
+        glog_put(0, glog_gp0, glog_n);
+        glog_n = 0;
+    }
+}
+
+static void glog_words(const u32 *w, size_t n) {
+    if (glog_n + n > glog_cap) {
+        glog_flush();
+        if (n > glog_cap) {
+            glog_cap = n < 0x10000 ? 0x10000 : n;
+            glog_gp0 = realloc(glog_gp0, glog_cap * 4);
+            if (!glog_gp0)
+                abort();
+        }
+    }
+    memcpy(glog_gp0 + glog_n, w, n * 4);
+    glog_n += n;
+}
+
+/* VRAM, as changes from the last record (psx_run's encoding) */
+static void glog_vram_record(void) {
+    enum { N = PSXGPU_VRAM_W * PSXGPU_VRAM_H };
+    static u16 cur[N];
+    static u32 out[N + N / 2 + 4];
+    size_t n = 0, i = 0;
+    PsxGpu *gp = g();
+    if (soft_attached)
+        memcpy(cur, soft.vram, sizeof cur);
+    else if (gp->r.vram_read)
+        gp->r.vram_read(gp->r.ctx, 0, 0, PSXGPU_VRAM_W, PSXGPU_VRAM_H, cur);
+    while (i < N) {
+        size_t skip = 0;
+        while (i + skip < N && cur[i + skip] == glog_vram[i + skip])
+            skip++;
+        if (i + skip == N)
+            break;
+        size_t start = i + skip, end = start, same = 0;
+        while (end < N && same <= 4) {
+            same = cur[end] == glog_vram[end] ? same + 1 : 0;
+            end++;
+        }
+        end -= same;
+        out[n++] = (u32) skip;
+        out[n++] = (u32) (end - start);
+        for (size_t k = start; k < end; k += 2)
+            out[n++] = cur[k] | (k + 1 < end ? (u32) cur[k + 1] << 16 : 0);
+        i = end;
+    }
+    glog_put(4, out, n);
+    memcpy(glog_vram, cur, sizeof cur);
+}
+
+int libgpu_port_log_open(const char *path) {
+    PsxGpu *gp = g();
+    u32 start[13];
+    glog = fopen(path, "wb");
+    if (!glog)
+        return 0;
+    glog_vram = calloc(PSXGPU_VRAM_W * PSXGPU_VRAM_H, sizeof *glog_vram);
+    if (!glog_vram)
+        abort();
+    /* a range from frame 1: the state as it is now */
+    start[0] = 1;
+    start[1] = gp->e1, start[2] = gp->e2, start[3] = gp->e3;
+    start[4] = gp->e4, start[5] = gp->e5, start[6] = gp->e6;
+    start[7] = 0x03000000u | (u32) gp->disp.off;
+    start[8] = 0x04000000u;
+    start[9] = 0x05000000u | (u32) (gp->disp.y & 0x3FF) << 10 | (u32) (gp->disp.x & 0x3FF);
+    start[10] = 0x06000000u | (u32) (gp->disp.x2 & 0xFFF) << 12 | (u32) (gp->disp.x1 & 0xFFF);
+    start[11] = 0x07000000u | (u32) (gp->disp.y2 & 0x3FF) << 10 | (u32) (gp->disp.y1 & 0x3FF);
+    start[12] = 0x08000000u | (u32) gp->disp.mode;
+    glog_put(5, start, 13);
+    glog_vram_record();
+    return 1;
+}
+
+void libgpu_port_log_frame(u32 frame) {
+    if (!glog)
+        return;
+    glog_flush();
+    glog_put(3, &frame, 1);
+    glog_vram_record();
+}
+
+void libgpu_port_log_close(void) {
+    if (!glog)
+        return;
+    glog_flush();
+    fclose(glog);
+    glog = NULL;
+}
+
+static void gp0(u32 w) {
+    if (glog)
+        glog_words(&w, 1);
+    psxgpu_gp0(g(), w);
+}
+
+static void gp1(u32 w) {
+    if (glog) {
+        glog_flush();
+        glog_put(1, &w, 1);
+    }
+    psxgpu_gp1(g(), w);
+}
+
+static void gp0_words(const u32 *w, size_t n) {
+    if (glog)
+        glog_words(w, n);
+    psxgpu_gp0_words(g(), w, n);
+}
+
+static u32 gpu_read(void) {
+    u32 w = psxgpu_read(g());
+    if (glog) {
+        glog_flush();
+        glog_put(2, &w, 1);
+    }
+    return w;
+}
+
+/* the host's timing (libgpu_port_set_timing) */
+static int (*timing)(int call, uint32_t *value);
+
+void libgpu_port_set_timing(int (*fn)(int call, uint32_t *value)) { timing = fn; }
+
+/* a call the host's timing follows (its value unused) */
+static void timing_point(int call) {
+    uint32_t v;
+    if (timing)
+        (void) timing(call, &v);
+}
+
+void libgpu_port_drawsync_callback(void) {
     if (drawsync_cb)
+        drawsync_cb();
+}
+
+/* the end of a queued operation (with the host's timing, the callback is
+   the host's to make) */
+static void queue_done(void) {
+    if (drawsync_cb && !timing)
         drawsync_cb();
 }
 
@@ -79,7 +240,7 @@ static void send_prim(const OTTag *p) {
         return;
     PsxGpu *gp = g();
     psxgpu_set_hint(gp, prim_hint ? prim_hint(p) : NULL);
-    psxgpu_gp0_words(gp, (const uint32_t *) ((const char *) p + sizeof(OTTag)), len);
+    gp0_words((const u32 *) ((const char *) p + sizeof(OTTag)), len);
     psxgpu_set_hint(gp, NULL);
 }
 
@@ -134,14 +295,19 @@ u32 DrawSyncCallback(void (*func)(void)) {
 }
 
 void SetDispMask(s32 mask) {
+    timing_point(LIBGPU_T_SETDISPMASK);
     if (!mask) /* PutDispEnv() programs everything again */
         memset(&disp_env, 0xFF, sizeof disp_env);
     gp1(mask ? 0x03000000 : 0x03000001);
 }
 
-/* nothing is ever queued */
+/* nothing is ever queued (with the host's timing: what it says, the
+   emulator's GPU's answer, 1 for DrawSync(1) while it was still drawing) */
 s32 DrawSync(s32 mode) {
+    uint32_t v;
     (void) mode;
+    if (timing && timing(LIBGPU_T_DRAWSYNC, &v))
+        return (s32) v;
     return 0;
 }
 
@@ -188,6 +354,7 @@ s32 ClearImage(RECT *rect, u8 r, u8 gc, u8 b) {
 }
 
 s32 LoadImage(RECT *rect, u32 *p) {
+    timing_point(LIBGPU_T_LOADIMAGE);
     clamp_rect(rect, 1024, 512);
     s32 words = ((s32) rect->w * rect->h + 1) / 2;
     if (words <= 0)
@@ -197,7 +364,7 @@ s32 LoadImage(RECT *rect, u32 *p) {
     gp0(0xA0000000);
     gp0(rect_xy(rect));
     gp0(rect_wh(rect));
-    psxgpu_gp0_words(g(), p, (size_t) words);
+    gp0_words(p, (size_t) words);
     queue_done();
     return 0;
 }
@@ -213,7 +380,7 @@ s32 StoreImage(RECT *rect, u32 *p) {
     gp0(rect_xy(rect));
     gp0(rect_wh(rect));
     for (s32 i = 0; i < words; i++)
-        p[i] = psxgpu_read(g());
+        p[i] = gpu_read();
     queue_done();
     return 0;
 }
@@ -236,7 +403,7 @@ OTTag *ClearOTag(OTTag *ot, s32 n) {
         ot->addr = ot + 1;
     }
     ot->len = 0;
-    ot->addr = &ot_end;
+    ot->addr = &ot_end.tag;
     return ot;
 }
 
@@ -248,7 +415,7 @@ OTTag *ClearOTagR(OTTag *ot, s32 n) {
         ot[i].addr = &ot[i - 1];
     }
     ot[0].len = 0;
-    ot[0].addr = &ot_end;
+    ot[0].addr = &ot_end.tag;
     return ot;
 }
 
@@ -256,7 +423,7 @@ void DrawPrim(void *p) { send_prim(p); }
 
 /* the list from p, every primitive's words, to the one whose next is the
    end (NULL) */
-void DrawOTag(OTTag *p) {
+static void draw_otag(OTTag *p) {
     const OTTag *t = p;
     for (;;) {
         send_prim(t);
@@ -267,10 +434,15 @@ void DrawOTag(OTTag *p) {
     queue_done();
 }
 
+void DrawOTag(OTTag *p) {
+    timing_point(LIBGPU_T_DRAWOTAG);
+    draw_otag(p);
+}
+
 DRAWENV *PutDrawEnv(DRAWENV *env) {
     SetDrawEnv(&env->dr_env, env);
     setaddr(&env->dr_env, NULL);
-    DrawOTag(&env->dr_env.tag);
+    draw_otag(&env->dr_env.tag);
     memcpy(&draw_env, env, sizeof draw_env);
     return env;
 }
@@ -278,7 +450,7 @@ DRAWENV *PutDrawEnv(DRAWENV *env) {
 void DrawOTagEnv(OTTag *p, DRAWENV *env) {
     SetDrawEnv(&env->dr_env, env);
     setaddr(&env->dr_env, p);
-    DrawOTag(&env->dr_env.tag);
+    draw_otag(&env->dr_env.tag);
     memcpy(&draw_env, env, sizeof draw_env);
 }
 
@@ -292,6 +464,7 @@ DRAWENV *GetDrawEnv(DRAWENV *env) {
    608, y: lines from 16, 19 PAL), clamped; the mode (GP1(08)) when the
    display rectangle or the flags changed. */
 DISPENV *PutDispEnv(DISPENV *env) {
+    timing_point(LIBGPU_T_PUTDISPENV);
     gp1(0x05000000 | (u32) (env->disp.y & 0x3FF) << 10 | (env->disp.x & 0x3FF));
     if (disp_env.screen.x != env->screen.x || disp_env.screen.y != env->screen.y ||
         disp_env.screen.w != env->screen.w || disp_env.screen.h != env->screen.h) {

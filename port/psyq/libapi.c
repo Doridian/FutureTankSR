@@ -41,6 +41,11 @@ s32 SetRCnt(u32 spec, u16 target, s32 mode) {
 }
 
 s32 GetRCnt(u32 spec) {
+    uint32_t v;
+
+    if (port_timing_call(PORT_T_GETRCNT, 'R', -1, &v)) {
+        return (s32) v;
+    }
     if ((spec & 3) == 1) {
 #if VERSION_EU
         return (s32) ((port_vblanks * 313u) & 0xFFFF);
@@ -107,7 +112,12 @@ s32 CloseEvent(s32 event) {
 
 s32 TestEvent(s32 event) {
     s32 i = event & (MAX_EVENTS - 1);
+    uint32_t v;
 
+    if (port_timing_call(PORT_T_TESTEVENT, 'R', -1, &v)) {
+        events[i].pending = 0;
+        return (s32) v;
+    }
     if (events[i].pending) {
         events[i].pending = 0;
         return 1;

@@ -382,6 +382,31 @@ $(SND_REPLAY): $(SND_SRC) $(wildcard port/spu/*.h) include/psyq/libsnd.h include
 	$(CC) -std=c11 -O2 -g -Wall -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1 -I include -I port/spu \
 		-o $@ $(SND_SRC) -lm
 
+# The GL renderer's check (port/gpu/README.md, "The GL renderer"):
+# gpu-check's recording (build/<v>/gpu.log) fed to the software renderer
+# and the GL renderer at once, in an offscreen context (SDL's offscreen
+# driver: no display needed), VRAM compared after every frame; once in an
+# OpenGL 3.3 core context, once in an OpenGL ES 3.0 one (GLSL ES 3.00, as
+# WebGL 2).  GL_CHECK_LIMIT is the pixels allowed to differ in all (0: on
+# radeonsi every frame is equal; llvmpipe, LIBGL_ALWAYS_SOFTWARE=1, gives
+# its triangles' edge pixels to the neighbour now and then: about 5400 in
+# mission1's 7800 frames).  GL_CHECK_FLAGS takes gl_replay's options
+# (--scale N, --dump DIR, -v...).
+.PHONY: gl-check
+GL_REPLAY      = build/tools/gl_replay
+GL_CHECK_LIMIT ?= 0
+GL_CHECK_FLAGS ?=
+
+gl-check: $(GL_REPLAY)
+	@test -f $(GPU_LOG) || { echo "gl-check: no $(GPU_LOG): make VERSION=$(VERSION) gpu-check first"; exit 1; }
+	nice -n 10 $(GL_REPLAY) --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
+	nice -n 10 $(GL_REPLAY) --es --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
+
+$(GL_REPLAY): port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gpu.c port/gpu/gpu_soft.c $(wildcard port/gpu/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O2 -g -Wall -o $@ port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gpu.c \
+		port/gpu/gpu_soft.c $$(pkg-config --cflags --libs sdl2 epoxy)
+
 # port/gpu's disc-free tests (the rasteriser's rules, libgpu's ordering
 # tables), built straight from their sources (port/gpu/README.md)
 GPU_TEST     = build/tools/test_gpu
@@ -391,6 +416,60 @@ $(GPU_TEST): $(GPU_TEST_SRC) $(wildcard port/gpu/*.h) include/psyq/libgpu.h incl
 	@mkdir -p $(dir $@)
 	$(CC) -std=c11 -O1 -g -Wall -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1 -I include -I port/gpu \
 		-o $@ $(GPU_TEST_SRC)
+
+# The port against the emulator (docs/PORT.md, "Checking the port against
+# the emulator"): the original disc in PCSX-ReARMed and the port
+# (build/port, port/CMakeLists.txt), both with mission1's input for
+# PORT_FRAMES frames, each recording what its GPU is fed (psx_run's
+# $$PSX_RUN_GPULOG, the port's --gpulog) into build/<v>/port-check/.  The
+# emulator's run also traces the library calls whose answers depend on
+# time ($$PSX_RUN_TRACE, the hooks the port lists with --timing-hooks at
+# their addresses in the ELF, from the game's code: 3370's text to
+# 624C8's), and the port replays them (--timing).  port_check
+# (port/tools/port_check.c) compares the two frame by frame (the picture,
+# VRAM) and reports the first frame that differs and how.
+# PORT_CHECK_FLAGS goes to port_check (--dump DIR, --align, --list N,
+# --frames A-B, ...); PORT_RUN_FLAGS to the port (PORT_TIMING= for none).
+# The emulator's recording is kept until the disc, the script or the hooks
+# change.
+PORT_BUILD     ?= build/port
+PORT_EXE        = $(PORT_BUILD)/futuretanksr
+PORT_CHECK      = $(PORT_BUILD)/port_check
+PORT_FRAMES    ?= 7800
+PORT_CHECK_DIR  = $(BUILD_DIR)/port-check
+PORT_INPUT      = $(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+PORT_EMU_LOG    = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log
+PORT_TRACE      = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).trace
+PORT_HOOKS      = $(PORT_CHECK_DIR)/hooks.txt
+PORT_TIMING    ?= --timing $(PORT_TRACE)
+
+.PHONY: port port-check
+port:
+	test -f $(PORT_BUILD)/CMakeCache.txt || cmake -S port -B $(PORT_BUILD) -G Ninja \
+		-DCMAKE_C_COMPILER=clang -DPORT_VERSION=$(VERSION)
+	nice -n 10 cmake --build $(PORT_BUILD)
+
+# (rewritten only when what it holds changes, so that the recording stays)
+$(PORT_HOOKS): port $(ELF)
+	@mkdir -p $(PORT_CHECK_DIR)
+	$(PORT_EXE) --timing-hooks | awk 'NR == FNR { a[$$3] = $$1; next } \
+		!($$1 in a) { print "no symbol " $$1 > "/dev/stderr"; exit 1 } { print a[$$1], $$2, $$3 }' \
+		<($(CROSS)nm $(ELF)) - >$@.new
+	awk '$$1 == "3370" { lo = $$2 } $$1 == "624C8" { hi = $$2 } END { print "callers", lo, hi }' \
+		objects.$(VERSION).txt >>$@.new
+	if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
+
+$(PORT_EMU_LOG): $(CUE) $(PORT_INPUT) $(PORT_HOOKS) | $(PSX_RUN)
+	@mkdir -p $(PORT_CHECK_DIR)/emu
+	PSX_RUN_GPULOG=$@.part PSX_RUN_GPULOG_FRAMES=1-$(PORT_FRAMES) PSX_RUN_TRACE=$(PORT_TRACE) \
+		PSX_RUN_HOOKS=$(PORT_HOOKS) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
+		$(PORT_CHECK_DIR)/emu $(PORT_FRAMES) $(PORT_INPUT)
+	mv $@.part $@
+
+port-check: port $(PORT_EMU_LOG)
+	nice -n 10 $(PORT_EXE) --headless -q --no-sound --frames $(PORT_FRAMES) --input $(PORT_INPUT) \
+		$(PORT_TIMING) --gpulog $(PORT_CHECK_DIR)/port.log $(PORT_RUN_FLAGS) disc/$(VERSION)/*.cue
+	$(PORT_CHECK) --frames 8-$(PORT_FRAMES) $(PORT_CHECK_FLAGS) $(PORT_EMU_LOG) $(PORT_CHECK_DIR)/port.log
 
 # The port's movies and CD audio (port/mdec/, port/xa/, their READMEs):
 # - test_mdec, test_xa (in selftest): disc-free unit tests.

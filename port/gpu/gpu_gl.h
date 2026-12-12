@@ -1,0 +1,89 @@
+/* FutureTankSR: the accelerated renderer, OpenGL 3.3 core or OpenGL ES 3.0
+ * (WebGL 2), a PsxRenderer like the software one (gpu.h, port/gpu/README.md,
+ * "The GL renderer").
+ *
+ * VRAM is two images on the graphics card: the native one (1024x512, 16 bits
+ * a pixel, the texture every primitive samples its texels and CLUTs from)
+ * and a colour target at the internal resolution (scale times native) that
+ * stands for all of VRAM and that the primitives are drawn into.  The
+ * target is always current; the native image is brought up to date from it
+ * where it was drawn (16x16 blocks) before anything reads it: a texture or
+ * a CLUT, a VRAM-to-CPU or VRAM-to-VRAM transfer.  Transfers to VRAM and
+ * fills write both.  At scale 1 with dithering the drawing follows the
+ * software renderer's rules (the same plane equations, in integers);
+ * gl-check measures what differs.
+ *
+ * The caller owns the GL context: everything here must be called with it
+ * current.  Nothing here depends on SDL, the game or libgpu.
+ */
+#ifndef PORT_GPU_GL_H
+#define PORT_GPU_GL_H
+
+#include <stdint.h>
+
+#include "gpu.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct PsxGl PsxGl;
+
+typedef struct PsxGlOptions {
+    int scale;   /* internal resolution, times native (1..8; clamped to what the GL can hold) */
+    int msaa;    /* samples (0 or 1: none); only at scales above 1 is it worth it */
+    int dither;  /* -1: the GPU's dithering at scale 1, none above; 0 never; 1 always */
+} PsxGlOptions;
+
+/* Precise vertices for a primitive (sub-pixel, from the GTE), passed in
+   PsxPrim.hint: the first field must be PSXGL_PRECISE_MAGIC.  When a
+   polygon's hint is one, its coverage and plane come from these instead of
+   the integer vertices (already offset by the drawing offset, as v[].x).
+   Nothing produces them yet. */
+#define PSXGL_PRECISE_MAGIC 0x56585350u /* "PSXV" */
+typedef struct PsxGlPrecise {
+    uint32_t magic;
+    float x[4], y[4];
+} PsxGlPrecise;
+
+typedef struct PsxGlStats {
+    uint64_t prims, tris, draws, batches;
+    uint64_t sync_blocks;        /* 16x16 blocks brought down from the target to the native image */
+    uint64_t sync_events;        /* times a draw, read or copy needed that */
+    uint64_t uploads, fills, reads, copies;
+    uint64_t flush_overlap, flush_state, flush_texture, flush_vram, flush_full;
+} PsxGlStats;
+
+/* Creates the renderer in the current context (GL 3.3 core or ES 3.0:
+   the GLSL is chosen from the context).  VRAM is zero.  NULL, with a message
+   on stderr, if the context can't do it. */
+PsxGl *psxgl_create(const PsxGlOptions *o);
+void psxgl_destroy(PsxGl *gl);
+PsxRenderer psxgl_renderer(PsxGl *gl);
+
+/* the internal resolution: VRAM is kept, brought to the new size */
+void psxgl_set_scale(PsxGl *gl, int scale);
+int psxgl_scale(const PsxGl *gl);
+int psxgl_max_scale(const PsxGl *gl);
+
+/* draws what is queued */
+void psxgl_flush(PsxGl *gl);
+
+/* The displayed picture (the last `display` state) at the internal
+   resolution: the display area times the scale (24-bit displays at
+   native), *w by *h.  psxgl_present draws it into the framebuffer fb
+   (0: the window's) at x, y, w, h (GL window coordinates), filtered, the
+   right way up; the rest of fb is left alone.  psxgl_display_rgba reads it
+   into memory: bytes R, G, B, 0xFF, rows top first; the buffer is the
+   renderer's, valid until the next call.  0 when the display is empty. */
+int psxgl_display_size(const PsxGl *gl, int *w, int *h);
+void psxgl_present(PsxGl *gl, unsigned fb, int x, int y, int w, int h);
+const uint32_t *psxgl_display_rgba(PsxGl *gl, int *w, int *h);
+
+const PsxGlStats *psxgl_stats(const PsxGl *gl);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PORT_GPU_GL_H */
