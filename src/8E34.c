@@ -786,7 +786,7 @@ void func_80019D30(s32 *level) {
 }
 
 #ifdef NON_MATCHING
-/* 28 differing words (us 28, eu 28): the Memory Usage menu's loads and stores are scheduled in another order */
+/* 18 differing words (us 18, eu 18): the Memory Usage menu's loads and stores are scheduled in another order */
 void func_8001A0E4(s32 *level) {
     while (1) {
         if (D_801F8544 == 13 || D_801F8544 == 14 || D_801F8544 == 8 || D_801F8544 == 9) {
@@ -809,17 +809,17 @@ void func_8001A0E4(s32 *level) {
         case 32: {
             UnkStruct_8001AED4 menu;
 
-            menu.unk0 = 0;
             menu.unk4 = D_800906C0;
+            menu.unk0 = 0;
             menu.unk8 = D_80010718;
             menu.unkC = 1;
             set_value(&D_800906C0[0], 0x36DB8 * 4);
             D_800906C0[1].unk14 = (0x36DB8 - D_8010304C.unk0) * 4;
+            D_800906C0[7].unk14 = D_801F8630 * 4;
             D_800906C0[4].unk14 = D_801F85E8 * 4;
             D_800906C0[2].unk14 = D_80103050 * 4;
             D_800906C0[6].unk14 = D_801F8618 * 4;
             D_800906C0[5].unk14 = D_801F85EC * 4;
-            D_800906C0[7].unk14 = D_801F8630 * 4;
             D_800906C0[8].unk14 = D_801F8634 * 4;
             D_800906C0[10].unk14 = (0x36DB8 - (D_801F861C + D_801F8630)) * 4;
             D_800906C0[9].unk14 = D_801F8628 * 4;
@@ -1051,10 +1051,28 @@ s32 func_8001A68C(UnkStruct_8001AED4 *menu, s32 i) {
     return -1;
 }
 
+/* A menu's text, before its title: the font, the size, the colour and where
+   (y, unless it is negative). */
+static inline void text_setup(UnkStruct_80062DA0 *t, s16 y) {
+    t->unk28 = &D_80085CD0;
+    t->unk4 = 2;
+    t->unk6 = 1;
+    t->unk10 = 200;
+    t->unk12 = 200;
+    t->unk14 = 200;
+    t->unk8 = 0;
+    t->unkC = 0x20;
+    t->unk0 = 0x20;
+    if (y >= 0) {
+        t->unk2 = y;
+        t->unkE = y;
+    }
+}
+
 /* Draws a menu: its title at y (unless y has bit 15), then its items, the
    one at the cursor in red. */
 #ifdef NON_MATCHING
-/* 21 differing words (us 21, eu 21): &menu->unk10 is computed first, with s1 saved before the other registers; the original computes it after the text's first fields */
+/* 3 differing words (us 3, eu 3): &menu->unk10 is computed after the stores of x, the original's before them */
 void func_8001AED4(UnkStruct_8001AED4 *menu, s16 y) {
     char buf[16];
     s32 i;
@@ -1063,24 +1081,11 @@ void func_8001AED4(UnkStruct_8001AED4 *menu, s16 y) {
     s32 dim;
     s32 pale;
 
-    text = &menu->unk10;
-    text->unk28 = &D_80085CD0;
-    text->unk4 = 2;
-    text->unk6 = 1;
-    text->unk10 = 200;
-    text->unk12 = 200;
-    text->unk14 = 200;
-    text->unk0 = 0x20;
-    text->unkC = 0x20;
-    text->unk8 = 0;
-    if (y >= 0) {
-        text->unk2 = y;
-        text->unkE = y;
-    }
-    func_800628CC(text, menu->unk8, -1, -1);
-    func_800625FC(text);
-    text->unk0 = 0x40;
-    text->unkC = 0x40;
+    text_setup(&menu->unk10, y);
+    func_800628CC(&menu->unk10, menu->unk8, -1, -1);
+    func_800625FC(&menu->unk10);
+    menu->unk10.unk0 = 0x40;
+    menu->unk10.unkC = 0x40;
     i = 0;
     full = 0xFF;
     dim = 0x40;
