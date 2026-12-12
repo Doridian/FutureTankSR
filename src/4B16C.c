@@ -1911,7 +1911,10 @@ static inline void g3_xy(POLY_G3 *p, s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32
 }
 
 #ifdef NON_MATCHING
-/* 20 differing words (us 20, eu 20): the arrow's colours: 8 in v1 and the frame count's in v0, the original's the other way round, and its green stored before the centre's y is worked out */
+/* 5 differing words (us 5, eu 5): the arrow's cy >> 8 goes to cy's register (t0), the
+   original's to a temporary (a1); with a temporary, the arrow's green is scheduled before
+   its y again and the 8 lands in v1.  And a place's address is D_80101484.unk1C + offset,
+   the original's offset + D_80101484.unk1C. */
 /* Draws the map: a frame (D_8008EE84[0] its sides, [1] its top and
    bottom); in a level with a map (D_801F8580), the first player as an
    arrow turned his way, spawn points 500..505 still to take (a blinking
@@ -1989,14 +1992,14 @@ void func_8005E528(UnkStruct_8005C79C *item) {
         s16 a;
 
         p = D_8008E5C0.unkA4.unk10;
-        cx = D_80101484.unk0[0]->unk6C.unkBC.vx;
-        cy = D_80101484.unk0[0]->unk6C.unkBC.vz;
+        cx = D_80101484.unk0[0]->unk6C.unkBC.vx >> 7;
+        cy = D_80101484.unk0[0]->unk6C.unkBC.vz >> 8;
         a = D_80101484.unk0[0]->unk6C.unkB4.vy;
         p->r0 = p->r1 = p->r2 = 8;
         p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
         p->b0 = p->b1 = p->b2 = 8;
-        cx = (cx >> 7) + x;
-        cy = y + h - (cy >> 8);
+        cx += x;
+        cy = y + h - cy;
         p->x0 = cx - ((trig_sin(a) * 5 + 0x400) >> 11);
         p->y0 = cy - ((trig_cos(a) * 5 + 0x800) >> 12);
         p->x1 = cx - ((trig_sin(a + 0x600) * 3 + 0x400) >> 11);
