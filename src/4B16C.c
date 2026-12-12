@@ -1817,6 +1817,15 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
             }
             item->unk38.time = D_801F8538 + item->unk46;
         }
+#ifdef TARGET_PC
+        /* D_80102CFC is D_80102C9C[4..] on the PlayStation, which the
+           animations' loader (46130) fills; on the port it is an object
+           of its own, never filled, until the two types are one
+           (docs/PORT.md, "Left to do"): nothing drawn */
+        if (anim->unkC == NULL) {
+            break;
+        }
+#endif
         func_8005D514(item, anim->unkC[item->unk3C], 0, item->unk47, 0, 0);
         break;
     case 24:

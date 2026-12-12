@@ -264,7 +264,13 @@ UnkStruct_800219C4 *func_8001D8D4(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *tar
             if ((u32) (p->unk0.unk0 - 500) < 6) {
                 D_800D1EFC[p->unk0.unk0 - 500].unk0 = 1;
                 D_800D1EFC[p->unk0.unk0 - 500].unk4 = 1;
+#ifdef TARGET_PC
+                /* D_800CFFC4[500 + k].unk0 is D_800D1EFC[k].unk8 on the
+                   PlayStation (16-byte entries, 0x1F40 bytes on) */
+                func_8001D728(p, &D_800D1EFC[p->unk0.unk0 - 500].unk8);
+#else
                 func_8001D728(p, &D_800CFFC4[p->unk0.unk0].unk0);
+#endif
             }
             func_80021D9C(unit, 0, p->unk3C, pos->vx, pos->vz, brain);
             unit->unk560 = -(p->unk50 == 0);
@@ -1752,7 +1758,13 @@ void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s16 x, s16 z, s
         } else {
             unit->unk7A8[i] = D_800D495C.unk0[i];
         }
+#ifdef TARGET_PC
+        /* no kind (j -1): the PlayStation reads the row before the table,
+           the end of D_800D45DC, which comes before it in .data */
+        unit->unk7A8[i].unkA *= (j >= 0 ? &D_800D475C.unk0[j] : &D_800D45DC.unk0[15])->unk4[i];
+#else
         unit->unk7A8[i].unkA *= D_800D475C.unk0[j].unk4[i];
+#endif
         if (j >= 0) {
             unit->unk7A8[i].unkC = D_800D45DC.unk0[j].unk4[i];
         } else {

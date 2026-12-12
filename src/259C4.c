@@ -566,7 +566,7 @@ void func_800367C0(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
    stores them in order and reads the base back. */
 void func_80036E20(UnkStruct_800D8DE8 *map) {
     volatile UnkStruct_8008EBC8 *ends;
-    s32 *volatile *base;
+    StackWord *volatile *base;
     s32 i;
     UnkStruct_80036344 *rows;
 
@@ -574,7 +574,7 @@ void func_80036E20(UnkStruct_800D8DE8 *map) {
     base = &D_8008EBC4;
     map->unk10 = D_80103050;
     ends->unk0 = 0x100;
-    *base = (s32 *) 0x1F800000;
+    *base = SCRATCHPAD;
     D_8008EBC8.unk4 = 0;
     rows = (UnkStruct_80036344 *) &(*base)[D_8008EBC8.unk4];
     D_8008EBC8.unk4 += 0xE;

@@ -28,8 +28,21 @@ typedef double f64;
    may not fit in 32 bits (docs/PORT.md, "Where pointers are 8 bytes"). */
 #ifdef TARGET_PC
 #include <stdint.h>
+/* A loop that waits for what an interrupt changes (a counter the vertical
+   blank's callback steps) calls this on the port, which has no interrupts:
+   it runs the next vertical blank (port/psyq/libetc.c). */
+void port_idle(void);
 #else
 typedef u32 uintptr_t;
+#endif
+
+/* The scratchpad, the R3000A's 1 KB of fast RAM at 0x1F800000 (3370 and
+   259C4 keep D_8008EBC4's stack there): an array of the port's own. */
+#ifdef TARGET_PC
+extern s64 port_scratchpad[0x100]; /* (0x100 of game/stack.h's 8-byte words) */
+#define SCRATCHPAD ((void *) port_scratchpad)
+#else
+#define SCRATCHPAD ((s32 *) 0x1F800000)
 #endif
 
 /* The version being built: exactly one is 1.  The C is us's; eu's

@@ -19,7 +19,8 @@ import sys
 
 def macros(text):
     start = text.index("#if !defined(M2CTX) && !defined(TARGET_PC)")
-    end = text.index("#else /* M2CTX or TARGET_PC")
+    # (to the next branch: the port's, then M2CTX's)
+    end = start + re.compile(r"^#(elif|else)\b", re.M).search(text, start).start() - start
     text = text[start:end].replace("\\\n", " ")
     out = {}
     for m in re.finditer(r"^#define\s+(gte_\w+)\(([^)]*)\)\s*(.*)$", text, re.M):

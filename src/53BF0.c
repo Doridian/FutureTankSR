@@ -24,7 +24,7 @@
    the only code that reads the stack for what it holds, the gauges below,
    has no caller.  func_8006D534 sizes the room it gives the sort from the
    sort's depth (4 bytes a level).  So the port calls fn on its own stack. */
-void func_800633F0(s32 *sp, void (*fn)(void *), void *arg) {
+void func_800633F0(void *sp, void (*fn)(void *), void *arg) {
     (void) sp;
     fn(arg);
 }

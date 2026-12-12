@@ -18,7 +18,16 @@ typedef struct UnkStruct_8008EBC8 {
 } UnkStruct_8008EBC8;
 SIZE_CHECK(UnkStruct_8008EBC8, 0x8);
 
-extern s32 *D_8008EBC4;
+/* A word of the stack.  On the port it is 8 bytes: a function's frame is
+   counted in words, and its structures hold pointers, 8 bytes on the host
+   (docs/PORT.md, "Where pointers are 8 bytes"). */
+#ifdef TARGET_PC
+typedef s64 StackWord;
+#else
+typedef s32 StackWord;
+#endif
+
+extern StackWord *D_8008EBC4;
 extern UnkStruct_8008EBC8 D_8008EBC8;
 
 /* A second such stack, of 0x200 words (3370's D_80085448; main sets it

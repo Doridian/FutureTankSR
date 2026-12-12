@@ -54,12 +54,36 @@ def compile_headers():
     return "\n".join(errs) if cc.returncode or any("error" in e for e in errs) else ""
 
 
+def without_port(text):
+    """text with the port's branches (#ifdef TARGET_PC, #elif
+    defined(TARGET_PC)) blanked: the port's own definition of a struct is
+    the same struct's other side, not a second one"""
+    out = []
+    stack = []  # per #if level: whether its current branch is the port's
+    port = re.compile(r"^\s*#\s*(ifdef\s+TARGET_PC\b|(el)?if\s+defined\s*\(?\s*TARGET_PC\b)")
+    for line in text.split("\n"):
+        d = re.match(r"^\s*#\s*(\w+)", line)
+        kw = d.group(1) if d else ""
+        if kw in ("if", "ifdef", "ifndef"):
+            stack.append(bool(port.match(line)))
+        elif kw == "elif" and stack:
+            stack[-1] = bool(port.match(line))
+        elif kw == "else" and stack:
+            stack[-1] = False
+        elif kw == "endif" and stack:
+            stack.pop()
+            out.append(line)
+            continue
+        out.append("" if any(stack) and kw not in ("if", "ifdef", "ifndef", "elif", "else") else line)
+    return "\n".join(out)
+
+
 def main():
     check = "--check" in sys.argv
     where = {}
     sized = set()
     for p in files():
-        text = open(p).read()
+        text = without_port(open(p).read())
         rel = os.path.relpath(p, ROOT)
         for m in DEF.finditer(text):
             line = text.count("\n", 0, m.start()) + 1
