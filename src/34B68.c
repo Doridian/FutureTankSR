@@ -1631,7 +1631,7 @@ void func_8004B3CC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, MATRIX *vi
 
 /* One of D_800B8C3C's things, when it is within 0xC00 of the camera: its
    kind's model tree, turned about y, x and z, at its place. */
-void func_8004CD4C(UnkStruct_800D8DE8 *map, UnkStruct_800B8C3C *p, UnkStruct_80043310 *cam, MATRIX *view) {
+void func_8004CD4C(UnkStruct_800D8DE8 *map, UnkStruct_8001FADC *p, UnkStruct_80043310 *cam, MATRIX *view) {
     MATRIX m;
     VECTOR unused;
     UnkStruct_8003D178 *stack[16];
@@ -1645,8 +1645,8 @@ void func_8004CD4C(UnkStruct_800D8DE8 *map, UnkStruct_800B8C3C *p, UnkStruct_800
     u16 bright;
     s16 clut;
 
-    dx = p->unk58.vx - cam->unk8.vx;
-    dz = p->unk58.vz - cam->unk8.vz;
+    dx = p->unk10.unk48.vx - cam->unk8.vx;
+    dz = p->unk10.unk48.vz - cam->unk8.vz;
     d = SquareRoot0(dx * dx + dz * dz);
     kind = p->unk8;
     if (d > 0xC00 || kind == 0x7A) {
@@ -1655,17 +1655,17 @@ void func_8004CD4C(UnkStruct_800D8DE8 *map, UnkStruct_800B8C3C *p, UnkStruct_800
     clut = 0;
     bright = 0x80;
     m = *view;
-    pos.vx = p->unk58.vx;
-    pos.vy = p->unk58.vy;
-    pos.vz = p->unk58.vz;
+    pos.vx = p->unk10.unk48.vx;
+    pos.vy = p->unk10.unk48.vy;
+    pos.vz = p->unk10.unk48.vz;
     gte_ldlv0(&pos);
     gte_rtv0tr();
     gte_stlvl(&m.t);
     gte_SetTransMatrix(&m);
 
-    func_8004CD4C_y(&m, p->unk54);
+    func_8004CD4C_y(&m, p->unk10.unk44);
 
-    func_8004CD4C_x(&m, p->unk56);
+    func_8004CD4C_x(&m, p->unk10.unk46);
 
     func_8004CD4C_z(&m, p->unkA4);
 
