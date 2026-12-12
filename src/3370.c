@@ -2367,23 +2367,27 @@ s32 func_80017300(void) {
 }
 
 /* The memory card's free blocks (of 15), or -1 without a card. */
-#ifdef NON_MATCHING
-/* 35 differing words (us 35, eu 35): the original keeps func_80017300's
-   result in $v1 (a copy GCC's combine removes here) and 1 in $v0.  The
-   copy stays when the variable is still live after the test (tried: one
-   variable for the card's state and firstfile2's result, with the retries'
-   loop not known to run), but nothing found keeps it live without code */
 s32 func_80017500(void) {
     struct DIRENTRY dir;
     struct DIRENTRY *found;
     s32 used;
     u8 i;
     u32 tries;
+    s32 state;
 
     used = 0;
-    if (func_80017300() != 1) {
+    state = func_80017300();
+    if (state != 1) {
         return -1;
     }
+#ifndef TARGET_PC
+    /* fake: an empty asm reading state keeps it live past the test, so GCC
+       keeps func_80017300's result in a register of its own ($v1, copied
+       from $v0, with 1 in $v0), as the original does; without a later use
+       combine folds the copy into the test.  No C use that emits no code
+       survives to flow, and none other matches */
+    __asm__ volatile("" : : "r"(state));
+#endif
     i = 0;
     tries = 7;
     while ((found = firstfile2(D_801F8520, &dir)) == NULL) {
@@ -2399,9 +2403,6 @@ s32 func_80017500(void) {
     }
     return 15 - used;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_80017500);
-#endif
 
 /* Deletes a memory card file ("bu00:" + name). */
 void func_800175A8(char *name) {
@@ -2414,17 +2415,21 @@ void func_800175A8(char *name) {
 
 /* Lists the memory card's files (name: a pattern after "bu00:", or NULL)
    into dirs, 15 at most: how many, or -1 without a card. */
-#ifdef NON_MATCHING
-/* 51 differing words (us 51, eu 51): as func_80017500, func_80017300's
-   result in $v1 and 1 in $v0 */
 s32 func_800175F0(struct DIRENTRY *dirs, char *name) {
     char path[32];
     s32 n = 0;
     u8 i;
     u32 tries;
     struct DIRENTRY *found;
+    s32 state;
 
-    if (func_80017300() == 1) {
+    state = func_80017300();
+    if (state == 1) {
+#ifndef TARGET_PC
+        /* fake: as in func_80017500, an empty asm reading state keeps
+           func_80017300's result in $v1 past the test (1 in $v0) */
+        __asm__ volatile("" : : "r"(state));
+#endif
         strcpy(path, "bu00:");
         if (name != NULL) {
             strcat(path, name);
@@ -2451,9 +2456,6 @@ s32 func_800175F0(struct DIRENTRY *dirs, char *name) {
     }
     return n;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_800175F0);
-#endif
 
 s32 func_800176E4(void) {
     if (func_8007987C("bu00:") == 1) {
