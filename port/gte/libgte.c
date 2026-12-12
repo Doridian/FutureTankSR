@@ -25,6 +25,7 @@
 
 #include "gte_macros.h"
 #include "libgte_port.h"
+#include "gte_precise.h"
 
 #define RCOSSIN_N 4096
 #define RATAN_N   1025
@@ -182,6 +183,7 @@ s32 RotAverageNclip3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, s32 *sxy0, s32 *sxy1
 
     port_gte_ldv3(v0, v1, v2);
     psx_gte_op(g, 0x4A280030); /* RTPT */
+    psx_gte_precise_rtp(g, 3);
     *flag = (s32) psx_gte_read_ctrl(g, 31);
     psx_gte_op(g, 0x4B400006); /* NCLIP */
     opz = (s32) psx_gte_read_data(g, 24);
@@ -189,6 +191,9 @@ s32 RotAverageNclip3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, s32 *sxy0, s32 *sxy1
         *sxy0 = (s32) psx_gte_read_data(g, 12);
         *sxy1 = (s32) psx_gte_read_data(g, 13);
         *sxy2 = (s32) psx_gte_read_data(g, 14);
+        psx_gte_precise_store(g, sxy0, 12);
+        psx_gte_precise_store(g, sxy1, 13);
+        psx_gte_precise_store(g, sxy2, 14);
         *p = (s32) psx_gte_read_data(g, 8);
         psx_gte_op(g, 0x4B58002D); /* AVSZ3 */
         *otz = (s32) psx_gte_read_data(g, 7);
@@ -204,6 +209,7 @@ s32 RotAverageNclip4(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, s32 *sx
 
     port_gte_ldv3(v0, v1, v2);
     psx_gte_op(g, 0x4A280030); /* RTPT */
+    psx_gte_precise_rtp(g, 3);
     flag3 = psx_gte_read_ctrl(g, 31);
     *flag = (s32) flag3;
     psx_gte_op(g, 0x4B400006); /* NCLIP */
@@ -212,9 +218,14 @@ s32 RotAverageNclip4(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, s32 *sx
         *sxy0 = (s32) psx_gte_read_data(g, 12);
         *sxy1 = (s32) psx_gte_read_data(g, 13);
         *sxy2 = (s32) psx_gte_read_data(g, 14);
+        psx_gte_precise_store(g, sxy0, 12);
+        psx_gte_precise_store(g, sxy1, 13);
+        psx_gte_precise_store(g, sxy2, 14);
         port_gte_ldv0(v3);
         psx_gte_op(g, 0x4A180001); /* RTPS */
+        psx_gte_precise_rtp(g, 1);
         *sxy3 = (s32) psx_gte_read_data(g, 14);
+        psx_gte_precise_store(g, sxy3, 14);
         *p = (s32) psx_gte_read_data(g, 8);
         *flag = (s32) (psx_gte_read_ctrl(g, 31) | flag3);
         psx_gte_op(g, 0x4B68002E); /* AVSZ4 */

@@ -74,17 +74,24 @@ static const char *VS_DRAW =
     "layout(location = 6) in ivec2 a_db;\n"
     "layout(location = 7) in uvec4 a_tex;\n"
     "layout(location = 8) in uvec4 a_tw;\n"
+    "layout(location = 9) in vec3 a_pu;\n"
+    "layout(location = 10) in vec3 a_pv;\n"
+    "layout(location = 11) in vec3 a_pw;\n"
+    "layout(location = 12) in uvec4 a_uvb;\n"
     "uniform float u_vscale;\n"
     "uniform vec2 u_size;\n"
     "flat out vec2 v_core;\n"
     "flat out uvec4 v_c0, v_c1, v_tex, v_tw;\n"
     "flat out ivec4 v_dx, v_dy;\n"
     "flat out ivec2 v_db;\n"
+    "flat out vec3 v_pu, v_pv, v_pw;\n"
+    "flat out uvec4 v_uvb;\n"
     "void main() {\n"
     "    vec2 w = a_pos * u_vscale + 0.5;\n"
     "    gl_Position = vec4(w / u_size * 2.0 - 1.0, 0.0, 1.0);\n"
     "    v_core = a_core; v_c0 = a_c0; v_c1 = a_c1; v_tex = a_tex; v_tw = a_tw;\n"
     "    v_dx = a_dx; v_dy = a_dy; v_db = a_db;\n"
+    "    v_pu = a_pu; v_pv = a_pv; v_pw = a_pw; v_uvb = a_uvb;\n"
     "}\n";
 
 static const char *FS_DRAW =
@@ -97,19 +104,43 @@ static const char *FS_DRAW =
     "uniform int u_mask_check;\n"
     "uniform int u_dither;\n"   /* 0: never, 1: where the primitive has it */
     "uniform ivec2 u_dorg;\n"   /* added to the native pixel for the dithering's pattern */
+    "uniform int u_true;\n"     /* above scale 1: the colours unrounded (gl_precise.c) */
     "flat in vec2 v_core;\n"
     "flat in uvec4 v_c0, v_c1, v_tex, v_tw;\n"
     "flat in ivec4 v_dx, v_dy;\n"
     "flat in ivec2 v_db;\n"
+    "flat in vec3 v_pu, v_pv, v_pw;\n"
+    "flat in uvec4 v_uvb;\n"
     "layout(location = 0) out vec4 o_col;\n"
     "uint vr(int x, int y) { return texelFetch(u_vram, ivec2(x & 1023, y & 511), 0).r; }\n"
     "int to5(int v, int d) { return clamp(v + d, 0, 255) >> 3; }\n"
     "const int dm[16] = int[16](-4, 0, -3, 1, 2, -2, 3, -1, -3, 1, -4, 0, 3, -1, 2, -2);\n"
+    /* the texel at u, v of the primitive's page: through the texture window,
+       then the CLUT */
+    "uint texel(uint u, uint v) {\n"
+    "    u = (u & ~(v_tw.x * 8u)) | ((v_tw.z & v_tw.x) * 8u);\n"
+    "    v = (v & ~(v_tw.y * 8u)) | ((v_tw.w & v_tw.y) * 8u);\n"
+    "    u &= 255u; v &= 255u;\n"
+    "    int tx = int(v_tex.x & 1023u), ty = int(v_tex.y) + int(v);\n"
+    "    uint depth = v_tex.x >> 12;\n"
+    "    if (depth == 0u) {\n"
+    "        uint w = vr(tx + int(u >> 2), ty);\n"
+    "        return vr(int(v_tex.z) + int((w >> ((u & 3u) * 4u)) & 15u), int(v_tex.w));\n"
+    "    } else if (depth == 1u) {\n"
+    "        uint w = vr(tx + int(u >> 1), ty);\n"
+    "        return vr(int(v_tex.z) + int((w >> ((u & 1u) * 8u)) & 255u), int(v_tex.w));\n"
+    "    }\n"
+    "    return vr(tx + int(u), ty);\n"
+    "}\n"
+    "vec3 rgb5(uint t) { return vec3(uvec3(t, t >> 5, t >> 10) & 31u); }\n"
     "void main() {\n"
-    "    uint fl = v_c1.y;\n"
+    "    uint fl = v_c1.y, ef = v_c1.z;\n"
     "    ivec2 hp = ivec2(gl_FragCoord.xy);\n"
     "    ivec2 np;\n"            /* the native pixel */
     "    uint u, v, r, g, b;\n"
+    "    bool tc = false;\n"     /* the true colour: fc, cf */
+    "    vec3 fc = vec3(0.0);\n" /* the colour unrounded (0..255) */
+    "    vec2 uvf = vec2(0.0);\n" /* filtering: the sample's texture coordinates */
     "    if (u_scale == 1 || (fl & 32u) != 0u) {\n"
     /* the software renderer's arithmetic: 12 fraction bits, 12 of padding */
     "        np = u_scale == 1 ? hp : hp / u_scale;\n"
@@ -131,21 +162,37 @@ static const char *FS_DRAW =
     "        float qb = float(v_c1.x) + 0.5 + float(v_db.x) * (1.0 / 4096.0) * p.x + float(v_db.y) * (1.0 / 4096.0) * p.y;\n"
     "        uvec4 iq = uvec4(ivec4(floor(q))) & 255u;\n"
     "        u = iq.x; v = iq.y; r = iq.z; g = iq.w; b = uint(int(floor(qb))) & 255u;\n"
+    "        tc = u_true != 0;\n"
+    "        fc = clamp(vec3(q.z, q.w, qb) - 0.5, 0.0, 255.0);\n"
+    /* the precise path's texture coordinates (gl_precise.c): perspective-
+       correct, within the triangle's range; filtering samples at the
+       sub-pixel's centre */
+    "        if (ef != 0u) {\n"
+    "            vec2 pc = (ef & 2u) != 0u ? p + bu : p;\n"
+    "            if ((ef & 1u) != 0u) {\n"
+    "                float w = v_pw.x + v_pw.y * pc.x + v_pw.z * pc.y;\n"
+    "                uvf = vec2(v_pu.x + v_pu.y * pc.x + v_pu.z * pc.y, v_pv.x + v_pv.y * pc.x + v_pv.z * pc.y) / w;\n"
+    "            } else {\n"
+    "                uvf = vec2(v_c0.xy) + dx.xy * pc.x + dy.xy * pc.y;\n"
+    "            }\n"
+    "            if ((ef & 2u) == 0u) {\n"
+    "                uvec2 iu = uvec2(clamp(uvf + bu, vec2(v_uvb.xz), vec2(v_uvb.yw) + 0.999));\n"
+    "                u = iu.x; v = iu.y;\n"
+    "            }\n"
+    "        }\n"
     "    }\n"
     "    ivec2 dp = np + u_dorg;\n"
     "    int d = (u_dither != 0 && (fl & 8u) != 0u) ? dm[(dp.y & 3) * 4 + (dp.x & 3)] : 0;\n"
     "    int c5r, c5g, c5b;\n"
+    "    vec3 cf;\n"             /* the true colour's 5-bit components, unrounded */
     "    bool semi = (fl & 4u) != 0u;\n"
     "    uint bit15 = 0u;\n"
     "    bool glyph = (fl & 64u) != 0u;\n"
     "    float cov = 1.0, gsh = 0.0;\n"
     "    if ((fl & 1u) != 0u) {\n"
-    "        u = (u & ~(v_tw.x * 8u)) | ((v_tw.z & v_tw.x) * 8u);\n"
-    "        v = (v & ~(v_tw.y * 8u)) | ((v_tw.w & v_tw.y) * 8u);\n"
-    "        u &= 255u; v &= 255u;\n"
-    "        int tx = int(v_tex.x & 1023u), ty = int(v_tex.y) + int(v);\n"
-    "        uint depth = v_tex.x >> 12;\n"
     "        uint t;\n"
+    "        vec3 tf;\n"         /* the texel's components (filtered: unrounded) */
+    "        bool filt = (ef & 2u) != 0u && !glyph;\n"
     /* --hd-text: the glyph's coverage at the pixel's centre (its atlas
        image is kf texels a native pixel from the quad's corner: red the
        ink's, green its shadow's), the ink texel's colour */
@@ -156,23 +203,37 @@ static const char *FS_DRAW =
     "            cov = cs.r; gsh = cs.g * (1.0 - cs.r);\n"
     "            if (cov + gsh < 0.5 / 255.0) discard;\n"
     "            t = v_tw.x | (v_tw.y << 8u);\n"
-    "        } else if (depth == 0u) {\n"
-    "            uint w = vr(tx + int(u >> 2), ty);\n"
-    "            t = vr(int(v_tex.z) + int((w >> ((u & 3u) * 4u)) & 15u), int(v_tex.w));\n"
-    "        } else if (depth == 1u) {\n"
-    "            uint w = vr(tx + int(u >> 1), ty);\n"
-    "            t = vr(int(v_tex.z) + int((w >> ((u & 1u) * 8u)) & 255u), int(v_tex.w));\n"
+    "        } else if (filt) {\n"
+    /* bilinear: the four texels around the sample, each through the window
+       and the CLUT, within the triangle's range; transparent texels (0)
+       weigh nothing, and outweighing the rest make the pixel transparent;
+       the semi-transparency bit is the weightier side's */
+    "            vec2 s = uvf - 0.5;\n"
+    "            vec2 f0 = floor(s), fr = s - f0;\n"
+    "            ivec2 lo = ivec2(v_uvb.xz), hi = ivec2(v_uvb.yw);\n"
+    "            uvec2 a = uvec2(clamp(ivec2(f0), lo, hi)), c = uvec2(clamp(ivec2(f0) + 1, lo, hi));\n"
+    "            uvec4 tt = uvec4(texel(a.x, a.y), texel(c.x, a.y), texel(a.x, c.y), texel(c.x, c.y));\n"
+    "            vec4 wo = vec4((1.0 - fr.x) * (1.0 - fr.y), fr.x * (1.0 - fr.y), (1.0 - fr.x) * fr.y, fr.x * fr.y)\n"
+    "                * vec4(notEqual(tt, uvec4(0u)));\n"
+    "            float al = wo.x + wo.y + wo.z + wo.w;\n"
+    "            if (al < 0.5) discard;\n"
+    "            tf = (rgb5(tt.x) * wo.x + rgb5(tt.y) * wo.y + rgb5(tt.z) * wo.z + rgb5(tt.w) * wo.w) / al;\n"
+    "            float sb = dot(vec4(tt >> 15), wo) / al;\n"
+    "            t = sb >= 0.5 ? 0x8000u : 1u;\n"
     "        } else {\n"
-    "            t = vr(tx + int(u), ty);\n"
+    "            t = texel(u, v);\n"
     "        }\n"
     "        if (t == 0u) discard;\n"
+    "        if (!filt) tf = rgb5(t);\n"
     "        bit15 = t >> 15;\n"
     "        semi = semi && bit15 != 0u;\n"
-    "        int tr = int(t & 31u), tg = int((t >> 5) & 31u), tb = int((t >> 10) & 31u);\n"
+    "        int tr = int(tf.r + 0.5), tg = int(tf.g + 0.5), tb = int(tf.b + 0.5);\n"
     "        if ((fl & 2u) != 0u) {\n"
     "            c5r = tr; c5g = tg; c5b = tb;\n"
+    "            cf = tf;\n"
     "        } else {\n"
     "            c5r = to5((tr * int(r)) >> 4, d); c5g = to5((tg * int(g)) >> 4, d); c5b = to5((tb * int(b)) >> 4, d);\n"
+    "            cf = min(tf * fc / 128.0, 31.875);\n"
     "        }\n"
     /* a glyph's shadow (its texel tw.zw), under the ink */
     "        if (gsh > 0.0) {\n"
@@ -189,7 +250,9 @@ static const char *FS_DRAW =
     "        }\n"
     "    } else {\n"
     "        c5r = to5(int(r), d); c5g = to5(int(g), d); c5b = to5(int(b), d);\n"
+    "        cf = fc / 8.0;\n"
     "    }\n"
+    "    tc = tc && !glyph;\n"
     /* a glyph's edge (part coverage) is blended in pass 2 like a semi-
        transparent pixel: the GPU's colour (blended, if semi-transparent),
        then that much of it over what is there */
@@ -198,6 +261,14 @@ static const char *FS_DRAW =
     "    if (semi || edge) {\n"
     "        vec4 dc = texelFetch(u_dst, hp, 0);\n"
     "        if (u_mask_check != 0 && dc.a > 0.5) discard;\n"
+    "        if (tc) {\n"
+    "            vec3 bf = dc.rgb * (1023.0 / 32.0), of;\n"
+    "            if (u_abr == 0) of = (bf + cf) * 0.5;\n"
+    "            else if (u_abr == 1) of = bf + cf;\n"
+    "            else if (u_abr == 2) of = bf - cf;\n"
+    "            else of = bf + cf * 0.25;\n"
+    "            cf = clamp(of, 0.0, 1023.0 / 32.0);\n"
+    "        } else {\n"
     "        ivec3 bg = ivec3(uvec3(dc.rgb * 1023.0 + 0.5) >> 5), fg = ivec3(c5r, c5g, c5b), o;\n"
     "        if (!semi) o = fg;\n"
     "        else if (u_abr == 0) o = (bg + fg) >> 1;\n"
@@ -207,9 +278,10 @@ static const char *FS_DRAW =
     "        o = clamp(o, 0, 31);\n"
     "        if (edge) o = ivec3(floor(vec3(bg) + vec3(o - bg) * cov + 0.5));\n"
     "        c5r = o.r; c5g = o.g; c5b = o.b;\n"
+    "        }\n"
     "    }\n"
     "    if ((fl & 16u) != 0u) bit15 = 1u;\n"
-    "    o_col = vec4(vec3(c5r, c5g, c5b) * (32.0 / 1023.0), float(bit15));\n"
+    "    o_col = vec4((tc ? cf : vec3(c5r, c5g, c5b)) * (32.0 / 1023.0), float(bit15));\n"
     "}\n";
 
 /* the quads the other programs draw: native positions */
@@ -270,6 +342,7 @@ static const char *FS_DISP =
     "uniform int u_mode;\n"     /* 0 15-bit, 1 24-bit, 2 off */
     "uniform ivec2 u_size;\n"   /* out's size */
     "uniform int u_xpad;\n"     /* the picture starts this many pixels in */
+    "uniform int u_true;\n"     /* the target's 10 bits shown (true colour), not its 5 */
     "layout(location = 0) out vec4 o_col;\n"
     "uint vr(int x, int y) { return texelFetch(u_vram, ivec2(x & 1023, y & 511), 0).r; }\n"
     "void main() {\n"
@@ -290,7 +363,7 @@ static const char *FS_DISP =
     "    ivec2 q = u_org * u_scale + p;\n"
     "    vec4 h = texelFetch(u_hi, ivec2(q.x % hs.x, q.y % hs.y), 0);\n"
     "    uvec3 c5 = uvec3(h.rgb * 1023.0 + 0.5) >> 5;\n"
-    "    o_col = vec4(vec3((c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
+    "    o_col = vec4(u_true != 0 ? min(h.rgb * (1023.0 * 33.0 / 32640.0), 1.0) : vec3((c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
     "}\n";
 
 static GLuint compile(PsxGl *gl, GLenum type, const char *src) {

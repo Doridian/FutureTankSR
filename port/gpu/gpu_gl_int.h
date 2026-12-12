@@ -31,7 +31,15 @@ typedef struct {
     int32_t db[2];                /* db/dx, db/dy */
     uint16_t tex[4];              /* tpage_x | depth << 12, tpage_y, clut_x, clut_y */
     uint8_t tw[4];                /* texture window: mask x, y, offset x, y (units of 8) */
+    float pu[3], pv[3], pw[3];    /* perspective (EF_PERSP): u w, v w and w at the core, d/dx, d/dy */
+    uint8_t uvb[4];               /* the triangle's u min, u max, v min, v max (EF_PERSP, EF_FILTER) */
 } GlVtx;
+
+/* GlVtx.c1[2]: the precise path's flags (gl_precise.c) */
+enum {
+    EF_PERSP = 1 << 0,            /* texture coordinates from pu, pv / pw */
+    EF_FILTER = 1 << 1,           /* bilinear, after the CLUT */
+};
 
 typedef struct {
     int x0, y0, x1, y1;           /* inclusive */
@@ -102,6 +110,8 @@ struct PsxGl {
     GlWide *wide;                 /* the wide picture (gl_wide.c), NULL when off */
     int wide_only;                /* primitives drawn into the wide picture alone */
     double aspect;                /* psxgl_set_aspect's (0: off) */
+    PsxGlEnhance enh;             /* psxgl_set_enhance's */
+    GLint u_draw_true, u_disp_true;
 };
 
 /* quads for the copy programs (native or hi positions) */
@@ -123,8 +133,8 @@ void psxgl__set_vsize(GLuint prog, float w, float h);
 void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d);
 void psxgl__resolve(PsxGl *gl);
 /* a primitive's triangles into a batch, as for the target (the texture
-   already brought down); (fdx, fdy) moves a polygon's precise vertices */
-void psxgl__poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p, float fdx, float fdy);
+   already brought down) */
+void psxgl__poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p);
 void psxgl__line_into(PsxGl *gl, GlBatch *b, const PsxPrim *p);
 void psxgl__rect_into(PsxGl *gl, GlBatch *b, const PsxPrim *p);
 /* the display into out (sized *wp x *hp) as gpu_gl.c draws it, at x pad
@@ -132,6 +142,17 @@ void psxgl__rect_into(PsxGl *gl, GlBatch *b, const PsxPrim *p);
 int psxgl__display_into(PsxGl *gl, int pad, int *wp, int *hp);
 /* out (RGBA8, filtered) made w x h */
 void psxgl__out_size(PsxGl *gl, int w, int h);
+
+/* gl_precise.c's, for gpu_gl.c: the precise hint's use for a polygon
+   (NULL: none, at scale 1 or with every option off) */
+const PsxGlPrecise *psxgl__precise(const PsxGl *gl, const PsxPrim *p);
+/* a triangle's perspective planes and flags into t (its core at t->cx,
+   t->cy): x, y its vertices' positions, u, v their texture coordinates,
+   w their 1 / depth (NULL: none) */
+void psxgl__precise_tri(const PsxGl *gl, GlVtx *t, const float x[3], const float y[3], const int u[3],
+                        const int v[3], const float *w);
+/* the true colour's uniform (u_true) for the programs that have it */
+int psxgl__true_color(const PsxGl *gl);
 
 /* gl_wide.c's, for gpu_gl.c */
 void psxgl__wide_free(PsxGl *gl);

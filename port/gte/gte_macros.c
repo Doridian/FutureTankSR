@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "gte_macros.h"
+#include "gte_precise.h"
 
 static PsxGte gte;
 
@@ -49,6 +50,7 @@ static void sxy(void *p, size_t off, unsigned reg) {
     u32 v = psx_gte_read_data(&gte, reg);
     sh(p, off, (s16) v);
     sh(p, off + 2, (s16) (v >> 16));
+    psx_gte_precise_store(&gte, (char *) p + off, reg);
 }
 
 /* the matrix as five words: halfwords in pairs, row by row */
@@ -131,8 +133,14 @@ void port_gte_lddp(int32_t r0) {
 }
 
 /* the commands, as include/psyq/gte.h words them */
-void port_gte_rtps(void) { psx_gte_op(&gte, 0x4A180001); }
-void port_gte_rtpt(void) { psx_gte_op(&gte, 0x4A280030); }
+void port_gte_rtps(void) {
+    psx_gte_op(&gte, 0x4A180001);
+    psx_gte_precise_rtp(&gte, 1);
+}
+void port_gte_rtpt(void) {
+    psx_gte_op(&gte, 0x4A280030);
+    psx_gte_precise_rtp(&gte, 3);
+}
 void port_gte_nclip(void) { psx_gte_op(&gte, 0x4B400006); }
 void port_gte_avsz3(void) { psx_gte_op(&gte, 0x4B58002D); }
 void port_gte_avsz4(void) { psx_gte_op(&gte, 0x4B68002E); }

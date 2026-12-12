@@ -35,16 +35,33 @@ typedef struct PsxGlOptions {
     int dither;  /* -1: the GPU's dithering at scale 1, none above; 0 never; 1 always */
 } PsxGlOptions;
 
-/* Precise vertices for a primitive (sub-pixel, from the GTE), a hint in
-   PsxPrim.hint's chain (gpu.h's PsxHint, magic PSXGL_PRECISE_MAGIC).  When
-   a polygon has one, its coverage and plane come from these instead of the
-   integer vertices (already offset by the drawing offset, as v[].x).
-   Nothing produces them yet. */
+/* A polygon of the 3D world, with its precise vertices (from the GTE's
+   precise path: port/host/precise.c), a hint in PsxPrim.hint's chain
+   (gpu.h's PsxHint, magic PSXGL_PRECISE_MAGIC).  Above scale 1 and as
+   psxgl_set_enhance() says: with subpixel, its coverage and planes come
+   from the integer vertices moved by (dx, dy) (sub-pixel: each within a
+   pixel); with perspective and w[] given, its texture coordinates are
+   interpolated perspective-correctly; with a filter, its texels are
+   filtered.  The hint is read when the primitive is drawn (it needn't
+   outlive the renderer's polygon call). */
 #define PSXGL_PRECISE_MAGIC 0x56585350u /* "PSXV" */
 typedef struct PsxGlPrecise {
     PsxHint h;
-    float x[4], y[4];
+    float dx[4], dy[4];   /* added to the integer vertices (v[].x, v[].y) */
+    float w[4];           /* each vertex's 1 / depth (any common scale, > 0), or w[0] 0: none */
 } PsxGlPrecise;
+
+/* the PlayStation's artefacts optional (docs/PORT.md, "The precise GTE
+   path"), all above scale 1 only: scale 1 stays the GPU's rules */
+enum { PSXGL_FILTER_NEAREST = 0, PSXGL_FILTER_BILINEAR = 1 };
+typedef struct PsxGlEnhance {
+    int subpixel;     /* the precise hints' sub-pixel vertices */
+    int perspective;  /* their perspective-correct texture coordinates */
+    int filter;       /* PSXGL_FILTER_*: their texels (after the CLUT, in the texture window) */
+    int true_color;   /* gouraud shading and texture modulation in full precision (not cut
+                         to 5 bits a component), every primitive but rectangles and glyphs */
+} PsxGlEnhance;
+void psxgl_set_enhance(PsxGl *gl, const PsxGlEnhance *e);
 
 /* ---- the wide picture (widescreen: gl_wide.c, port/gpu/README.md "The
    wide picture") ----
