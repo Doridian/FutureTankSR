@@ -108,9 +108,10 @@ void host_input_script(const char *path) {
     fclose(f);
 }
 
-/* the script's buttons at this frame */
+/* the script's buttons for the frame the vertical blank starts (psx_run's frame
+   F: the BIOS reads the pads in the blank at its start) */
 static uint16_t script_buttons(void) {
-    unsigned frame = port_vblanks;
+    unsigned frame = port_vblanks + 1;
     const struct step *s = NULL;
     uint16_t b;
     int i;

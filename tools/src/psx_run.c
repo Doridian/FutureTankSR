@@ -42,6 +42,19 @@
  *      [skip, count, count halfwords (padded to a word)]...
  *   5  a range's start: its first frame, the last E1-E6 words and the last
  *      GP1(03)-(08) words (13 words); a VRAM record follows
+ * With $PSX_RUN_TRACE set to a file and $PSX_RUN_HOOKS to a file of lines
+ * ADDR NAME FLAGS (hex address of a function, its name, E and/or R), it
+ * writes a line for each entry of each such function (E) and each return
+ * from it (R), in order, through the interpreter's PC hook:
+ *   FRAME E NAME A0 A1     FRAME R NAME V0 RA
+ * (FRAME the frame being run, from 1; the registers in decimal, RA the
+ * return address in hex), and for
+ * flag I (a callback, from anywhere) FRAME I NAME A0 A1, for flag M (what
+ * a call wrote) after its R, FRAME M NAME N W... (the A1 words at A0;
+ * flag @RxW: the W words at register R's address).
+ * `callers LO HI` restricts E, R and M to the calls from [LO, HI).  The
+ * port's --timing follows it (docs/PORT.md).  The core's interpreter hook
+ * (tools/pcsx_spulog.patch) is $PSX_RUN_SPULOG_CALLS's too: one or the other.
  * Needs the core built by tools/get_psx_core.sh (tools/pcsx_gpulog.patch).
  *
  * With $PSX_RUN_SPULOG set to a file, it records what the SPU is fed from
@@ -383,6 +396,124 @@ static void gpulog_vram_record(const uint16_t *vram) {
     free(out);
 }
 
+/* $PSX_RUN_TRACE: the calls of given functions (the core's interpreter
+   hook, tools/pcsx_spulog.patch), for the port's timing (docs/PORT.md, "Checking the port against
+   the emulator") */
+#define MAX_HOOKS 128
+#define MAX_PENDING 256
+static struct hook {
+    uint32_t addr;
+    char name[64];
+    int entry, ret, intr, mem;
+    int mem_reg, mem_words; /* @RxW: W words at register R's address, at the return */
+} hooks[MAX_HOOKS];
+static int nhooks;
+static uint32_t hook_map[0x200000 / 4 / 32];
+static struct pending {
+    uint32_t ra, sp, a[4];
+    int hook;
+} pending[MAX_PENDING];
+static const uint8_t *trace_ram;
+static int npending;
+static FILE *trace;
+static unsigned trace_frame;
+static uint32_t callers_lo = 0, callers_hi = 0xFFFFFFFFu; /* the calls hooked: from code here */
+
+static int map_test(uint32_t a) {
+    uint32_t i = (a & 0x1FFFFF) >> 2;
+    return hook_map[i >> 5] >> (i & 31) & 1;
+}
+
+static void map_set(uint32_t a) {
+    uint32_t i = (a & 0x1FFFFF) >> 2;
+    hook_map[i >> 5] |= 1u << (i & 31);
+}
+
+static void trace_hook(unsigned int pc, unsigned int cycle, const unsigned int *gpr) {
+    (void)cycle;
+    if (!map_test(pc))
+        return;
+    /* a return: the address a hooked call returns to, at the stack it was
+       called with (the most recent first) */
+    for (int i = npending - 1; i >= 0; i--)
+        if (pending[i].ra == pc && pending[i].sp == gpr[29]) {
+            struct pending *p = &pending[i];
+            fprintf(trace, "%u R %s %u %x\n", trace_frame, hooks[p->hook].name, gpr[2], pc);
+            const struct hook *hk = &hooks[p->hook];
+            /* what it wrote: $a1 words at $a0 (M), or W at register R's (@RxW) */
+            uint32_t at = hk->mem ? p->a[0] : hk->mem_reg ? p->a[hk->mem_reg - 4] : 0;
+            uint32_t n = hk->mem ? p->a[1] : (uint32_t)hk->mem_words;
+            if (at && (hk->mem || hk->mem_reg)) {
+                fprintf(trace, "%u M %s %u", trace_frame, hk->name, n);
+                for (uint32_t k = 0; k < n && k < 4096; k++) {
+                    uint32_t w;
+                    memcpy(&w, trace_ram + ((at + 4 * k) & 0x1FFFFC), 4);
+                    fprintf(trace, " %u", w);
+                }
+                fputc('\n', trace);
+            }
+            *p = pending[--npending];
+            break;
+        }
+    int ours = gpr[31] - callers_lo < callers_hi - callers_lo;
+    for (int h = 0; h < nhooks; h++) {
+        if (hooks[h].addr != pc)
+            continue;
+        if (hooks[h].intr) /* a callback: called from anywhere (an interrupt) */
+            fprintf(trace, "%u I %s %u %u\n", trace_frame, hooks[h].name, gpr[4], gpr[5]);
+        if (!ours)
+            continue;
+        if (hooks[h].entry)
+            fprintf(trace, "%u E %s %u %u\n", trace_frame, hooks[h].name, gpr[4], gpr[5]);
+        if (hooks[h].ret) {
+            if (npending == MAX_PENDING)
+                die("$PSX_RUN_TRACE: too many calls pending");
+            pending[npending++] = (struct pending){gpr[31], gpr[29], {gpr[4], gpr[5], gpr[6], gpr[7]}, h};
+            map_set(gpr[31]);
+        }
+    }
+}
+
+/* the hooks: lines of ADDR NAME FLAGS (E: the entry, with $a0 and $a1; R:
+   the return, with $v0; M: also the $a1 words at $a0 at the return; @RxW:
+   also the W words at the address in register R (4-7: $a0-$a3), when it
+   isn't 0, at the return; I: the
+   entry from anywhere, a callback), and a line `callers LO HI`: E, R and M
+   only for the calls from code in [LO, HI) (the game's, not the
+   libraries' own) */
+static void read_hooks(const char *path) {
+    FILE *f = fopen(path, "r");
+    if (!f)
+        die("%s: %s", path, strerror(errno));
+    char line[256], name[64], flags[16];
+    unsigned addr;
+    while (fgets(line, sizeof line, f)) {
+        unsigned lo, hi;
+        if (sscanf(line, "callers %x %x", &lo, &hi) == 2) {
+            callers_lo = lo, callers_hi = hi;
+            continue;
+        }
+        if (line[0] == '#' || sscanf(line, "%x %63s %15s", &addr, name, flags) != 3)
+            continue;
+        if (nhooks == MAX_HOOKS)
+            die("%s: too many hooks", path);
+        struct hook *h = &hooks[nhooks++];
+        h->addr = addr;
+        snprintf(h->name, sizeof h->name, "%s", name);
+        h->entry = strchr(flags, 'E') != NULL;
+        h->ret = strchr(flags, 'R') != NULL || strchr(flags, 'M') != NULL;
+        h->intr = strchr(flags, 'I') != NULL;
+        h->mem = strchr(flags, 'M') != NULL;
+        const char *at = strchr(flags, '@');
+        if (at && (sscanf(at, "@%dx%d", &h->mem_reg, &h->mem_words) != 2 || h->mem_reg < 4 || h->mem_reg > 7))
+            die("%s: bad flags %s (@RxW: R 4-7)", path, flags);
+        if (at)
+            h->ret = 1;
+        map_set(addr);
+    }
+    fclose(f);
+}
+
 static void spulog_words(int kind, const uint32_t *head, int nhead, const void *data, size_t nbytes) {
     size_t nw = (nbytes + 3) / 4;
     uint32_t h = (uint32_t)kind << 24 | (uint32_t)(nhead + nw);
@@ -569,6 +700,29 @@ int main(int argc, char **argv) {
     }
     size_t range = 0;
 
+    /* $PSX_RUN_TRACE: the hooks ($PSX_RUN_HOOKS) on the core's interpreter */
+    const char *trace_path = getenv("PSX_RUN_TRACE");
+    if (trace_path && *trace_path) {
+        const char *hooks_path = getenv("PSX_RUN_HOOKS");
+        if (!hooks_path || !*hooks_path)
+            die("$PSX_RUN_TRACE needs $PSX_RUN_HOOKS (a file of ADDR NAME FLAGS lines)");
+        const char *calls = getenv("PSX_RUN_SPULOG_CALLS");
+        if (calls && *calls)
+            die("$PSX_RUN_TRACE and $PSX_RUN_SPULOG_CALLS: the core has one interpreter hook");
+        read_hooks(hooks_path);
+        void (*p_set_pc_hook)(void (*)(unsigned int, unsigned int, const unsigned int *), unsigned int,
+                              unsigned int) =
+            (void (*)(void (*)(unsigned int, unsigned int, const unsigned int *), unsigned int, unsigned int))dlsym(
+                core, "srcheck_set_pc_hook");
+        if (!p_set_pc_hook)
+            die("%s: no PC hook (not built by tools/get_psx_core.sh?)", core_path);
+        trace = fopen(trace_path, "w");
+        if (!trace)
+            die("%s: %s", trace_path, strerror(errno));
+        trace_ram = p_retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+        p_set_pc_hook(trace_hook, 0x80000000u, 0x200000u);
+    }
+
     /* $PSX_RUN_SPULOG */
     unsigned (*p_spu_cycles)(void) = NULL;
     unsigned spulog_ram_every = 300;
@@ -641,6 +795,7 @@ int main(int argc, char **argv) {
 
     size_t step = 0, next = 0;
     for (unsigned frame = 1; next < nframes; frame++) {
+        trace_frame = frame;
         while (step < nsteps && steps[step].frame <= frame)
             step++;
         if (step) {
@@ -688,6 +843,8 @@ int main(int argc, char **argv) {
         }
     }
     fclose(log);
+    if (trace && fclose(trace))
+        die("%s: write failed", trace_path);
     if (gpulog && fclose(gpulog))
         die("%s: write failed", gpulog_path);
     if (spulog && fclose(spulog))
