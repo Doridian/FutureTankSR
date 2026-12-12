@@ -230,7 +230,7 @@ shift-build:
 	$(MAKE) VERSION=$(VERSION) SHIFT=0
 	$(MAKE) VERSION=$(VERSION) SHIFT=1
 
-$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh $(TOOLS_DIR)/pcsx_gpulog.patch
+$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh $(TOOLS_DIR)/pcsx_gpulog.patch $(TOOLS_DIR)/pcsx_pchook.patch
 	$(TOOLS_DIR)/get_psx_core.sh
 
 $(PSX_RUN): $(TOOLS_DIR)/src/psx_run.c $(PSX_CORE)
@@ -340,6 +340,40 @@ $(GPU_TEST): $(GPU_TEST_SRC) $(wildcard port/gpu/*.h) include/psyq/libgpu.h incl
 	@mkdir -p $(dir $@)
 	$(CC) -std=c11 -O1 -g -Wall -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1 -I include -I port/gpu \
 		-o $@ $(GPU_TEST_SRC)
+
+# The port against the emulator (docs/PORT.md, "Checking the port against
+# the emulator"): the original disc in PCSX-ReARMed and the port
+# (build/port, port/CMakeLists.txt), both with mission1's input for
+# PORT_FRAMES frames, each recording what its GPU is fed (psx_run's
+# $$PSX_RUN_GPULOG, the port's --gpulog) into build/<v>/port-check/;
+# port_check (port/tools/port_check.c) compares them frame by frame (the
+# picture, VRAM) and reports the first frame that differs and how.
+# PORT_CHECK_FLAGS goes to port_check (--dump DIR, --align, --list N,
+# --offset K, ...); PORT_RUN_FLAGS to the port.  The emulator's recording
+# is kept until the disc or the script changes.
+PORT_BUILD      = build/port
+PORT_EXE        = $(PORT_BUILD)/futuretanksr
+PORT_CHECK      = $(PORT_BUILD)/port_check
+PORT_FRAMES    ?= 7800
+PORT_CHECK_DIR  = $(BUILD_DIR)/port-check
+PORT_INPUT      = $(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+
+.PHONY: port port-check
+port:
+	test -f $(PORT_BUILD)/CMakeCache.txt || cmake -S port -B $(PORT_BUILD) -G Ninja \
+		-DCMAKE_C_COMPILER=clang -DPORT_VERSION=$(VERSION)
+	nice -n 10 cmake --build $(PORT_BUILD)
+
+$(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log: $(CUE) $(PORT_INPUT) | $(PSX_RUN)
+	@mkdir -p $(PORT_CHECK_DIR)/emu
+	PSX_RUN_GPULOG=$@.part PSX_RUN_GPULOG_FRAMES=1-$(PORT_FRAMES) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
+		$(PORT_CHECK_DIR)/emu $(PORT_FRAMES) $(PORT_INPUT)
+	mv $@.part $@
+
+port-check: port $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log
+	nice -n 10 $(PORT_EXE) --headless -q --frames $(PORT_FRAMES) --input $(PORT_INPUT) \
+		--gpulog $(PORT_CHECK_DIR)/port.log $(PORT_RUN_FLAGS) disc/$(VERSION)/*.cue
+	$(PORT_CHECK) $(PORT_CHECK_FLAGS) $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log $(PORT_CHECK_DIR)/port.log
 
 # what CI checks without a disc
 selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin
