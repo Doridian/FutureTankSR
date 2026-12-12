@@ -311,6 +311,11 @@ static inline UnkStruct_8001E154 *func_8002AC7C_free(UnkStruct_800B8C44 *pool) {
     return pool->unk1C04;
 }
 
+/* A free object of D_800C7B64's pool. */
+static inline UnkStruct_8001F240 *func_8002B0F0_free(UnkStruct_800C7B64 *pool) {
+    return pool->unk9004;
+}
+
 /* A free object of D_800BA84C's pool. */
 static inline UnkStruct_8001E62C *func_8002AEC4_free(UnkStruct_800BA84C *pool) {
     return pool->unk2204;
