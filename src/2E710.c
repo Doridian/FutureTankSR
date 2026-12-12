@@ -814,7 +814,250 @@ void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *by
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8003F9C0);
 #endif
 
+/* What a shot (body, of kind `kind`, from `unit`) at its position hits on
+   the ground: 0 nothing, 1 the ground or what stands on it (which takes
+   it, with `unit`'s shots: a message of kind 1 says so), 2 off the map. */
+#ifdef NON_MATCHING
+/* 487 differing words (us 487, eu 487): D_800927FC's points are four s16 fields each here; as
+   SVECTORs (their address taken: &D_800927FC[t].unk8) it matches */
+/* c moved by o */
+static inline void func_8003FCDC_add(SVECTOR *c, SVECTOR *o) {
+    c->vx += o->vx;
+    c->vy += o->vy;
+    c->vz += o->vz;
+}
+
+/* whether p is inside the box about c, size its half sizes */
+static inline s32 func_8003FCDC_in(SVECTOR *p, SVECTOR *c, SVECTOR *size) {
+    return p->vx > c->vx - size->vx && p->vx < c->vx + size->vx &&
+           p->vz > c->vz - size->vz && p->vz < c->vz + size->vz &&
+           p->vy > c->vy - size->vy && p->vy < c->vy + size->vy;
+}
+
+static inline UnkStruct_800D8DE8_5F8 *func_8003FCDC_cell(UnkStruct_800D8DE8 *map, s16 x, s16 z) {
+    s32 cx = x >> 8;
+    s32 cz = z >> 8;
+    return &map->unk5F8[cx][cz];
+}
+
+
+s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, UnkStruct_800219C4 *unit) {
+    s32 hit;
+    s32 own;
+    s16 h;
+    s16 y;
+    s32 in;
+    s32 t;
+    s32 top;
+    s32 what;
+    UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_8001F84C *q;
+    UnkStruct_800927FC *k;
+    SVECTOR c;
+    SVECTOR c2;
+
+    hit = 0;
+    own = 0;
+    if (unit != NULL) {
+        own = unit->unk568 != 0;
+    }
+    if (body->unk48.vx < 0 || body->unk48.vx > map->unk1C || body->unk48.vz < 0 || body->unk48.vz > map->unk1E) {
+        hit = 2;
+    } else {
+        h = func_8003DF10(map, body->unk48.vx, body->unk48.vz);
+        cell = func_8003FCDC_cell(map, body->unk48.vx, body->unk48.vz);
+        switch (kind) {
+        case 2:
+        case 3:
+        case 4:
+        case 5:
+        case 6:
+        case 7:
+        case 10:
+        case 15:
+        case 17:
+            y = body->unk48.vy;
+            if (y > h) {
+                if (own || kind == 10) {
+                    if (kind != 15 && kind != 4 && kind != 7) {
+                        func_8003F958(map, &body->unk48);
+                    }
+                    if (kind == 10) {
+                        func_8003F9C0(map, &body->unk48, unit);
+                        hit = 1;
+                        break;
+                    } else {
+                        UnkStruct_8002BB90 *e = func_8002BB90_new();
+                        if (e != NULL) {
+                            e->unk4 = 1;
+                            e->unk14 = body->unk48;
+                            e->unk1C.vx = 0;
+                            e->unk1C.vy = body->unk44;
+                            e->unk1C.vz = 0;
+                            e->unk6 = kind;
+                            e->unk5 = 1;
+                            e->unk8 = 0;
+                            e->unkC = 0;
+                        }
+                    }
+                }
+                hit = 1;
+                break;
+            }
+            what = cell->unk0 & 0x7000;
+            if (what == 0x4000) {
+                if (func_8003F498(cell->unk10.unk4000)) {
+                    t = cell->unk10.unk4000->unk8;
+                    c = cell->unk10.unk4000->unk0;
+                    k = &D_800927FC[t];
+                    c.vx += k->unk8;
+                    c.vy += k->unkA;
+                    c.vz += k->unkC;
+                    if (body->unk48.vx > c.vx - k->unk18 && body->unk48.vx < c.vx + k->unk18 &&
+                        body->unk48.vz > c.vz - k->unk1C && body->unk48.vz < c.vz + k->unk1C &&
+                        body->unk48.vy > c.vy - k->unk1A && body->unk48.vy < c.vy + k->unk1A) {
+                        if (own) {
+                            func_8003F4C0(cell, &body->unk48);
+                            if (kind == 10) {
+                                func_8003F9C0(map, &body->unk48, unit);
+                            }
+                            {
+                                UnkStruct_8002BB90 *e = func_8002BB90_new();
+                                if (e != NULL) {
+                                    e->unk4 = 1;
+                                    e->unk14 = body->unk48;
+                                    e->unk1C.vx = 0;
+                                    e->unk1C.vy = body->unk44;
+                                    e->unk1C.vz = 0;
+                                    e->unk6 = kind;
+                                    e->unk5 = 2;
+                                    e->unk8 = 0;
+                                    e->unkC = 0;
+                                }
+                            }
+                        }
+                        hit = 1;
+                    }
+                }
+            } else if (what == 0x5000) {
+                if (func_8003F61C(cell->unk10.unk5000)) {
+                    t = cell->unk10.unk5000->unk10;
+                    c = cell->unk10.unk5000->unk0.pos;
+                    func_8003FCDC_add(&c, &D_80091304[t].unk24);
+                    c2 = cell->unk10.unk5000->unk0.pos;
+                    func_8003FCDC_add(&c2, &D_80091304[t].unk14);
+                    in = func_8003FCDC_in(&body->unk48, &c, &D_80091304[t].unk1C) ||
+                         func_8003FCDC_in(&body->unk48, &c2, &D_80091304[t].unkC);
+                    if (in) {
+                        if (own) {
+                            func_8003F64C(cell, &body->unk48);
+                            if (kind == 10) {
+                                func_8003F9C0(map, &body->unk48, unit);
+                            }
+                            {
+                                UnkStruct_8002BB90 *e = func_8002BB90_new();
+                                if (e != NULL) {
+                                    e->unk4 = 1;
+                                    e->unk1C.vx = 0;
+                                    e->unk1C.vy = body->unk44;
+                                    e->unk1C.vz = 0;
+                                    e->unk14 = body->unk48;
+                                    e->unk6 = kind;
+                                    e->unk5 = 3;
+                                    e->unk8 = 0;
+                                    e->unkC = 0;
+                                }
+                            }
+                        }
+                        hit = 1;
+                    }
+                }
+            } else if (what == 0x2000) {
+                if (h - (cell->unk10.unk2000->unk0 << 8) < y) {
+                    if (own) {
+                        if (kind != 15) {
+                            q = D_800D1EF8;
+                            if (q != NULL) {
+                                func_8001F978(q, &body->unk48, &D_80102CFC[0], &D_80102CFC[1]);
+                                func_8002B568(&D_800D1074, q);
+                                q = D_800D1EF8;
+                            }
+                            {
+                                UnkStruct_8001F84C *q2 = q;
+                                if (q2 != NULL) {
+                                    func_8001F8B0(q2, &body->unk48, &D_80102CFC[0], &D_80102CFC[1]);
+                                    func_8002B568(&D_800D1074, q2);
+                                    func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
+                                }
+                            }
+                        }
+                        if (kind == 10) {
+                            func_8003F9C0(map, &body->unk48, unit);
+                            hit = 1;
+                            break;
+                        } else {
+                            UnkStruct_8002BB90 *e = func_8002BB90_new();
+                            if (e != NULL) {
+                                e->unk4 = 1;
+                                e->unk14 = body->unk48;
+                                e->unk1C.vx = 0;
+                                e->unk1C.vy = body->unk44;
+                                e->unk1C.vz = 0;
+                                e->unk6 = kind;
+                                e->unk5 = 4;
+                                e->unk8 = 0;
+                                e->unkC = 0;
+                            }
+                        }
+                    }
+                    hit = 1;
+                }
+            } else if (what == 0x1000) {
+                top = cell->unk10.unk1000->unk0;
+                if (((y - top) ^ (body->unk50.vy - top)) & 0x10000000) {
+                    body->unk48.vy = top;
+                    if (own) {
+                        func_8003F7B0(map, &body->unk48, kind);
+                        if (kind == 10) {
+                            func_8003F9C0(map, &body->unk48, unit);
+                            hit = 1;
+                            break;
+                        } else {
+                            UnkStruct_8002BB90 *e = func_8002BB90_new();
+                            if (e != NULL) {
+                                e->unk4 = 1;
+                                e->unk14 = body->unk48;
+                                e->unk1C.vx = 0;
+                                e->unk1C.vy = body->unk44;
+                                e->unk1C.vz = 0;
+                                e->unk6 = kind;
+                                e->unk5 = 6;
+                                e->unk8 = 0;
+                                e->unkC = 0;
+                            }
+                        }
+                    }
+                    hit = 1;
+                }
+            }
+            break;
+        case 9:
+            break;
+        default:
+            y = body->unk48.vy;
+            if (y > h) {
+                hit = 1;
+            } else if ((cell->unk0 & 0x7000) == 0x2000 && h - (cell->unk10.unk2000->unk0 << 8) < y) {
+                hit = 1;
+            }
+            break;
+        }
+    }
+    return hit;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/2E710", func_8003FCDC);
+#endif
 
 INCLUDE_ASM("asm/nonmatchings/2E710", func_800406AC);
 
