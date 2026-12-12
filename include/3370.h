@@ -87,5 +87,20 @@ s32 func_800181CC(UnkStruct_8008E6AC *pads, s32 *seq);
 s32 func_80018284(UnkStruct_8008E6AC *pads, s32 i, s32 byte);
 /* an analog axis (a byte of the pad's buffer), -0x1000..0x1000 */
 s32 func_800182AC(UnkStruct_8008E6AC *pads, s32 i, s32 byte);
+/* pad i's analog calibration (func_80014E70's steps): bytes 6 and 7 (one
+   stick) then 4 and 5 (the other), each's low end, low dead zone, high
+   end, high dead zone from the stick as it is */
+void func_800183C0(UnkStruct_8008E6AC *pads, s32 i);
+void func_800183EC(UnkStruct_8008E6AC *pads, s32 i);
+void func_80018420(UnkStruct_8008E6AC *pads, s32 i);
+void func_8001844C(UnkStruct_8008E6AC *pads, s32 i);
+void func_80018480(UnkStruct_8008E6AC *pads, s32 i);
+void func_800184AC(UnkStruct_8008E6AC *pads, s32 i);
+void func_800184E0(UnkStruct_8008E6AC *pads, s32 i);
+void func_8001850C(UnkStruct_8008E6AC *pads, s32 i);
+/* resets pad i's calibration */
+void func_80018540(UnkStruct_8008E6AC *pads, s32 i);
+/* checks pad i's calibration, resetting an axis too narrow to use */
+void func_80018590(UnkStruct_8008E6AC *pads, s32 i);
 
 #endif /* OBJ_3370_H */

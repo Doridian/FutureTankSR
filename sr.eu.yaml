@@ -48,7 +48,9 @@ segments:
     bss_size: 0x55B8
     subsegments:
       - [0x800, rodata, 3370]
-      - [0xA14, .rodata, 3370]
+      - [0x8A8, .rodata, 3370]
+      - [0x8C8, rodata, 3370_800100C8]
+      - [0xA14, rodata, 9FC]
       - [0xA38, rodata, 8E34]
       - [0x10C0, .rodata, D924]
       - [0x1430, .rodata, 1C4B8]

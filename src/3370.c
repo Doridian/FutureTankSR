@@ -502,9 +502,167 @@ void func_80014A0C(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_80014C30);
+/* A player's controls (form 100-102 with a digital pad, 200-202 or
+   300-301 with an analog one, its value D_801F85C0's or D_801F85C8's):
+   non-zero when it is done. */
+#ifdef NON_MATCHING
+/* 26 differing words (us 26, eu 26): player, again and D_801F85C0's
+   value in other registers ($s7, $s6 and $fp in the original) */
+s32 func_80014C30(s32 player) {
+    s32 done = 0;
+    s32 again = 1;
+    s32 a = D_801F85C8[player - 1];
+    s32 d = D_801F85C0[player - 1];
+    s32 kind;
+    s32 lo;
+    s32 hi;
+    s32 id;
+    UnkStruct_800609B8 *form;
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_80014E70);
+    do {
+        kind = func_80017D0C(&D_8008E6AC, player - 1);
+        switch (kind) {
+        case 0:
+            lo = 100;
+            hi = 102;
+            id = d + 100;
+            break;
+        case 1:
+            lo = 200;
+            hi = 202;
+            id = a + 200;
+            break;
+        case 2:
+            lo = 300;
+            hi = 301;
+            id = a + 300;
+            break;
+        }
+        if (id < lo) {
+            id = lo;
+        }
+        if (id > hi) {
+            id = hi;
+        }
+        form = func_8006213C(&D_801DF20C, id);
+        if (form == NULL) {
+            again = 0;
+        } else {
+            func_80060C00(form, player);
+            func_80061A38(form);
+            switch (func_80061E1C(form, player)) {
+            case 0:
+                done = 1;
+            case 1:
+                switch (kind) {
+                case 0:
+                    D_801F85C0[player - 1] = d;
+                    break;
+                case 1:
+                case 2:
+                    D_801F85C8[player - 1] = a;
+                    break;
+                }
+            case 2:
+                again = 0;
+                break;
+            case 3:
+                id--;
+                if (id < lo) {
+                    id = hi;
+                }
+                break;
+            case 4:
+                id++;
+                if (id > hi) {
+                    id = lo;
+                }
+                break;
+            }
+            switch (kind) {
+            case 0:
+                d = id - lo;
+                break;
+            case 1:
+            case 2:
+                a = id - lo;
+                break;
+            }
+            func_80060624(form);
+        }
+    } while (again);
+    return done;
+}
+#else
+INCLUDE_ASM("asm/nonmatchings/3370", func_80014C30);
+#endif
+
+/* A player's analog calibration (form 0x5A): eight steps (func_800183C0
+   to func_8001850C), checked by func_80018590.  Non-zero when it is done
+   (and reset, func_80018540). */
+s32 func_80014E70(s32 player) {
+    UnkStruct_800609B8 *form;
+    s32 done = 0;
+    s32 step = 0;
+    s32 again = 1;
+
+    form = func_8006213C(&D_801DF20C, 0x5A);
+    if (form != NULL) {
+    func_80060C00(form, player);
+    do {
+        func_80060720(form, 10, step);
+        func_80060720(form, 20, step >= 4);
+        func_80060720(form, 30, step >= 8);
+        func_80061A38(form);
+        if (func_80061E1C(form, player) == 0) {
+            func_80018540(&D_8008E6AC, player - 1);
+            done = 1;
+            again = 0;
+        } else if (func_80061E1C(form, player) == 1) {
+            switch (step) {
+            case 0:
+                func_800183C0(&D_8008E6AC, player - 1);
+                break;
+            case 1:
+                func_800183EC(&D_8008E6AC, player - 1);
+                break;
+            case 2:
+                func_80018420(&D_8008E6AC, player - 1);
+                break;
+            case 3:
+                func_8001844C(&D_8008E6AC, player - 1);
+                break;
+            case 4:
+                func_80018480(&D_8008E6AC, player - 1);
+                break;
+            case 5:
+                func_800184AC(&D_8008E6AC, player - 1);
+                break;
+            case 6:
+                func_800184E0(&D_8008E6AC, player - 1);
+                break;
+            case 7:
+                func_8001850C(&D_8008E6AC, player - 1);
+                break;
+            }
+            step++;
+            if (step >= 9) {
+                func_80018590(&D_8008E6AC, player - 1);
+                again = 0;
+            }
+        } else if (func_80061E1C(form, player) == 2) {
+            if (step == 8) {
+                step = 0;
+            } else {
+                again = 0;
+            }
+            func_80018540(&D_8008E6AC, player - 1);
+        }
+    } while (again);
+    func_80060624(form);
+    }
+    return done;
+}
 
 /* A player's controls set-up: with an analog pad, form 0x59 (4B16C) picks
    one of two set-ups (func_80014C30, func_80014E70) until one is done;
@@ -1101,10 +1259,13 @@ s8 func_800179AC(char *name, void *buf, s32 size) {
 INCLUDE_ASM("asm/nonmatchings/3370", func_800179AC);
 #endif
 
-/* the ASCII of D_80085C60's first 32, by index (func_80017B98).  Its
-   literal is 3370's last .rodata, after func_80015388's jump tables: the
-   piece objects.<v>.txt calls 9FC. */
-char *D_801F8530 = " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+/* the ASCII of D_80085C60's first 32, by index (func_80017B98): " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".
+   The string is 3370's last .rodata, after func_80015388's jump tables
+   (the piece objects.<v>.txt calls 9FC): this literal's, once all of
+   3370's .rodata is C; extern until then, so the jump tables before it
+   can be C one function at a time. */
+extern char D_800101FC[];
+char *D_801F8530 = D_800101FC;
 
 /* An ASCII character's Shift-JIS code (full width), or 0 for one it has
    none for. */
