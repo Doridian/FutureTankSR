@@ -72,6 +72,7 @@
       <option value="16:9">16:9</option><option value="21:9">21:9</option></select></label>
     <label>HUD <select id="hud"><option value="edges">at the edges</option><option value="centre">where the game puts it</option></select></label>
     <label>Anti-aliasing <select id="msaa"><option value="0">off</option><option value="2">2x</option><option value="4">4x</option></select></label>
+    <label><input type="checkbox" id="interp" checked> in-between frames (above 60 Hz displays)</label>
     <label><input type="checkbox" id="hdtext" checked> high-res text</label>
     <label><input type="checkbox" id="dither"> dithering</label>
   </div>
@@ -123,7 +124,7 @@
   };
 
   /* ---- the settings (localStorage) ---- */
-  var SETTINGS = ['scale', 'aspect', 'hud', 'msaa', 'hdtext', 'dither'];
+  var SETTINGS = ['scale', 'aspect', 'hud', 'msaa', 'interp', 'hdtext', 'dither'];
   SETTINGS.forEach(function (id) {
     var el = document.getElementById(id), v = localStorage.getItem('futuretanksr.' + id);
     if (v !== null) { if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; }
@@ -326,6 +327,7 @@
     var args = ['--card1', CARD, '--scale', v('scale'), '--aspect', v('aspect'), '--hud', v('hud')];
     if (v('msaa') !== '0') args.push('--msaa', v('msaa'));
     if (!document.getElementById('hdtext').checked) args.push('--no-hd-text');
+    if (!document.getElementById('interp').checked) args.push('--no-interpolate');
     args.push(document.getElementById('dither').checked ? '--dither' : '--no-dither');
     /* more from the address: ?args=--renderer%20soft */
     var q = new URLSearchParams(location.search);

@@ -119,6 +119,10 @@ if (opt.input) {
   const text = fs.readFileSync(opt.input, 'utf8');
   await page.evaluate(t => FS.writeFile('/input.txt', t), text);
 }
+if (opt.shots) {
+  fs.mkdirSync(opt.shots, { recursive: true });
+  await page.screenshot({ path: path.join(opt.shots, '0000s_page.png') });
+}
 if (+opt.throttle > 1) {
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: +opt.throttle });
@@ -126,7 +130,6 @@ if (+opt.throttle > 1) {
 await page.click('#play');
 const t0 = Date.now();
 const keys = opt.keys ? opt.keys.split(',').map(s => { const i = s.indexOf(':'); return [+s.slice(0, i), s.slice(i + 1)]; }) : [];
-if (opt.shots) fs.mkdirSync(opt.shots, { recursive: true });
 let last = { t: t0, f: 0, w: 0, raf: 0, d: 0, b: 0, rd: 0 }, nextShot = +opt['shot-every'], nextReport = 5;
 const rows = [];
 while (Date.now() - t0 < opt.secs * 1000) {
