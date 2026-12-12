@@ -30,8 +30,15 @@ static DISPENV disp_env; /* the last PutDispEnv()'s */
 static void (*drawsync_cb)(void);
 static s32 graph_debug, video_mode;
 
-/* the end of every ordering table ClearOTag()/ClearOTagR() make */
-static OTTag ot_end;
+/* the end of every ordering table ClearOTag()/ClearOTagR() make: Psy-Q's
+   is a primitive of 4 words, all GP0(00) (no-ops), whose next is the end
+   (0x04FFFFFF, then zeros: libgpu's data, D_801E2528 in us).  DrawOTag
+   sends its 4 words, and the game's walk of the table (259C4's
+   func_800370A4) expects to end on it. */
+static struct {
+    OTTag tag;
+    u32 nop[4];
+} ot_end = {{NULL, 4}, {0, 0, 0, 0}};
 
 void libgpu_port_init(const PsxRenderer *r) {
     PsxRenderer rr;
@@ -236,7 +243,7 @@ OTTag *ClearOTag(OTTag *ot, s32 n) {
         ot->addr = ot + 1;
     }
     ot->len = 0;
-    ot->addr = &ot_end;
+    ot->addr = &ot_end.tag;
     return ot;
 }
 
@@ -248,7 +255,7 @@ OTTag *ClearOTagR(OTTag *ot, s32 n) {
         ot[i].addr = &ot[i - 1];
     }
     ot[0].len = 0;
-    ot[0].addr = &ot_end;
+    ot[0].addr = &ot_end.tag;
     return ot;
 }
 
