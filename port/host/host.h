@@ -14,7 +14,10 @@ extern long host_max_frames;   /* --frames N: stop after N vertical blanks (0: n
 extern int host_no_pace;       /* --fast (headless's default): no waiting for the host's clock */
 extern const char *host_shot_dir; /* --shots DIR: a BMP of the picture every --shot-every frames */
 extern long host_shot_every;
-extern const char *host_renderer; /* --renderer soft (the only one yet; gl planned) */
+extern const char *host_renderer; /* --renderer soft|gl (default: gl with a window, soft headless) */
+extern int host_gl_scale;      /* --scale N (0: --scale window, the default) */
+extern int host_gl_msaa;       /* --msaa N */
+extern int host_gl_dither;     /* --dither (1), --no-dither (0); -1: the GPU's at scale 1, none above */
 
 /* disc.c */
 void host_disc_open(const char *path);
@@ -24,12 +27,19 @@ uint8_t *host_disc_load(const char *name, uint32_t *size);
    (gen/exe_fill.c's table), from the disc's executable */
 void host_exe_fill(void);
 
-/* video.c: the window (SDL), the picture from VRAM's display area */
+/* video.c: the window (SDL), the picture from VRAM's display area; init
+   attaches the renderer to libgpu */
 void host_video_init(void);
 void host_video_frame(void);  /* the picture to the window; events */
 int host_quit_requested(void);
 uint32_t host_frame_hash(void);
 void host_frame_shot(const char *path);
+
+/* video_gl.c: --renderer gl (the window's GL context, or an offscreen one
+   headless, and port/gpu's GL renderer); 0 when it can't run here */
+int host_gl_init(void);
+const uint32_t *host_gl_picture(int *w, int *h); /* RGBA bytes at the internal resolution */
+void host_gl_present(void);
 
 /* input.c: the keyboard and game controllers as the two pads */
 void host_input_event(const void *sdl_event);

@@ -26,6 +26,7 @@ if(NOT PORT_VERSION MATCHES "^(us|eu)$")
 endif()
 string(TOUPPER "VERSION_${PORT_VERSION}" PORT_VERSION_DEFINE)
 option(PORT_SDL "a window and input (SDL2); off: headless only" ON)
+option(PORT_GL "the OpenGL renderer (--renderer gl: libepoxy, with PORT_SDL)" ON)
 option(PORT_SANITIZE "AddressSanitizer and UndefinedBehaviorSanitizer, for the game and the host" OFF)
 
 get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
@@ -130,7 +131,7 @@ target_compile_options(sr_psyq PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra 
 
 # ---- the host ----
 add_executable(futuretanksr
-    host/main.c host/disc.c host/exefill.c host/video.c host/input.c
+    host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c
     ${GEN}/exe_fill.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
@@ -147,5 +148,13 @@ if(PORT_SDL)
     else()
         target_include_directories(futuretanksr PRIVATE ${SDL2_INCLUDE_DIRS})
         target_link_libraries(futuretanksr PRIVATE ${SDL2_LIBRARIES})
+    endif()
+    # the GL renderer (port/gpu/gpu_gl.c), its context from SDL
+    if(PORT_GL)
+        if(NOT TARGET psx_gpu_gl)
+            message(FATAL_ERROR "PORT_GL needs libepoxy (pkg-config epoxy); -DPORT_GL=OFF builds without it")
+        endif()
+        target_compile_definitions(futuretanksr PRIVATE PORT_HAVE_GL)
+        target_link_libraries(futuretanksr PRIVATE psx_gpu_gl)
     endif()
 endif()

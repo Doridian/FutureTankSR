@@ -1,0 +1,133 @@
+/* FutureTankSR: the GL renderer's side of the host (--renderer gl): the
+   window's OpenGL 3.3 core context (SDL), or headless an offscreen one
+   (SDL's offscreen video driver: EGL, no display), and port/gpu's GL
+   renderer (gpu_gl.h) attached to libgpu.  The window's shape and the
+   picture's 4:3 follow DozerEncore's port/host (the same author, AGPL-3.0:
+   NOTICES.md).  docs/PORT.md, "The GL renderer". */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "host.h"
+#include "libgpu_port.h"
+
+#if defined(PORT_HAVE_SDL) && defined(PORT_HAVE_GL)
+#include <SDL.h>
+#include <epoxy/gl.h>
+
+#include "gpu_gl.h"
+
+static SDL_Window *win;
+static SDL_GLContext ctx;
+static PsxGl *gl;
+
+/* the scale --scale window asks for: the window's height over the
+   picture's (a 240-line picture in a 720-line window: 3) */
+static int window_scale(void) {
+    int dw = 0, dh = 0, w = 0, h = 0;
+    if (!win)
+        return 1;
+    SDL_GL_GetDrawableSize(win, &dw, &dh);
+    psxgpu_display_size(&libgpu_port_gpu()->disp, &w, &h);
+    if (h < 200)
+        h = 240;
+    int s = (dh + h - 1) / h;
+    return s < 1 ? 1 : s;
+}
+
+int host_gl_init(void) {
+    if (host_headless)
+        SDL_setenv("SDL_VIDEODRIVER", "offscreen", 1);
+    SDL_SetMainReady();
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) {
+        port_log("gl: SDL: %s: the software renderer\n", SDL_GetError());
+        return 0;
+    }
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+#ifdef __APPLE__
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+#endif
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
+    int scale = host_gl_scale > 0 ? host_gl_scale : 3;
+    int ww = 320 * (scale > 3 ? scale : 3), wh = 240 * (scale > 3 ? scale : 3);
+    if (ww > 1920)
+        ww = 1280, wh = 960;
+    win = SDL_CreateWindow("FutureTankSR", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, host_headless ? 64 : ww,
+                           host_headless ? 64 : wh,
+                           SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI |
+                               (host_headless ? SDL_WINDOW_HIDDEN : SDL_WINDOW_RESIZABLE));
+    ctx = win ? SDL_GL_CreateContext(win) : NULL;
+    if (!ctx) {
+        port_log("gl: no OpenGL 3.3 context (%s): the software renderer\n", SDL_GetError());
+        if (win)
+            SDL_DestroyWindow(win);
+        win = NULL;
+        return 0;
+    }
+    SDL_GL_MakeCurrent(win, ctx);
+    SDL_GL_SetSwapInterval(host_no_pace ? 0 : 1);
+    PsxGlOptions o = { host_gl_scale > 0 ? host_gl_scale : (host_headless ? 1 : window_scale()), host_gl_msaa,
+                       host_gl_dither };
+    gl = psxgl_create(&o);
+    if (!gl) {
+        port_log("gl: the renderer can't run here: the software renderer\n");
+        SDL_GL_DeleteContext(ctx);
+        SDL_DestroyWindow(win);
+        win = NULL;
+        return 0;
+    }
+    port_log("gl: %s, %s; scale %d%s, msaa %d\n", (const char *) glGetString(GL_RENDERER),
+             (const char *) glGetString(GL_VERSION), psxgl_scale(gl), host_gl_scale > 0 ? "" : host_headless ? " (headless: --scale N for more)" : " (the window's)",
+             host_gl_msaa);
+    PsxRenderer r = psxgl_renderer(gl);
+    libgpu_port_init(&r);
+    return 1;
+}
+
+/* the picture at the internal resolution, RGBA bytes */
+const uint32_t *host_gl_picture(int *w, int *h) {
+    return psxgl_display_rgba(gl, w, h);
+}
+
+/* the picture to the window, 4:3 in the middle */
+void host_gl_present(void) {
+    int dw, dh;
+    if (host_headless) {
+        psxgl_flush(gl);
+        return;
+    }
+    if (host_gl_scale <= 0)
+        psxgl_set_scale(gl, window_scale());
+    SDL_GL_GetDrawableSize(win, &dw, &dh);
+    int w = dw, h = dw * 3 / 4;
+    if (h > dh) {
+        h = dh;
+        w = dh * 4 / 3;
+    }
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glDisable(GL_SCISSOR_TEST);
+    glViewport(0, 0, dw, dh);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    psxgl_present(gl, 0, (dw - w) / 2, (dh - h) / 2, w, h);
+    SDL_GL_SwapWindow(win);
+}
+
+#else
+
+int host_gl_init(void) {
+    port_log("gl: this build has no OpenGL (PORT_GL, PORT_SDL): the software renderer\n");
+    return 0;
+}
+
+const uint32_t *host_gl_picture(int *w, int *h) {
+    *w = *h = 0;
+    return NULL;
+}
+
+void host_gl_present(void) {}
+
+#endif
