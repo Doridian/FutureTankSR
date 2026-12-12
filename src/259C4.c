@@ -161,21 +161,19 @@ void func_800352C0(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 far) {
 
 /* the point d away from (x, z) at angle a, on the ground, into *px and
    *pz */
-static inline void func_80035BA8_at(s16 *pz, s16 z, s16 x, s16 a, s16 *px, s16 d) {
+static inline void func_80035BA8_at(s16 *px, s16 *pz, s16 x, s16 z, s16 a, s16 d) {
     *px = x - ((d * trig_sin(a)) >> 12);
     *pz = z + ((d * trig_cos(a)) >> 12);
 }
 
-#ifdef NON_MATCHING
-/* 20 differing words (us 20, eu 20): registers: the eye's inline's and the camera's, the half-angle's and the reach's */
 /* The rows of cells the camera sees: a fan of five points out to f->unk8
-   from a little behind it, in cells of 128 (two to a row). */
+   from a little behind it (r is first how far behind), in cells of 128
+   (two to a row). */
 void func_80035BA8(UnkStruct_80036720 *f) {
     DVECTOR eye;
     DVECTOR fan[5];
     UnkStruct_80043310 *cam;
     s16 a;
-    s16 back;
     s16 r;
     s16 half;
     s16 step;
@@ -184,8 +182,8 @@ void func_80035BA8(UnkStruct_80036720 *f) {
     s32 lo;
     s32 hi;
 
-    back = 0x40;
-    func_80035BA8_at(&eye.vy, f->unk0->unk8.vz, f->unk0->unk8.vx, f->unk0->unk0.vy + 0x800, &eye.vx, back);
+    r = 0x40;
+    func_80035BA8_at(&eye.vx, &eye.vy, f->unk0->unk8.vx, f->unk0->unk8.vz, f->unk0->unk0.vy + 0x800, r);
     cam = f->unk0;
     half = 0x200;
     r = f->unk8;
@@ -236,9 +234,6 @@ void func_80035BA8(UnkStruct_80036720 *f) {
     func_8003643C(f->unkC, f->unk4->unk5F0 - 2, f->unk4->unk5F4 - 2);
     func_80036344(f->unk10, f->unkC);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/259C4", func_80035BA8);
-#endif
 
 #ifdef NON_MATCHING
 /* 92 differing words (us 92, eu 92): dx's sign extension is kept for its later uses (the original's makes it anew from the raw difference), and the registers that follow */
