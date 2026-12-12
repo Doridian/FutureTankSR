@@ -540,20 +540,25 @@ void func_800367C0(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
         map->field[i] = NULL;                       \
     }
 
-#ifdef NON_MATCHING
-/* 142 differing words (us 142, eu 142): D_8008EBC4 isn't reloaded after its store, the bottom's first store is dropped (and the rest shifts) */
 /* Starts a level's frame: D_8008EBC4's stack on the scratchpad, the rows of
-   cells in view at its bottom (none yet), every patch given back. */
+   cells in view at its bottom (none yet), every patch given back.  The
+   stack's top and base are written through volatile pointers: the original
+   stores them in order and reads the base back. */
 void func_80036E20(UnkStruct_800D8DE8 *map) {
+    volatile UnkStruct_8008EBC8 *ends;
+    s32 *volatile *base;
     s32 i;
     UnkStruct_80036344 *rows;
 
+    ends = &D_8008EBC8;
+    base = &D_8008EBC4;
     map->unk10 = D_80103050;
-    D_8008EBC8.unk0 = 0x100;
-    D_8008EBC4 = (s32 *) 0x1F800000;
+    ends->unk0 = 0x100;
+    *base = (s32 *) 0x1F800000;
     D_8008EBC8.unk4 = 0;
-    map->unk28698 = (UnkStruct_80036344 *) &D_8008EBC4[D_8008EBC8.unk4];
+    rows = (UnkStruct_80036344 *) &(*base)[D_8008EBC8.unk4];
     D_8008EBC8.unk4 += 0xE;
+    map->unk28698 = rows;
     map->unk28698->unk0 = 0;
     map->unk28698->unk1 = 0x80;
     map->unk28698->unk2 = 0;
@@ -574,9 +579,6 @@ void func_80036E20(UnkStruct_800D8DE8 *map) {
     }
     func_8006433C(&map->unk285F8);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/259C4", func_80036E20);
-#endif
 
 /* Walks this frame's ordering table: 0 when it ends well, -1 on a
    primitive the GPU wouldn't know or after 20000 of them. */
