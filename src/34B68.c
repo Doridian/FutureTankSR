@@ -3054,10 +3054,8 @@ found:
     if (D_801F8578 == 1) {
         for (i = 0; i < map->unk2869C.unk10; i++) {
             if (map->unk2869C.unk1C[i].unkA != 0) {
-                /* a place's first 8 bytes are an SVECTOR (game/level.h's
-                   UnkStruct_801014A0 has them as four s16s) */
-                func_800522A8(unit, *(SVECTOR *) &map->unk2869C.unk1C[i], col);
-                func_800524CC(unit, *(SVECTOR *) &map->unk2869C.unk1C[i], col2);
+                func_800522A8(unit, map->unk2869C.unk1C[i].unk0, col);
+                func_800524CC(unit, map->unk2869C.unk1C[i].unk0, col2);
             }
         }
     }
