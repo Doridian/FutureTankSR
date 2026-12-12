@@ -169,6 +169,14 @@ extern UnkStruct_800D50E0 D_800D50E0;
    func_8002BEA0 (1C4B8's .data) */
 extern s32 *D_800D2180[4];
 
+/* 1C4B8's .sdata (src/1C4B8.c); 34B68's func_80054820 colours the radar
+   with them (D_801F8870's words are colours, CVECTORs) */
+extern s32 D_801F886C;
+extern s32 *D_801F8870;
+extern s32 D_801F8874;
+extern s32 D_801F8878;
+extern s16 **D_801F887C;
+
 /* 0xE3 makes func_8002BCB8 and func_8002BCFC true (.data) */
 extern s16 D_801014CE;
 

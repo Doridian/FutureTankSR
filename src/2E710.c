@@ -706,19 +706,30 @@ void func_8003F958(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
     }
 }
 
+/* |dx| and |dz|'s larger plus a quarter of the smaller: about the distance
+   (as 1F950's and D924's) */
+static inline s32 func_8003F9C0_dist(s16 dx, s16 dz) {
+    if (dx < 0) {
+        dx = -dx;
+    }
+    if (dz < 0) {
+        dz = -dz;
+    }
+    if (dx > dz) {
+        return dx + (dz >> 2);
+    }
+    return dz + (dx >> 2);
+}
+
 /* An explosion at pos (a message of kind 1): it hits the units near
    (D924's func_80029944, kind 0xD) but `by`, the things on the nine cells
    about it go, and the ground there takes it (func_8003F958). */
-#ifdef NON_MATCHING
-/* 15 differing words (us 15, eu 15): |dx| and |dz| in each other's registers */
 void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *by) {
     UnkStruct_8002BB90 *e;
     UnkStruct_800219C4 *unit;
     UnkStruct_800219C4 *next;
     UnkStruct_800D8DE8_5F8 *cell;
     SVECTOR p;
-    s16 dz;
-    s16 dx;
     s32 d;
     s32 x0;
     s32 x1;
@@ -746,19 +757,7 @@ void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *by
         }
         next = unit->next;
         if (unit->unk2B6 == 0) {
-            dx = pos->vx - unit->unk6C.unkBC.vx;
-            dz = pos->vz - unit->unk6C.unkBC.vz;
-            if (dx < 0) {
-                dx = -dx;
-            }
-            if (dz < 0) {
-                dz = -dz;
-            }
-            if (dz < dx) {
-                d = dx + (dz >> 2);
-            } else {
-                d = dz + (dx >> 2);
-            }
+            d = func_8003F9C0_dist(pos->vx - unit->unk6C.unkBC.vx, pos->vz - unit->unk6C.unkBC.vz);
             if (d < 0x300 && by != unit) {
                 func_80029944(unit, by, 0xD, (rand() << 13) >> 16);
             }
@@ -810,13 +809,564 @@ void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *by
         x++;
     }
 }
+
+/* What a shot (body, of kind `kind`, from `unit`) at its position hits on
+   the ground: 0 nothing, 1 the ground or what stands on it (which takes
+   it, with `unit`'s shots: a message of kind 1 says so), 2 off the map. */
+/* c moved by o */
+static inline void func_8003FCDC_add(SVECTOR *c, SVECTOR *o) {
+    c->vx += o->vx;
+    c->vy += o->vy;
+    c->vz += o->vz;
+}
+
+/* whether p is inside the box about c, size its half sizes */
+static inline s32 func_8003FCDC_in(SVECTOR *p, SVECTOR *c, SVECTOR *size) {
+    return p->vx > c->vx - size->vx && p->vx < c->vx + size->vx &&
+           p->vz > c->vz - size->vz && p->vz < c->vz + size->vz &&
+           p->vy > c->vy - size->vy && p->vy < c->vy + size->vy;
+}
+
+static inline UnkStruct_800D8DE8_5F8 *func_8003FCDC_cell(UnkStruct_800D8DE8 *map, s16 x, s16 z) {
+    s32 cx = x >> 8;
+    s32 cz = z >> 8;
+    return &map->unk5F8[cx][cz];
+}
+
+
+s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, UnkStruct_800219C4 *unit) {
+    s32 hit;
+    s32 own;
+    s16 h;
+    s16 y;
+    s32 in;
+    s32 t;
+    s32 top;
+    s32 what;
+    UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_8001F84C *q;
+    SVECTOR c;
+    SVECTOR c2;
+
+    hit = 0;
+    own = 0;
+    if (unit != NULL) {
+        own = unit->unk568 != 0;
+    }
+    if (body->unk48.vx < 0 || body->unk48.vx > map->unk1C || body->unk48.vz < 0 || body->unk48.vz > map->unk1E) {
+        hit = 2;
+    } else {
+        h = func_8003DF10(map, body->unk48.vx, body->unk48.vz);
+        cell = func_8003FCDC_cell(map, body->unk48.vx, body->unk48.vz);
+        switch (kind) {
+        case 2:
+        case 3:
+        case 4:
+        case 5:
+        case 6:
+        case 7:
+        case 10:
+        case 15:
+        case 17:
+            y = body->unk48.vy;
+            if (y > h) {
+                if (own || kind == 10) {
+                    if (kind != 15 && kind != 4 && kind != 7) {
+                        func_8003F958(map, &body->unk48);
+                    }
+                    if (kind == 10) {
+                        func_8003F9C0(map, &body->unk48, unit);
+                        hit = 1;
+                        break;
+                    } else {
+                        {
+                            UnkStruct_8002BB90 *e = func_8002BB90_new();
+                            if (e != NULL) {
+                                e->unk4 = 1;
+                                e->unk14 = body->unk48;
+                                e->unk1C.vx = 0;
+                                e->unk1C.vy = body->unk44;
+                                e->unk1C.vz = 0;
+                                e->unk6 = kind;
+                                e->unk5 = 1;
+                                e->unk8 = 0;
+                                e->unkC = 0;
+                            }
+                        }
+                    }
+                }
+                hit = 1;
+                break;
+            }
+            what = cell->unk0 & 0x7000;
+            if (what == 0x4000) {
+                if (func_8003F498(cell->unk10.unk4000)) {
+                    t = cell->unk10.unk4000->unk8;
+                    c = cell->unk10.unk4000->unk0;
+                    func_8003FCDC_add(&c, &D_800927FC[t].unk8);
+                    if (func_8003FCDC_in(&body->unk48, &c, &D_800927FC[t].unk18)) {
+                        if (own) {
+                            func_8003F4C0(cell, &body->unk48);
+                            if (kind == 10) {
+                                func_8003F9C0(map, &body->unk48, unit);
+                            }
+                            {
+                                UnkStruct_8002BB90 *e = func_8002BB90_new();
+                                if (e != NULL) {
+                                    e->unk4 = 1;
+                                    e->unk14 = body->unk48;
+                                    e->unk1C.vx = 0;
+                                    e->unk1C.vy = body->unk44;
+                                    e->unk1C.vz = 0;
+                                    e->unk6 = kind;
+                                    e->unk5 = 2;
+                                    e->unk8 = 0;
+                                    e->unkC = 0;
+                                }
+                            }
+                        }
+                        hit = 1;
+                    }
+                }
+            } else if (what == 0x5000) {
+                if (func_8003F61C(cell->unk10.unk5000)) {
+                    t = cell->unk10.unk5000->unk10;
+                    c = cell->unk10.unk5000->unk0.pos;
+                    func_8003FCDC_add(&c, &D_80091304[t].unk24);
+                    c2 = cell->unk10.unk5000->unk0.pos;
+                    func_8003FCDC_add(&c2, &D_80091304[t].unk14);
+                    in = func_8003FCDC_in(&body->unk48, &c, &D_80091304[t].unk1C) ||
+                         func_8003FCDC_in(&body->unk48, &c2, &D_80091304[t].unkC);
+                    if (in) {
+                        if (own) {
+                            func_8003F64C(cell, &body->unk48);
+                            if (kind == 10) {
+                                func_8003F9C0(map, &body->unk48, unit);
+                            }
+                            {
+                                UnkStruct_8002BB90 *e = func_8002BB90_new();
+                                if (e != NULL) {
+                                    e->unk4 = 1;
+                                    e->unk1C.vx = 0;
+                                    e->unk1C.vy = body->unk44;
+                                    e->unk1C.vz = 0;
+                                    e->unk14 = body->unk48;
+                                    e->unk6 = kind;
+                                    e->unk5 = 3;
+                                    e->unk8 = 0;
+                                    e->unkC = 0;
+                                }
+                            }
+                        }
+                        hit = 1;
+                    }
+                }
+            } else if (what == 0x2000) {
+                if (h - (cell->unk10.unk2000->unk0 << 8) < y) {
+                    if (own) {
+                        if (kind != 15) {
+                            q = D_800D1EF8;
+                            if (q != NULL) {
+                                func_8001F978(q, &body->unk48, &D_80102CFC[0], &D_80102CFC[1]);
+                                func_8002B568(&D_800D1074, q);
+                            }
+                            q = D_800D1EF8;
+                            if (q != NULL) {
+                                func_8001F8B0(q, &body->unk48, &D_80102CFC[0], &D_80102CFC[1]);
+                                func_8002B568(&D_800D1074, q);
+                                func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
+                            }
+                        }
+                        if (kind == 10) {
+                            func_8003F9C0(map, &body->unk48, unit);
+                            hit = 1;
+                            break;
+                        } else {
+                            {
+                                UnkStruct_8002BB90 *e = func_8002BB90_new();
+                                if (e != NULL) {
+                                    e->unk4 = 1;
+                                    e->unk14 = body->unk48;
+                                    e->unk1C.vx = 0;
+                                    e->unk1C.vy = body->unk44;
+                                    e->unk1C.vz = 0;
+                                    e->unk6 = kind;
+                                    e->unk5 = 4;
+                                    e->unk8 = 0;
+                                    e->unkC = 0;
+                                }
+                            }
+                        }
+                    }
+                    hit = 1;
+                }
+            } else if (what == 0x1000) {
+                top = cell->unk10.unk1000->unk0;
+                if (((y - top) ^ (body->unk50.vy - top)) & 0x10000000) {
+                    body->unk48.vy = top;
+                    if (own) {
+                        func_8003F7B0(map, &body->unk48, kind);
+                        if (kind == 10) {
+                            func_8003F9C0(map, &body->unk48, unit);
+                            hit = 1;
+                            break;
+                        } else {
+                            {
+                                UnkStruct_8002BB90 *e = func_8002BB90_new();
+                                if (e != NULL) {
+                                    e->unk4 = 1;
+                                    e->unk14 = body->unk48;
+                                    e->unk1C.vx = 0;
+                                    e->unk1C.vy = body->unk44;
+                                    e->unk1C.vz = 0;
+                                    e->unk6 = kind;
+                                    e->unk5 = 6;
+                                    e->unk8 = 0;
+                                    e->unkC = 0;
+                                }
+                            }
+                        }
+                    }
+                    hit = 1;
+                }
+            }
+            break;
+        case 9:
+            break;
+        default:
+            y = body->unk48.vy;
+            if (y > h) {
+                hit = 1;
+            } else if ((cell->unk0 & 0x7000) == 0x2000 && h - (cell->unk10.unk2000->unk0 << 8) < y) {
+                hit = 1;
+            }
+            break;
+        }
+    }
+    return hit;
+}
+
+#ifdef NON_MATCHING
+/* 852 differing words (us 852, eu 852): the shape is right block by block (11 words short); cx and cz swap registers, and the edge tests' nibbles and depth live in other registers */
+/* whether the cell stops something at height y going onto it */
+static inline s32 func_800406AC_solid(UnkStruct_800D8DE8_5F8 *cell, s16 y) {
+    if ((cell->unk0 & 0x7000) == 0x2000) {
+        return 1;
+    }
+    if (cell->unk2 != 0 && ((cell->unk2 & 0xF000) == 0x1000 || (cell->unk2 & 0xF00) == 0x100 ||
+                            (cell->unk2 & 0xF0) == 0x10 || (cell->unk2 & 0xF) == 1)) {
+        if ((cell->unk0 & 0x7000) == 0x1000) {
+            return cell->unk10.unk1000->unk0 < y;
+        }
+        return 1;
+    }
+    if ((cell->unk0 & 0x7000) == 0x1000) {
+        return cell->unk10.unk1000->unk0 < y && y < cell->unk10.unk1000->unk0 + 0x80;
+    }
+    return 0;
+}
+
+/* The ground under a wheel: what it is on (its unk2E), and what it is
+   against (its unk18, unk24). */
+void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_800219C4_5C0 *wheel) {
+    s16 x;
+    s16 z;
+    s16 qx;
+    s16 qz;
+    s32 cx;
+    s32 cz;
+    s32 fx;
+    s32 fz;
+    s32 hx;
+    s32 hz;
+    s32 d;
+    s32 e;
+    s32 t;
+    u8 k;
+    u8 what;
+    u16 n;
+    s16 idx;
+    s32 side;
+    s32 fl;
+    s16 a;
+    s16 b;
+    UnkStruct_800D8DE8_5F8 *cell;
+
+    if (D_801F8644 == 0) {
+        wheel->unk2E = 0;
+        return;
+    }
+    x = wheel->unk10.vx;
+    z = wheel->unk10.vz;
+    wheel->unk24 = 0;
+    qx = x >> 7;
+    cx = qx >> 1;
+    qz = z >> 7;
+    cz = qz >> 1;
+    fx = x & 0xFF;
+    fz = z & 0xFF;
+    hx = qx != 0;
+    hz = qz != 0;
+    if (cx < 0) {
+        cx = 0;
+    } else if (cx > map->unk5F0 - 2) {
+        cx = map->unk5F0 - 2;
+    }
+    if (cz < 0) {
+        cz = 0;
+    } else if (cz > map->unk5F4 - 2) {
+        cz = map->unk5F4 - 2;
+    }
+    cell = &map->unk5F8[cx][cz];
+    wheel->unk30 = 0;
+    wheel->unk32 = 0;
+    if (wheel->unk36 > 0) {
+        wheel->unk2E = 0;
+    } else {
+        n = cell->unk2;
+        if (hx) {
+            n >>= 8;
+        }
+        if (hz) {
+            n >>= 4;
+        }
+        wheel->unk2E = (u8)(n & 0xF);
+        if (wheel->unk2E == 7) {
+            if (unit->unk540 & 2) {
+                wheel->unk2E = 0;
+            } else {
+                wheel->unk2E = 3;
+            }
+        }
+    }
+    if ((unit->unk540 & 1) && wheel->unk2E != 1) {
+        wheel->unk2E = 0;
+    } else if (unit->unk540 & 0x240) {
+        wheel->unk2E = 0;
+    } else if (unit->unk540 & 0x10) {
+        if (unit->unk568 == 0 && wheel->unk2E == 3 && wheel->unk36 <= 0) {
+            wheel->unk2E = 1;
+            d = -1;
+            if (unit->unk6C.unkBC.vx < (cx << 8) + (hx << 7)) {
+                t = wheel->unk10.vx - ((cx << 8) + (hx << 7));
+                if (d < t) {
+                    if (hx == 1) {
+                        n = map->unk5F8[cx][cz].unk2;
+                    } else {
+                        n = map->unk5F8[cx - 1][cz].unk2 >> 8;
+                    }
+                    if (hz) {
+                        n >>= 4;
+                    }
+                    if ((u8)(n & 0xF) != 3 && (u8)(n & 0xF) != 7) {
+                        wheel->unk18.unk0 = wheel->unk10;
+                        d = t;
+                        wheel->unk18.unk0.vx = (cx << 8) + (hx << 7);
+                        wheel->unk18.unk8 = 0xC00;
+                        wheel->unk18.unkA = d;
+                    }
+                }
+            }
+            e = (cx + 1) << 8;
+            if (!hx) {
+                e -= 0x80;
+            }
+            if (e < unit->unk6C.unkBC.vx) {
+                t = e - wheel->unk10.vx;
+                if (d < t) {
+                    if (!hx) {
+                        n = map->unk5F8[cx][cz].unk2 >> 8;
+                    } else {
+                        n = map->unk5F8[cx + 1][cz].unk2;
+                    }
+                    if (hz) {
+                        n >>= 4;
+                    }
+                    if ((u8)(n & 0xF) != 3 && (u8)(n & 0xF) != 7) {
+                        wheel->unk18.unk0 = wheel->unk10;
+                        d = t;
+                        wheel->unk18.unk0.vx = e;
+                        wheel->unk18.unk8 = 0x400;
+                        wheel->unk18.unkA = d;
+                    }
+                }
+            }
+            e = cz << 8;
+            if (hz == 1) {
+                e += 0x80;
+            }
+            if (unit->unk6C.unkBC.vz < e) {
+                t = wheel->unk10.vz - e;
+                if (d < t) {
+                    if (hz == 1) {
+                        n = map->unk5F8[cx][cz].unk2;
+                        if (hx) {
+                            n >>= 8;
+                        }
+                    } else {
+                        n = map->unk5F8[cx][cz - 1].unk2;
+                        if (hx) {
+                            n >>= 8;
+                        }
+                        n >>= 4;
+                    }
+                    if ((u8)(n & 0xF) != 3 && (u8)(n & 0xF) != 7) {
+                        wheel->unk18.unk0 = wheel->unk10;
+                        d = t;
+                        wheel->unk18.unk0.vz = e;
+                        wheel->unk18.unk8 = 0;
+                        wheel->unk18.unkA = d;
+                    }
+                }
+            }
+            e = (cz + 1) << 8;
+            if (!hz) {
+                e -= 0x80;
+            }
+            if (e < unit->unk6C.unkBC.vz) {
+                t = e - wheel->unk10.vz;
+                if (d < t) {
+                    if (hz == 1) {
+                        n = map->unk5F8[cx][cz].unk2;
+                        if (hx) {
+                            n >>= 8;
+                        }
+                    } else {
+                        n = map->unk5F8[cx][cz - 1].unk2;
+                        if (hx) {
+                            n >>= 8;
+                        }
+                        n >>= 4;
+                    }
+                    if ((u8)(n & 0xF) != 3 && (u8)(n & 0xF) != 7) {
+                        wheel->unk18.unk0 = wheel->unk10;
+                        d = t;
+                        wheel->unk18.unk0.vz = e;
+                        wheel->unk18.unk8 = 0x800;
+                        wheel->unk18.unkA = d;
+                    }
+                }
+            }
+            if (d >= 0) {
+                goto against;
+            }
+        } else if (func_800406AC_solid(cell, wheel->unk10.vy)) {
+            wheel->unk2E = 1;
+            d = -1;
+            if (unit->unk6C.unkBC.vx < cx << 8) {
+                t = wheel->unk10.vx - (cx << 8);
+                if (d < t && !func_800406AC_solid(&map->unk5F8[cx - 1][cz], unit->unk6C.unkBC.vy)) {
+                    wheel->unk18.unk0 = wheel->unk10;
+                    d = t;
+                    wheel->unk18.unk0.vx = cx << 8;
+                    wheel->unk18.unk8 = 0xC00;
+                    wheel->unk18.unkA = d;
+                }
+            }
+            if ((cx + 1) << 8 < unit->unk6C.unkBC.vx) {
+                t = ((cx + 1) << 8) - wheel->unk10.vx;
+                if (d < t && !func_800406AC_solid(&map->unk5F8[cx + 1][cz], unit->unk6C.unkBC.vy)) {
+                    wheel->unk18.unk0 = wheel->unk10;
+                    d = t;
+                    wheel->unk18.unk0.vx = (cx + 1) << 8;
+                    wheel->unk18.unk8 = 0x400;
+                    wheel->unk18.unkA = d;
+                }
+            }
+            if (unit->unk6C.unkBC.vz < cz << 8) {
+                t = wheel->unk10.vz - (cz << 8);
+                if (d < t && !func_800406AC_solid(&map->unk5F8[cx][cz - 1], unit->unk6C.unkBC.vy)) {
+                    wheel->unk18.unk0 = wheel->unk10;
+                    d = t;
+                    wheel->unk18.unk0.vz = cz << 8;
+                    wheel->unk18.unk8 = 0;
+                    wheel->unk18.unkA = d;
+                }
+            }
+            if ((cz + 1) << 8 < unit->unk6C.unkBC.vz) {
+                t = ((cz + 1) << 8) - wheel->unk10.vz;
+                if (d < t && !func_800406AC_solid(&map->unk5F8[cx][cz + 1], unit->unk6C.unkBC.vy)) {
+                    wheel->unk18.unk0 = wheel->unk10;
+                    d = t;
+                    wheel->unk18.unk0.vz = (cz + 1) << 8;
+                    wheel->unk18.unk8 = 0x800;
+                    wheel->unk18.unkA = d;
+                }
+            }
+            if (d >= 0) {
+                goto against;
+            }
+        } else {
+            idx = -1;
+            if ((cell->unk0 & 0x7000) == 0x1000 && wheel->unk36 > 0) {
+                if (cell->unk10.unk1000->unk4 >= 0) {
+                    idx = cell->unk10.unk1000->unk4;
+                    side = cell->unk10.unk1000->unk8;
+                    fl = 0;
+                } else {
+                    wheel->unk2E = 0;
+                }
+            } else if ((cell->unk0 & 0x7000) == 0x3000) {
+                side = cell->unk10.unk3000->unk2;
+                idx = cell->unk10.unk3000->unk0;
+                fl = cell->unk10.unk3000->unk3;
+            }
+            if (idx >= 0) {
+                what = 1;
+                if (fl & 2) {
+                    what = 6;
+                }
+                if (func_8003EC44(side, fx, fz, &wheel->unk18, 0x40)) {
+                    wheel->unk2E = what;
+                    if (unit->unk568 != 0 && what == 6) {
+                        if (D_801F85D4[idx].unkA2 >= 0) {
+                            cell->unk10.unk3000->unk0 = D_801F85D4[idx].unkA2;
+                            func_8005A1CC(&D_8008EBD0, 0x17, 0xFF, 0xFF);
+                        }
+                    } else if (what == 1) {
+                        wheel->unk18.unk0 = wheel->unk10;
+                        a = (unit->unk6C.unkB4.vy + wheel->unk28) & 0xFFF;
+                        b = wheel->unk18.unk8;
+                        a &= 0xFFF;
+                        b &= 0xFFF;
+                        t = (s16)(b - a);
+                        if (t > 0x800) {
+                            t -= 0x1000;
+                        } else if (t < -0x800) {
+                            t += 0x1000;
+                        }
+                        t = (s16)t;
+                        if (t < 0) {
+                            t = -t;
+                        }
+                        if ((u16)t > 0x400) {
+                            wheel->unk18.unk8 = (wheel->unk18.unk8 + 0x800) & 0xFFF;
+                        }
+                    against:
+                        wheel->unk24 = 1;
+                        unit->unk5AC++;
+                    }
+                }
+            }
+        }
+    }
+    if (wheel->unk2E == 2) {
+        unit->unk5AA++;
+        wheel->unk30 = map->unk5F8[cx + 1][cz + 1].unk6 + (map->unk5F8[cx + 1][cz].unk6 - map->unk5F8[cx][cz].unk6) -
+                       map->unk5F8[cx][cz + 1].unk6;
+        wheel->unk32 = map->unk5F8[cx + 1][cz + 1].unk6 + (map->unk5F8[cx][cz + 1].unk6 - map->unk5F8[cx][cz].unk6) -
+                       map->unk5F8[cx + 1][cz].unk6;
+    } else if (wheel->unk2E == 4) {
+        unit->unk5A6++;
+    } else if (wheel->unk2E == 3) {
+        unit->unk5A4++;
+    } else if (wheel->unk2E == 5) {
+        unit->unk5A8++;
+    }
+}
 #else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003F9C0);
-#endif
-
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003FCDC);
-
 INCLUDE_ASM("asm/nonmatchings/2E710", func_800406AC);
+#endif
 
 void func_800415E4(UnkStruct_800219C4 *unit, s32 lo, s32 target, s32 hi) {
     SVECTOR a;
@@ -1005,12 +1555,12 @@ void func_80041AA8(UnkStruct_800D8DE8 *map) {
             u.vz = unit->unk6C.unkBC.vz + kind->unk14.vz;
             tk = &D_800927FC[cell->unk10.unk4000->unk8];
             th = cell->unk10.unk4000;
-            c.vx = th->unk0.vx + tk->unk8;
-            c.vy = th->unk0.vy + tk->unkA;
-            c.vz = th->unk0.vz + tk->unkC;
-            h.vx = kind->unkC.vx + tk->unk18;
-            h.vy = (u16) kind->unkC.vy + tk->unk1A;
-            h.vz = kind->unkC.vz + tk->unk1C;
+            c.vx = th->unk0.vx + tk->unk8.vx;
+            c.vy = th->unk0.vy + tk->unk8.vy;
+            c.vz = th->unk0.vz + tk->unk8.vz;
+            h.vx = kind->unkC.vx + tk->unk18.vx;
+            h.vy = (u16) kind->unkC.vy + tk->unk18.vy;
+            h.vz = kind->unkC.vz + tk->unk18.vz;
             hit = WITHIN(c.vx, h.vx, u.vx) && WITHIN(c.vz, h.vz, u.vz) && WITHIN(c.vy, h.vy, u.vy);
             if (hit) {
                 th = cell->unk10.unk4000;
@@ -1020,29 +1570,29 @@ void func_80041AA8(UnkStruct_800D8DE8 *map) {
                     th->unk8 = nk;
                     func_8005A1CC(&D_8008EBD0, tk->unk4, 0xFF, 0xFF);
                 } else if (D_800D2D18.unk0[k].unk5) {
-                    hit = WITHIN(c.vx, tk->unk18, unit->unk5C0[0].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk1C, unit->unk5C0[0].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk1A, unit->unk5C0[0].unk10.vy);
+                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[0].unk10.vx) &&
+                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[0].unk10.vz) &&
+                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[0].unk10.vy);
                     if (hit) {
-                        unit->unk5C0[0].unk2C = tk->unk1A * 2;
+                        unit->unk5C0[0].unk2C = tk->unk18.vy * 2;
                     }
-                    hit = WITHIN(c.vx, tk->unk18, unit->unk5C0[1].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk1C, unit->unk5C0[1].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk1A, unit->unk5C0[1].unk10.vy);
+                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[1].unk10.vx) &&
+                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[1].unk10.vz) &&
+                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[1].unk10.vy);
                     if (hit) {
-                        unit->unk5C0[1].unk2C = tk->unk1A * 2;
+                        unit->unk5C0[1].unk2C = tk->unk18.vy * 2;
                     }
-                    hit = WITHIN(c.vx, tk->unk18, unit->unk5C0[2].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk1C, unit->unk5C0[2].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk1A, unit->unk5C0[2].unk10.vy);
+                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[2].unk10.vx) &&
+                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[2].unk10.vz) &&
+                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[2].unk10.vy);
                     if (hit) {
-                        unit->unk5C0[2].unk2C = tk->unk1A * 2;
+                        unit->unk5C0[2].unk2C = tk->unk18.vy * 2;
                     }
-                    hit = WITHIN(c.vx, tk->unk18, unit->unk5C0[3].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk1C, unit->unk5C0[3].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk1A, unit->unk5C0[3].unk10.vy);
+                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[3].unk10.vx) &&
+                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[3].unk10.vz) &&
+                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[3].unk10.vy);
                     if (hit) {
-                        unit->unk5C0[3].unk2C = tk->unk1A * 2;
+                        unit->unk5C0[3].unk2C = tk->unk18.vy * 2;
                     }
                 }
                 func_80023348(unit, D_800D2D18.unk0[cell->unk10.unk4000->unk8].unk6);

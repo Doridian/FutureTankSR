@@ -48,8 +48,8 @@ typedef struct UnkStruct_800219C4_5C0 {
     /* 0x2A */ s16 unk2A; /* and how far */
     /* 0x2C */ u16 unk2C; /* taken off unk10.vy, then cleared */
     /* 0x2E */ s16 unk2E; /* index into D_800114CC */
-    /* 0x30 */ s16 unk30; /* summed over the wheels, with unk32 (D924's func_80023388) */
-    /* 0x32 */ s16 unk32;
+    /* 0x30 */ s16 unk30; /* the ground's slope under it, along x (2E710's func_800406AC; D924's func_80023388 sums them) */
+    /* 0x32 */ s16 unk32; /* and along z */
     /* 0x34 */ s16 unk34; /* unk36's previous value */
     /* 0x36 */ s16 unk36; /* written by 2E710's func_8003E80C: -1, 0 or 1 */
 } UnkStruct_800219C4_5C0;
