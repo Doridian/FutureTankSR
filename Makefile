@@ -84,7 +84,7 @@ C_OBJS   := $(sort $(filter %.c.o,$(O_FILES)))
 # sector framing in C (tools/cdsector.py falls back to Python)
 CDSECTOR_LIB = build/tools/libcdsector.so
 
-.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check spu-check \
+.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check spu-check snd-check \
 	shift-check shift-build symbols progress nonmatching-check port-equiv-check
 
 all: disc
@@ -292,6 +292,29 @@ spu-check: $(PSX_RUN) $(SPU_REPLAY)
 $(SPU_REPLAY): port/spu/tools/spu_replay.c port/spu/spu.c port/spu/spu.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=c11 -O2 -g -Wall -I port/spu -o $@ port/spu/tools/spu_replay.c port/spu/spu.c -lm
+
+# port/spu's library replay test (us): the same run, with the game's calls
+# into libsnd and libspu recorded (their entries, arguments, main RAM before
+# the VAB calls: $$PSX_RUN_SPULOG_CALLS), made again through port/spu's
+# libsnd.c and libspu.c, their register writes and transfers compared with
+# what the emulator's SPU saw (port/spu/README.md).  The entries are us's:
+# libsnd's range, func_80071CC8 (SsInit), func_80072BB4 (SpuQuit), the Ss*
+# functions the game calls, _SsTrapIntrVSync (the tick); * marks RAM.
+SND_REPLAY = build/tools/snd_replay
+SND_LOG    = $(BUILD_DIR)/snd.log
+SND_CALLS  = 0x80071CC8-0x80078E88:0x80071CC8,0x80072BB4,0x80073178,0x80072D50,0x80074768,0x80074864,0x80074A44,0x8007342C,0x800784A0*,0x80078C0C*,0x80078DB4,0x800780A0,0x800753BC,0x80074EE8,0x80075580,0x80074C70,0x80072B44,0x80074714,0x80074BEC,0x80074BB0,0x8007346C
+SND_SRC    = port/spu/tools/snd_replay.c port/spu/libsnd.c port/spu/libspu.c port/spu/spu.c
+
+snd-check: $(PSX_RUN) $(SND_REPLAY)
+	@test "$(VERSION)" = us || { echo "snd-check: us only (its entry points are us's)"; exit 1; }
+	PSX_RUN_SPULOG=$(SND_LOG) PSX_RUN_SPULOG_CALLS=$(SND_CALLS) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
+		$(BUILD_DIR)/snd-run $(SPU_FRAMES) $(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+	$(SND_REPLAY) $(SND_REPLAY_FLAGS) $(SND_LOG)
+
+$(SND_REPLAY): $(SND_SRC) $(wildcard port/spu/*.h) include/psyq/libsnd.h include/common.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O2 -g -Wall -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1 -I include -I port/spu \
+		-o $@ $(SND_SRC) -lm
 
 # port/gpu's disc-free tests (the rasteriser's rules, libgpu's ordering
 # tables), built straight from their sources (port/gpu/README.md)
