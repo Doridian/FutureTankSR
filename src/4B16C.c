@@ -1901,12 +1901,6 @@ static inline void g3_xy(POLY_G3 *p, s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32
     p->y2 = y2;
 }
 
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): the arrow's vz >> 8 goes to cy's register (t0), the
-   original's to a temporary (a1, the load's).  A temporary is set once, so sched1 gives
-   it top priority (birthing_insn_p) and moves it, with y + h, below the green; the
-   8 then lands in v1.  The temporary would have to be local and set twice (combine
-   merges `t = vz; t >>= 8;`); a global one (shared with another block) goes elsewhere. */
 /* Draws the map: a frame (D_8008EE84[0] its sides, [1] its top and
    bottom); in a level with a map (D_801F8580), the first player as an
    arrow turned his way, spawn points 500..505 still to take (a blinking
@@ -1922,6 +1916,11 @@ void func_8005E528(UnkStruct_8005C79C *item) {
     s32 i;
     s32 j;
     u32 *ot;
+    /* fake: t holds the arrow's vz >> 8 and, at the end, SetSemiTrans's
+       argument.  Set in two blocks, it isn't a temporary sched1 births
+       first (which pulled y + h - t below the green), and global-alloc
+       gives it the argument's a1, where the original has vz >> 8. */
+    s32 t;
 
     x = item->unkC.vx;
     y = item->unkC.vy;
@@ -1980,16 +1979,18 @@ void func_8005E528(UnkStruct_8005C79C *item) {
     if (D_801F8580 > 0 && D_8008E5C0.unkA4.unk10 < D_8008E5C0.unkC8.unk10) {
         POLY_G3 *p;
         s32 cx;
-        s32 cy;
+        /* fake: s16 sets cy through a subreg, which sched1 doesn't count as
+           a birth (as s32 it moves y + h - t below the green) */
+        s16 cy;
         s16 a;
 
         p = D_8008E5C0.unkA4.unk10;
         cx = D_80101484.unk0[0]->unk6C.unkBC.vx >> 7;
-        cy = D_80101484.unk0[0]->unk6C.unkBC.vz >> 8;
+        t = D_80101484.unk0[0]->unk6C.unkBC.vz >> 8;
         a = D_80101484.unk0[0]->unk6C.unkB4.vy;
         p->r0 = p->r1 = p->r2 = 8;
         cx += x;
-        cy = y + h - cy;
+        cy = y + h - t;
         p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
         p->b0 = p->b1 = p->b2 = 8;
         p->x0 = cx - ((trig_sin(a) * 5 + 0x400) >> 11);
@@ -2089,7 +2090,8 @@ void func_8005E528(UnkStruct_8005C79C *item) {
 
         q = D_8008E5C0.unkA4.unkC;
         if (D_801F8580 > 0 && q < D_8008E5C0.unkC8.unkC) {
-            SetSemiTrans(q, item->unk20_10);
+            t = item->unk20_10; /* fake: see t */
+            SetSemiTrans(q, t);
             q->clut = img->unk0[0];
             q->tpage = img->unk20;
             q->x0 = x;
@@ -2117,9 +2119,6 @@ void func_8005E528(UnkStruct_8005C79C *item) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005E528);
-#endif
 
 /* Draws a memory card file's title in an item (kind 9), up to 3 lines
    broken at spaces, brighter when player 1 has it selected; "(Empty)" for
