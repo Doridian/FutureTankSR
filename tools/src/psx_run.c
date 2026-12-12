@@ -73,6 +73,16 @@
  * Cycles are the core's 32-bit counter (it wraps).  Needs the core built by
  * tools/get_psx_core.sh (tools/pcsx_spulog.patch).
  * The recordings hold the game's data: keep them out of the repository.
+ *
+ * With $PSX_RUN_CARD1 set to a file, slot 1's memory card is that file (a
+ * raw 128 KiB image, the port's and emulators' format): read at the start
+ * if it exists (else the core's blank card), written back at the end of
+ * the run.  (Slot 1's card is the core's RETRO_MEMORY_SAVE_RAM; slot 2 is
+ * off.)
+ *
+ * With $PSX_RUN_POKE set to FRAME:ADDR=VALUE[,FRAME:ADDR=VALUE...], the
+ * 32-bit word at main RAM's ADDR (0x80000000 + offset) is set to VALUE
+ * before frame FRAME runs: a test's shortcut (a mission won, say).
  */
 #include <dlfcn.h>
 #include <errno.h>
@@ -633,6 +643,44 @@ int main(int argc, char **argv) {
         }
     }
 
+    /* $PSX_RUN_CARD1: slot 1's card from its file */
+    const char *card1 = getenv("PSX_RUN_CARD1");
+    if (card1 && *card1) {
+        uint8_t *mcd = p_retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
+        size_t mcd_size = p_retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
+        FILE *f = fopen(card1, "rb");
+        if (!mcd || mcd_size != 128 * 1024)
+            die("%s: no memory card 1", core_path);
+        if (f) {
+            if (fread(mcd, 1, mcd_size, f) != mcd_size || fgetc(f) != EOF)
+                die("%s: not a 128 KiB memory card image", card1);
+            fclose(f);
+        } else if (errno != ENOENT) {
+            die("%s: %s", card1, strerror(errno));
+        }
+    }
+
+    /* $PSX_RUN_POKE */
+    struct poke { unsigned frame, addr, value; } *pokes = NULL;
+    size_t npokes = 0;
+    const char *poke_spec = getenv("PSX_RUN_POKE");
+    for (const char *p = poke_spec ? poke_spec : ""; *p;) {
+        char *end;
+        struct poke k;
+        k.frame = (unsigned)strtoul(p, &end, 0);
+        if (*end != ':')
+            die("bad $PSX_RUN_POKE '%s' (FRAME:ADDR=VALUE,...)", poke_spec);
+        k.addr = (unsigned)strtoul(end + 1, &end, 0);
+        if (*end != '=' || (k.addr & 3) || (k.addr & 0x1FFFFF) > 0x200000 - 4)
+            die("bad $PSX_RUN_POKE '%s' (FRAME:ADDR=VALUE,...)", poke_spec);
+        k.value = (unsigned)strtoul(end + 1, &end, 0);
+        if (*end && *end != ',')
+            die("bad $PSX_RUN_POKE '%s' (FRAME:ADDR=VALUE,...)", poke_spec);
+        pokes = realloc(pokes, (npokes + 1) * sizeof *pokes);
+        pokes[npokes++] = k;
+        p = *end ? end + 1 : end;
+    }
+
     char log_path[PATH_LEN + 16];
     snprintf(log_path, sizeof log_path, "%s/frames.txt", outdir);
     FILE *log = fopen(log_path, "w");
@@ -658,6 +706,12 @@ int main(int argc, char **argv) {
             gpulog_record(5, start, 13);
             gpulog_vram_record(p_retro_get_memory_data(RETRO_MEMORY_VIDEO_RAM));
         }
+        for (size_t i = 0; i < npokes; i++)
+            if (pokes[i].frame == frame) {
+                uint8_t *ram = p_retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+                uint32_t v = pokes[i].value;
+                memcpy(ram + (pokes[i].addr & 0x1FFFFF), &v, 4); /* little-endian host */
+            }
         audio_hash = FNV_INIT;
         video_hash = 0;
         p_retro_run();
@@ -688,6 +742,14 @@ int main(int argc, char **argv) {
         }
     }
     fclose(log);
+    if (card1 && *card1) {
+        char tmp[PATH_LEN + 8];
+        snprintf(tmp, sizeof tmp, "%s.tmp", card1);
+        FILE *f = fopen(tmp, "wb");
+        if (!f || fwrite(p_retro_get_memory_data(RETRO_MEMORY_SAVE_RAM), 1, 128 * 1024, f) != 128 * 1024 ||
+            fclose(f) || rename(tmp, card1))
+            die("%s: write failed", card1);
+    }
     if (gpulog && fclose(gpulog))
         die("%s: write failed", gpulog_path);
     if (spulog && fclose(spulog))
