@@ -27,7 +27,7 @@ SIZE_CHECK(UnkStruct_8001A460, 0x24);
 typedef struct UnkStruct_8001AED4 {
     /* 0x00 */ s32 unk0;                 /* the item at the cursor */
     /* 0x04 */ UnkStruct_8001A460 *unk4; /* its items */
-    /* 0x08 */ char *unk8;               /* its title */
+    /* 0x08 */ const char *unk8;         /* its title */
     /* 0x0C */ s32 unkC;                 /* non-zero: with sounds */
     /* 0x10 */ UnkStruct_80062DA0 unk10; /* its text */
     /* 0x3C */ u32 unk3C;                /* when left, right, up, down began to be held (D_801F8538) */
@@ -67,7 +67,7 @@ s32 func_80019228(s32 *seq, s32 *level);
 s32 func_8001944C(s32 *level);
 s32 func_80019478(s32 *level);
 void func_800194A4(void);
-void func_800194E0(s32 missing, s32 arg1, char *title, s32 level, s32 arg4, s32 players);
+void func_800194E0(s32 missing, s32 arg1, const char *title, s32 level, s32 arg4, s32 players);
 void func_800194E8(s32 *level);
 void func_80019D30(s32 *level);
 void func_8001A0E4(s32 *level);
