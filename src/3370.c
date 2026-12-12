@@ -83,12 +83,10 @@ s32 func_8007987C(char *device);
 
 void func_80017850(void);
 
-/* B9E8's func_8001B424 and func_8001BE0C take nothing, but 3370 calls
-   them with the display: its declarations of them had no prototypes. */
+/* B9E8's func_8001BE0C takes nothing (B9E8 calls it so), but us's
+   func_80012C48 passes it the display: its declaration of it had no
+   prototype. */
 typedef void (*UnprototypedDisplayFn)(UnkStruct_80085CE8 *s);
-/* 1C4B8's func_8002BDC8 takes nothing, but func_80015388 passes it the
-   slots (D_800D62E0) */
-typedef s32 (*UnprototypedSlotsFn)(UnkStruct_800D62E0 *slots);
 
 /* "\STEEL\L0\CF_DVLC.BIN;1", the first of 3370's .rodata strings */
 extern char D_80010000[];
@@ -195,7 +193,7 @@ void func_80012C48(s32 movie) {
     }
     D_8008EBD0.unk12 = 0;
     SetDispMask(0);
-    ((UnprototypedDisplayFn)func_8001B424)(&D_80085CE8);
+    func_8001B424(&D_80085CE8);
     func_8001B248(&D_80085CE8);
 #if VERSION_EU
     func_8001BEEC(&D_80085CE8.unk0[0], 0, 0, 0);
@@ -721,7 +719,7 @@ void func_800130C8(UnkStruct_8008527C *game) {
         DrawSync(0);
     }
     VSync(0);
-    ((UnprototypedDisplayFn)func_8001B424)(&D_80085CE8);
+    func_8001B424(&D_80085CE8);
     func_80037F38(&D_800D8DE8);
     game->unk174 = D_801F8538;
 }
@@ -1329,7 +1327,7 @@ void func_80015388(void) {
         if (D_801F8544 == 0x15) {
             break;
         }
-        ((UnprototypedDisplayFn)func_8001B424)(&D_80085CE8);
+        func_8001B424(&D_80085CE8);
         switch (D_801F8544) {
         case 0:
             func_80014A0C();
@@ -1377,7 +1375,7 @@ void func_80015388(void) {
             D_801F8558 = 1;
             level = func_8002BE10(&D_800D62E0);
             D_801F8560 = level;
-            D_801F8514 = ((UnprototypedSlotsFn)func_8002BDC8)(&D_800D62E0);
+            D_801F8514 = func_8002BDC8(&D_800D62E0);
             if (level == 0) {
                 if (D_801F856C != 0) {
                     D_801F8544 = 0x15;

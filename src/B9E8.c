@@ -65,7 +65,8 @@ void func_8001B3C8(UnkStruct_80085CE8 *s) {
     ClearOTagR(s->unk88D8.unk0, 2);
 }
 
-void func_8001B424(void) {
+/* (s unused: 3370 passes the display, as to the others) */
+void func_8001B424(UnkStruct_80085CE8 *s) {
     D_801F85D8 = NTSC_PAL(0xF0, 0x100);
     D_801F85DC = 0x200;
     D_8008EE2C.m[0][0] = 0x6000;

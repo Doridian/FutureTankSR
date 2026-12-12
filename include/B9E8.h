@@ -30,7 +30,7 @@ void func_8001B2A8(UnkStruct_80085CE8 *s);
 void func_8001B310(UnkStruct_80085CE8 *s);
 void func_8001B36C(UnkStruct_80085CE8 *s);
 void func_8001B3C8(UnkStruct_80085CE8 *s);
-void func_8001B424(void);
+void func_8001B424(UnkStruct_80085CE8 *s);
 void func_8001B468(UnkStruct_80085CE8 *s);
 void func_8001B4EC(UnkStruct_80085CE8 *s);
 void func_8001B570(UnkStruct_80085CE8 *s);

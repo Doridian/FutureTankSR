@@ -87,7 +87,8 @@ s32 func_8002BD74(UnkStruct_800D62E0 *slots, s32 slot) {
     return 0;
 }
 
-s32 func_8002BDC8(void) {
+/* (slots unused: func_80015388 passes them, as to the others) */
+s32 func_8002BDC8(UnkStruct_800D62E0 *slots) {
     if (D_801F856C != 0) {
         return 2;
     }
