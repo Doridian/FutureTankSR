@@ -1238,7 +1238,11 @@ void func_8005CD3C(UnkStruct_8005C79C *item) {
 }
 
 #ifdef NON_MATCHING
-/* 112 differing words (us 112, eu 112): the original keeps &D_8008E5C0.unkA4.unk1C and &D_8008E5C0 in registers through the loop, and lit on the stack */
+/* 124 differing words (us 124, eu 124): loop.c doesn't hoist &D_8008E5C0.unkA4.unk1C, which the
+   original keeps in a register (D_8008E5C0's address derived from it, lit on the stack).  The
+   register lives from its set to the limit's load, too short a life for a loop this long; with
+   the cursor copied through a second variable in between (p = q = ...unk1C) it lives one insn
+   longer and the function matches. */
 /* Draws a bar item: unk44 boxes, the first ones (its value's share) in its
    first colour, the others in its second. */
 void func_8005CD84(UnkStruct_8005C79C *item) {
@@ -1253,28 +1257,20 @@ void func_8005CD84(UnkStruct_8005C79C *item) {
     x = item->unkC.vx;
     y = item->unkC.vy;
     for (i = 0; i < item->unk44; i++) {
-        p = D_8008E5C0.unkA4.unk1C;
-        if (p >= D_8008E5C0.unkC8.unk1C) {
+        if ((p = D_8008E5C0.unkA4.unk1C) >= D_8008E5C0.unkC8.unk1C) {
             return;
         }
         SetSemiTrans(p, item->unk20_10);
-        p->x0 = x;
-        p->y0 = y;
-        p->y1 = y;
-        p->x2 = x;
-        p->x1 = x + item->unk10;
-        p->y2 = y + item->unk12;
-        p->x3 = x + item->unk10;
-        p->y3 = y + item->unk12;
+        setXYWH(p, x, y, item->unk10, item->unk12);
         if (i < lit) {
             setRGB0(p, item->unk28[0].r, item->unk28[0].g, item->unk28[0].b);
         } else {
             setRGB0(p, item->unk28[1].r, item->unk28[1].g, item->unk28[1].b);
         }
+        x += item->unk10 + item->unk45;
         ot = D_8008E5C0.unk0 + 1;
         addPrim(ot, p);
         D_8008E5C0.unkA4.unk1C++;
-        x += item->unk10 + item->unk45;
     }
 }
 #else
