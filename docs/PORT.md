@@ -272,7 +272,7 @@ be the same files.  A pointer used as a number, a read of memory the run
 never set, anything that depends on where things are or on the time
 shows up there.
 
-It holds: 5 runs of each, three times over, all the same (and the
+It holds: 5 or 6 runs of each, five times over, all the same (and the
 software renderer's 40 runs before that, and the sanitizer build's).
 What else was tried, mission1.us, us:
 
@@ -306,6 +306,18 @@ framebuffer.  With AMD's delta colour compression off (`AMD_DEBUG=nodcc`,
 `RADV_DEBUG=nodcc`) and with llvmpipe every run is the same, so it is the
 driver's handling of compressed targets, not the port's; the check runs
 GL with it off.
+
+The precise GTE path's floating point (sub-pixel vertices, perspective,
+the true colour: on by default above scale 1) brought a second one: with
+the machine busy (a dozen runs at once), one frame in three runs of
+fourteen (1461 most often: 2 pixels a unit of green apart) differed,
+`setarch -R` or not, `--no-subpixel --no-perspective --no-true-color`
+never.  radeonsi compiles an optimised variant of a shader in the
+background and draws with the first one until it is ready, and the two
+round the precise path's arithmetic apart; with `AMD_DEBUG=nooptvariant`
+fourteen runs at once are the same.  The check runs GL with
+`AMD_DEBUG=nodcc,nooptvariant`.  (On the port's side, GLSL's `precise`
+would pin that arithmetic, but GLSL 3.30 and ES 3.00 haven't it.)
 
 ## How it works
 
@@ -1210,8 +1222,8 @@ them in full):
 - **Determinism**: a gameplay digest against the emulator's, committed
   references for headless runs, a big-endian host (the 32-bit one,
   wasm32, gives native's pictures and sound: "WebAssembly"); the GL
-  renderer's pictures on radeonsi with delta colour compression (a tile
-  now and then from before the last draws, "Determinism" above); the two
+  renderer's pictures on radeonsi with delta colour compression and its
+  background shader variants (a frame now and then, "Determinism" above); the two
   unset reads MemorySanitizer finds (harmless with locals zeroed).
 - **Frame rate**: the corners whose screen position the game changes on
   the CPU after the GTE (about 1 in 10) moved from what it does to them; the
