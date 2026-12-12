@@ -73,6 +73,8 @@ PsxSoft *libgpu_port_soft(void) {
 }
 
 void libgpu_port_set_prim_hint(LibgpuPrimHint hook) { prim_hint = hook; }
+static LibgpuOtWalk ot_walk;
+void libgpu_port_set_ot_walk(LibgpuOtWalk hook) { ot_walk = hook; }
 void libgpu_port_set_prim_watch(LibgpuPrimWatch hook) { prim_watch = hook; }
 void libgpu_port_set_draw_hook(void (*fn)(int begin)) { draw_hook = fn; }
 
@@ -447,15 +449,19 @@ void DrawPrim(void *p) {
         draw_hook(0);
 }
 
+void libgpu_port_send_prim(const void *prim) { send_prim(prim); }
+
 /* the list from p, every primitive's words, to the one whose next is the
-   end (NULL) */
+   end (NULL); the host's walk hook may send others between (--draw-distance) */
 static void draw_otag(OTTag *p) {
-    const OTTag *t = p;
+    const OTTag *t = ot_walk ? ot_walk(p) : p;
     for (;;) {
         send_prim(t);
         if (!t->addr)
             break;
         t = (const OTTag *) t->addr;
+        if (ot_walk)
+            t = ot_walk(t);
     }
     queue_done();
 }

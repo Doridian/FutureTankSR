@@ -50,6 +50,16 @@ void libgpu_port_send_direct(const void *prim);
 typedef void (*LibgpuPrimWatch)(const void *prim);
 void libgpu_port_set_prim_watch(LibgpuPrimWatch hook);
 
+/* The host's hand in DrawOTag's walk (FutureTankSR's --draw-distance):
+   called with each primitive (its tag) the walk is about to send, it may
+   send others first (libgpu_port_send_prim) and returns the one the walk
+   sends and goes on from.  NULL (the default) turns it off. */
+typedef const void *(*LibgpuOtWalk)(const void *prim);
+void libgpu_port_set_ot_walk(LibgpuOtWalk hook);
+/* A primitive's words to the GPU as DrawOTag sends them: with the hint and
+   the watcher. */
+void libgpu_port_send_prim(const void *prim);
+
 /* The recorder: what libgpu feeds the GPU, written to a file in the format
    of tools/src/psx_run.c's $PSX_RUN_GPULOG (GP0 words, GP1 words, GPUREAD
    words, and at each frame's end its number and VRAM's changes), so that

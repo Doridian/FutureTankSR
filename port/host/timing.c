@@ -278,17 +278,29 @@ void port_timing_vblank(uint32_t frame) {
     }
 }
 
+/* --draw-distance's pass (distance.c): the library calls it makes aren't
+   the game's, so they don't follow the emulator's nor count in the state's
+   digest; counted, by hook */
+int host_timing_quiet;
+unsigned long host_timing_quiet_calls[PORT_TIMING_HOOKS];
+
 void port_timing_check(int hook, uint32_t value) {
     static int differ;
     uint32_t v;
     char kind = strchr(hooks[hook].flags, 'R') ? 'R' : 'E';
 
+    if (host_timing_quiet) {
+        host_timing_quiet_calls[hook]++;
+        return;
+    }
     host_state_call(hook, value);
     if (port_timing_call(hook, kind, -1, &v) && v != value && differ++ < 10) {
         fprintf(stderr, "timing: frame %u: %s gives 0x%X on the port, 0x%X in the emulator%s\n", port_vblanks + 1,
                 hooks[hook].name, value, v, differ == 1 ? " (the first to differ)" : "");
     }
 }
+
+const char *host_timing_name(int hook) { return hooks[hook].name; }
 
 /* (common.h) the frame of the emulator's next call, which comes right
    after: what the game's counter of vertical blanks says there */
@@ -342,6 +354,10 @@ int port_timing_call(int hook, char kind, long key, uint32_t *value) {
     size_t i;
     int sync_only;
 
+    if (host_timing_quiet) {
+        host_timing_quiet_calls[hook]++;
+        return 0;
+    }
     if (!active) {
         return 0;
     }
