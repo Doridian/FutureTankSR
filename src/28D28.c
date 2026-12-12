@@ -785,7 +785,9 @@ s32 func_8003C588(s32 arg0) {
 }
 
 #ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): the layers' loop adds a row's offset and the pointer the other way round */
+/* 2 differing words (us 2, eu 2): the layers' loop adds a row's offset and the pointer the other way round.
+   It matches (0 words) with UnkStruct_80064E7C's unk4 as a zero-length array of a struct of four s16
+   (`layers->unk4[k].unk0[m]`), which needs 53F38's four uses of unk4 changed too: left for a merge */
 s32 func_8003C5EC(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *size) {
     char tag[8];
     UnkStruct_800D8DE8_5F8 *cell;
