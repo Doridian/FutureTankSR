@@ -11,6 +11,7 @@
 #include "game/globals.h"
 #include "game/pad.h"
 #include "game/stack.h"
+#include "psyq/libapi.h"
 
 /* the words of game/stack.h's second stack (D_80085C50; main sets it up) */
 extern s32 D_80085448[0x200];
@@ -51,7 +52,13 @@ s32 func_800170CC(void);
 void func_80017204(void);
 s32 func_800172F4(void);
 s32 func_80017300(void);
+/* the memory card's free blocks (of 15), or -1 without a card */
 s32 func_80017500(void);
+/* deletes a memory card file ("bu00:" + name) */
+void func_800175A8(char *name);
+/* lists the card's files (name: a pattern after "bu00:", or NULL) into
+   dirs, 15 at most: how many, or -1 without a card */
+s32 func_800175F0(struct DIRENTRY *dirs, char *name);
 s32 func_800176E4(void);
 s32 func_80017720(void);
 s32 func_800177A0(void);
@@ -59,6 +66,8 @@ void func_80017850(void);
 s32 func_800178A8(void);
 void func_8001791C(void);
 void func_80017964(void);
+/* reads a memory card file ("bu00:" + name): 1 when it did, -1 when not */
+s8 func_800179AC(char *name, void *buf, s32 size);
 /* an ASCII character's Shift-JIS code, or 0 */
 s32 func_80017A8C(u8 c);
 /* a Shift-JIS code's ASCII character, or ' ' */

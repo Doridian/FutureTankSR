@@ -46,11 +46,18 @@ s32 D_801F8A24;
 /* the memory card's state: 1 once it has been checked */
 s32 D_801F8AF0;
 
-/* 3370's .sdata (still asm), reached through $gp: a tentative definition
-   here gives the access the original's (docs/DECOMPILING.md, "Data") */
-u32 D_801F8510; /* the frame count when the CD-wait squares blink next; 0: not shown */
-s32 D_801F851C; /* the squares lit */
-char *D_801F8530; /* the ASCII of D_80085C60's first 32, by index (.rodata's D_800101FC) */
+/* 3370's .sdata, in the original's order: these, the memory card's
+   "bu00:" (func_800175A8's literal: GCC puts a string of 8 bytes or less
+   in .sdata, and copies it with a load and a store), then D_801F8530. */
+#if VERSION_EU
+u32 D_801F8A24_eu = 0; /* eu's own (50 Hz): VSyncs since the counts last skipped one */
+#endif
+u32 D_801F8510 = 0; /* the frame count when the CD-wait squares blink next; 0: not shown */
+s32 D_801F8514[2] = { 0 }; /* (game/globals.h) */
+s32 D_801F851C = 0; /* the squares lit */
+/* the memory card's files (func_80017500, only by its address: a literal
+   there would be the same, but its function isn't C yet) */
+char D_801F8520[] = "bu00:*";
 
 /* a run of Shift-JIS codes (full width) that follows ASCII's */
 typedef struct UnkStruct_80085C54 {
@@ -67,10 +74,6 @@ extern u16 D_80085C60[];
 
 /* the CD-wait squares (func_80014398), in 3370's .data */
 extern POLY_F4 D_80085400[3];
-
-/* .sdata, defined elsewhere (reached with lui); 3370's own (0x801F8510-
-   0x801F8533) is still asm: what reaches it is too */
-extern char D_801F8528[]; /* "bu00:" */
 
 /* the BIOS's format() (libapi; not named yet, after LIBCARD's FORMAT.OBJ) */
 s32 func_8007987C(char *device);
@@ -124,8 +127,6 @@ extern char D_80010078_eu[];
 /* "\STEEL\TIM\BG.TIM;1" and "\STEEL\TIM\CHANT.TIM;1" */
 extern char D_8001004C[];
 extern char D_80010060[];
-/* "bu00:*", in 3370's .sdata (still asm) */
-extern char D_801F8520[];
 
 void func_80012B70(void) {
     func_800351CC(&D_800D8DE8, &D_80085CE8.unk0[0].unk0[0]);
@@ -186,12 +187,6 @@ INCLUDE_ASM("asm/nonmatchings/3370", func_800130C8);
 void func_800141C8(void) {
     D_801F8534 = 1;
 }
-
-#if VERSION_EU
-/* eu's own (50 Hz): VSyncs since the counts last skipped one.  eu's
-   3370 .sdata starts with it (still asm); a common gives the $gp access. */
-u32 D_801F8A24_eu;
-#endif
 
 /* The VSync callback: steps the frame counts; eu steps them by one more
    every fifth VSync (50 Hz to us's 60). */
@@ -906,18 +901,24 @@ s32 func_80017300(void) {
 
 /* The memory card's free blocks (of 15), or -1 without a card. */
 #ifdef NON_MATCHING
-/* 39 differing words (us 39, eu 39): the original keeps 7 in $s2 and the card's state in $v1 */
+/* 35 differing words (us 35, eu 35): the original keeps func_80017300's
+   result in $v1 (a copy GCC's combine removes here) and 1 in $v0 */
 s32 func_80017500(void) {
     struct DIRENTRY dir;
     struct DIRENTRY *found;
-    s32 used = 0;
-    u8 tries;
+    s32 used;
+    u8 i;
+    u32 tries;
 
+    used = 0;
     if (func_80017300() != 1) {
         return -1;
     }
-    for (tries = 0; tries < 7; tries++) {
-        if ((found = firstfile2(D_801F8520, &dir)) != NULL) {
+    i = 0;
+    tries = 7;
+    while ((found = firstfile2(D_801F8520, &dir)) == NULL) {
+        i++;
+        if (i >= tries) {
             break;
         }
     }
@@ -932,14 +933,60 @@ s32 func_80017500(void) {
 INCLUDE_ASM("asm/nonmatchings/3370", func_80017500);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_800175A8);
+/* Deletes a memory card file ("bu00:" + name). */
+void func_800175A8(char *name) {
+    char path[32];
+
+    strcpy(path, "bu00:");
+    strcat(path, name);
+    erase(path);
+}
 
 /* Lists the memory card's files (name: a pattern after "bu00:", or NULL)
    into dirs, 15 at most: how many, or -1 without a card. */
+#ifdef NON_MATCHING
+/* 51 differing words (us 51, eu 51): as func_80017500, func_80017300's
+   result in $v1 and 1 in $v0 */
+s32 func_800175F0(struct DIRENTRY *dirs, char *name) {
+    char path[32];
+    s32 n = 0;
+    u8 i;
+    u32 tries;
+    struct DIRENTRY *found;
+
+    if (func_80017300() == 1) {
+        strcpy(path, "bu00:");
+        if (name != NULL) {
+            strcat(path, name);
+        }
+        i = 0;
+        tries = 7;
+        while ((found = firstfile2(path, dirs)) == NULL) {
+            i++;
+            if (i >= tries) {
+                break;
+            }
+        }
+        if (found != NULL) {
+            do {
+                n++;
+                found = nextfile(&dirs[n]);
+                if (n == 15) {
+                    break;
+                }
+            } while (found != NULL);
+        }
+    } else {
+        n = -1;
+    }
+    return n;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/3370", func_800175F0);
+#endif
 
 s32 func_800176E4(void) {
-    if (func_8007987C(D_801F8528) == 1) {
+    if (func_8007987C("bu00:") == 1) {
         return 1;
     }
     return -1;
@@ -1020,8 +1067,44 @@ void func_80017964(void) {
     TestEvent(D_801F8A24);
 }
 
-/* Reads a memory card file ("bu00:" + name) into buf, trying 7 times. */
+/* Reads a memory card file ("bu00:" + name) into buf, trying 7 times: 1
+   when it did, -1 when not. */
+#ifdef NON_MATCHING
+/* 2 differing words (us 2, eu 2): the original sets the -1 it compares
+   with before the 7 */
+s8 func_800179AC(char *name, void *buf, s32 size) {
+    char path[32];
+    s32 fd;
+    s32 i;
+    s32 tries;
+
+    strcpy(path, "bu00:");
+    strcat(path, name);
+    i = 0;
+    for (tries = 7; i < tries; i++) {
+        fd = open(path, 1);
+        if (fd == -1) {
+            close(fd);
+            continue;
+        }
+        if (read(fd, buf, size) != size) {
+            close(fd);
+            continue;
+        }
+        if (close(fd) != -1) {
+            return 1;
+        }
+    }
+    return -1;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/3370", func_800179AC);
+#endif
+
+/* the ASCII of D_80085C60's first 32, by index (func_80017B98).  Its
+   literal is 3370's last .rodata, after func_80015388's jump tables: the
+   piece objects.<v>.txt calls 9FC. */
+char *D_801F8530 = " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
 
 /* An ASCII character's Shift-JIS code (full width), or 0 for one it has
    none for. */
