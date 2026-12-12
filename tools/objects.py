@@ -272,6 +272,19 @@ class Evidence:
                 kind = "C"
             else:
                 kind = "S"
+            if kind == "J":
+                # a jump table ends at its last address in .text: a string
+                # after it, before the next datum code refers to, is an
+                # item of its own that nothing refers to (259C4's first:
+                # an object emits its strings before its jump tables).
+                # Zeros alone stay the table's (1CCE8's word after its own).
+                jend = t + 4
+                while jend < end and im.text <= im.w(jend) < im.text_end:
+                    jend += 4
+                if jend < end and any(im.w(x) for x in range(jend, end & ~3, 4)):
+                    self.ritems.append((t, jend, kind, sorted(self.users.get(t, ()))))
+                    self.ritems.append((jend, end, "S", []))
+                    continue
             self.ritems.append((t, end, kind, sorted(self.users.get(t, ()))))
 
     def rdata_constraints(self, lo, hi, jtbls_last=True):
