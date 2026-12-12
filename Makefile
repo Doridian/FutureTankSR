@@ -85,7 +85,7 @@ C_OBJS   := $(sort $(filter %.c.o,$(O_FILES)))
 CDSECTOR_LIB = build/tools/libcdsector.so
 
 .PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs \
-	shift-check shift-build symbols progress nonmatching-check
+	shift-check shift-build symbols progress nonmatching-check port-equiv-check
 
 all: disc
 
@@ -235,6 +235,23 @@ $(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh
 $(PSX_RUN): $(TOOLS_DIR)/src/psx_run.c $(PSX_CORE)
 	@mkdir -p $(dir $@)
 	$(CC) -O2 -Wall -o $@ $< -I build/tools/pcsx_rearmed -ldl
+
+# The port's C for 53BF0, the handwritten object (src/53BF0.c, TARGET_PC
+# only), against its asm: tools/src/equiv_53BF0.c runs the original
+# executable's 53BF0 in a small R3000A interpreter and the C, built for the
+# host with UBSan (trapping: no runtime needed), on the same inputs (docs/DECOMPILING.md,
+# "Handwritten code").  Needs the extracted executable (skips without it).
+EQUIV_53BF0  = build/tools/equiv_53BF0.$(VERSION)
+EQUIV_CFLAGS = -O2 -g -Wall -std=c99 -fsanitize=undefined -fsanitize-trap=all
+EQUIV_ADDR_us := 0x800633F0
+EQUIV_ADDR_eu := $(shell sed -n 's/^func_800633F0 = \(0x[0-9A-Fa-f]*\);.*/\1/p' vermap.eu.txt)
+
+port-equiv-check: $(EQUIV_53BF0)
+	$(EQUIV_53BF0) assets/disc/files/$(EXE) $(EQUIV_ADDR_$(VERSION))
+
+$(EQUIV_53BF0): $(TOOLS_DIR)/src/equiv_53BF0.c src/53BF0.c $(wildcard include/*.h include/game/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) $(EQUIV_CFLAGS) -DTARGET_PC $(VERSION_DEFINE) -I include -o $@ $(TOOLS_DIR)/src/equiv_53BF0.c src/53BF0.c
 
 # what CI checks without a disc
 selftest: $(CDSECTOR_LIB)
