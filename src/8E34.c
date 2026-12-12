@@ -787,6 +787,10 @@ void func_80019D30(s32 *level) {
 
 #ifdef NON_MATCHING
 /* 18 differing words (us 18, eu 18): the Memory Usage menu's loads and stores are scheduled in another order */
+/* Decided (2026-12-12): a debug menu, so this need not match before the
+   port; the port compiles this C (functionally equivalent: only the
+   schedule differs), the PlayStation build keeps the asm.  Drafts that got
+   to 12 words with fakes: scratch/8E34/w10/. */
 void func_8001A0E4(s32 *level) {
     while (1) {
         if (D_801F8544 == 13 || D_801F8544 == 14 || D_801F8544 == 8 || D_801F8544 == 9) {

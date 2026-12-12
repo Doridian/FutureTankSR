@@ -205,6 +205,10 @@ in NOTICES.md.
       program under ASan and UBSan.  No dependency on the PlayStation's
       memory layout: no 2 MB RAM array, every fixed buffer an object of
       its own (Fuse64's "default layout").
+- [ ] **The last near miss in the port as C**: 8E34's `func_8001A0E4`
+      (a debug menu, Memory Usage) is 18 words off, only in scheduling;
+      the port builds its NON_MATCHING C (functionally equivalent), the
+      PlayStation build keeps its asm.  It need not match first.
 - [ ] **Psy-Q's libraries replaced** by a platform layer with their APIs:
       - libgpu/libgs: ordering tables and primitives drawn by a renderer
         of ours (a software one that follows the GPU's rules exactly, as
