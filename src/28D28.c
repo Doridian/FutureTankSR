@@ -843,10 +843,22 @@ s32 func_80038D54(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     return 1;
 }
 
-#ifdef NON_MATCHING
-/* 54 differing words (us 54, eu 54): the chunk pointer and the bits go in other registers, the early return is a branch over a jump, and the bits and the row are zero-extended where they are used (as if they were halfword registers) */
-s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
+/* A texture page's image loaded into VRAM at x and y (0x80 lower when the
+   player's D_800D8DE8.unk8 is 0), and skipped in the chunk. */
+static inline void page_load(UnkStruct_80038878 *chunk, u16 x, u16 y, u16 bits) {
     RECT rect;
+
+    rect.x = x;
+    rect.y = y + (D_800D8DE8.unk8[D_801F857C] == 0 ? 0x80 : 0);
+    rect.w = 0x100 >> (2 - (bits >> 3));
+    rect.h = 0x80;
+    LoadImage(&rect, (u32 *) chunk->unk4);
+    chunk->unk4 += (bits >> 2) << 15;
+}
+
+/* A kind 2 .LVL file's texture page: one image, loaded at the player's
+   page (D_800D8DE8.unk4) of func_8003B074's tables. */
+s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
     u16 bits;
     s16 page;
 
@@ -859,21 +871,10 @@ s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
     bits = chunk_u16(chunk);
     chunk_u16(chunk);
     page = D_800D8DE8.unk4[D_801F857C];
-    rect.x = D_801F8A54[page];
-    rect.y = D_801F8A58[page];
-    if (D_800D8DE8.unk8[D_801F857C] == 0) {
-        rect.y += 0x80;
-    }
-    rect.w = 0x100 >> (2 - (bits >> 3));
-    rect.h = 0x80;
-    LoadImage(&rect, (u32 *) chunk->unk4);
-    chunk->unk4 += (bits >> 2) << 15;
+    page_load(chunk, D_801F8A54[page], D_801F8A58[page], bits);
     *size = chunk_s32(chunk);
     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_8003AF58);
-#endif
 
 /* A .LVL file's texture pages: each loaded into VRAM (LoadTPage), its
    place, its depth and its id kept in D_801F8A54-D_801F8A5C and D_801F8A50. */
