@@ -32,6 +32,10 @@ typedef double f64;
    blank's callback steps) calls this on the port, which has no interrupts:
    it runs the next vertical blank (port/psyq/libetc.c). */
 void port_idle(void);
+/* A camera's view matrix (game/camera.h's unk18) is the GTE's from here
+   until the next: the host's in-between frames (--interpolate) tell the
+   world's vertices from the moving things' by it.  Only looks. */
+void port_view(const void *view);
 /* Where the game reads that counter after a frame's work, with no library
    call before it to bring the port to the emulator's frame (--timing:
    port/host/timing.c), this does: the frame of the emulator's next call.

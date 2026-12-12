@@ -42,6 +42,14 @@ void libgpu_port_set_draw_hook(void (*fn)(int begin));
    not recorded, without a hint or the draw hook. */
 void libgpu_port_send_direct(const void *prim);
 
+/* A watcher beside the hint: called with each primitive (its tag) after
+   the hint hook, just before its words, and with NULL at the end of each DrawOTag()
+   (FutureTankSR's --interpolate: which primitive the renderer is about to
+   get, and where a frame's ordering table ends); libgpu_port_send_direct()'s
+   primitives too.  It only looks; NULL (the default) turns it off. */
+typedef void (*LibgpuPrimWatch)(const void *prim);
+void libgpu_port_set_prim_watch(LibgpuPrimWatch hook);
+
 /* The recorder: what libgpu feeds the GPU, written to a file in the format
    of tools/src/psx_run.c's $PSX_RUN_GPULOG (GP0 words, GP1 words, GPUREAD
    words, and at each frame's end its number and VRAM's changes), so that

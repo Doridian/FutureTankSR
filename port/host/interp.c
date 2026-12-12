@@ -1,0 +1,967 @@
+/* FutureTankSR: --interpolate, in-between images between the game's
+ * frames (docs/PORT.md, "Frame rate").  The model is DozerEncore's
+ * --interpolate (its docs/PORT.md, "`--interpolate`: in-between frames"):
+ * the game runs as it does, and the renderer draws extra pictures between
+ * two of its frames by moving each frame's vertices part of the way from
+ * where the frame before had them.
+ *
+ * Steel Reign projects every vertex of its world on the GTE (RTPS, RTPT),
+ * and nearly always stores the screen position straight into the
+ * primitive (gte_stsxy3_gt4(prim) ...).  So:
+ *
+ * - The GTE's watcher (port/gte/gte_watch.h) records, for each vertex
+ *   projected, where it is in the camera's space (TR + R V, kept in floating
+ *   point), the projection (H, OFX, OFY), where V came from (the SVECTOR's
+ *   address, and how many times that address was projected before in this
+ *   frame: the vertex's name from one frame to the next) and which camera
+ *   view was the GTE's (259C4 tells, port_view()), and where its screen
+ *   position was stored (an address in a primitive, or a temporary).
+ * - libgpu's primitive watcher says which primitive the renderer gets
+ *   next, so each recorded polygon's corners find the vertex that made them:
+ *   by the address of the corner's word (and its value still the vertex's),
+ *   else by the value (a position copied from a temporary: the beams).
+ * - The renderer wrapper records each frame's primitives (the frame: what
+ *   is drawn into one display buffer between two flips of the display).
+ *
+ * The in-between image at t (0 the displayed frame, 1 the next, already
+ * drawn in the other buffer) replays the next frame's primitives into the
+ * GL renderer's twin target, each vertex moved to where the camera-space
+ * position lerp(previous, next, t) projects.  The previous position is the
+ * same vertex's in the displayed frame (by name), or, for a vertex with no
+ * name (the terrain's, built on the stack each frame) or none there, where
+ * the displayed frame's view puts the next one's world position: the world
+ * holds still.  Billboards (a sprite's corners are its projected centre
+ * plus a size) move with the vertex their centre is and scale with its
+ * depth.  A vertex that moved more than a quarter of its distance is a
+ * different one (a cut, something that appeared): it stays where the next
+ * frame has it, and when most do, the frame isn't interpolated at all.
+ * The 2D overlay stays as the next frame draws it.
+ *
+ * None of this changes the game: the watchers only look, and the in-between
+ * images are drawn into the twin, which leaves VRAM as it was.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "common.h"
+#include "psyq/libgpu.h"
+#include "psyq/libgte.h"
+
+#include "host.h"
+#include "interp.h"
+#include "libgpu_port.h"
+#include "gte_watch.h"
+#include "gte_macros.h"
+
+int interp_on = -1;
+int interp_fps;
+int interp_debug;
+
+#ifdef PORT_HAVE_GL
+#include "gpu_gl.h"
+
+/* ------------------------------------------------------------------ */
+/* hash maps: 64-bit keys (never 0) to int32, stamped with a generation */
+
+typedef struct {
+    uint64_t *k;
+    int32_t *v;
+    uint32_t *gen;
+    uint32_t cap, cur;
+} Map;
+
+static void map_init(Map *m, uint32_t cap) {
+    m->k = calloc(cap, sizeof *m->k);
+    m->v = calloc(cap, sizeof *m->v);
+    m->gen = calloc(cap, sizeof *m->gen);
+    if (!m->k || !m->v || !m->gen)
+        port_fatal("interpolate: out of memory\n");
+    m->cap = cap;
+    m->cur = 1;
+}
+
+static void map_clear(Map *m) {
+    if (!m->cap)
+        map_init(m, 1 << 16);
+    if (++m->cur == 0) {
+        memset(m->gen, 0, m->cap * sizeof *m->gen);
+        m->cur = 1;
+    }
+}
+
+static uint32_t mix(uint64_t k) {
+    k ^= k >> 33;
+    k *= 0xff51afd7ed558ccdull;
+    k ^= k >> 33;
+    return (uint32_t) k;
+}
+
+/* full maps keep what they have (a frame that big isn't interpolated well
+   anyway) */
+static void map_put(Map *m, uint64_t key, int32_t v) {
+    uint32_t i = mix(key) & (m->cap - 1);
+    for (uint32_t n = 0; n < m->cap / 2; n++, i = (i + 1) & (m->cap - 1)) {
+        if (m->gen[i] != m->cur) {
+            m->gen[i] = m->cur;
+            m->k[i] = key;
+            m->v[i] = v;
+            return;
+        }
+        if (m->k[i] == key) {
+            m->v[i] = v;
+            return;
+        }
+    }
+}
+
+static int32_t map_get(const Map *m, uint64_t key) {
+    if (!m->cap)
+        return -1;
+    uint32_t i = mix(key) & (m->cap - 1);
+    for (uint32_t n = 0; n < m->cap / 2; n++, i = (i + 1) & (m->cap - 1)) {
+        if (m->gen[i] != m->cur)
+            return -1;
+        if (m->k[i] == key)
+            return m->v[i];
+    }
+    return -1;
+}
+
+/* ------------------------------------------------------------------ */
+/* what the GTE projected */
+
+typedef struct {
+    double c[3];          /* in the camera's space: TR + R V / 4096 */
+    float h, ofx, ofy;    /* the projection: H, OFX and OFY in pixels */
+    const void *src;      /* where V came from (NULL: not an SVECTOR in memory, or on the stack) */
+    uint32_t n;           /* how many projections of src came before in the frame */
+    int16_t view;         /* the view (port_view) the vertex was projected under, -1 none */
+    uint8_t stored;       /* its screen position was stored */
+    uint8_t used;         /* a primitive's corner is it */
+    uint8_t world;        /* projected with the view's own matrix: V is a point of the world */
+    uint32_t sxy;         /* its screen position, as stored */
+} Vtx;
+
+typedef struct {
+    double m[3][3];       /* the view's matrix (with the screen's scale in it) */
+    double t[3];
+    double inv[3][3];     /* its inverse */
+    int ok;
+} View;
+
+#define MAX_VIEWS 4
+
+/* a recorded primitive */
+enum { R_POLY, R_LINE, R_RECT, R_FILL };
+typedef struct {
+    uint8_t kind;
+    PsxPrim p;
+    int fx, fy, fw, fh;   /* a fill */
+    uint16_t fcolor;
+    int32_t vtx[4];       /* the frame's Vtx of each corner, -1 none */
+    /* its hints (p.hint's chain, gpu.h) by kind, the chain itself gone by
+       the time it is drawn again: the wide picture's side, the glyph (a
+       static table's: hdtext.c) */
+    int8_t side;
+    uint8_t world, wide_only; /* the wide picture's draw call (psxgl_wide_state) */
+    const PsxGlGlyph *glyph;
+} RPrim;
+
+/* a frame: what is drawn into one buffer (a drawing area) between flips */
+typedef struct {
+    int used;
+    int x0, y0, x1, y1;   /* the drawing area (inclusive) */
+    uint64_t seq;         /* when it started */
+    uint32_t disp_serial; /* the display's flips when it last drew */
+    int complete;         /* its last primitives' vertices are in */
+    int vram_op;          /* a transfer into it: not to be replayed */
+    uint32_t shown;       /* the vertical blank its picture was first shown at (0: not yet) */
+    RPrim *prims;
+    int np, cap;
+    Vtx *vtx;
+    int nv, vcap;
+    View views[MAX_VIEWS];
+    int nviews;
+    Map names;            /* (src, n, view) to vtx, made when first needed */
+    int names_made;
+    Map values;           /* SXY to the last vtx stored with it, not used by a corner */
+    int values_made;
+} Frame;
+
+#define MAX_FRAMES 4
+static Frame frames[MAX_FRAMES];
+static Frame *recording;      /* the frame the last primitive went into */
+static uint64_t seq;
+static uint32_t disp_serial;
+static PsxDisplay disp;
+
+/* the frame being built on the GTE (between two DrawOTags) */
+static Vtx *bv;
+static int bnv, bvcap;
+static View bviews[MAX_VIEWS];
+static int bnviews;
+static Map b_addr;            /* where a screen position was stored, to its vtx */
+static Map b_value;           /* a screen position, to the last vtx stored with it */
+static Map b_count;           /* src to the projections of it so far */
+static int32_t fifo[3] = {-1, -1, -1}; /* SXY0-SXY2's vertices */
+static const void *vsrc[3];   /* where V0-V2 came from */
+static int pending_from = -1; /* the first primitive of `recording` whose vtx are the build's */
+
+static PsxRenderer inner;
+static PsxGl *glr;
+static int attached;
+static const void *cur_prim;  /* the primitive libgpu sends next (its tag) */
+static const char *stack_ref;
+
+static struct {
+    uint64_t images, cuts, none, frames_2d;
+    uint64_t verts, by_name, by_world, too_far, unknown, mismatch, clamped;
+    uint64_t billboards, prims_moved, prims;
+} st;
+
+static int keyable(const void *src) {
+    const char *p = src;
+    if (!p)
+        return 0;
+    if (p >= (const char *) port_scratchpad && p < (const char *) (port_scratchpad + 0x100))
+        return 0;
+    if (p <= stack_ref + 65536 && p >= stack_ref - (64 << 20)) /* the C stack */
+        return 0;
+    return 1;
+}
+
+static void w_load(int slot, const void *src) {
+    vsrc[slot] = keyable(src) ? src : NULL;
+}
+
+static int32_t new_vtx(const PsxGte *g, int i) {
+    if (bnv == bvcap) {
+        bvcap = bvcap ? bvcap * 2 : 4096;
+        bv = realloc(bv, (size_t) bvcap * sizeof *bv);
+        if (!bv)
+            port_fatal("interpolate: out of memory\n");
+    }
+    Vtx *x = &bv[bnv];
+    int16_t r[9];
+    for (int k = 0; k < 4; k++) {
+        uint32_t w = psx_gte_read_ctrl(g, (unsigned) k);
+        r[k * 2] = (int16_t) w;
+        r[k * 2 + 1] = (int16_t) (w >> 16);
+    }
+    r[8] = (int16_t) psx_gte_read_ctrl(g, 4);
+    uint32_t xy = psx_gte_read_data(g, (unsigned) (i * 2));
+    int16_t v[3] = {(int16_t) xy, (int16_t) (xy >> 16), (int16_t) psx_gte_read_data(g, (unsigned) (i * 2 + 1))};
+    for (int k = 0; k < 3; k++) {
+        double s = (double) r[k * 3] * v[0] + (double) r[k * 3 + 1] * v[1] + (double) r[k * 3 + 2] * v[2];
+        x->c[k] = (double) (int32_t) psx_gte_read_ctrl(g, (unsigned) (5 + k)) + s / 4096.0;
+    }
+    x->ofx = (float) ((int32_t) psx_gte_read_ctrl(g, 24) / 65536.0);
+    x->ofy = (float) ((int32_t) psx_gte_read_ctrl(g, 25) / 65536.0);
+    x->h = (float) (uint16_t) psx_gte_read_ctrl(g, 26);
+    x->src = vsrc[i];
+    x->n = 0;
+    if (x->src) {
+        uint64_t key = (uint64_t) (uintptr_t) x->src;
+        int32_t c = map_get(&b_count, key);
+        x->n = c < 0 ? 0 : (uint32_t) c;
+        map_put(&b_count, key, (int32_t) x->n + 1);
+    }
+    x->view = (int16_t) (bnviews - 1);
+    x->world = 0;
+    if (bnviews > 0) {
+        const View *w = &bviews[bnviews - 1];
+        int same = 1;
+        for (int k = 0; k < 9 && same; k++)
+            same = w->m[k / 3][k % 3] == r[k];
+        for (int k = 0; k < 3 && same; k++)
+            same = w->t[k] == (double) (int32_t) psx_gte_read_ctrl(g, (unsigned) (5 + k));
+        x->world = (uint8_t) same;
+    }
+    x->stored = x->used = 0;
+    x->sxy = 0;
+    return bnv++;
+}
+
+static void w_rtp(const PsxGte *g, int n) {
+    if (n == 1) {
+        fifo[0] = fifo[1];
+        fifo[1] = fifo[2];
+        fifo[2] = new_vtx(g, 0);
+    } else {
+        for (int i = 0; i < 3; i++)
+            fifo[i] = new_vtx(g, i);
+    }
+}
+
+static void w_store(void *dst, unsigned reg) {
+    if (reg < 12 || reg > 14 || fifo[reg - 12] < 0)
+        return;
+    int32_t i = fifo[reg - 12];
+    Vtx *x = &bv[i];
+    uint32_t v;
+    memcpy(&v, dst, 4);
+    x->sxy = v;
+    x->stored = 1;
+    map_put(&b_addr, (uint64_t) (uintptr_t) dst, i);
+    map_put(&b_value, (uint64_t) v | (1ull << 40), i);
+}
+
+static const PortGteWatch watch = {w_load, w_rtp, w_store};
+
+void port_view(const void *view) {
+    const MATRIX *m = view;
+    if (!attached || bnviews == MAX_VIEWS)
+        return;
+    View *w = &bviews[bnviews++];
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++)
+            w->m[i][j] = m->m[i][j];
+        w->t[i] = m->t[i];
+    }
+    double (*a)[3] = w->m;
+    double det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+                 a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+    w->ok = fabs(det) > 1e-6;
+    if (w->ok) {
+        w->inv[0][0] = (a[1][1] * a[2][2] - a[1][2] * a[2][1]) / det;
+        w->inv[0][1] = (a[0][2] * a[2][1] - a[0][1] * a[2][2]) / det;
+        w->inv[0][2] = (a[0][1] * a[1][2] - a[0][2] * a[1][1]) / det;
+        w->inv[1][0] = (a[1][2] * a[2][0] - a[1][0] * a[2][2]) / det;
+        w->inv[1][1] = (a[0][0] * a[2][2] - a[0][2] * a[2][0]) / det;
+        w->inv[1][2] = (a[0][2] * a[1][0] - a[0][0] * a[1][2]) / det;
+        w->inv[2][0] = (a[1][0] * a[2][1] - a[1][1] * a[2][0]) / det;
+        w->inv[2][1] = (a[0][1] * a[2][0] - a[0][0] * a[2][1]) / det;
+        w->inv[2][2] = (a[0][0] * a[1][1] - a[0][1] * a[1][0]) / det;
+    }
+}
+
+/* the build's vertices to the frame being recorded, the build started again
+   (the end of a DrawOTag: what the GTE did since was for the next frame) */
+static void build_done(void) {
+    Frame *f = recording;
+    if (f && pending_from >= 0) {
+        int off = f->nv;
+        if (f->nv + bnv > f->vcap) {
+            f->vcap = f->nv + bnv + 1024;
+            f->vtx = realloc(f->vtx, (size_t) f->vcap * sizeof *f->vtx);
+            if (!f->vtx)
+                port_fatal("interpolate: out of memory\n");
+        }
+        if (bnv)
+            memcpy(f->vtx + off, bv, (size_t) bnv * sizeof *bv);
+        for (int i = 0; i < bnv; i++)
+            if (f->vtx[off + i].view >= 0)
+                f->vtx[off + i].view = (int16_t) (f->vtx[off + i].view + f->nviews);
+        for (int i = 0; i < bnviews && f->nviews < MAX_VIEWS; i++)
+            f->views[f->nviews++] = bviews[i];
+        for (int i = pending_from; i < f->np; i++)
+            for (int k = 0; k < 4; k++)
+                if (f->prims[i].vtx[k] >= 0)
+                    f->prims[i].vtx[k] += off;
+        f->nv += bnv;
+        f->complete = 1;
+    }
+    pending_from = -1;
+    bnv = 0;
+    bnviews = 0;
+    fifo[0] = fifo[1] = fifo[2] = -1;
+    map_clear(&b_addr);
+    map_clear(&b_value);
+    map_clear(&b_count);
+}
+
+static void w_prim(const void *prim) {
+    if (!prim) {
+        build_done();
+        cur_prim = NULL;
+        return;
+    }
+    cur_prim = prim;
+}
+
+/* ------------------------------------------------------------------ */
+/* the frames */
+
+static Frame *frame_for(int x0, int y0, int x1, int y1) {
+    Frame *f = NULL, *old = NULL;
+    for (int i = 0; i < MAX_FRAMES; i++) {
+        Frame *g = &frames[i];
+        if (g->used && g->x0 == x0 && g->y0 == y0 && g->x1 == x1 && g->y1 == y1) {
+            f = g;
+            break;
+        }
+        if (!old || !g->used || (old->used && g->seq < old->seq))
+            old = g;
+    }
+    if (!f) {
+        f = old;
+        f->used = 1;
+        f->x0 = x0, f->y0 = y0, f->x1 = x1, f->y1 = y1;
+        f->disp_serial = disp_serial - 1;
+    }
+    if (f->disp_serial != disp_serial) { /* the first since a flip: a new frame */
+        f->np = 0;
+        f->nv = 0;
+        f->nviews = 0;
+        f->names_made = f->values_made = 0;
+        f->vram_op = 0;
+        f->complete = 0;
+        f->shown = 0;
+        f->seq = ++seq;
+        f->disp_serial = disp_serial;
+        if (recording == f)
+            pending_from = -1;
+    }
+    if (recording != f) {
+        /* (what the last frame drew since its vertices came in loses them) */
+        if (recording && pending_from >= 0)
+            for (int i = pending_from; i < recording->np; i++)
+                recording->prims[i].vtx[0] = recording->prims[i].vtx[1] = recording->prims[i].vtx[2] =
+                    recording->prims[i].vtx[3] = -1;
+        recording = f;
+        pending_from = -1;
+    }
+    return f;
+}
+
+static void note_hints(RPrim *r, const PsxPrim *p) {
+    const PsxGlWideHint *w = psxhint_find(p->hint, PSXGL_WIDE_MAGIC);
+    int world = 0, only = 0;
+    r->side = (int8_t) (w ? w->side : 0);
+    r->glyph = psxhint_find(p->hint, PSXGL_GLYPH_MAGIC);
+    if (glr)
+        psxgl_wide_state(glr, &world, &only);
+    r->world = (uint8_t) world;
+    r->wide_only = (uint8_t) only;
+    r->p.hint = NULL;
+}
+
+static RPrim *add(Frame *f) {
+    if (f->np == f->cap) {
+        f->cap = f->cap ? f->cap * 2 : 1024;
+        f->prims = realloc(f->prims, (size_t) f->cap * sizeof *f->prims);
+        if (!f->prims)
+            port_fatal("interpolate: out of memory\n");
+    }
+    if (pending_from < 0)
+        pending_from = f->np;
+    f->complete = 0;
+    RPrim *r = &f->prims[f->np++];
+    r->vtx[0] = r->vtx[1] = r->vtx[2] = r->vtx[3] = -1;
+    return r;
+}
+
+/* the build's vertex each corner of p is (the primitive libgpu sent: its
+   words after the tag, as OTTag's layout has them) */
+static void find_vertices(RPrim *r, const PsxPrim *p, int line) {
+    const unsigned char *prim = cur_prim;
+    cur_prim = NULL;
+    if (!prim || !bnv)
+        return;
+    const unsigned char *w = prim + sizeof(OTTag);
+    if (w[3] != p->op)
+        return;
+    int shaded = (p->op & 0x10) != 0, tex = !line && (p->op & 0x04) != 0;
+    for (int i = 0; i < p->nverts; i++) {
+        const unsigned char *a = w + 4 * (1 + i * (1 + tex) + (shaded ? i : 0));
+        uint32_t v;
+        memcpy(&v, a, 4);
+        int32_t k = map_get(&b_addr, (uint64_t) (uintptr_t) a);
+        if (k < 0 || bv[k].sxy != v)
+            k = map_get(&b_value, (uint64_t) v | (1ull << 40));
+        if (k >= 0) {
+            bv[k].used = 1;
+            r->vtx[i] = k;
+        }
+    }
+}
+
+static void r_polygon(void *ctx, const PsxPrim *p) {
+    Frame *f = frame_for(p->st.clip_x0, p->st.clip_y0, p->st.clip_x1, p->st.clip_y1);
+    RPrim *r = add(f);
+    r->kind = R_POLY;
+    r->p = *p;
+    note_hints(r, p);
+    find_vertices(r, p, 0);
+    inner.polygon(inner.ctx, p);
+}
+
+static void r_line(void *ctx, const PsxPrim *p) {
+    Frame *f = frame_for(p->st.clip_x0, p->st.clip_y0, p->st.clip_x1, p->st.clip_y1);
+    RPrim *r = add(f);
+    r->kind = R_LINE;
+    r->p = *p;
+    note_hints(r, p);
+    find_vertices(r, p, 1);
+    inner.line(inner.ctx, p);
+}
+
+static void r_rect(void *ctx, const PsxPrim *p) {
+    Frame *f = frame_for(p->st.clip_x0, p->st.clip_y0, p->st.clip_x1, p->st.clip_y1);
+    RPrim *r = add(f);
+    r->kind = R_RECT;
+    r->p = *p;
+    note_hints(r, p);
+    cur_prim = NULL;
+    inner.rect(inner.ctx, p);
+}
+
+/* the frame whose area holds x, y */
+static Frame *frame_at(int x, int y) {
+    Frame *best = NULL;
+    for (int i = 0; i < MAX_FRAMES; i++) {
+        Frame *g = &frames[i];
+        if (g->used && x >= g->x0 && x <= g->x1 && y >= g->y0 && y <= g->y1 && (!best || g->seq > best->seq))
+            best = g;
+    }
+    return best;
+}
+
+static void r_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
+    Frame *g = frame_at(x, y);
+    Frame *f = g ? frame_for(g->x0, g->y0, g->x1, g->y1) : frame_for(x, y, x + w - 1, y + h - 1);
+    RPrim *r = add(f);
+    r->kind = R_FILL;
+    r->side = 0, r->glyph = NULL, r->world = r->wide_only = 0;
+    r->fx = x, r->fy = y, r->fw = w, r->fh = h, r->fcolor = color;
+    cur_prim = NULL;
+    inner.fill(inner.ctx, x, y, w, h, color);
+}
+
+static void vram_into(int x, int y, int w, int h) {
+    for (int i = 0; i < MAX_FRAMES; i++) {
+        Frame *g = &frames[i];
+        if (g->used && x <= g->x1 && g->x0 <= x + w - 1 && y <= g->y1 && g->y0 <= y + h - 1)
+            g->vram_op = 1;
+    }
+}
+
+static void r_vram_write(void *ctx, int x, int y, int w, int h, const uint16_t *data, uint16_t ms, uint16_t mc) {
+    vram_into(x, y, w, h);
+    inner.vram_write(inner.ctx, x, y, w, h, data, ms, mc);
+}
+
+static void r_vram_read(void *ctx, int x, int y, int w, int h, uint16_t *out) {
+    inner.vram_read(inner.ctx, x, y, w, h, out);
+}
+
+static void r_vram_copy(void *ctx, int sx, int sy, int dx, int dy, int w, int h, uint16_t ms, uint16_t mc) {
+    vram_into(dx, dy, w, h);
+    inner.vram_copy(inner.ctx, sx, sy, dx, dy, w, h, ms, mc);
+}
+
+static void r_display(void *ctx, const PsxDisplay *d) {
+    if (d->x != disp.x || d->y != disp.y)
+        disp_serial++;
+    disp = *d;
+    inner.display(inner.ctx, d);
+}
+
+PsxRenderer host_interp_wrap(PsxRenderer r, void *gl) {
+    char here;
+    inner = r;
+    glr = gl;
+    stack_ref = &here;
+    attached = 1;
+    map_clear(&b_addr);
+    map_clear(&b_value);
+    map_clear(&b_count);
+    port_gtewatch_set(&watch);
+    libgpu_port_set_prim_watch(w_prim);
+    if (getenv("PORT_INTERP_DEBUG"))
+        interp_debug = 1;
+    PsxRenderer w = {NULL, r_polygon, r_line, r_rect, r_fill, r_vram_write, r_vram_read, r_vram_copy, r_display};
+    return w;
+}
+
+int host_interp_active(void) { return attached; }
+
+/* ------------------------------------------------------------------ */
+/* the in-between image */
+
+/* the displayed frame (its area holds the display's start) */
+static Frame *displayed(void) {
+    return frame_at(disp.x, disp.y);
+}
+
+static void names_make(Frame *f) {
+    if (f->names_made)
+        return;
+    map_clear(&f->names);
+    for (int i = 0; i < f->nv; i++) {
+        const Vtx *x = &f->vtx[i];
+        if (x->src)
+            map_put(&f->names, ((uint64_t) (uintptr_t) x->src * 0x9E3779B97F4A7C15ull) ^ ((uint64_t) x->n << 20) ^
+                                   (uint64_t) (x->view + 1) ^ 1ull,
+                    i);
+    }
+    f->names_made = 1;
+}
+
+static void values_make(Frame *f) {
+    if (f->values_made)
+        return;
+    map_clear(&f->values);
+    for (int i = 0; i < f->nv; i++)
+        if (f->vtx[i].stored && !f->vtx[i].used)
+            map_put(&f->values, (uint64_t) f->vtx[i].sxy | (1ull << 40), i);
+    f->values_made = 1;
+}
+
+static void apply(const View *w, const double a[3], double out[3]) {
+    for (int i = 0; i < 3; i++)
+        out[i] = w->m[i][0] * a[0] + w->m[i][1] * a[1] + w->m[i][2] * a[2] + w->t[i];
+}
+
+static void unapply(const View *w, const double c[3], double out[3]) {
+    double d[3] = {c[0] - w->t[0], c[1] - w->t[1], c[2] - w->t[2]};
+    for (int i = 0; i < 3; i++)
+        out[i] = w->inv[i][0] * d[0] + w->inv[i][1] * d[1] + w->inv[i][2] * d[2];
+}
+
+/* per vertex of the next frame: how far its screen position moves at t,
+   and its depth then over its depth in the next frame */
+typedef struct {
+    float dx, dy, scale;
+    int ok;
+} Move;
+static Move *mv;
+static int mvcap;
+
+static int moved_far(const double a[3], const double b[3]) {
+    double d = sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+    double r = sqrt(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]);
+    return d > r * 0.25 + 32.0;
+}
+
+/* where the vertex was in the previous frame (camera space): 1 if known */
+static int previous(Frame *d, const Frame *n, const Vtx *x, double out[3]) {
+    if (x->src && !x->world) {
+        int32_t k = map_get(&d->names, ((uint64_t) (uintptr_t) x->src * 0x9E3779B97F4A7C15ull) ^
+                                           ((uint64_t) x->n << 20) ^ (uint64_t) (x->view + 1) ^ 1ull);
+        if (k >= 0) {
+            const Vtx *q = &d->vtx[k];
+            if (q->src == x->src && q->n == x->n && q->view == x->view && !moved_far(q->c, x->c)) {
+                memcpy(out, q->c, sizeof q->c);
+                st.by_name++;
+                return 1;
+            }
+        }
+    }
+    if (x->view >= 0 && x->view < n->nviews && x->view < d->nviews && n->views[x->view].ok) {
+        double w[3];
+        unapply(&n->views[x->view], x->c, w);
+        apply(&d->views[x->view], w, out);
+        if (!moved_far(out, x->c)) {
+            st.by_world++;
+            return 1;
+        }
+        st.too_far++;
+        return 0;
+    }
+    st.unknown++;
+    return 0;
+}
+
+/* where the GTE puts camera-space c with x's projection, in floating point:
+   IR1, IR2 saturated to 16 bits, SZ3 to 0..0xFFFF, H/SZ3 at most 0x1FFFF/0x10000
+   (the divide's overflow), the screen position to -0x400..0x3FF */
+static int proj(const Vtx *x, const double c[3], double *sx, double *sy) {
+    int clamped = c[0] < -32768 || c[0] > 32767 || c[1] < -32768 || c[1] > 32767 || c[2] * 2 <= x->h;
+    double X = c[0] < -32768 ? -32768 : c[0] > 32767 ? 32767 : c[0];
+    double Y = c[1] < -32768 ? -32768 : c[1] > 32767 ? 32767 : c[1];
+    double z = c[2] < 0 ? 0 : c[2] > 65535 ? 65535 : c[2];
+    double q = z * 2 > x->h ? x->h / z : 131071.0 / 65536.0;
+    *sx = x->ofx + X * q;
+    *sy = x->ofy + Y * q;
+    clamped |= *sx <= -1024 || *sx >= 1023 || *sy <= -1024 || *sy >= 1023;
+    *sx = *sx < -1024 ? -1024 : *sx > 1023 ? 1023 : *sx;
+    *sy = *sy < -1024 ? -1024 : *sy > 1023 ? 1023 : *sy;
+    return clamped;
+}
+
+static int move_vertices(Frame *d, Frame *n, double t) {
+    if (n->nv > mvcap) {
+        mvcap = n->nv + 1024;
+        mv = realloc(mv, (size_t) mvcap * sizeof *mv);
+        if (!mv)
+            port_fatal("interpolate: out of memory\n");
+    }
+    names_make(d);
+    int tried = 0, failed = 0;
+    for (int i = 0; i < n->nv; i++) {
+        const Vtx *x = &n->vtx[i];
+        Move *m = &mv[i];
+        m->ok = 0;
+        if (!x->stored)
+            continue;
+        double px, py;
+        int clamped = proj(x, x->c, &px, &py);
+        int16_t sx = (int16_t) x->sxy, sy = (int16_t) (x->sxy >> 16);
+        if (fabs(px - sx) > 1.5 || fabs(py - sy) > 1.5) { /* (not this projection) */
+            st.mismatch++;
+            continue;
+        }
+        /* where the GTE's clamps have it (too near, too far out), its
+           corners go with the primitive's others */
+        if (clamped) {
+            st.clamped++;
+            continue;
+        }
+        tried++;
+        st.verts++;
+        double p[3];
+        if (!previous(d, n, x, p)) {
+            failed++;
+            continue;
+        }
+        double c[3], qx, qy;
+        for (int k = 0; k < 3; k++)
+            c[k] = p[k] + (x->c[k] - p[k]) * t;
+        if (proj(x, c, &qx, &qy)) {
+            st.clamped++;
+            continue;
+        }
+        m->dx = (float) (qx - px);
+        m->dy = (float) (qy - py);
+        double zn = x->c[2];
+        m->scale = c[2] > 1.0 && zn > 1.0 ? (float) (zn / c[2]) : 1.0f;
+        m->ok = 1;
+    }
+    if (tried >= 16 && failed * 2 > tried)
+        return -1; /* a cut */
+    return tried;
+}
+
+static PsxGlPrecise *prec;
+static PsxGlWideHint *whint;
+static int preccap;
+
+/* r's hints again, after `first` (a precise one, or NULL) */
+static const void *hints(int i, const RPrim *r, PsxGlPrecise *first) {
+    const void *chain = r->glyph;
+    if (r->side) {
+        PsxGlWideHint *w = &whint[i];
+        w->h.magic = PSXGL_WIDE_MAGIC;
+        w->h.next = chain;
+        w->side = r->side;
+        chain = w;
+    }
+    if (first) {
+        first->h.magic = PSXGL_PRECISE_MAGIC;
+        first->h.next = chain;
+        chain = first;
+    }
+    return chain;
+}
+
+/* the next frame's primitives, moved, into the twin */
+static void replay(Frame *n) {
+    if (n->np > preccap) {
+        preccap = n->np + 1024;
+        prec = realloc(prec, (size_t) preccap * sizeof *prec);
+        whint = realloc(whint, (size_t) preccap * sizeof *whint);
+        if (!prec || !whint)
+            port_fatal("interpolate: out of memory\n");
+    }
+    values_make(n);
+    int world = -1, only = -1;
+    for (int i = 0; i < n->np; i++) {
+        const RPrim *r = &n->prims[i];
+        PsxPrim p;
+        st.prims++;
+        if (r->kind != R_FILL && (r->world != world || r->wide_only != only)) {
+            if (r->world != world)
+                psxgl_wide_begin(glr, r->world);
+            psxgl_wide_only(glr, r->wide_only);
+            world = r->world, only = r->wide_only;
+        }
+        switch (r->kind) {
+        case R_FILL:
+            inner.fill(inner.ctx, r->fx, r->fy, r->fw, r->fh, r->fcolor);
+            continue;
+        case R_RECT:
+            p = r->p;
+            p.hint = hints(i, r, NULL);
+            inner.rect(inner.ctx, &p);
+            continue;
+        default:
+            break;
+        }
+        p = r->p;
+        PsxGlPrecise *pq = NULL;
+        float dx[4] = {0}, dy[4] = {0};
+        int nok = 0, any = 0;
+        float sdx = 0, sdy = 0;
+        for (int k = 0; k < p.nverts; k++) {
+            if (r->vtx[k] < 0)
+                continue;
+            any = 1;
+            const Move *m = &mv[r->vtx[k]];
+            if (m->ok) {
+                dx[k] = m->dx, dy[k] = m->dy;
+                sdx += m->dx, sdy += m->dy;
+                nok++;
+            }
+        }
+        if (nok && nok < p.nverts) { /* the corners not known go with the others */
+            for (int k = 0; k < p.nverts; k++)
+                if (r->vtx[k] < 0 || !mv[r->vtx[k]].ok)
+                    dx[k] = sdx / nok, dy[k] = sdy / nok;
+        }
+        if (!any && r->kind == R_POLY && p.nverts == 4 && !r->glyph) {
+            /* a billboard: its centre a vertex projected and stored apart */
+            int cx2 = 0, cy2 = 0;
+            for (int k = 0; k < 4; k++)
+                cx2 += p.v[k].x - p.st.ofs_x, cy2 += p.v[k].y - p.st.ofs_y;
+            static const int8_t near[9][2] = {{0, 0}, {-1, 0}, {1, 0}, {0, -1}, {0, 1},
+                                              {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+            int found = -1;
+            for (int e = 0; e < 9 && found < 0; e++) {
+                int cx = (int) floorf(cx2 / 4.0f + 0.5f) + near[e][0], cy = (int) floorf(cy2 / 4.0f + 0.5f) + near[e][1];
+                found = map_get(&n->values, (uint64_t) ((uint16_t) cx | (uint32_t) (uint16_t) cy << 16) | (1ull << 40));
+            }
+            if (found >= 0 && mv[found].ok) {
+                const Move *m = &mv[found];
+                float cxf = cx2 / 4.0f, cyf = cy2 / 4.0f;
+                PsxGlPrecise *q = pq = &prec[i];
+                for (int k = 0; k < 4; k++) {
+                    float ox = p.v[k].x - p.st.ofs_x - cxf, oy = p.v[k].y - p.st.ofs_y - cyf;
+                    q->x[k] = cxf + p.st.ofs_x + m->dx + ox * m->scale;
+                    q->y[k] = cyf + p.st.ofs_y + m->dy + oy * m->scale;
+                }
+                st.billboards++;
+                st.prims_moved++;
+            }
+        } else if (nok) {
+            st.prims_moved++;
+            if (r->kind == R_POLY && !r->glyph) {
+                PsxGlPrecise *q = pq = &prec[i];
+                for (int k = 0; k < 4; k++) {
+                    q->x[k] = k < p.nverts ? p.v[k].x + dx[k] : 0;
+                    q->y[k] = k < p.nverts ? p.v[k].y + dy[k] : 0;
+                }
+            } else {
+                for (int k = 0; k < p.nverts; k++) {
+                    p.v[k].x += (int32_t) lrintf(dx[k]);
+                    p.v[k].y += (int32_t) lrintf(dy[k]);
+                }
+            }
+        }
+        p.hint = hints(i, r, pq);
+        if (r->kind == R_POLY)
+            inner.polygon(inner.ctx, &p);
+        else
+            inner.line(inner.ctx, &p);
+    }
+}
+
+/* each frame's first showing, and how long frames stay up */
+static uint32_t last_shown_vblank;
+static uint32_t holds[2] = {1, 1};
+static Frame *last_shown;
+
+static void note_shown(Frame *d) {
+    if (d == last_shown && d && d->shown)
+        return;
+    if (d && !d->shown) {
+        d->shown = port_vblanks;
+        uint32_t h = port_vblanks - last_shown_vblank;
+        if (last_shown_vblank && h >= 1) {
+            holds[1] = holds[0];
+            holds[0] = h > 8 ? 8 : h;
+        }
+        last_shown_vblank = port_vblanks;
+    }
+    last_shown = d;
+}
+
+void host_interp_vblank(void) {
+    if (attached)
+        note_shown(displayed());
+}
+
+int host_interp_image(double phase) {
+    if (!attached || !glr)
+        return 0;
+    Frame *d = displayed();
+    note_shown(d);
+    if (!d || !d->complete || ((disp.mode >> 4) & 1) || disp.off) {
+        st.none++;
+        return 0;
+    }
+    /* the next frame: drawn since, into another buffer, finished */
+    Frame *n = NULL;
+    for (int i = 0; i < MAX_FRAMES; i++) {
+        Frame *g = &frames[i];
+        if (g->used && g != d && g->seq > d->seq && g->complete && g->np && (!n || g->seq > n->seq))
+            n = g;
+    }
+    if (!n || n->vram_op || !d->nv || !n->nv) {
+        if (n && (!d->nv || !n->nv))
+            st.frames_2d++;
+        else
+            st.none++;
+        return 0;
+    }
+    uint32_t hold = holds[0] < holds[1] ? holds[0] : holds[1];
+    if (hold < 1)
+        hold = 1;
+    if (hold > 4)
+        hold = 4;
+    double t = ((double) (port_vblanks - d->shown) + phase) / hold;
+    if (t > 1.0)
+        t = 1.0;
+    int r = move_vertices(d, n, t);
+    if (r < 0) {
+        st.cuts++;
+        if (interp_debug)
+            port_log("interp: frame %u +%.3f: a cut\n", port_vblanks, phase);
+        return 0;
+    }
+    psxgl_twin_begin(glr, n->x0, n->y0, n->x1 - n->x0 + 1, n->y1 - n->y0 + 1, n->x0, n->y0);
+    replay(n);
+    st.images++;
+    if (interp_debug)
+        port_log("interp: frame %u +%.3f: t %.3f, %d prims, %d vertices\n", port_vblanks, phase, t, n->np, r);
+    return 1;
+}
+
+void host_interp_done(void) {
+    if (glr)
+        psxgl_twin_end(glr);
+}
+
+void host_interp_report(void) {
+    if (!attached)
+        return;
+    port_log("interpolate: %llu in-between images (%llu cuts, %llu times nothing newer, %llu of 2D frames); "
+             "vertices %llu: %llu by name, %llu holding still in the world, %llu too far, %llu unknown "
+             "(%llu clamped, %llu not as projected); "
+             "%llu of %llu primitives moved (%llu billboards)\n",
+             (unsigned long long) st.images, (unsigned long long) st.cuts, (unsigned long long) st.none,
+             (unsigned long long) st.frames_2d, (unsigned long long) st.verts, (unsigned long long) st.by_name,
+             (unsigned long long) st.by_world, (unsigned long long) st.too_far, (unsigned long long) st.unknown,
+             (unsigned long long) st.clamped, (unsigned long long) st.mismatch,
+             (unsigned long long) st.prims_moved, (unsigned long long) st.prims, (unsigned long long) st.billboards);
+}
+
+#else /* no GL: no in-between images */
+
+PsxRenderer host_interp_wrap(PsxRenderer r, void *gl) {
+    (void) gl;
+    return r;
+}
+int host_interp_active(void) { return 0; }
+int host_interp_image(double phase) {
+    (void) phase;
+    return 0;
+}
+void host_interp_done(void) {}
+void host_interp_vblank(void) {}
+void host_interp_report(void) {}
+void port_view(const void *view) { (void) view; }
+
+#endif

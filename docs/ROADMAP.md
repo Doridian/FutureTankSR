@@ -270,11 +270,18 @@ in NOTICES.md.
       accelerated renderer and so in the browser too.  DozerEncore's
       docs/PORT.md ("Frame rate", "Widescreen", "Graphics" and
       docs/FONTS.md) did each of these for Blast Corps and is the model:
-      - **higher frame rates**: the simulation at its own rate (30 or 60
-        Hz, 25 or 50 in eu, as the game paces itself, lag frames
-        included), rendering interpolated between its frames (cameras,
-        objects, the GTE's inputs, the 2D overlay where it moves) up to
-        the display's refresh (`--interpolate`);
+      - [x] **higher frame rates**: the simulation at its own rate (its
+        step the vertical blanks since its last frame, 2-3 in a mission
+        on the PlayStation), rendering interpolated between its frames up
+        to the display's refresh (`--interpolate`, headless `--fps N`):
+        every GTE projection recorded with its camera-space position and
+        name, the next frame's primitives replayed into the GL renderer's
+        twin with each corner moved part of the way, the world held still
+        under the two views where a vertex has no name, sprites by their
+        centre, cuts skipped, the 2D overlay as the next frame draws it;
+        the simulation's state and sound the same with it on or off
+        (`--state-log`, `--wav`).  Left: the corners the game moves on the
+        CPU after the GTE (docs/PORT.md, "Frame rate");
       - [x] **widescreen**: a wider picture to the window's shape
         (`--aspect window`, `W:H`), the game's projection going on past
         the 4:3 edges in the GL renderer (the GTE and the game's SX
