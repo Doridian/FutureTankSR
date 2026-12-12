@@ -24,6 +24,7 @@ extern int host_gl_dither;     /* --dither (1), --no-dither (0); -1: the GPU's a
 extern int host_no_sound;      /* --no-sound: no audio device (the sound is still made: --wav) */
 extern const char *host_aspect; /* --aspect (NULL: window with a window, 4:3 headless); --no-widescreen 4:3 */
 extern int host_hud_centre;    /* --hud centre */
+extern int host_skip_intro;    /* --skip-intro (1), --no-skip-intro (0): intro.c */
 
 /* audio.c: the SPU's output to SDL and --wav's file; the CD drive's clock */
 void host_audio_init(const char *wav_path);

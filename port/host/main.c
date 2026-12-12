@@ -252,6 +252,9 @@ static void usage(void) {
             "  --no-widescreen   gl: 4:3 (as --aspect 4:3)\n"
             "  --hud edges       the HUD at the wide picture's sides (the default); centre: where\n"
             "                    the game puts it\n"
+            "  --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro\n"
+            "                    movie or logos (the default with a window, without --input)\n"
+            "  --no-skip-intro   show them\n"
             "  --wav FILE        the sound to a WAV file (44100 Hz stereo)\n"
             "  --state-log FILE  a digest of the game's variables each frame (state.c)\n"
             "  --state-dump N    and frame N's variables beside it\n"
@@ -266,6 +269,7 @@ int main(int argc, char **argv) {
     const char *disc = NULL;
     const char *wav = NULL;
     int pace = -1;
+    int scripted = 0;
     int i;
 
 #ifndef PORT_HAVE_SDL
@@ -288,6 +292,7 @@ int main(int argc, char **argv) {
             host_shot_dir = argv[++i];
         } else if (strcmp(a, "--input") == 0 && i + 1 < argc) {
             host_input_script(argv[++i]);
+            scripted = 1;
         } else if (strcmp(a, "--shot-from") == 0 && i + 1 < argc) {
             host_shot_from = atol(argv[++i]);
         } else if (strcmp(a, "--interpolate") == 0) {
@@ -371,6 +376,10 @@ int main(int argc, char **argv) {
             wav = argv[++i];
         } else if (strcmp(a, "--no-sound") == 0) {
             host_no_sound = 1;
+        } else if (strcmp(a, "--skip-intro") == 0) {
+            host_skip_intro = 1;
+        } else if (strcmp(a, "--no-skip-intro") == 0) {
+            host_skip_intro = 0;
         } else if (host_cards_option(argc, argv, &i)) {
             /* --card1, --card2 (cards.c) */
         } else if (strcmp(a, "-q") == 0) {
@@ -389,6 +398,9 @@ int main(int argc, char **argv) {
     host_no_pace = pace >= 0 ? !pace : host_headless;
     if (interp_on < 0) {
         interp_on = !host_headless || interp_fps > 0;
+    }
+    if (host_skip_intro < 0) {
+        host_skip_intro = !host_headless && !scripted; /* (intro.c) */
     }
 
     host_disc_open(disc);

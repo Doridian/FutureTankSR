@@ -59,6 +59,11 @@ int port_wide_sky_columns(int n);
 void port_wide_sky_first(const void *f4, const void *ft4); /* the pools' next */
 void port_wide_sky_prim(const void *prim);
 void port_wide_gte(int save);
+/* --skip-intro (port/host/intro.c; docs/PORT.md, "Skipping the logos and
+   the introductions"): whether to leave out what is shown before the main
+   menu, 1 (eu's anti-piracy screen), 2 (the intro movie, at boot) or 3
+   (the logos), by the game's own ways of leaving each out.  Only asks. */
+int port_skip_intro(int what);
 #else
 typedef u32 uintptr_t;
 #endif
