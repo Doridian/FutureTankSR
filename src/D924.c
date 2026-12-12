@@ -307,7 +307,155 @@ void func_8001DB40(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit, UnkStruct_80
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001DC80);
+/* The sound of a pickup taken. */
+static inline void func_8001DC80_ding(void) {
+    func_8005A1CC(&D_8008EBD0, 0x1F, 0xFF, 0xFF);
+}
+
+void func_8001DC80(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit) {
+    s32 d;
+    s32 i;
+    s32 less6CC;
+    s32 less6BC;
+    s32 n;
+    s32 msg;
+    s32 full;
+    UnkStruct_8001D124 *w;
+
+    d = func_8001DA78_dist(unit->unk6C.unkBC.vx - p->unk0.unk4.vx, unit->unk6C.unkBC.vz - p->unk0.unk4.vz);
+    if (p->unk44 != 0 && d < 0x5C
+        && unit->unk5C0[0].unk36 + unit->unk5C0[1].unk36 + unit->unk5C0[2].unk36 + unit->unk5C0[3].unk36 <= 0) {
+        if (p->unk3C == 11) {
+            less6CC = 0;
+            less6BC = 0;
+            for (i = 0; i < 4; i++) {
+                if (unit->unk6B4[i] < unit->unk6BC[i]) {
+                    less6BC = 1;
+                }
+                if (unit->unk6C4[i] < unit->unk6CC[i]) {
+                    less6CC = 1;
+                }
+            }
+            if (less6CC || less6BC) {
+                p->unk44 = 0;
+                p->unk0.unk2C = D_801F8538;
+                func_800231A8(unit);
+                func_8005A644(&D_8008EBD0, 2, unit->unk568, 0);
+                func_8001DC80_ding();
+                func_8005B9C0(&D_801014A4, p->unk0.unk0);
+            } else if (func_8005A6C8(&D_8008EBD0, 0) != 2) {
+                func_8005A644(&D_8008EBD0, 3, unit->unk568, 0);
+            }
+        } else if (p->unk3C == 8) {
+            n = (p->unk0.unk0 % 100) & 0xF;
+            msg = 0;
+            switch (n) {
+                case 3:
+                    msg = 0x23;
+                    break;
+                case 4:
+                    msg = 0x24;
+                    break;
+                case 5:
+                    msg = 0x25;
+                    break;
+                case 6:
+                    msg = 0x26;
+                    break;
+                case 7:
+                    msg = 0x27;
+                    break;
+                case 8:
+                    msg = 0x28;
+                    break;
+                case 9:
+                    msg = 0x29;
+                    break;
+                case 10:
+                    msg = 0x2A;
+                    break;
+            }
+            p->unk44 = 0;
+            if (msg != 0) {
+                func_8001DC80_ding();
+                func_8005A644(&D_8008EBD0, msg, unit->unk568, 0);
+                D_8010171C[n] = 1;
+            }
+        } else {
+            w = &unit->unk7A8[p->unk3C];
+            full = 0;
+            if (w->unkA > 0) {
+                if (w->unkC >= w->unkA) {
+                    full = 1;
+                } else {
+                    w->unk1 = 1;
+                    w->unk2 = 0;
+                    w->unkC += w->unkE;
+                    if (w->unkC > w->unkA) {
+                        w->unkC = w->unkA;
+                    }
+                    unit->unk7A4 = p->unk3C;
+                }
+            }
+            if (w->unk0 == 0) {
+                func_8005A644(&D_8008EBD0, 6, unit->unk568, 0);
+            } else if (full) {
+                switch (p->unk3C) {
+                    case 5:
+                    case 6:
+                    case 17:
+                        func_8005A644(&D_8008EBD0, 5, unit->unk568, 0);
+                        break;
+                    case 0:
+                    case 1:
+                    case 2:
+                    case 3:
+                    case 4:
+                    case 7:
+                    case 8:
+                    case 9:
+                    case 10:
+                        func_8005A644(&D_8008EBD0, 4, unit->unk568, 0);
+                        break;
+                }
+            } else {
+                func_8001DC80_ding();
+                p->unk44 = 0;
+                p->unk0.unk2C = D_801F8538;
+                switch (p->unk3C) {
+                    case 0:
+                        func_8005A644(&D_8008EBD0, 0xE, unit->unk568, 0);
+                        break;
+                    case 1:
+                        func_8005A644(&D_8008EBD0, 0xF, unit->unk568, 0);
+                        break;
+                    case 2:
+                        func_8005A644(&D_8008EBD0, 0xB, unit->unk568, 0);
+                        break;
+                    case 3:
+                        func_8005A644(&D_8008EBD0, 0xC, unit->unk568, 0);
+                        break;
+                    case 7:
+                        func_8005A644(&D_8008EBD0, 0x10, unit->unk568, 0);
+                        break;
+                    case 9:
+                        func_8005A644(&D_8008EBD0, 0x11, unit->unk568, 0);
+                        break;
+                    case 10:
+                        func_8005A644(&D_8008EBD0, 0xD, unit->unk568, 0);
+                        break;
+                    case 5:
+                        func_8005A644(&D_8008EBD0, 0xA, unit->unk568, 0);
+                        break;
+                    case 6:
+                        func_8005A644(&D_8008EBD0, 9, unit->unk568, 0);
+                        break;
+                }
+                func_8005B9C0(&D_801014A4, p->unk0.unk0);
+            }
+        }
+    }
+}
 
 void func_8001E154(UnkStruct_8001E154 *p) {
     func_80055930((UnkStruct_80055930 *) p);

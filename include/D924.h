@@ -343,6 +343,7 @@ UnkStruct_800219C4 *func_8001D7C4(UnkStruct_8001D7C4 *p);
 UnkStruct_800219C4 *func_8001D8D4(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *target, SVECTOR *pos);
 void func_8001DA78(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *unit);
 void func_8001DB40(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit, UnkStruct_80043310 *view);
+void func_8001DC80(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit);
 void func_8001E154(UnkStruct_8001E154 *p);
 void func_8001E1C0(UnkStruct_8001E154 *p, UnkStruct_800219C4 *by, s32 kind);
 void func_8001E1E4(UnkStruct_8001E154 *p, UnkStruct_800219C4 *by, UnkStruct_80043310 *view, s32 kind);
