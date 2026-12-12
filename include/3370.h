@@ -12,6 +12,8 @@
 #include "game/pad.h"
 #include "game/stack.h"
 #include "psyq/libapi.h"
+#include "game/camera.h"
+#include "1CCE8.h"
 
 /* the words of game/stack.h's second stack (D_80085C50; main sets it up) */
 extern s32 D_80085448[0x200];
@@ -20,12 +22,30 @@ extern s32 D_80085448[0x200];
    players, shows only the first message) */
 extern s32 D_80085CA0[];
 
+/* A level being played (D_8008527C, in 3370's .data; func_80012D50 sets it
+   up, func_800130C8 runs it): the players' cameras, the view and their
+   controls. */
+typedef struct UnkStruct_8008527C {
+    /* 0x000 */ UnkStruct_80043310 unk0[2];   /* the players' cameras */
+    /* 0x088 */ UnkStruct_8002C4E8 unk88;     /* the view (func_8002C4E8) */
+    /* 0x0B4 */ UnkStruct_8002D324 unkB4[2];  /* the players' controls */
+    /* 0x174 */ s32 unk174;
+    /* 0x178 */ s32 unk178;
+    /* 0x17C */ s32 unk17C;
+    /* 0x180 */ s32 unk180;  /* (D_801F8544 when unk17C is set) */
+} UnkStruct_8008527C;
+SIZE_CHECK(UnkStruct_8008527C, 0x184);
+
+extern UnkStruct_8008527C D_8008527C;
+
 void func_80012B70(void);
 /* reads \STEEL\L0\CF_DVLC.BIN into D_801E7D08 (48A24): non-zero when it did */
 s32 func_80012BE8(void);
 void func_80012C20(void);
 void func_80012C48(s32 movie);
-void func_80012D48(void);
+void func_80012D48(s32 *arg0);
+void func_80012D50(UnkStruct_8008527C *game);
+void func_800130C8(UnkStruct_8008527C *game);
 void func_800141C8(void);
 void func_800141DC(void);
 void func_8001420C(void);
