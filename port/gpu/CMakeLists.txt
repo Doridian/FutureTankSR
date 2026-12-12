@@ -40,6 +40,24 @@ endif()
 add_executable(gpu_replay tools/gpu_replay.c)
 target_link_libraries(gpu_replay PRIVATE psx_gpu_core)
 
+# the GL renderer (gpu_gl.h): OpenGL 3.3 core / ES 3.0 through libepoxy,
+# and its check against the software renderer (gl_replay, make gl-check),
+# which takes its offscreen context from SDL2
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(EPOXY IMPORTED_TARGET epoxy)
+    pkg_check_modules(GLR_SDL2 IMPORTED_TARGET sdl2)
+endif()
+if(EPOXY_FOUND)
+    add_library(psx_gpu_gl STATIC gpu_gl.c)
+    target_include_directories(psx_gpu_gl PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(psx_gpu_gl PUBLIC psx_gpu_core PkgConfig::EPOXY)
+    if(GLR_SDL2_FOUND)
+        add_executable(gl_replay tools/gl_replay.c)
+        target_link_libraries(gl_replay PRIVATE psx_gpu_gl PkgConfig::GLR_SDL2)
+    endif()
+endif()
+
 # disc-free tests: the rasteriser's rules and libgpu's ordering tables
 add_executable(test_gpu tests/test_gpu.c)
 target_link_libraries(test_gpu PRIVATE psx_gpu)
