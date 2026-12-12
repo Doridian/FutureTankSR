@@ -1895,11 +1895,6 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
     }
 }
 
-/* The level's place `i` (game/level.h's D_80101484). */
-static inline UnkStruct_801014A0 *level_place(s32 i) {
-    return &D_80101484.unk1C[i];
-}
-
 /* A POLY_G3's corners. */
 static inline void g3_xy(POLY_G3 *p, s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32 y2) {
     p->x0 = x0;
@@ -1911,10 +1906,9 @@ static inline void g3_xy(POLY_G3 *p, s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32
 }
 
 #ifdef NON_MATCHING
-/* 5 differing words (us 5, eu 5): the arrow's cy >> 8 goes to cy's register (t0), the
+/* 4 differing words (us 4, eu 4): the arrow's cy >> 8 goes to cy's register (t0), the
    original's to a temporary (a1); with a temporary, the arrow's green is scheduled before
-   its y again and the 8 lands in v1.  And a place's address is D_80101484.unk1C + offset,
-   the original's offset + D_80101484.unk1C. */
+   its y again and the 8 lands in v1. */
 /* Draws the map: a frame (D_8008EE84[0] its sides, [1] its top and
    bottom); in a level with a map (D_801F8580), the first player as an
    arrow turned his way, spawn points 500..505 still to take (a blinking
@@ -2071,19 +2065,16 @@ void func_8005E528(UnkStruct_8005C79C *item) {
     }
     j = 0;
     while (1) {
-        UnkStruct_801014A0 *place;
-
         if (j >= D_80101484.unk10) {
             break;
         }
-        place = level_place(j);
-        if (place->unkA != 0) {
+        if (D_80101484.unk1C[j].unkA != 0) {
             POLY_G3 *p;
             s32 cx;
             s32 cy;
 
-            cx = (place->unk0.vx >> 7) + x;
-            cy = y + h - (place->unk0.vz >> 8);
+            cx = (D_80101484.unk1C[j].unk0.vx >> 7) + x;
+            cy = y + h - (D_80101484.unk1C[j].unk0.vz >> 8);
             p = D_8008E5C0.unkA4.unk10;
             p->r0 = p->r1 = p->r2 = (D_801F8538 & 0x3F) * 4;
             p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
