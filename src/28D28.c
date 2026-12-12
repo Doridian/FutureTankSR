@@ -221,9 +221,9 @@ s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
     }
     if (D_801F8580 > 0) {
         for (D_801F857C = 0; D_801F857C < D_801F8578; D_801F857C++) {
-            if (D_80091304[D_801F8514[D_801F857C]].unk8 == NULL) {
-                func_80038528("\\STEEL\\VEHICLE\\V~~.LVL;1", name, D_801F8514[D_801F857C]);
-                D_801F8A6C = D_801F8514[D_801F857C];
+            if (D_80091304[(&D_801F8514)[D_801F857C]].unk8 == NULL) {
+                func_80038528("\\STEEL\\VEHICLE\\V~~.LVL;1", name, (&D_801F8514)[D_801F857C]);
+                D_801F8A6C = (&D_801F8514)[D_801F857C];
                 if (func_80038878(name) == 0) {
                     goto fail;
                 }
