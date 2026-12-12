@@ -54,9 +54,10 @@ VRAM-to-CPU transfer reads its whole rectangle when the command arrives.
 `PsxPrim.hint` is the host's side channel: whatever the feeder set with
 `psxgpu_set_hint()`.  libgpu's `DrawOTag` and `DrawPrim` set it from a hook,
 `libgpu_port_set_prim_hint()`, called with each primitive before its words
-go in: the accelerated back end can use it to know the glyph a character's
-`POLY_FT4` is (4B16C's text: one per character), or where a primitive's
-sub-pixel vertices are.  The software renderer ignores it.
+go in: the accelerated back end uses it to know the glyph a character's
+`POLY_FT4` is (4B16C's text: one per character; `--hd-text`, below), and
+can use it for where a primitive's sub-pixel vertices are.  The software
+renderer ignores it.
 
 ## The software renderer's rules
 
@@ -203,6 +204,21 @@ the screen it shows when that screen's last draw call was a 3D one, else
 the 4:3 screen pillarboxed (`psxgl__display_into`'s `u_xpad`).  The
 target and `vram` are not touched: at scale 1 the target is what it was,
 and `make gl-check` doesn't see the wide picture.
+
+**HD text** (`--hd-text`, docs/FONTS.md): a polygon whose `hint` is a
+`PsxGlGlyph` (`PSXGL_GLYPH_MAGIC`, the font, the character, its cell's
+size: the host's hdtext.c recognizes the game's characters) is, above
+scale 1 and when `psxgl_text_set()` gave that font an outline font, drawn
+from the outline glyph: `gl_text.c` reads the cell's texels back once
+(again only when `psxgl_vram_serial()`, a write count per 16x16 block,
+says VRAM under the cell or its CLUT changed), `text_fit.c` fits the
+outline glyph to the bitmap's ink box and ink area (a distance field from
+stb_truetype; DozerEncore's fit) at the internal resolution, into an RG8
+atlas (ink and drop-shadow coverage: `PsxGlTextShadow`).  The quad keeps
+its corners, colour and semi-transparency; the shader modulates the
+glyph's brightest texel as the GPU would, and blends part-covered pixels
+in pass 2 (so a glyph quad is batched as a semi-transparent one).  At
+scale 1, and in the software renderer, hints are ignored.
 
 **What it costs**: mission1's 2.39 million primitives in 179,000
 batches, two draws for those with semi-transparency; at scale 1 the

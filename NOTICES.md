@@ -19,6 +19,9 @@ and from what the game's own copies of them do (docs/LIBRARIES.md).
 | Fuse64's `cdata.py`: laying a structure out as the original does with an i386 compile | the idea, in `port/tools/exe_data.py` | AGPL-3.0, same author |
 | DozerEncore's OpenGL renderer (`port/host/gfx_gl.c`): its structure (an OpenGL 3.3 core context from SDL, or SDL's offscreen driver headless; GLSL that is also GLSL ES 3.00; the window's picture with its aspect kept) | the idea and the context code, in `port/gpu/gpu_gl.c`, `port/host/video_gl.c` | AGPL-3.0, same author |
 | DozerEncore's widescreen (its docs/PORT.md, "Widescreen" and "The HUD at the sides"): the approach (the game's projection left as it is and drawn past the 4:3 edges, the HUD's primitives marked by the game's C and moved to the edges, everything else pillarboxed) | the idea, in `port/gpu/gl_wide.c`, `port/host/wide.c` | AGPL-3.0, same author |
+| DozerEncore's `--hd-text` (`port/host/hdtext.c`): an outline font's glyph fitted to a bitmap glyph (its distance field stretched to the glyph's ink box, its outline moved to the same ink area), and `port/tools/embed.cmake` | adapted in `port/gpu/text_fit.c`; `port/tools/embed.cmake` copied | AGPL-3.0, same author |
+| stb_truetype 1.26 | `port/third_party/stb/stb_truetype.h` (DozerEncore's copy, with its marked change to the distance field's search) | public domain |
+| Rajdhani Bold | `port/fonts/Rajdhani-Bold.ttf` (`--hd-text`'s built-in font, docs/FONTS.md) | SIL Open Font License 1.1 |
 | SDL2 | the native build links it when `PORT_SDL` is on (the default) | zlib |
 | libepoxy | the native build links it when `PORT_GL` is on (the default), for OpenGL's functions | MIT |
 
@@ -40,3 +43,25 @@ the software without restriction (to use, copy, modify, merge, publish,
 distribute, sublicense and sell copies), provided the copyright notice
 and the permission notice are included in all copies or substantial
 portions; the software is provided "as is", without warranty of any kind.
+
+## stb_truetype
+
+`port/third_party/stb/stb_truetype.h` is Sean Barrett's stb_truetype,
+v1.26, as DozerEncore carries it (one change, marked "Blast Corps port",
+to where the signed distance field's search starts: the same bytes,
+faster).  It is public domain (its header says so; it also offers the MIT
+license as an alternative).
+
+## Rajdhani
+
+`port/fonts/Rajdhani-Bold.ttf`, unmodified, from google/fonts
+(`ofl/rajdhani`):
+
+```
+Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com).
+```
+
+It is licensed under the SIL Open Font License, version 1.1; the full
+text is `port/fonts/OFL.txt`.  It has no Reserved Font Name.  The port
+embeds the whole file in its executable; a binary release carries
+`OFL.txt` with it.

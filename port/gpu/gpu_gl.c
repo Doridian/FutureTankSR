@@ -42,6 +42,7 @@
  * first pass and a discard in the second; the game never sets it.
  */
 #include "gpu_gl_int.h"
+#include "gl_text.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -56,6 +57,7 @@ enum {
     VF_DITHER = 1 << 3,
     VF_MASKSET = 1 << 4,
     VF_SNAP = 1 << 5,             /* the plane at the native pixel (rectangles, exact lines) */
+    VF_GLYPH = 1 << 6,            /* --hd-text: coverage from the atlas (gl_text.c), the ink texel tw[0..1], shadow tw[2..3] */
 };
 
 /* ------------------------------------------------------------------ */
@@ -88,6 +90,7 @@ static const char *VS_DRAW =
 static const char *FS_DRAW =
     "uniform highp usampler2D u_vram;\n"
     "uniform highp sampler2D u_dst;\n"   /* pass 2: the target as pass 1 left it */
+    "uniform highp sampler2D u_glyphs;\n" /* --hd-text's atlas */
     "uniform int u_scale;\n"
     "uniform int u_pass;\n"     /* 1: the opaque pixels, 2: the semi-transparent ones */
     "uniform int u_abr;\n"
@@ -134,6 +137,8 @@ static const char *FS_DRAW =
     "    int c5r, c5g, c5b;\n"
     "    bool semi = (fl & 4u) != 0u;\n"
     "    uint bit15 = 0u;\n"
+    "    bool glyph = (fl & 64u) != 0u;\n"
+    "    float cov = 1.0, gsh = 0.0;\n"
     "    if ((fl & 1u) != 0u) {\n"
     "        u = (u & ~(v_tw.x * 8u)) | ((v_tw.z & v_tw.x) * 8u);\n"
     "        v = (v & ~(v_tw.y * 8u)) | ((v_tw.w & v_tw.y) * 8u);\n"
@@ -141,7 +146,17 @@ static const char *FS_DRAW =
     "        int tx = int(v_tex.x & 1023u), ty = int(v_tex.y) + int(v);\n"
     "        uint depth = v_tex.x >> 12;\n"
     "        uint t;\n"
-    "        if (depth == 0u) {\n"
+    /* --hd-text: the glyph's coverage at the pixel's centre (its atlas
+       image is kf texels a native pixel from the quad's corner: red the
+       ink's, green its shadow's), the ink texel's colour */
+    "        if (glyph) {\n"
+    "            vec2 kf = vec2(float(v_dx.x), float(v_dy.y)) * (1.0 / 4096.0);\n"
+    "            vec2 ap = vec2(v_tex.xy) + (vec2(hp) / float(u_scale) - v_core + 0.5 / float(u_scale)) * kf;\n"
+    "            vec2 cs = texture(u_glyphs, ap / vec2(textureSize(u_glyphs, 0))).rg;\n"
+    "            cov = cs.r; gsh = cs.g * (1.0 - cs.r);\n"
+    "            if (cov + gsh < 0.5 / 255.0) discard;\n"
+    "            t = v_tw.x | (v_tw.y << 8u);\n"
+    "        } else if (depth == 0u) {\n"
     "            uint w = vr(tx + int(u >> 2), ty);\n"
     "            t = vr(int(v_tex.z) + int((w >> ((u & 3u) * 4u)) & 15u), int(v_tex.w));\n"
     "        } else if (depth == 1u) {\n"
@@ -159,19 +174,38 @@ static const char *FS_DRAW =
     "        } else {\n"
     "            c5r = to5((tr * int(r)) >> 4, d); c5g = to5((tg * int(g)) >> 4, d); c5b = to5((tb * int(b)) >> 4, d);\n"
     "        }\n"
+    /* a glyph's shadow (its texel tw.zw), under the ink */
+    "        if (gsh > 0.0) {\n"
+    "            uint s = v_tw.z | (v_tw.w << 8u);\n"
+    "            int sr = int(s & 31u), sg = int((s >> 5) & 31u), sb = int((s >> 10) & 31u);\n"
+    "            vec3 sc = (fl & 2u) != 0u ? vec3(sr, sg, sb)\n"
+    "                : vec3(to5((sr * int(r)) >> 4, d), to5((sg * int(g)) >> 4, d), to5((sb * int(b)) >> 4, d));\n"
+    "            float tot = cov + gsh;\n"
+    "            vec3 m = floor((vec3(c5r, c5g, c5b) * cov + sc * gsh) / tot + 0.5);\n"
+    "            c5r = int(m.r); c5g = int(m.g); c5b = int(m.b);\n"
+    "            if (gsh > cov) bit15 = s >> 15;\n"
+    "            semi = (fl & 4u) != 0u && bit15 != 0u;\n"
+    "            cov = tot;\n"
+    "        }\n"
     "    } else {\n"
     "        c5r = to5(int(r), d); c5g = to5(int(g), d); c5b = to5(int(b), d);\n"
     "    }\n"
-    "    if (semi != (u_pass == 2)) discard;\n"
-    "    if (semi) {\n"
+    /* a glyph's edge (part coverage) is blended in pass 2 like a semi-
+       transparent pixel: the GPU's colour (blended, if semi-transparent),
+       then that much of it over what is there */
+    "    bool edge = glyph && cov < 0.998;\n"
+    "    if ((semi || edge) != (u_pass == 2)) discard;\n"
+    "    if (semi || edge) {\n"
     "        vec4 dc = texelFetch(u_dst, hp, 0);\n"
     "        if (u_mask_check != 0 && dc.a > 0.5) discard;\n"
     "        ivec3 bg = ivec3(uvec3(dc.rgb * 1023.0 + 0.5) >> 5), fg = ivec3(c5r, c5g, c5b), o;\n"
-    "        if (u_abr == 0) o = (bg + fg) >> 1;\n"
+    "        if (!semi) o = fg;\n"
+    "        else if (u_abr == 0) o = (bg + fg) >> 1;\n"
     "        else if (u_abr == 1) o = bg + fg;\n"
     "        else if (u_abr == 2) o = bg - fg;\n"
     "        else o = bg + (fg >> 2);\n"
     "        o = clamp(o, 0, 31);\n"
+    "        if (edge) o = ivec3(floor(vec3(bg) + vec3(o - bg) * cov + 0.5));\n"
     "        c5r = o.r; c5g = o.g; c5b = o.b;\n"
     "    }\n"
     "    if ((fl & 16u) != 0u) bit15 = 1u;\n"
@@ -427,11 +461,35 @@ static void mark_dirty(PsxGl *gl, Box b) {
         return;
     int bx0 = b.x0 / BLK, bx1 = b.x1 / BLK;
     uint64_t m = (bx1 == 63 ? ~0ull : ((1ull << (bx1 + 1)) - 1)) & ~((1ull << bx0) - 1);
+    gl->wcount++;
     for (int by = b.y0 / BLK; by <= b.y1 / BLK; by++) {
         if ((gl->dirty[by] & m) != m)
             gl->dirty_gen++;
         gl->dirty[by] |= m;
+        for (int bx = bx0; bx <= bx1; bx++)
+            gl->wserial[by][bx] = gl->wcount;
     }
+}
+
+/* VRAM's x, y, w, h (inside it) written by a transfer, fill or copy */
+static void touch(PsxGl *gl, int x, int y, int w, int h) {
+    gl->wcount++;
+    for (int by = y / BLK; by <= (y + h - 1) / BLK; by++)
+        for (int bx = x / BLK; bx <= (x + w - 1) / BLK; bx++)
+            gl->wserial[by][bx] = gl->wcount;
+}
+
+uint32_t psxgl_vram_serial(const PsxGl *gl, int x, int y, int w, int h) {
+    uint32_t m = 0;
+    for (int yy = 0; yy < h + BLK; yy += BLK) {
+        int by = ((y + (yy < h ? yy : h - 1)) & (VH - 1)) / BLK;
+        for (int xx = 0; xx < w + BLK; xx += BLK) {
+            int bx = ((x + (xx < w ? xx : w - 1)) & (VW - 1)) / BLK;
+            if (gl->wserial[by][bx] > m)
+                m = gl->wserial[by][bx];
+        }
+    }
+    return m;
 }
 
 static uint64_t row_mask(int x0, int x1) { /* blocks of columns x0..x1, 0 <= x0 <= x1 < 1024 */
@@ -589,6 +647,10 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
     glUniform1i(gl->u_draw_mask_check, b->mask_check);
     glUniform1i(gl->u_draw_dither, gl->dither_opt < 0 ? s == 1 : gl->dither_opt);
     glUniform2i(gl->u_draw_dorg, d->dox, d->doy);
+    if (gl->text) {
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, gltext_texture(gl->text));
+    }
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, gl->vram_tex);
     glBindVertexArray(gl->vao);
@@ -852,9 +914,79 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
     gl->st.tris++;
 }
 
+/* --hd-text: a character's quad (an axis-aligned flat textured quad whose
+   hint is a PsxGlGlyph) from its outline glyph (gl_text.c), above scale 1;
+   0: draw it as it is */
+static int glyph_quad(PsxGl *gl, GlBatch *b, const PsxPrim *p, const PsxGlGlyph *g) {
+    const PsxVertex *v = p->v;
+    if (gl->scale == 1 || !gltext_has_font(gl->text, g->font) || p->nverts != 4 ||
+        (p->flags & (PSXPRIM_SHADED | PSXPRIM_TEXTURED)) != PSXPRIM_TEXTURED || p->st.tw_mask_x || p->st.tw_mask_y)
+        return 0;
+    if (v[0].x != v[2].x || v[1].x != v[3].x || v[0].y != v[1].y || v[2].y != v[3].y)
+        return 0;
+    int x0 = v[0].x, y0 = v[0].y, x1 = v[1].x, y1 = v[2].y;
+    if (x1 <= x0 || y1 <= y0 || x1 - x0 >= 1024 || y1 - y0 >= 512)
+        return 0;
+    if (v[1].u <= v[0].u || v[2].v <= v[0].v || v[1].u != v[3].u || v[2].u != v[0].u || v[1].v != v[0].v ||
+        v[3].v != v[2].v)
+        return 0;
+    /* (a quad larger than its cell: its image at as many texels more) */
+    int mx = (x1 - x0 + g->cell_w - 1) / g->cell_w, my = (y1 - y0 + g->cell_h - 1) / g->cell_h;
+    int m = mx > my ? mx : my;
+    int k = gl->scale * (m < 1 ? 1 : m > 4 ? 4 : m);
+    const GlTextImage *im = gltext_lookup(gl->text, gl, p, g, k);
+    if (!im)
+        return 0;
+    gl->st.glyphs++;
+    Box box = {x0, y0, x1 - 1, y1 - 1};
+    if (!clip_box(&p->st, &box))
+        return 1;
+    /* (its edges are blended in pass 2: kept apart as a semi-transparent
+       primitive is) */
+    GlVtx *out = batch_room(gl, b, p, box, 1, 6);
+    GlVtx t;
+    fill_common(&t, p, prim_flags(gl, p, 1) | VF_GLYPH);
+    t.tex[0] = (uint16_t)im->ax, t.tex[1] = (uint16_t)im->ay;
+    t.tw[0] = (uint8_t)(im->ink & 255), t.tw[1] = (uint8_t)(im->ink >> 8);
+    t.tw[2] = (uint8_t)(im->shade & 255), t.tw[3] = (uint8_t)(im->shade >> 8);
+    t.cx = (float)x0, t.cy = (float)y0;
+    t.c0[2] = v[0].r, t.c0[3] = v[0].g, t.c1[0] = v[0].b;
+    /* (the quad's own texture coordinates' slope, as the GPU steps them: a
+       quad w pixels wide from u to u + w - 1 shows its texels a little
+       wider than one a pixel, and so does the glyph) */
+    t.dx[0] = (int32_t)((int64_t)(v[1].u - v[0].u) * im->k * 4096 / (x1 - x0));
+    t.dy[1] = (int32_t)((int64_t)(v[2].v - v[0].v) * im->k * 4096 / (y1 - y0));
+    float fx0 = (float)x0, fy0 = (float)y0, fx1 = (float)x1, fy1 = (float)y1;
+    float xy[6][2] = {{fx0, fy0}, {fx1, fy0}, {fx0, fy1}, {fx1, fy0}, {fx1, fy1}, {fx0, fy1}};
+    for (int i = 0; i < 6; i++) {
+        out[i] = t;
+        out[i].x = xy[i][0];
+        out[i].y = xy[i][1];
+    }
+    if (b->hi)
+        mark_dirty(gl, box);
+    gl->st.tris += 2;
+    return 1;
+}
+
+int psxgl_text_set(PsxGl *gl, int font, const unsigned char *ttf, const PsxGlTextShadow *shadow) {
+    flush(gl);
+    if (!gl->text) {
+        if (!ttf)
+            return 1;
+        gl->text = gltext_new();
+        if (!gl->text)
+            return 0;
+    }
+    return gltext_set_font(gl->text, font, ttf, shadow);
+}
+
 /* the polygon's triangles into b; (fdx, fdy) moves the precise vertices
    (gl_wide.c's primitives are moved, their hints aren't) */
 static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p, float fdx, float fdy) {
+    const PsxGlGlyph *gh = psxhint_find(p->hint, PSXGL_GLYPH_MAGIC);
+    if (gh && gl->text && glyph_quad(gl, b, p, gh))
+        return;
     const PsxGlPrecise *pr = psxhint_find(p->hint, PSXGL_PRECISE_MAGIC);
     int precise = pr != NULL;
     TV v[4];
@@ -1101,6 +1233,7 @@ static void gl_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
     FOR_PIECES(x, y, w, h, {
         psxgl__quad_add(&q, (float)px, (float)py, (float)(px + pw), (float)(py + ph));
         clean_covered(gl, px, py, pw, ph);
+        touch(gl, px, py, pw, ph);
     });
     Quads q2 = q;
     glBindFramebuffer(GL_FRAMEBUFFER, gl->vram_fbo);
@@ -1194,6 +1327,7 @@ static void gl_vram_write(void *ctx, int x, int y, int w, int h, const uint16_t 
     FOR_PIECES(x, y, w, h, {
         sync_up(gl, px, py, pw, ph);
         clean_covered(gl, px, py, pw, ph);
+        touch(gl, px, py, pw, ph);
         if (gl->wide)
             psxgl__wide_mirror(gl, px, py, pw, ph, 1);
     });
@@ -1258,6 +1392,7 @@ static void gl_vram_copy(void *ctx, int sx, int sy, int dx, int dy, int w, int h
         gl->ms_dirty = 1;
     /* the destination's blocks: what was dirty in the source is now in both */
     clean_covered(gl, dx, dy, w, h);
+    touch(gl, dx, dy, w, h);
     if (gl->wide)
         psxgl__wide_mirror(gl, dx, dy, w, h, 0);
 }
@@ -1312,6 +1447,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     glUseProgram(gl->prog_draw);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_vram"), 0);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_dst"), 2);
+    glUniform1i(glGetUniformLocation(gl->prog_draw, "u_glyphs"), 3);
     gl->u_draw_mask_check = glGetUniformLocation(gl->prog_draw, "u_mask_check");
     gl->u_draw_scale = glGetUniformLocation(gl->prog_draw, "u_scale");
     gl->u_draw_vscale = glGetUniformLocation(gl->prog_draw, "u_vscale");
@@ -1399,6 +1535,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
 void psxgl_destroy(PsxGl *gl) {
     if (!gl)
         return;
+    gltext_free(gl->text);
     free_hi(gl);
     psxgl__free_target(&gl->vram_tex, &gl->vram_fbo);
     psxgl__free_target(&gl->tmp_tex, &gl->tmp_fbo);

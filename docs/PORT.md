@@ -55,6 +55,9 @@ futuretanksr [options] DISC.cue
   --msaa N          gl: N-sample multisampling
   --no-dither       gl: no dithering (the default above scale 1)
   --dither          gl: the GPU's dithering at any scale
+  --hd-text [FONT]  gl above scale 1: the game's text from an outline font (the
+                    default; FONT a .ttf/.otf, else the built-in Rajdhani Bold)
+  --no-hd-text      gl: the game's text as its bitmap fonts draw it
   --aspect A        gl: the picture's shape, window (the default with a window), 4:3
                     (headless's), 16:9, 21:9, W:H: wider shows more of the world
   --no-widescreen   gl: 4:3 (as --aspect 4:3)
@@ -110,8 +113,8 @@ pixel for pixel (the intro movie, the logos, the title, the menus with
 their cursor, the prototype selection, the loads, and the first mission's
 first 480 frames); from 2484 a few pixels of a model differ, and 2862 of
 the 7793 frames compared are the same.  `rand()`'s numbers are the
-emulator's until frame 4035, where the emulator's game makes a call the
-port's doesn't: the game's state has left the emulator's by then.  eu's
+emulator's until frame 4031, where the port's first differs: the game's
+state has left the emulator's by then.  eu's
 frames 8 to 1523 are the emulator's (to the first mission's loading
 screen, where the CD-wait loop's polls fall one frame later on the
 port); its `rand()` leaves the emulator's at frame 1892.
@@ -518,7 +521,8 @@ vertical blank's sound and CD drive), `disc.c` (the cue sheet, raw and data sect
 picture from port/gpu's software renderer, `psxsoft_display_rgba()`, or
 the GL renderer's, to an SDL window, BMP shots and a hash per frame),
 `video_gl.c` (`--renderer gl`: the window's OpenGL context, or
-headless an offscreen one, and the renderer), `input.c` (keyboard,
+headless an offscreen one, and the renderer), `hdtext.c` (`--hd-text`:
+the game's characters recognized for the GL renderer, docs/FONTS.md), `input.c` (keyboard,
 controllers, `--input`'s scripts), `cards.c` (the memory cards' files),
 `wide.c` (widescreen's options and hooks, below), `state.c`
 (`--state-log`).
@@ -550,7 +554,14 @@ front end libgpu feeds (port/gpu/README.md):
   the context can't be had (no GL 3.3, no SDL, a build with `PORT_GL`
   off), the port says so and draws with the software renderer.
   Sub-pixel vertices have their hook (`PsxGlPrecise` in `PsxPrim.hint`),
-  nothing fills it yet.
+  nothing fills it yet.  Above scale 1 the game's text is drawn from an
+  outline font (`--hd-text`, docs/FONTS.md): the host's `hdtext.c`
+  recognizes each character's `POLY_FT4` by its font's image and cell
+  (from the port's side, src/ untouched) and hints it as a
+  `PsxGlGlyph`; the renderer fits Rajdhani Bold's glyph to the bitmap
+  glyph's ink and draws it anti-aliased with the game's colour,
+  semi-transparency and font 2's drop shadow.  Text baked into images
+  (the briefing, LOADING) stays as it is.
 
 ### Widescreen
 
@@ -596,7 +607,10 @@ of the game's primitive pools (`D_8008E5C0.unkA4`'s cursors, read) the
 HUD's primitives come from.  Those primitives carry a `PsxGlWideHint`
 (libgpu's hint hook) and are moved by `off` to the wide picture's edges.
 The centre's reticle (world-anchored), the centre messages, the text and
-the menus stay where the game puts them.
+the menus stay where the game puts them.  `--hd-text`'s glyphs are drawn
+in the wide picture too: libgpu's one hint hook is wide.c's, which puts
+the side's hint ahead of hdtext.c's glyph in the hint chain
+(`PsxHint.next`).
 
 **Culling.**  What the game draws of the world is decided by angles and
 distances, not by the screen's edges, and none of it is widened (each
@@ -658,8 +672,9 @@ The GL renderer's next steps: the GTE's precise vertices into its
 ### Enhancements
 
 Each on by default with a window, each with its `--no-` option, none of
-them changing the simulation, all of them in the GL renderer (only the
-higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
+them changing the simulation, all of them in the GL renderer (the
+higher resolution and HD text are written; docs/ROADMAP.md, Phase 6, has
+them in full):
 
 - `--interpolate` (`--no-interpolate`): rendering interpolated between
   the simulation's frames up to the display's refresh;
@@ -669,7 +684,8 @@ higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
 - higher resolution: the renderer at the window's, with multisampling
   (written: `--scale`, `--msaa`, above);
 - `--hd-text [FONT]` (`--no-hd-text`): the game's text from an outline
-  font fitted to its bitmap fonts' metrics;
+  font fitted to its bitmap fonts' metrics (written, above; the debug
+  menu's text not yet seen);
 - the PlayStation's artefacts optional (sub-pixel vertices, perspective-
   correct texturing, dithering, filtering);
 - `--draw-distance`, `--no-hq-audio`, `--skip-intro`.
@@ -700,7 +716,7 @@ higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
   `D_800CFFC4[500..]` into `D_800D1EFC` already has a `TARGET_PC` branch.
 - **The frames that still differ from the emulator's** (`make
   port-check`): us's from 2484 (a few pixels of a model), the game's
-  state apart by frame 4035 (`rand()`);
+  state apart by frame 4031 (`rand()`);
   eu's from 1524 (the CD-wait loop's polls a frame late), its state apart
   by 1892.
 - **Out-of-bounds reads UBSan reports** that read a neighbouring field on

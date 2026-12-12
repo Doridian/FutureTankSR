@@ -87,6 +87,9 @@ struct PsxGl {
     GlBatch hb;                   /* the target's batch */
 
     uint64_t dirty[BH];           /* blocks of hi newer than vram */
+    uint32_t wserial[BH][BW];     /* each block's last write (wcount then) */
+    uint32_t wcount;
+    struct GlText *text;          /* --hd-text's atlas, or NULL */
     unsigned dirty_gen;           /* changes when a block gets dirty */
 
     PsxDisplay disp;

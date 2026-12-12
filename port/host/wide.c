@@ -33,6 +33,7 @@
 #include <string.h>
 
 #include "host.h"
+#include "hdtext.h"
 #include "libgpu_port.h"
 #include "gte.h"
 #include "gte_macros.h"
@@ -183,6 +184,11 @@ void port_wide_hud(const void *pools, int side) {
 static PsxGl *wide_gl;
 static const PsxGlWideHint hint_left = {{PSXGL_WIDE_MAGIC, NULL}, -1};
 static const PsxGlWideHint hint_right = {{PSXGL_WIDE_MAGIC, NULL}, 1};
+/* a side's hint ahead of --hd-text's glyph (the renderer reads hints as it
+   decodes the primitive: a ring is enough) */
+#define HINT_RING 256
+static PsxGlWideHint hint_ring[HINT_RING];
+static unsigned hint_next;
 
 /* the sky's columns past the game's, drawn now; the texture page a
    textured one leaves is given back */
@@ -197,7 +203,8 @@ static void sky_draw(void) {
     nsky = 0;
 }
 
-static const void *prim_hint(const void *prim) {
+/* the HUD side the primitive is at (0: none) */
+static int prim_side(const void *prim) {
     uintptr_t a = (uintptr_t) prim;
     int i, k;
 
@@ -205,16 +212,38 @@ static const void *prim_hint(const void *prim) {
         sky_draw();
     }
     if (!drawing_world || a < all_lo || a >= all_hi) {
-        return NULL;
+        return 0;
     }
     for (i = 0; i < nranges; i++) {
         for (k = 0; k < POOLS; k++) {
             if (a >= ranges[i].lo[k] && a < ranges[i].hi[k]) {
-                return ranges[i].side < 0 ? &hint_left : &hint_right;
+                return ranges[i].side;
             }
         }
     }
-    return NULL;
+    return 0;
+}
+
+static const void *prim_hint(const void *prim) {
+    const void *glyph = hdtext_on == 1 ? hdtext_hint(prim) : NULL;
+    int side = wide_gl ? prim_side(prim) : 0;
+    PsxGlWideHint *h;
+
+    if (side == 0) {
+        return glyph;
+    }
+    if (glyph == NULL) {
+        return side < 0 ? &hint_left : &hint_right;
+    }
+    h = &hint_ring[hint_next++ % HINT_RING];
+    h->h.magic = PSXGL_WIDE_MAGIC;
+    h->h.next = glyph;
+    h->side = side;
+    return h;
+}
+
+void host_hints_attach(void) {
+    libgpu_port_set_prim_hint(wide_gl || hdtext_on == 1 ? prim_hint : NULL);
 }
 
 static void draw_hook(int begin) {
@@ -240,7 +269,9 @@ static void draw_hook(int begin) {
 void host_wide_attach(PsxGl *gl) {
     wide_gl = gl;
     wide_on = 1;
-    libgpu_port_set_prim_hint(prim_hint);
+    host_hints_attach();
     libgpu_port_set_draw_hook(draw_hook);
 }
+#else
+void host_hints_attach(void) {}
 #endif

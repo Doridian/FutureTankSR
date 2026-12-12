@@ -85,12 +85,43 @@ void psxgl_wide_only(PsxGl *gl, int on);
 /* the columns each side of a picture `w` native pixels wide at the aspect */
 int psxgl_wide_off(const PsxGl *gl, int w);
 
+/* A character of a bitmap font, passed in PsxPrim.hint (--hd-text,
+   gl_text.c): a textured quad whose texture rectangle is one character's
+   cell.  With text on (psxgl_text_set) and above scale 1, the quad is drawn
+   from that font's outline glyph instead of its texels, with the
+   primitive's colour and semi-transparency.  The hint must stay valid
+   while the renderer may keep it (a static table: the host's hdtext.c). */
+#define PSXGL_GLYPH_MAGIC 0x54585350u /* "PSXT" */
+typedef struct PsxGlGlyph {
+    PsxHint h;                   /* PSXGL_GLYPH_MAGIC */
+    uint8_t font;                /* which font (0..PSXGL_TEXT_FONTS-1) */
+    uint8_t ch;                  /* the character (ASCII) */
+    uint8_t cell_w, cell_h;      /* its cell, texels */
+} PsxGlGlyph;
+
+#define PSXGL_TEXT_FONTS 4
+
+/* A drop shadow drawn into a bitmap font's glyphs: its texels are the
+   glyph's of an intensity (the largest of the 5-bit components) up to
+   `level`, the ink's outline moved dx, dy texels.  The outline glyph gets
+   one too, in that texel's colour. */
+typedef struct PsxGlTextShadow {
+    int dx, dy, level;
+} PsxGlTextShadow;
+
+/* --hd-text: the outline font (TrueType/OpenType, its bytes kept by the
+   caller) the glyphs of font `font` are drawn from, and the shadow its
+   bitmap glyphs have (NULL: none); ttf NULL turns that font's replacement
+   off.  Returns 0 if the font can't be read. */
+int psxgl_text_set(PsxGl *gl, int font, const unsigned char *ttf, const PsxGlTextShadow *shadow);
+
 typedef struct PsxGlStats {
     uint64_t prims, tris, draws, batches;
     uint64_t sync_blocks;        /* 16x16 blocks brought down from the target to the native image */
     uint64_t sync_events;        /* times a draw, read or copy needed that */
     uint64_t uploads, fills, reads, copies;
     uint64_t flush_overlap, flush_state, flush_texture, flush_vram, flush_full;
+    uint64_t glyphs;             /* characters drawn from an outline font (--hd-text) */
 } PsxGlStats;
 
 /* Creates the renderer in the current context (GL 3.3 core or ES 3.0:
@@ -120,6 +151,11 @@ void psxgl_present(PsxGl *gl, unsigned fb, int x, int y, int w, int h);
 const uint32_t *psxgl_display_rgba(PsxGl *gl, int *w, int *h);
 
 const PsxGlStats *psxgl_stats(const PsxGl *gl);
+
+/* when VRAM's x, y, w, h (wrapping) was last written (a count that grows
+   with every draw, transfer, fill and copy): what was read from there is
+   still current while this stays the same */
+uint32_t psxgl_vram_serial(const PsxGl *gl, int x, int y, int w, int h);
 
 #ifdef __cplusplus
 }

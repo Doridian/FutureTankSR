@@ -11,6 +11,7 @@
 
 #include "host.h"
 #include "libgpu_port.h"
+#include "hdtext.h"
 
 #ifdef PORT_HAVE_SDL
 #include <SDL.h>
@@ -146,6 +147,9 @@ static void usage(void) {
             "  --msaa N          gl: N-sample multisampling\n"
             "  --no-dither       gl: no dithering (the default above scale 1)\n"
             "  --dither          gl: the GPU's dithering at any scale\n"
+            "  --hd-text [FONT]  gl above scale 1: the game's text from an outline font (the\n"
+            "                    default; FONT: a TrueType/OpenType file, else Rajdhani Bold)\n"
+            "  --no-hd-text      gl: the game's text as its bitmap fonts draw it\n"
             "  --aspect A        gl: the picture's shape, window (the default with a window), 4:3\n"
             "                    (headless's), 16:9, 21:9, W:H: wider shows more of the world\n"
             "  --no-widescreen   gl: 4:3 (as --aspect 4:3)\n"
@@ -213,6 +217,14 @@ int main(int argc, char **argv) {
             host_gl_dither = 0;
         } else if (strcmp(a, "--dither") == 0) {
             host_gl_dither = 1;
+        } else if (strcmp(a, "--hd-text") == 0) {
+            hdtext_on = 1;
+            /* (a font file, not the disc: the cue sheet comes last) */
+            if (i + 2 < argc && argv[i + 1][0] != '-' && !strstr(argv[i + 1], ".cue")) {
+                hdtext_font_path = argv[++i];
+            }
+        } else if (strcmp(a, "--no-hd-text") == 0) {
+            hdtext_on = 0;
         } else if (strcmp(a, "--aspect") == 0 && i + 1 < argc) {
             host_aspect = argv[++i];
             (void) host_aspect_parse(host_aspect);
@@ -260,6 +272,7 @@ int main(int argc, char **argv) {
     port_log("FutureTankSR: %s, %s's disc (%s)\n", disc, port_disc_version(), port_disc_exe_name());
     host_exe_fill();
     host_video_init(); /* (and the renderer) */
+    hdtext_attach();
     host_audio_init(wav); /* the SPU, before the game's first sound call */
     host_cards_init();
     if (timing_path) {

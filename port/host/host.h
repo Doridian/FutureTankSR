@@ -54,6 +54,8 @@ void host_gl_present(void);
 double host_aspect_parse(const char *s);
 struct PsxGl;
 void host_wide_attach(struct PsxGl *gl);
+/* libgpu's hint hook: --hd-text's glyphs and the HUD's sides, chained */
+void host_hints_attach(void);
 
 /* state.c: --state-log, the game's variables digested each frame */
 void host_state_open(const char *path);
