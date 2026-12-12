@@ -52,6 +52,12 @@ static inline u16 nibble_set(u16 v, s32 i, s32 j, s32 bits) {
     return (v & ~mask) | bits;
 }
 
+/* Where a chunk is read from next (a value of its own, as the original's
+   LoadTPage call has it). */
+static inline u8 *chunk_at(UnkStruct_80038878 *chunk) {
+    return chunk->unk4;
+}
+
 /* The next signed halfword of a chunk. */
 static inline s16 chunk_s16(UnkStruct_80038878 *chunk) {
     return *((s16 *) chunk->unk4)++;
@@ -137,9 +143,6 @@ void func_80038528(char *pattern, char *dst, s32 n) {
     *dst = 0;
 }
 
-#ifdef NON_MATCHING
-/* 0 differing words (us 0, eu 0): the code matches (since 4B16C's func_80062424 took the forms), but its
-   .rdata (0x60 bytes) can't be C until 28D28's .rodata before it is */
 /* Loads a level: its .TUN file, its .LVL file, its vehicles' and its .AI
    file; 0 (and the CD reset) if any fails. */
 s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
@@ -195,9 +198,6 @@ s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
     }
     return ret;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_800385B8);
-#endif
 
 #ifdef NON_MATCHING
 /* 236 differing words (us 236, eu 236): the heap's address goes in other registers, and the top after each release is reloaded rather than known to be the mark */
@@ -331,11 +331,10 @@ s32 func_80038CA8(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
 INCLUDE_ASM("asm/nonmatchings/28D28", func_80038D54);
 
 #ifdef NON_MATCHING
-/* 70 differing words (us 70, eu 70): the chunk pointer and the size go in other registers, the early return is a branch over a jump, and the halfwords aren't zero-extended where they are used */
+/* 54 differing words (us 54, eu 54): the chunk pointer and the bits go in other registers, the early return is a branch over a jump, and the bits and the row are zero-extended where they are used (as if they were halfword registers) */
 s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
     RECT rect;
     u16 bits;
-    u16 y;
     s16 page;
 
     chunk_u16(chunk);
@@ -348,11 +347,10 @@ s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
     chunk_u16(chunk);
     page = D_800D8DE8.unk4[D_801F857C];
     rect.x = D_801F8A54[page];
-    y = D_801F8A58[page];
+    rect.y = D_801F8A58[page];
     if (D_800D8DE8.unk8[D_801F857C] == 0) {
-        y += 0x80;
+        rect.y += 0x80;
     }
-    rect.y = y;
     rect.w = 0x100 >> (2 - (bits >> 3));
     rect.h = 0x80;
     LoadImage(&rect, (u32 *) chunk->unk4);
@@ -364,8 +362,8 @@ s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
 INCLUDE_ASM("asm/nonmatchings/28D28", func_8003AF58);
 #endif
 
-#ifdef NON_MATCHING
-/* 8 differing words (us 8, eu 8): the y read from the chunk goes in a0 rather than a1, which moves LoadTPage's loads */
+/* A .LVL file's texture pages: each loaded into VRAM (LoadTPage), its
+   place, its depth and its id kept in D_801F8A54-D_801F8A5C and D_801F8A50. */
 s32 func_8003B074(UnkStruct_80038878 *chunk, s32 *size) {
     u16 n;
     s32 i;
@@ -395,7 +393,7 @@ loop:
         D_801F8A54[i] = x;
         D_801F8A58[i] = y;
         D_801F8A5C[i] = bits;
-        D_801F8A50[i] = LoadTPage((u32 *) chunk->unk4, bits >> 3, abr, x, y, 0x100, 0x100);
+        D_801F8A50[i] = LoadTPage((u32 *) chunk_at(chunk), bits >> 3, abr, x, y, 0x100, 0x100);
         i++;
         chunk->unk4 += (bits >> 2) << 15;
         goto loop;
@@ -403,9 +401,6 @@ loop:
     *size = chunk_s32(chunk);
     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_8003B074);
-#endif
 
 #ifdef NON_MATCHING
 /* 464 differing words (us 464, eu 464): register allocation from the first loop on (the original spills more, other registers) */
@@ -788,7 +783,9 @@ s32 func_8003C588(s32 arg0) {
 }
 
 #ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): the layers' loop adds a row's offset and the pointer the other way round */
+/* 2 differing words (us 2, eu 2): the layers' loop adds a row's offset and the pointer the other way round.
+   It matches (0 words) with UnkStruct_80064E7C's unk4 as a zero-length array of a struct of four s16
+   (`layers->unk4[k].unk0[m]`), which needs 53F38's four uses of unk4 changed too: left for a merge */
 s32 func_8003C5EC(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *size) {
     char tag[8];
     UnkStruct_800D8DE8_5F8 *cell;
@@ -1014,8 +1011,8 @@ s32 func_8003C5EC(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
 INCLUDE_ASM("asm/nonmatchings/28D28", func_8003C5EC);
 #endif
 
-#ifdef NON_MATCHING
-/* 21 differing words (us 21, eu 21): the faces' inner loops and the last loop swap two registers, the frame is 8 bytes smaller, and a parent's link is reached from the other end */
+/* A .LVL file's vehicles' models (an "SMPM" chunk: each vehicle's tree of
+   parts, with their lists), then the things after them (D_800927FC). */
 s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *size) {
     UnkStruct_8003D178 *parents[32];
     UnkStruct_8003D178 *node;
@@ -1025,7 +1022,9 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     s32 depth;
     s32 k;
     s32 m;
+    s32 j;
     s32 count;
+    s32 e;
 
     if (D_801F8A60 < 2) {
         for (i = 0; i < 0x7A; i++) {
@@ -1124,14 +1123,14 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
                         node->unk1C[k].unk2[m] = chunk_u16(chunk);
                         m++;
                     }
-                    m = 0;
+                    j = 0;
                     while (1) {
-                        if (m >= 4) {
+                        if (j >= 4) {
                             break;
                         }
-                        node->unk1C[k].unkA[m] = chunk_u8(chunk);
-                        node->unk1C[k].unkE[m] = chunk_u8(chunk);
-                        m++;
+                        node->unk1C[k].unkA[j] = chunk_u8(chunk);
+                        node->unk1C[k].unkE[j] = chunk_u8(chunk);
+                        j++;
                     }
                     k++;
                 }
@@ -1155,14 +1154,14 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
                         node->unk20[k].unk2[m] = chunk_u16(chunk);
                         m++;
                     }
-                    m = 0;
+                    j = 0;
                     while (1) {
-                        if (m >= 3) {
+                        if (j >= 3) {
                             break;
                         }
-                        node->unk20[k].unk8[m] = chunk_u8(chunk);
-                        node->unk20[k].unkB[m] = chunk_u8(chunk);
-                        m++;
+                        node->unk20[k].unk8[j] = chunk_u8(chunk);
+                        node->unk20[k].unkB[j] = chunk_u8(chunk);
+                        j++;
                     }
                     chunk_u16(chunk);
                     k++;
@@ -1222,18 +1221,18 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
         if (D_800927FC[i].unk28 == NULL) {
             return 0;
         }
-        k = 0;
+        e = 0;
         while (1) {
-            if (k >= count) {
+            if (e >= count) {
                 break;
             }
-            D_800927FC[i].unk28[k].unkC = chunk_u16(chunk);
-            D_800927FC[i].unk28[k].unk0.vx = chunk_u16(chunk);
-            D_800927FC[i].unk28[k].unk0.vy = chunk_u16(chunk);
-            D_800927FC[i].unk28[k].unk0.vz = chunk_u16(chunk);
-            D_800927FC[i].unk28[k].unk8 = chunk_u16(chunk);
-            D_800927FC[i].unk28[k].unkA = chunk_u16(chunk);
-            k++;
+            D_800927FC[i].unk28[e].unkC = chunk_u16(chunk);
+            D_800927FC[i].unk28[e].unk0.vx = chunk_u16(chunk);
+            D_800927FC[i].unk28[e].unk0.vy = chunk_u16(chunk);
+            D_800927FC[i].unk28[e].unk0.vz = chunk_u16(chunk);
+            D_800927FC[i].unk28[e].unk8 = chunk_u16(chunk);
+            D_800927FC[i].unk28[e].unkA = chunk_u16(chunk);
+            e++;
         }
     }
     if (D_801F8A60 < 2) {
@@ -1242,6 +1241,3 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     *size = chunk_s32(chunk);
     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_8003D178);
-#endif
