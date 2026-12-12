@@ -73,13 +73,13 @@ def defined_globals(path):
 
 
 def c_objects():
-    """Every object src/ has C for."""
+    """Every object src/ has C for (the port's alone not counted)."""
     out = []
     for d, _, files in os.walk(os.path.join(ROOT, "src")):
         for f in files:
             if f.endswith(".c"):
                 out.append(os.path.relpath(os.path.join(d, f), os.path.join(ROOT, "src"))[:-2])
-    return sorted(out)
+    return sorted(o for o in out if o not in layout.PORT_ONLY_C)
 
 
 def check(v, objs=None):
