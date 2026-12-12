@@ -30,6 +30,8 @@
 #include "game/model.h"
 #include "2E710.h"
 #include "1F950.h"
+#include "4B16C.h"
+#include "5DD08.h"
 
 /* the models' trees (.data, the 3370 piece): 34B68 draws [0] */
 extern UnkStruct_8003D178 *D_800926FC[0x40];
