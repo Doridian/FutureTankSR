@@ -34,7 +34,10 @@
 #include "libgpu_port.h"
 #include "port.h"
 
-/* the hooks: the port's name, the PlayStation's symbol, psx_run's flags */
+/* the hooks: the port's name, the PlayStation's symbol, psx_run's flags
+   (and S, which psx_run doesn't read: a point to bring the frame to, if
+   the emulator's next call of it comes before any other's, but no answer
+   the port needs: the port's call is let go if it doesn't come) */
 static const struct {
     const char *name;
     const char *psx;
@@ -58,6 +61,13 @@ static const struct {
     [PORT_T_DRAWSYNC_CB] = {"DrawSyncCallback", "func_800141C8", "I"},
     [PORT_T_CDREADY_CB] = {"CdReadyCallback", "func_8005666C", "I"},
     [PORT_T_CDSEARCHFILE] = {"CdSearchFile", "CdSearchFile", "R"},
+    [PORT_T_CDINIT] = {"CdInit", "CdInit", "R"},
+    /* the frame only: when the game's CPU time shows (the screen changing
+       when a load is done) */
+    [PORT_T_SETDISPMASK] = {"SetDispMask", "SetDispMask", "RS"},
+    [PORT_T_PUTDISPENV] = {"PutDispEnv", "PutDispEnv", "RS"},
+    [PORT_T_LOADIMAGE] = {"LoadImage", "LoadImage", "RS"},
+    [PORT_T_DRAWOTAG] = {"DrawOTag", "DrawOTag", "RS"},
     /* checked, not replayed (port_timing_check) */
     [PORT_T_RAND] = {"rand", "rand", "R"},
     [PORT_T_SRAND] = {"srand", "srand", "E"},
@@ -100,8 +110,13 @@ static void summary(void) {
              matched, skipped, extra, late, delivered, cur, nev);
 }
 
-static int gpu_drawsync(uint32_t *value) {
-    return port_timing_call(PORT_T_DRAWSYNC, 'R', -1, value);
+static int gpu_call(int call, uint32_t *value) {
+    static const int hook[] = {
+        [LIBGPU_T_DRAWSYNC] = PORT_T_DRAWSYNC,     [LIBGPU_T_SETDISPMASK] = PORT_T_SETDISPMASK,
+        [LIBGPU_T_PUTDISPENV] = PORT_T_PUTDISPENV, [LIBGPU_T_LOADIMAGE] = PORT_T_LOADIMAGE,
+        [LIBGPU_T_DRAWOTAG] = PORT_T_DRAWOTAG,
+    };
+    return port_timing_call(hook[call], 'R', -1, value);
 }
 
 static void gpu_drawsync_cb(uint32_t a0, uint32_t a1) {
@@ -175,7 +190,7 @@ void port_timing_load(const char *path) {
     if (getenv("PORT_TIMING_LOG")) {
         sscanf(getenv("PORT_TIMING_LOG"), "%u-%u", &log_from, &log_to);
     }
-    libgpu_port_set_timing(gpu_drawsync);
+    libgpu_port_set_timing(gpu_call);
     port_timing_set_callback(PORT_T_DRAWSYNC_CB, gpu_drawsync_cb);
     atexit(summary);
     port_log("timing: %zu events from %s\n", nev, path);
@@ -255,6 +270,7 @@ int port_timing_following(void) {
 
 int port_timing_call(int hook, char kind, long key, uint32_t *value) {
     size_t i;
+    int sync_only;
 
     if (!active) {
         return 0;
@@ -264,10 +280,17 @@ int port_timing_call(int hook, char kind, long key, uint32_t *value) {
                 port_vblanks + 1, hooks[hook].name, kind, key, cur < nev ? ev[cur].frame : 0,
                 cur < nev ? hooks[ev[cur].hook].name : "-", cur < nev ? ev[cur].kind : '-', cur < nev ? ev[cur].a : 0);
     }
+    sync_only = strchr(hooks[hook].flags, 'S') != NULL;
     for (i = cur; i < nev; i++) {
         if (ev[i].hook == hook && ev[i].kind == kind && (key < 0 || ev[i].a == (uint32_t) key)) {
             break;
         }
+        if (sync_only && ev[i].kind != 'I' && ev[i].kind != 'M' && !strchr(hooks[ev[i].hook].flags, 'S')) {
+            return 0;
+        }
+    }
+    if (i == nev && sync_only) {
+        return 0;
     }
     if (i == nev) {
         extra++;
@@ -281,7 +304,7 @@ int port_timing_call(int hook, char kind, long key, uint32_t *value) {
         size_t k, n = 0;
 
         for (k = cur; k < i; k++) {
-            n += ev[k].kind != 'I' && ev[k].kind != 'M';
+            n += ev[k].kind != 'I' && ev[k].kind != 'M' && !strchr(hooks[ev[k].hook].flags, 'S');
         }
         if (n && reports < 60) {
             report("frame %u: %zu of the emulator's calls passed over, to its frame %u (%s %c)\n", port_vblanks + 1,

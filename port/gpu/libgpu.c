@@ -210,9 +210,16 @@ static u32 gpu_read(void) {
 }
 
 /* the host's timing (libgpu_port_set_timing) */
-static int (*timing_drawsync)(uint32_t *value);
+static int (*timing)(int call, uint32_t *value);
 
-void libgpu_port_set_timing(int (*drawsync)(uint32_t *value)) { timing_drawsync = drawsync; }
+void libgpu_port_set_timing(int (*fn)(int call, uint32_t *value)) { timing = fn; }
+
+/* a call the host's timing follows (its value unused) */
+static void timing_point(int call) {
+    uint32_t v;
+    if (timing)
+        (void) timing(call, &v);
+}
 
 void libgpu_port_drawsync_callback(void) {
     if (drawsync_cb)
@@ -222,7 +229,7 @@ void libgpu_port_drawsync_callback(void) {
 /* the end of a queued operation (with the host's timing, the callback is
    the host's to make) */
 static void queue_done(void) {
-    if (drawsync_cb && !timing_drawsync)
+    if (drawsync_cb && !timing)
         drawsync_cb();
 }
 
@@ -288,6 +295,7 @@ u32 DrawSyncCallback(void (*func)(void)) {
 }
 
 void SetDispMask(s32 mask) {
+    timing_point(LIBGPU_T_SETDISPMASK);
     if (!mask) /* PutDispEnv() programs everything again */
         memset(&disp_env, 0xFF, sizeof disp_env);
     gp1(mask ? 0x03000000 : 0x03000001);
@@ -298,7 +306,7 @@ void SetDispMask(s32 mask) {
 s32 DrawSync(s32 mode) {
     uint32_t v;
     (void) mode;
-    if (timing_drawsync && timing_drawsync(&v))
+    if (timing && timing(LIBGPU_T_DRAWSYNC, &v))
         return (s32) v;
     return 0;
 }
@@ -346,6 +354,7 @@ s32 ClearImage(RECT *rect, u8 r, u8 gc, u8 b) {
 }
 
 s32 LoadImage(RECT *rect, u32 *p) {
+    timing_point(LIBGPU_T_LOADIMAGE);
     clamp_rect(rect, 1024, 512);
     s32 words = ((s32) rect->w * rect->h + 1) / 2;
     if (words <= 0)
@@ -414,7 +423,7 @@ void DrawPrim(void *p) { send_prim(p); }
 
 /* the list from p, every primitive's words, to the one whose next is the
    end (NULL) */
-void DrawOTag(OTTag *p) {
+static void draw_otag(OTTag *p) {
     const OTTag *t = p;
     for (;;) {
         send_prim(t);
@@ -425,10 +434,15 @@ void DrawOTag(OTTag *p) {
     queue_done();
 }
 
+void DrawOTag(OTTag *p) {
+    timing_point(LIBGPU_T_DRAWOTAG);
+    draw_otag(p);
+}
+
 DRAWENV *PutDrawEnv(DRAWENV *env) {
     SetDrawEnv(&env->dr_env, env);
     setaddr(&env->dr_env, NULL);
-    DrawOTag(&env->dr_env.tag);
+    draw_otag(&env->dr_env.tag);
     memcpy(&draw_env, env, sizeof draw_env);
     return env;
 }
@@ -436,7 +450,7 @@ DRAWENV *PutDrawEnv(DRAWENV *env) {
 void DrawOTagEnv(OTTag *p, DRAWENV *env) {
     SetDrawEnv(&env->dr_env, env);
     setaddr(&env->dr_env, p);
-    DrawOTag(&env->dr_env.tag);
+    draw_otag(&env->dr_env.tag);
     memcpy(&draw_env, env, sizeof draw_env);
 }
 
@@ -450,6 +464,7 @@ DRAWENV *GetDrawEnv(DRAWENV *env) {
    608, y: lines from 16, 19 PAL), clamped; the mode (GP1(08)) when the
    display rectangle or the flags changed. */
 DISPENV *PutDispEnv(DISPENV *env) {
+    timing_point(LIBGPU_T_PUTDISPENV);
     gp1(0x05000000 | (u32) (env->disp.y & 0x3FF) << 10 | (env->disp.x & 0x3FF));
     if (disp_env.screen.x != env->screen.x || disp_env.screen.y != env->screen.y ||
         disp_env.screen.w != env->screen.w || disp_env.screen.h != env->screen.h) {

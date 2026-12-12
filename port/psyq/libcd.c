@@ -250,6 +250,11 @@ void port_cdrom_audio(void *ctx, int16_t out[2]) {
 /* ---- the library ---- */
 
 s32 CdInit(void) {
+    uint32_t v;
+
+    /* --timing: the frame the emulator's ended in (it resets the drive and
+       waits for it) */
+    (void) port_timing_call(PORT_T_CDINIT, 'R', -1, &v);
     halt();
     cd_pos = 0;
     cd_mode = 0;

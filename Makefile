@@ -398,7 +398,7 @@ $(GPU_TEST): $(GPU_TEST_SRC) $(wildcard port/gpu/*.h) include/psyq/libgpu.h incl
 # --frames A-B, ...); PORT_RUN_FLAGS to the port (PORT_TIMING= for none).
 # The emulator's recording is kept until the disc, the script or the hooks
 # change.
-PORT_BUILD      = build/port
+PORT_BUILD     ?= build/port
 PORT_EXE        = $(PORT_BUILD)/futuretanksr
 PORT_CHECK      = $(PORT_BUILD)/port_check
 PORT_FRAMES    ?= 7800
