@@ -43,6 +43,11 @@ s32 VSync(s32 mode) {
     return 0;
 }
 
+/* a busy wait's turn (include/common.h): the next vertical blank */
+void port_idle(void) {
+    vblank();
+}
+
 s32 VSyncCallback(void (*func)(void)) {
     vsync_cb = func;
     return 0;

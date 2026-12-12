@@ -127,6 +127,7 @@ static void usage(void) {
             "  --hash            each frame's picture hash on stdout\n"
             "  --shots DIR       a BMP of the picture every --shot-every frames (60)\n"
             "  --shot-every N\n"
+            "  --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)\n"
             "  --renderer soft   the renderer (soft: port/gpu's; gl: planned)\n"
             "  -q                no log\n");
     exit(2);
@@ -155,6 +156,8 @@ int main(int argc, char **argv) {
             hash_frames = 1;
         } else if (strcmp(a, "--shots") == 0 && i + 1 < argc) {
             host_shot_dir = argv[++i];
+        } else if (strcmp(a, "--input") == 0 && i + 1 < argc) {
+            host_input_script(argv[++i]);
         } else if (strcmp(a, "--shot-every") == 0 && i + 1 < argc) {
             host_shot_every = atol(argv[++i]);
         } else if (strcmp(a, "--renderer") == 0 && i + 1 < argc) {

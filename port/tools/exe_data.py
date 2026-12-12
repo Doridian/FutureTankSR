@@ -48,6 +48,17 @@ T_ADDR = 0x80010000
 HEADER = 0x800
 BSS = 0x801F8A48  # (the executable's file ends here: what is after is zeros)
 
+# Arrays the C declares without a size whose code reaches further than the
+# data the original gives them: the port defines them with this many.
+HOST_COUNT = {
+    # 28D28's func_8003D178 clears 0x7A of them (and 1F950, 2E710 and
+    # 34B68 count kinds to 0x7A), past the data's end into D_800926FC
+    'D_80091304': 0x7A,
+    # D924's func_80021330 reads it by a unit's kind, 0-2: D_801F8594[2]
+    # (4B16C) are its 1 and 2, labels of their own
+    'D_801F8590': 3,
+}
+
 
 # ---------------------------------------------------------------- the C
 
@@ -203,6 +214,12 @@ def elf_symbols(nm, elf):
     return syms
 
 
+def cand_types(want, tentative):
+    d = dict(want)
+    d.update(tentative)
+    return d
+
+
 def fnv1a(data, h=0x811C9DC5):
     for b in data:
         h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
@@ -346,17 +363,18 @@ def main():
     ap.add_argument('--host-target', help="the host's target triple, when it isn't clang's default")
     ap.add_argument('--nm', default='nm')
     ap.add_argument('--exe', help="the executable (default: the extract's)")
-    ap.add_argument('--port-include', required=True)
+    ap.add_argument('--port-include', action='append', required=True)
     args = ap.parse_args()
 
     root = os.path.abspath(args.root)
+    args.gen = os.path.abspath(args.gen)
     v = args.version
     vdef = '-DVERSION_%s=1' % v.upper()
     src_dir = os.path.join(root, 'src')
     srcs = sorted(f for f in os.listdir(src_dir) if f.endswith('.c'))
     host_flags = (['--target=' + args.host_target] if args.host_target else []) + [
         '-std=gnu89', '-fsigned-char', '-DTARGET_PC', '-DNON_MATCHING', vdef,
-        '-I' + os.path.join(root, 'include'), '-I' + args.port_include]
+        '-I' + os.path.join(root, 'include')] + ['-I' + d for d in args.port_include]
     psx_flags = ['-m32', '-malign-double', '-std=gnu89', '-fsigned-char', '-DM2CTX', vdef, '-nostdinc',
                  '-I' + os.path.join(root, 'include')]
     elf = os.path.join(root, 'build', v, 'sr.%s.elf' % v)
@@ -369,12 +387,17 @@ def main():
     # the declarations, and every record and typedef
     types = Types()
     defined = set()
+    all_c = set()
+    file_names = {}
     tentative = {}  # name -> (file, qualType): defined by the asm on the PlayStation
     declared = {}   # name -> (file, qualType)
     for f in srcs:
         tu = clang_ast(args.clang, host_flags, os.path.join(src_dir, f))
         types.add_tu(tu)
+        file_names[f] = set()
         for name, qt, sc, used, init in var_decls(tu):
+            all_c.add(name)
+            file_names[f].add(name)
             if sc == 'extern':
                 if used:
                     declared.setdefault(name, (f, qt))
@@ -387,8 +410,18 @@ def main():
     if missing:
         sys.exit('exe_data.py: declared, defined by no C and not in the link: ' + ' '.join(missing))
 
-    # the extern ones' definitions (an array without a size: the
-    # PlayStation's element size, from a probe)
+    # how far each variable's data goes: to the next variable the C
+    # declares (the link's labels split the data where the asm reaches in)
+    c_addrs = sorted(syms[n][0] for n in all_c if n in syms)
+
+    def extent(n):
+        a = syms[n][0]
+        i = bisect.bisect_right(c_addrs, a)
+        nxt = c_addrs[i] if i < len(c_addrs) else BSS
+        return max(syms[n][1], nxt - a)
+
+    # the extern ones' definitions (an array without a size: as many of
+    # the PlayStation's elements, from a probe, as fit its extent)
     by_file = {}
     for n, (f, qt) in want.items():
         by_file.setdefault(f, []).append(n)
@@ -415,19 +448,172 @@ def main():
             for n in names:
                 addr, size, _ = syms[n]
                 if n in elems:
-                    want[n] = (want[n][0], want[n][1][:-2] + '[%d]' % (size // elems[n]))
-                    o.write('__typeof__(%s[0]) %s[%d]; /* %08X, 0x%X bytes */\n' % (n, n, size // elems[n], addr, size))
+                    count = HOST_COUNT.get(n, (extent(n) + elems[n] - 1) // elems[n])
+                    want[n] = (want[n][0], want[n][1][:-2] + '[%d]' % count)
+                    o.write('__typeof__(%s[0]) %s[%d]; /* %08X, 0x%X bytes */\n' % (n, n, count, addr, extent(n)))
                 else:
                     o.write('__typeof__(%s) %s; /* %08X, 0x%X bytes */\n' % (n, n, addr, size))
 
-    # what to fill: those whose bytes in the executable aren't zeros
+    # A variable the C declares (extern) inside another's PlayStation
+    # extent is that one's part on the PlayStation (display.h's D_8008E5C0
+    # is D_80085CE8.unk88D8): on the host it must be the same memory too.
+    # gen/port_aliases.h, included before every file of the game, makes
+    # the name a pointer's target, `#define S (*port_alias_S)` (so the C's
+    # `extern T S;` declares `extern T (*port_alias_S);`), and the pointer
+    # is defined as the other's part's address, found by its PlayStation
+    # offset.  An alias that isn't one part (it spans several) stays an
+    # object of its own, with a warning.
+    owner_names = {}
+    for n, (f, qt) in list(want.items()) + list(tentative.items()):
+        owner_names.setdefault(f, []).append(n)
+    psx_sizes = {}
+    for f, names in sorted(owner_names.items()):
+        probe = os.path.join(args.gen, 'tu', f[:-2] + '.size.c')
+        with open(probe, 'w') as o:
+            o.write('#include "%s"\n' % os.path.join(args.gen, 'tu', f))
+            for i, n in enumerate(names):
+                o.write('char port_q%d[sizeof(%s) + 1];\n' % (i, n))
+        vals = probe_values(args.clang, psx_flags, probe)
+        for i, n in enumerate(names):
+            if i in vals:
+                psx_sizes[n] = vals[i]
+    # (an alias's own size: from a file that declares it)
+    for n in want:
+        if n not in psx_sizes:
+            f = want[n][0]
+            probe = os.path.join(args.gen, 'tu', f[:-2] + '.size.c')
+            with open(probe, 'w') as o:
+                o.write('#include "%s"\n' % os.path.join(args.gen, 'tu', f))
+                o.write('char port_q0[sizeof(%s) + 1];\n' % n)
+            psx_sizes[n] = probe_values(args.clang, psx_flags, probe).get(0)
+
+    def fields_of(rid):
+        res = []
+        for name, qt, bits, anon in types.records[rid][1]:
+            if anon is not None:
+                res.extend(fields_of(anon))
+            elif name and not bits:
+                res.append((name, qt))
+        return res
+
+    def navigate(f, expr, qt, d, ssize):
+        """the expression of the part of expr at PlayStation offset d that
+        is ssize bytes, or None"""
+        probe = os.path.join(args.gen, 'tu', f[:-2] + '.nav.c')
+        for _ in range(16):
+            c = types.classify(qt)
+            with open(probe, 'w') as o:
+                o.write('#include "%s"\n' % os.path.join(args.gen, 'tu', f))
+                o.write('char port_q0[sizeof(%s) + 1];\n' % expr)
+                if c[0] == 'array':
+                    o.write('char port_q1[sizeof(%s[0]) + 1];\n' % expr)
+                elif c[0] == 'rec':
+                    for i, (name, fq) in enumerate(fields_of(c[1])):
+                        o.write('char port_q%d[__builtin_offsetof(__typeof__(%s), %s) + 1];\n' % (2 + 2 * i, expr, name))
+                        o.write('char port_q%d[sizeof(%s.%s) + 1];\n' % (3 + 2 * i, expr, name))
+            vals = probe_values(args.clang, psx_flags, probe)
+            size = vals.get(0)
+            if size is None:
+                return None
+            if d == 0 and size == ssize:
+                return expr
+            if size < ssize or d >= size:
+                return None
+            if c[0] == 'array':
+                es = vals.get(1)
+                if not es:
+                    return None
+                expr, qt, d = '%s[%d]' % (expr, d // es), c[1], d % es
+            elif c[0] == 'rec':
+                for i, (name, fq) in enumerate(fields_of(c[1])):
+                    fo, fs = vals.get(2 + 2 * i), vals.get(3 + 2 * i)
+                    if fo is not None and fs is not None and fo <= d < fo + fs:
+                        expr, qt, d = '%s.%s' % (expr, name), fq, d - fo
+                        break
+                else:
+                    return None
+            else:
+                return None
+        return None
+
+    aliases = {}  # alias -> (file to define it in, expression)
+    for v in sorted(psx_sizes, key=lambda n: syms[n][0]):
+        if v not in cand_types(want, tentative):
+            continue
+        a, vsize = syms[v][0], psx_sizes[v]
+        if not vsize:
+            continue
+        for m in sorted(all_c, key=lambda n: syms[n][0] if n in syms else 0):
+            if m not in syms or m == v or not (a < syms[m][0] < a + vsize):
+                continue
+            where = None
+            expr = None
+            if m in want and psx_sizes.get(m):
+                where = next((f for f in srcs if v in file_names[f] and m in file_names[f]), None)
+                if where:
+                    expr = navigate(where, v, cand_types(want, tentative)[v][1], syms[m][0] - a, psx_sizes[m])
+            if expr is None:
+                print('exe_data.py: warning: %s (0x%X bytes) holds %s at +0x%X: two objects on the host'
+                      % (v, vsize, m, syms[m][0] - a))
+            else:
+                aliases[m] = (where, expr)
+    # (an alias of an alias: of the first one's owner, so that the pointer's
+    # initializer is a constant; defined where both names are declared)
+    for m in list(aliases):
+        where, expr = aliases[m]
+        root = re.match(r'\w+', expr).group(0)
+        while root in aliases:
+            expr = aliases[root][1] + expr[len(root):]
+            root = re.match(r'\w+', expr).group(0)
+        where = next((f for f in srcs if root in file_names[f] and m in file_names[f]), None)
+        if where is None:
+            print('exe_data.py: warning: no file declares both %s and %s: two objects on the host' % (root, m))
+            del aliases[m]
+            continue
+        aliases[m] = (where, expr)
+    with open(os.path.join(args.gen, 'port_aliases.h'), 'w') as o:
+        o.write('/* Generated by port/tools/exe_data.py: names the C declares for a part of\n'
+                '   another variable, as that part (docs/PORT.md, "The executable\'s data"). */\n')
+        for m in sorted(aliases):
+            o.write('#define %s (*port_alias_%s) /* %s */\n' % (m, m, aliases[m][1]))
+    for m, (where, expr) in aliases.items():
+        want.pop(m, None)
+    # A variable without pointers whose data goes on past its type (a
+    # structure ending in an array of 1, the rest of a font's characters:
+    # text.h's UnkStruct_800625A0) gets all of it: its type and the tail
+    # in one object, the name an alias of it.
+    tails = {n: extent(n) for n in want
+             if n not in aliases and psx_sizes.get(n) and extent(n) > psx_sizes[n] and syms[n][0] < BSS
+             and not want[n][1].endswith(']') and not types.has_ptr(want[n][1])}
+    # the gen TUs again: without the aliases' definitions, with their pointers
+    for f in srcs:
+        path = os.path.join(args.gen, 'tu', f)
+        lines = [l for l in open(path).read().splitlines(True)
+                 if not any(l.startswith('__typeof__(%s) %s' % (m, m)) or l.startswith('__typeof__(%s[0]) %s[' % (m, m))
+                            for m in list(aliases) + list(tails))]
+        for m in sorted(tails):
+            if want[m][0] == f:
+                lines.append('static struct { __typeof__(%s) v; char tail[0x%X]; } port_store_%s;\n'
+                             'extern __typeof__(%s) %s __attribute__((alias("port_store_%s"))); /* %08X, 0x%X bytes */\n'
+                             % (m, tails[m] - psx_sizes[m], m, m, m, m, syms[m][0], tails[m]))
+        for m in sorted(aliases):
+            if aliases[m][0] == f:
+                lines.append('#ifdef PORT_ALIASES\n__typeof__(port_alias_%s) port_alias_%s = (__typeof__(port_alias_%s)) &%s;\n'
+                             '#endif\n' % (m, m, m, aliases[m][1]))
+        open(path, 'w').write(''.join(lines))
+    by_file = {}
+    for n, (f, qt) in want.items():
+        by_file.setdefault(f, []).append(n)
+
+    # what to fill: those whose bytes in the executable aren't zeros (an
+    # alias's are its owner's)
     cand = dict(want)
     cand.update(tentative)
     fill = {}
     for n, (f, qt) in cand.items():
         addr, size, _ = syms[n]
         off = addr - T_ADDR + HEADER
-        if addr < BSS and size and any(exe[off:off + size]):
+        if addr < BSS and any(exe[off:off + extent(n)]):
             fill[n] = (f, qt)
 
     # their layouts on both sides
@@ -489,8 +675,11 @@ def main():
     for n in sorted(fill, key=lambda n: syms[n][0]):
         addr, size, _ = syms[n]
         off = addr - T_ADDR + HEADER
-        psize = min(psx_size[n], size)
+        psize = min(psx_size[n], extent(n))
         rows = []
+        if n in tails:
+            psize = tails[n]
+            leaves[n] = [('copy', 0, 0, psize)]
         for leaf in leaves[n]:
             if leaf[0] == 'copy':
                 if leaf[2] + leaf[3] <= psize:
@@ -547,14 +736,16 @@ def main():
         for t in targets:
             if t in blobs:
                 continue
-            if syms[t][2]:
+            if t in aliases:
+                o.write('extern char *port_alias_%s; /* a part of another (port_aliases.h) */\n' % t)
+            elif syms[t][2]:
                 o.write('extern void %s(void) __attribute__((weak));\n' % t)
             else:
                 o.write('extern char %s[] __attribute__((weak));\n' % t)
-        o.write('\nvoid *const port_exe_targets[] = {\n')
-        for t in targets:
-            o.write('    (void *) %s,\n' % t)
-        o.write('    0\n};\nconst char *const port_exe_target_names[] = {\n')
+        o.write('\nvoid *port_exe_targets[%d];\n\nvoid port_exe_targets_init(void) {\n' % (len(targets) + 1))
+        for i, t in enumerate(targets):
+            o.write('    port_exe_targets[%d] = (void *) %s%s;\n' % (i, 'port_alias_' if t in aliases else '', t))
+        o.write('}\n\nconst char *const port_exe_target_names[] = {\n')
         for t in targets:
             o.write('    "%s",\n' % t)
         o.write('    0\n};\n\n')

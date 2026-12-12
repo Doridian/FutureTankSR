@@ -34,5 +34,7 @@ void host_frame_shot(const char *path);
 /* input.c: the keyboard and game controllers as the two pads */
 void host_input_event(const void *sdl_event);
 void host_input_poll(void);
+/* --input: controller 1 from a script (tools/src/psx_run.c's format) */
+void host_input_script(const char *path);
 
 #endif /* HOST_H */

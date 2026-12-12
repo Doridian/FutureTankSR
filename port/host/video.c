@@ -76,11 +76,12 @@ static void wle32(uint8_t *p, uint32_t v) {
 /* the picture as a 24-bit BMP */
 void host_frame_shot(const char *path) {
     uint8_t hdr[54] = { 'B', 'M' };
-    uint32_t row = (uint32_t) ((pic_w * 3 + 3) & ~3);
+    uint32_t row;
     FILE *f;
     int x, y;
 
     make_picture();
+    row = (uint32_t) ((pic_w * 3 + 3) & ~3);
     f = fopen(path, "wb");
     if (!f) {
         port_log("can't write %s\n", path);

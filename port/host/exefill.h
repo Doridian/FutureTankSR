@@ -30,7 +30,8 @@ extern const int port_exe_fill_count;
 /* FNV-1a of all those bytes, in the table's order: this version's executable */
 extern const unsigned port_exe_fill_fnv;
 /* what pointers point into, and their names */
-extern void *const port_exe_targets[];
+extern void *port_exe_targets[];
+void port_exe_targets_init(void);
 extern const char *const port_exe_target_names[];
 
 #endif /* EXEFILL_H */

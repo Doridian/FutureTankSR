@@ -67,12 +67,12 @@ foreach(src ${GAME_SRCS})
 endforeach()
 find_program(NM NAMES llvm-nm nm REQUIRED)
 add_custom_command(
-    OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c
+    OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c ${GEN}/port_aliases.h
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py --root ${ROOT}
         --version ${PORT_VERSION} --gen ${GEN} --clang ${CMAKE_C_COMPILER} --nm ${NM}
-        --port-include ${CMAKE_CURRENT_SOURCE_DIR}/include
+        --port-include ${CMAKE_CURRENT_SOURCE_DIR}/include --port-include ${CMAKE_CURRENT_SOURCE_DIR}/gte
     DEPENDS ${GAME_SRCS} ${GAME_HEADERS} ${PSX_ELF} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py
-        ${CMAKE_CURRENT_SOURCE_DIR}/include/psx_gte_api.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/gte/gte_macros.h
     COMMENT "port/tools/exe_data.py: the executable's data the C declares"
     VERBATIM)
 
@@ -81,7 +81,9 @@ set(PORT_DEFS TARGET_PC ${PORT_VERSION_DEFINE}=1 PORT_VERSION_NAME="${PORT_VERSI
 set(PORT_C_FLAGS -fsigned-char -fno-strict-aliasing -fwrapv -ffp-contract=off -fno-common
     -ftrivial-auto-var-init=zero)
 if(PORT_SANITIZE)
-    list(APPEND PORT_C_FLAGS -fsanitize=address,undefined -fno-omit-frame-pointer)
+    # (not alignment: the game's heap, D_8010304C, hands out 4-byte-aligned words, as
+    # on the PlayStation, and x86-64 and WebAssembly read those fine)
+    list(APPEND PORT_C_FLAGS -fsanitize=address,undefined -fno-sanitize=alignment -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address,undefined)
 endif()
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86|i[3-6]86|AMD64")
@@ -92,9 +94,10 @@ endif()
 # (NON_MATCHING: functionally the same as their asm), warnings for what a
 # host must not get wrong (pointers as integers, a missing prototype)
 add_library(sr_game OBJECT ${GAME_TUS})
-target_compile_definitions(sr_game PRIVATE ${PORT_DEFS} NON_MATCHING)
-target_include_directories(sr_game PRIVATE ${ROOT}/include ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_compile_options(sr_game PRIVATE -std=gnu89 ${PORT_C_FLAGS}
+target_compile_definitions(sr_game PRIVATE ${PORT_DEFS} NON_MATCHING PORT_ALIASES)
+target_include_directories(sr_game PRIVATE ${ROOT}/include ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/gte)
+target_compile_options(sr_game PRIVATE -std=gnu89 ${PORT_C_FLAGS} -include ${GEN}/port_aliases.h
     -Wall -Wno-unused -Wno-missing-braces -Wno-uninitialized -Wno-sometimes-uninitialized
     -Wno-parentheses -Wno-pointer-sign -Wno-incompatible-pointer-types-discards-qualifiers
     -Wno-deprecated-non-prototype -Wno-visibility -Wno-tautological-compare -Wno-array-bounds
@@ -103,8 +106,7 @@ target_compile_options(sr_game PRIVATE -std=gnu89 ${PORT_C_FLAGS}
     -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast
     -Wno-error=incompatible-pointer-types-discards-qualifiers)
 
-# ---- the Psy-Q libraries the game calls (port/psyq, port/gpu; port/gte,
-# P2's, replaces stub_gte.c when it is there) ----
+# ---- the Psy-Q libraries the game calls (port/psyq, port/gte, port/gpu) ----
 # the headers they need (include/, port/include, the version): sr_psyq_headers
 add_library(sr_psyq_headers INTERFACE)
 target_compile_definitions(sr_psyq_headers INTERFACE ${PORT_DEFS})
@@ -113,12 +115,10 @@ set(PSYQ_SRCS
     psyq/libapi.c psyq/libetc.c psyq/libcd.c psyq/libsnd.c psyq/libpress.c psyq/libcard.c
     psyq/libc.c psyq/unnamed.c)
 set(PSYQ_LIBS)
-if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/gte/CMakeLists.txt)
-    add_subdirectory(gte)
-    list(APPEND PSYQ_LIBS psx_gte)
-else()
-    list(APPEND PSYQ_SRCS psyq/stub_gte.c)
-endif()
+# the GTE, its macros' functions and LIBGTE (port/gte/README.md)
+add_subdirectory(gte)
+target_link_libraries(psx_gte PUBLIC sr_psyq_headers)
+list(APPEND PSYQ_LIBS psx_gte)
 # the GPU and libgpu (port/gpu/README.md): the software renderer, the
 # host's picture (libgpu_port.h)
 add_subdirectory(gpu)
@@ -134,7 +134,8 @@ add_executable(futuretanksr
     ${GEN}/exe_fill.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
-target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/gte ${CMAKE_CURRENT_SOURCE_DIR}/gpu)
 target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
 # the game's C and the libraries call each other both ways
 target_link_libraries(futuretanksr PRIVATE -Wl,--start-group sr_psyq ${PSYQ_LIBS} -Wl,--end-group)

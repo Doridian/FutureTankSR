@@ -14,6 +14,7 @@
 
 #include "exefill.h"
 #include "host.h"
+#include "libgte_port.h"
 
 static unsigned fnv1a(const uint8_t *p, size_t n, unsigned h) {
     size_t i;
@@ -50,6 +51,7 @@ void host_exe_fill(void) {
         port_fatal("%s's data isn't this build's version's (%s): a build of the disc's version is needed\n", name,
                    PORT_VERSION_NAME);
     }
+    port_exe_targets_init();
     for (i = 0; i < port_exe_fill_count; i++) {
         const PortExeFill *e = &port_exe_fill[i];
         const uint8_t *src = exe + e->exe_off;
@@ -80,6 +82,10 @@ void host_exe_fill(void) {
             left++;
         }
         filled++;
+    }
+    /* LIBGTE's tables (ratan2's) are the executable's too */
+    if (port_libgte_load_tables(exe, size) != 0) {
+        port_log("exe data: %s has no ratan2 table: an approximation instead\n", name);
     }
     free(exe);
     port_log("exe data: %d variables from %s, %d things left out\n", filled, name, left);

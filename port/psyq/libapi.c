@@ -6,6 +6,9 @@
 #include "psyq/libapi.h"
 #include "port.h"
 
+/* the scratchpad (include/common.h) */
+s64 port_scratchpad[0x100];
+
 void EnterCriticalSection(void) {
 }
 

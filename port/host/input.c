@@ -1,8 +1,11 @@
 /* FutureTankSR: the two pads, as the digital pad sends its buttons (active
    low; bit 0 SELECT, 3 START, 4-7 UP RIGHT DOWN LEFT, 8-11 L2 R2 L1 R1,
    12-15 TRIANGLE CIRCLE CROSS SQUARE), from the keyboard and SDL's game
-   controllers, or from --input's script (planned).  The keys after
+   controllers, and from --input's script (tools/src/psx_run.c's format,
+   as tools/inputs/ has them: controller 1).  The keys after
    Fuse64's port/host/input.c (the same author: NOTICES.md). */
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "host.h"
@@ -34,6 +37,97 @@ static uint16_t down[2]; /* the buttons held, active high */
 static SDL_GameController *pads[2];
 #endif
 
+/* --input: from FRAME on, BUTTON... held, and the ones after `every N`
+   pressed for the last 4 of every N frames, until the next line */
+#define TAP_FRAMES 4
+static struct step {
+    unsigned frame, held, tap, every;
+} *steps;
+static int nsteps;
+
+static const struct {
+    const char *name;
+    uint16_t bit;
+} button_names[] = {
+    { "CROSS", PAD_CROSS }, { "CIRCLE", PAD_CIRCLE }, { "SQUARE", PAD_SQUARE }, { "TRIANGLE", PAD_TRIANGLE },
+    { "START", PAD_START }, { "SELECT", PAD_SELECT }, { "UP", PAD_UP },         { "DOWN", PAD_DOWN },
+    { "LEFT", PAD_LEFT },   { "RIGHT", PAD_RIGHT },   { "L1", PAD_L1 },         { "R1", PAD_R1 },
+    { "L2", PAD_L2 },       { "R2", PAD_R2 },
+};
+
+void host_input_script(const char *path) {
+    FILE *f = fopen(path, "r");
+    char line[512];
+    int lineno = 0;
+
+    if (!f) {
+        port_fatal("can't read %s\n", path);
+    }
+    while (fgets(line, sizeof(line), f)) {
+        char *tok, *hash = strchr(line, '#');
+        struct step st = { 0, 0, 0, 0 };
+        unsigned *b = &st.held;
+
+        lineno++;
+        if (hash) {
+            *hash = 0;
+        }
+        tok = strtok(line, " \t\r\n");
+        if (!tok) {
+            continue;
+        }
+        st.frame = (unsigned) strtoul(tok, NULL, 0);
+        while ((tok = strtok(NULL, " \t\r\n")) != NULL) {
+            size_t k;
+
+            if (strcmp(tok, "-") == 0) {
+                continue;
+            }
+            if (strcmp(tok, "every") == 0) {
+                tok = strtok(NULL, " \t\r\n");
+                st.every = tok ? (unsigned) strtoul(tok, NULL, 0) : 0;
+                if (st.every < 2 * TAP_FRAMES) {
+                    port_fatal("%s:%d: bad 'every'\n", path, lineno);
+                }
+                b = &st.tap;
+                continue;
+            }
+            for (k = 0; k < sizeof(button_names) / sizeof(button_names[0]); k++) {
+                if (strcmp(tok, button_names[k].name) == 0) {
+                    *b |= button_names[k].bit;
+                    break;
+                }
+            }
+            if (k == sizeof(button_names) / sizeof(button_names[0])) {
+                port_fatal("%s:%d: no button %s\n", path, lineno, tok);
+            }
+        }
+        steps = realloc(steps, sizeof(*steps) * (size_t) (nsteps + 1));
+        steps[nsteps++] = st;
+    }
+    fclose(f);
+}
+
+/* the script's buttons at this frame */
+static uint16_t script_buttons(void) {
+    unsigned frame = port_vblanks;
+    const struct step *s = NULL;
+    uint16_t b;
+    int i;
+
+    for (i = 0; i < nsteps && steps[i].frame <= frame; i++) {
+        s = &steps[i];
+    }
+    if (!s) {
+        return 0;
+    }
+    b = (uint16_t) s->held;
+    if (s->every && (frame - s->frame) % s->every >= s->every - TAP_FRAMES) {
+        b |= (uint16_t) s->tap;
+    }
+    return b;
+}
+
 void host_input_event(const void *sdl_event) {
 #ifdef PORT_HAVE_SDL
     const SDL_Event *ev = sdl_event;
@@ -56,7 +150,11 @@ void host_input_poll(void) {
 #ifdef PORT_HAVE_SDL
     uint16_t b = 0;
     int i;
+#endif
 
+    down[0] = nsteps ? script_buttons() : 0;
+    down[1] = 0;
+#ifdef PORT_HAVE_SDL
     if (host_headless) {
         return;
     }
@@ -78,8 +176,7 @@ void host_input_poll(void) {
         if (k[SDL_SCANCODE_RETURN]) b |= PAD_START;
         if (k[SDL_SCANCODE_RSHIFT] || k[SDL_SCANCODE_BACKSPACE]) b |= PAD_SELECT;
     }
-    down[0] = b;
-    down[1] = 0;
+    down[0] |= b;
     for (i = 0; i < 2; i++) {
         SDL_GameController *c = pads[i];
         uint16_t p = 0;
