@@ -41,10 +41,6 @@ static inline void func_8001E154_initE(UnkStruct_80057E58 *p) {
 extern s32 D_801F8558;
 extern s32 D_801F85B4[]; /* by player (unk568), 1 for one player: the last unkC of a unit destroyed */
 
-/* 4B16C's (not in include/4B16C.h yet) */
-struct UnkStruct_801014A4;
-void func_8005B750(struct UnkStruct_801014A4 *save, s32 id);
-
 
 /* --- D924's own --- */
 
@@ -289,8 +285,7 @@ extern UnkStruct_800CFFC4 D_800CFFC4[];
 typedef struct UnkStruct_800D1EFC {
     /* 0x0 */ s32 unk0;
     /* 0x4 */ s32 unk4;
-    /* 0x8 */ s32 unk8;
-    /* 0xC */ s32 unkC;
+    /* 0x8 */ SVECTOR unk8; /* where its unit was when it was taken (4B16C's func_8005B750) */
 } UnkStruct_800D1EFC;
 SIZE_CHECK(UnkStruct_800D1EFC, 0x10);
 extern UnkStruct_800D1EFC D_800D1EFC[6]; /* for spawn points 500 to 505 */
