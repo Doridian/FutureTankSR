@@ -67,7 +67,7 @@ foreach(src ${GAME_SRCS})
 endforeach()
 find_program(NM NAMES llvm-nm nm REQUIRED)
 add_custom_command(
-    OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c ${GEN}/exe_fill_sizes.c
+    OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py --root ${ROOT}
         --version ${PORT_VERSION} --gen ${GEN} --clang ${CMAKE_C_COMPILER} --nm ${NM}
         --port-include ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -131,7 +131,7 @@ target_compile_options(sr_psyq PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra 
 # ---- the host ----
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/input.c
-    ${GEN}/exe_fill.c ${GEN}/exe_fill_sizes.c
+    ${GEN}/exe_fill.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
 target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host ${CMAKE_CURRENT_SOURCE_DIR}/include)

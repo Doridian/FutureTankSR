@@ -3,10 +3,11 @@
    asm still defines are zeros in the port's executable (gen/tu/, from
    port/tools/exe_data.py); before the game starts, this reads the disc's
    executable (SYSTEM.CNF's, port/host/disc.c) and copies each one's bytes
-   in, after checking they are this version's (their checksum).  A variable
-   that holds pointers is wider on a 64-bit host and can't be copied as
-   bytes: it stays zeros, and the log says so (each needs its own
-   conversion, docs/PORT.md "Left to do"). */
+   in, after checking they are this version's (their checksum): runs of
+   bytes from their PlayStation offsets to their host ones, and pointers as
+   the host's addresses of what they point into (the generator resolved
+   each one to a symbol and an offset).  What can't be converted is logged
+   and left zeros. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,16 +52,35 @@ void host_exe_fill(void) {
     }
     for (i = 0; i < port_exe_fill_count; i++) {
         const PortExeFill *e = &port_exe_fill[i];
+        const uint8_t *src = exe + e->exe_off;
+        int j;
 
-        if (*port_exe_fill_host_size[i] == e->psx_size) {
-            memcpy(e->dst, exe + e->exe_off, e->psx_size);
-            filled++;
-        } else {
-            port_log("exe data: %s is %lu bytes on the host, %u in the executable (pointers): left zeros\n",
-                     e->name, *port_exe_fill_host_size[i], e->psx_size);
+        for (j = 0; j < e->nleaves; j++) {
+            const PortExeLeaf *l = &e->leaves[j];
+            char *dst = (char *) e->dst + l->host_off;
+
+            if (l->size == 0) {
+                continue;
+            }
+            if (l->target == -1) {
+                memcpy(dst, src + l->psx_off, l->size);
+            } else if (l->target >= 0 && port_exe_targets[l->target] != NULL) {
+                void *ptr = (char *) port_exe_targets[l->target] + l->delta;
+
+                memcpy(dst, &ptr, sizeof(ptr));
+            } else {
+                port_log("exe data: %s+0x%X: a pointer to %s (0x%08lX), not in the port: left NULL\n", e->name,
+                         l->psx_off, l->target >= 0 ? port_exe_target_names[l->target] : "?",
+                         l->target >= 0 ? (unsigned long) l->delta : (unsigned long) l->delta);
+                left++;
+            }
+        }
+        if (e->problems) {
+            port_log("exe data: %s: %d parts not converted (gen/exe_fill.c)\n", e->name, e->problems);
             left++;
         }
+        filled++;
     }
     free(exe);
-    port_log("exe data: %d variables from %s, %d left\n", filled, name, left);
+    port_log("exe data: %d variables from %s, %d things left out\n", filled, name, left);
 }

@@ -1,70 +1,205 @@
 #!/usr/bin/env python3
-"""The executable's data the game's C declares and no C defines yet, for
-the port (docs/PORT.md, "The executable's data").
+"""The executable's data the game's C reads and the asm defines, for the
+port (docs/PORT.md, "The executable's data").
 
-The C still reaches about 170 variables that are the asm's (.data and
-.rodata pieces of 3370 and others): on the PlayStation the link gives them
-their bytes from asm/data/.  The port has no asm, and its executable
-mustn't carry the game's bytes, so this writes:
+The C still reaches about 200 variables whose bytes are the asm's: those
+it declares `extern` and no C defines (.data and .rodata pieces of 3370
+and others), and those it declares as tentative definitions, which the
+asm defines on the PlayStation ("Globals and $gp", docs/DECOMPILING.md).
+On the PlayStation the link gives them their bytes from asm/data/.  The
+port has no asm, and its executable mustn't carry the game's bytes, so
+this writes:
 
 - gen/tu/<object>.c for every src/<object>.c: the file itself, then a
-  definition (zeros) of each such variable it is the first to declare, of
-  the type the C declares (an array the C leaves without a size gets the
-  PlayStation's, from the link's size and the element's size there).
-- gen/exe_fill.c: where each variable's bytes are in the executable (its
-  file offset and size), for those whose bytes aren't all zeros, with a
-  checksum of those bytes; port/host/exefill.c copies them from the
-  player's disc at startup.  A variable whose type is wider on the host
-  (it holds pointers) can't be copied as bytes: the host says which.
+  definition (zeros) of each extern variable it is the first to declare
+  and no C defines, of the type the C declares (an array the C leaves
+  without a size gets the PlayStation's, from the link's size and the
+  element's size there).
+- gen/exe_fill.c: for each such variable (and each tentative definition)
+  whose bytes in the executable aren't all zeros, where they are in the
+  executable's file, a checksum, and how they map onto the host's layout
+  of its type: runs of bytes copied from their PlayStation offsets to
+  their host ones, and pointers, each resolved here from the word in the
+  executable to the symbol it points into (the link's symbols) and an
+  offset, which the host turns into its own address of that symbol.
+  port/host/exefill.c reads the player's disc's executable at startup and
+  does that.
 
-Reads: the C (clang's AST, for the declarations; a probe compiled for the
-PlayStation, for the sizes), build/<v>/sr.<v>.elf's symbols (the link's
-addresses and sizes: make VERSION=<v> first) and the executable
-(assets/disc/files/, make VERSION=<v> extract).
+The host's and the PlayStation's offsets and sizes come from two probes
+of each owner file: the port's C for the host (TARGET_PC), and the
+PlayStation's (M2CTX) compiled for i386 with 8-byte values 8-aligned,
+which lays a structure out as the PlayStation does (as Fuse64's
+cdata.py does).  Only their declarations are read, from clang's AST.
+
+Reads: the C (clang's AST), build/<v>/sr.<v>.elf's symbols (make
+VERSION=<v> first) and the executable (assets/disc/files/, make
+VERSION=<v> extract).
 """
 import argparse
+import bisect
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 
 T_ADDR = 0x80010000
 HEADER = 0x800
+BSS = 0x801F8A48  # (the executable's file ends here: what is after is zeros)
 
 
-def ast_decls(clang, cflags, path):
-    """(name, qualType, storageClass) of every variable named D_* the file
-    declares at file scope."""
-    out = subprocess.run([clang] + cflags + ['-fsyntax-only', '-w', '-Xclang', '-ast-dump=json',
-                                             '-Xclang', '-ast-dump-filter=D_', path],
-                         check=True, capture_output=True, text=True).stdout
-    dec = json.JSONDecoder()
-    i = 0
+# ---------------------------------------------------------------- the C
+
+
+class Types:
+    """The records and typedefs of the C (clang's JSON AST)."""
+
+    def __init__(self):
+        self.records = {}   # id -> (is_union, [(name or None, qualType, is_bitfield, anon_id)])
+        self.named = {}     # 'struct X' -> id
+        self.typedefs = {}  # name -> ('rec', id) or ('qt', qualType)
+        self._ptr = {}
+
+    def add_tu(self, tu):
+        def record(node):
+            fields = []
+            last_anon = None
+            for c in node.get('inner', []):
+                k = c.get('kind')
+                if k == 'RecordDecl':
+                    if c.get('completeDefinition'):
+                        record(c)
+                        if not c.get('name'):
+                            last_anon = c['id']
+                elif k == 'FieldDecl':
+                    qt = c['type']['qualType']
+                    anon = None
+                    if not c.get('name') and ('anonymous' in qt or 'unnamed' in qt):
+                        anon = last_anon
+                    fields.append((c.get('name'), qt, bool(c.get('isBitfield')), anon))
+            self.records[node['id']] = (node.get('tagUsed') == 'union', fields)
+            if node.get('name'):
+                self.named['%s %s' % (node.get('tagUsed'), node['name'])] = node['id']
+
+        def find_decl(node):
+            if node.get('kind') == 'RecordType':
+                return node['decl']['id']
+            for c in node.get('inner', []):
+                r = find_decl(c)
+                if r:
+                    return r
+            return None
+
+        for c in tu.get('inner', []):
+            k = c.get('kind')
+            if k == 'RecordDecl' and c.get('completeDefinition'):
+                record(c)
+            elif k == 'TypedefDecl' and not c.get('isImplicit'):
+                rid = find_decl(c)
+                if rid:
+                    self.typedefs[c['name']] = ('rec', rid)
+                else:
+                    self.typedefs[c['name']] = ('qt', c['type']['qualType'])
+
+    def classify(self, qt):
+        """('scalar',), ('ptr',), ('array', element's qualType, n) or ('rec', id)."""
+        qt = qt.strip()
+        while True:
+            q = re.sub(r'^(const|volatile)\s+', '', qt)
+            q = re.sub(r'\s+(const|volatile)$', '', q)
+            if q == qt:
+                break
+            qt = q
+        m = re.match(r'^(.*)\(\*\[(\d+)\]\)(\(.*\))$', qt)
+        if m:
+            return ('array', '%s(*)%s' % (m.group(1), m.group(3)), int(m.group(2)))
+        if '(*' in qt:
+            return ('ptr',)
+        m = re.match(r'^(.*?) ?\[(\d+)\]((?:\[\d+\])*)$', qt)
+        if m:
+            elem = m.group(1) + (' ' + m.group(3) if m.group(3) else '')
+            return ('array', elem, int(m.group(2)))
+        if qt.endswith('*'):
+            return ('ptr',)
+        if qt in self.named and self.records[self.named[qt]][1]:
+            return ('rec', self.named[qt])
+        name = re.sub(r'^(struct|union|enum)\s+', '', qt)
+        if name in self.typedefs:
+            kind, v = self.typedefs[name]
+            if kind == 'rec':
+                return ('rec', v)
+            return self.classify(v)
+        if qt in self.named:
+            return ('rec', self.named[qt])
+        return ('scalar',)
+
+    def rec_has_ptr(self, rid):
+        if rid not in self._ptr:
+            self._ptr[rid] = False
+            self._ptr[rid] = any(f[3] is not None and self.rec_has_ptr(f[3]) or
+                                 f[3] is None and self.has_ptr(f[1]) for f in self.records[rid][1])
+        return self._ptr[rid]
+
+    def has_ptr(self, qt):
+        c = self.classify(qt)
+        if c[0] == 'ptr':
+            return True
+        if c[0] == 'array':
+            return self.has_ptr(c[1])
+        if c[0] == 'rec':
+            return self.rec_has_ptr(c[1])
+        return False
+
+
+def clang_ast(clang, flags, path):
+    out = subprocess.run([clang] + flags + ['-fsyntax-only', '-w', '-Xclang', '-ast-dump=json', path],
+                         capture_output=True, text=True).stdout
+    return json.loads(out) if out else {'inner': []}
+
+
+def var_decls(tu):
+    """(name, qualType, storageClass, used, has_init) of the file-scope
+    variables named D_*."""
     res = []
-    while True:
-        while i < len(out) and out[i] != '{':
-            i += 1
-        if i >= len(out):
-            break
-        obj, i = dec.raw_decode(out, i)
-        if obj.get('kind') != 'VarDecl' or not obj.get('name', '').startswith('D_'):
+    for c in tu.get('inner', []):
+        if c.get('kind') != 'VarDecl' or not c.get('name', '').startswith('D_'):
             continue
-        t = obj['type']
-        if obj.get('mangledName', obj['name']).lstrip('\x01') != obj['name']:
+        if c.get('mangledName', c['name']).lstrip('\x01') != c['name']:
             continue  # an asm label: another name's (game/pad.h's D_8008E6AC_48EB4)
-        res.append((obj['name'], t.get('desugaredQualType', t['qualType']), obj.get('storageClass', ''),
-                    obj.get('isUsed', False) or obj.get('isReferenced', False)))
+        t = c['type']
+        res.append((c['name'], t['qualType'], c.get('storageClass', ''),
+                    bool(c.get('isUsed') or c.get('isReferenced')), 'init' in c))
     return res
 
 
+def probe_values(clang, flags, probe):
+    """The sizes of the probe's port_q<k> arrays, minus one: {k: value}."""
+    out = subprocess.run([clang] + flags + ['-w', '-fsyntax-only', '-Xclang', '-ast-dump=json',
+                                            '-Xclang', '-ast-dump-filter=port_q', probe],
+                         capture_output=True, text=True).stdout
+    vals = {}
+    for m in re.finditer(r'"name": "port_q(\d+)",.*?"qualType": "char\[(\d+)\]"', out, re.S):
+        vals[int(m.group(1))] = int(m.group(2)) - 1
+    return vals
+
+
 def elf_symbols(nm, elf):
+    """{name: (address, size, is_function)}"""
     syms = {}
     out = subprocess.run([nm, '-S', elf], check=True, capture_output=True, text=True).stdout
     for line in out.splitlines():
         f = line.split()
-        if len(f) == 4 and not f[3].endswith('.NON_MATCHING'):
-            syms[f[3]] = (int(f[0], 16), int(f[1], 16))
+        if len(f) == 4:
+            addr, size, t, name = int(f[0], 16), int(f[1], 16), f[2], f[3]
+        elif len(f) == 3:
+            addr, size, t, name = int(f[0], 16), 0, f[1], f[2]
+        else:
+            continue
+        if name.endswith('.NON_MATCHING') or t in 'aAU' or not re.match(r'^[A-Za-z_]\w*$', name):
+            continue
+        # (the link has one section: a function is what isn't named as data)
+        syms[name] = (addr, size, not re.match(r'^(D_|jtbl_)', name))
     return syms
 
 
@@ -74,12 +209,141 @@ def fnv1a(data, h=0x811C9DC5):
     return h
 
 
+# ---------------------------------------------------------------- layouts
+
+
+class Plan:
+    """A variable's type as a tree of expressions whose offsets and sizes
+    the probes give (keys into a list of C expressions)."""
+
+    def __init__(self, types):
+        self.types = types
+        self.exprs = []
+        self.index = {}
+
+    def key(self, e):
+        if e not in self.index:
+            self.index[e] = len(self.exprs)
+            self.exprs.append(e)
+        return self.index[e]
+
+    def node(self, expr, qt):
+        """(kind, size key, has_ptr, children); children of a record are
+        (offset key or None for a bitfield, node), of an array (n, node)."""
+        t = self.types
+        c = t.classify(qt)
+        size = self.key('sizeof(%s)' % expr)
+        if c[0] == 'scalar':
+            return ('scalar', size, False, None)
+        if c[0] == 'ptr':
+            return ('ptr', size, True, None)
+        if c[0] == 'array':
+            return ('array', size, t.has_ptr(qt), (c[2], self.node('%s[0]' % expr, c[1])))
+        is_union, fields = t.records[c[1]]
+        has = t.rec_has_ptr(c[1])
+        if not has:
+            return ('rec', size, False, None)
+        kids = []
+        self._fields(expr, fields, kids)
+        if is_union and kids:
+            kids = kids[:1]  # (a union holding pointers: its first member)
+        return ('rec', size, True, kids)
+
+    def _fields(self, expr, fields, kids):
+        for name, qt, bits, anon in fields:
+            if anon is not None:
+                # an anonymous member: its fields are the parent's
+                sub = []
+                self._fields(expr, self.types.records[anon][1], sub)
+                if self.types.records[anon][0] and sub:
+                    sub = sub[:1]
+                kids.extend(sub)
+            elif bits or not name:
+                kids.append((None, None))
+            else:
+                kids.append((self.key('__builtin_offsetof(__typeof__(%s), %s)' % (expr, name)),
+                             self.node('%s.%s' % (expr, name), qt)))
+
+
+def evaluate(node, hv, pv, hbase, pbase, out, problems, what):
+    """The leaves of a node: ('copy', host offset, psx offset, size) and
+    ('ptr', host offset, psx offset)."""
+    kind, size, has, kids = node
+    hs, ps = hv.get(size), pv.get(size)
+    if hs is None or ps is None:
+        problems.append('%s: no size' % what)
+        return
+    if not has:
+        if hs == ps:
+            out.append(('copy', hbase, pbase, hs))
+        else:
+            problems.append('%s: %d bytes on the host, %d on the PlayStation' % (what, hs, ps))
+        return
+    if kind == 'ptr':
+        if ps == 4:
+            out.append(('ptr', hbase, pbase))
+        else:
+            problems.append('%s: a pointer of %d bytes' % (what, ps))
+        return
+    if kind == 'array':
+        n, elem = kids
+        ehs, eps = hv.get(elem[1]), pv.get(elem[1])
+        if ehs is None or eps is None:
+            problems.append('%s: no element size' % what)
+            return
+        for i in range(n):
+            evaluate(elem, hv, pv, hbase + i * ehs, pbase + i * eps, out, problems, '%s[%d]' % (what, i))
+        return
+    # a record holding pointers: field by field, a run of bitfields copied
+    # from the end of the field before it to the start of the field after
+    hend = pend = 0
+    pending_bits = False
+    for i, (okey, kid) in enumerate(kids):
+        if okey is None:
+            pending_bits = True
+            continue
+        ho, po = hv.get(okey), pv.get(okey)
+        if ho is None or po is None:
+            problems.append('%s: a field with no offset' % what)
+            continue
+        if pending_bits:
+            if ho - hend == po - pend and ho > hend:
+                out.append(('copy', hbase + hend, pbase + pend, ho - hend))
+            else:
+                problems.append('%s: bitfields laid out differently' % what)
+            pending_bits = False
+        evaluate(kid, hv, pv, hbase + ho, pbase + po, out, problems, what)
+        khs, kps = hv.get(kid[1]), pv.get(kid[1])
+        hend, pend = ho + (khs or 0), po + (kps or 0)
+    if pending_bits:
+        if hs - hend == ps - pend and hs > hend:
+            out.append(('copy', hbase + hend, pbase + pend, hs - hend))
+        else:
+            problems.append('%s: bitfields laid out differently' % what)
+
+
+def merge(leaves):
+    res = []
+    for leaf in sorted(leaves, key=lambda x: x[2]):
+        if res and leaf[0] == 'copy' and res[-1][0] == 'copy':
+            k, h, p, s = res[-1]
+            if h + s == leaf[1] and p + s == leaf[2]:
+                res[-1] = ('copy', h, p, s + leaf[3])
+                continue
+        res.append(leaf)
+    return res
+
+
+# ---------------------------------------------------------------- main
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--root', required=True)
     ap.add_argument('--version', required=True)
     ap.add_argument('--gen', required=True)
     ap.add_argument('--clang', default='clang')
+    ap.add_argument('--host-target', help="the host's target triple, when it isn't clang's default")
     ap.add_argument('--nm', default='nm')
     ap.add_argument('--exe', help="the executable (default: the extract's)")
     ap.add_argument('--port-include', required=True)
@@ -90,8 +354,11 @@ def main():
     vdef = '-DVERSION_%s=1' % v.upper()
     src_dir = os.path.join(root, 'src')
     srcs = sorted(f for f in os.listdir(src_dir) if f.endswith('.c'))
-    host_flags = ['-std=gnu89', '-fsigned-char', '-DTARGET_PC', '-DNON_MATCHING', vdef,
-                  '-I' + os.path.join(root, 'include'), '-I' + args.port_include]
+    host_flags = (['--target=' + args.host_target] if args.host_target else []) + [
+        '-std=gnu89', '-fsigned-char', '-DTARGET_PC', '-DNON_MATCHING', vdef,
+        '-I' + os.path.join(root, 'include'), '-I' + args.port_include]
+    psx_flags = ['-m32', '-malign-double', '-std=gnu89', '-fsigned-char', '-DM2CTX', vdef, '-nostdinc',
+                 '-I' + os.path.join(root, 'include')]
     elf = os.path.join(root, 'build', v, 'sr.%s.elf' % v)
     if not os.path.exists(elf):
         sys.exit('exe_data.py: no %s: make VERSION=%s first (the link gives where the data is)' % (elf, v))
@@ -99,110 +366,219 @@ def main():
     exe = open(exe_path, 'rb').read()
     syms = elf_symbols(args.nm, elf)
 
+    # the declarations, and every record and typedef
+    types = Types()
     defined = set()
-    declared = {}  # name -> (file, qualType)
+    tentative = {}  # name -> (file, qualType): defined by the asm on the PlayStation
+    declared = {}   # name -> (file, qualType)
     for f in srcs:
-        for name, qt, sc, used in ast_decls(args.clang, host_flags, os.path.join(src_dir, f)):
+        tu = clang_ast(args.clang, host_flags, os.path.join(src_dir, f))
+        types.add_tu(tu)
+        for name, qt, sc, used, init in var_decls(tu):
             if sc == 'extern':
                 if used:
                     declared.setdefault(name, (f, qt))
             else:
                 defined.add(name)
+                if sc == '' and not init and name in syms:
+                    tentative.setdefault(name, (f, qt))
     want = {n: d for n, d in declared.items() if n not in defined}
     missing = sorted(n for n in want if n not in syms)
     if missing:
         sys.exit('exe_data.py: declared, defined by no C and not in the link: ' + ' '.join(missing))
 
-    # the PlayStation's element sizes, for arrays the C leaves without one,
-    # and every variable's size there: a probe of each owner file, for mipsel
+    # the extern ones' definitions (an array without a size: the
+    # PlayStation's element size, from a probe)
     by_file = {}
     for n, (f, qt) in want.items():
         by_file.setdefault(f, []).append(n)
     os.makedirs(os.path.join(args.gen, 'tu'), exist_ok=True)
-    psx = {}
-    for f, names in sorted(by_file.items()):
-        probe = os.path.join(args.gen, 'tu', f[:-2] + '.probe.c')
-        with open(probe, 'w') as o:
-            o.write('#include "%s"\n' % os.path.join(src_dir, f))
-            for n in sorted(names):
-                qt = want[n][1]
-                if qt.endswith('[]'):
-                    o.write('char port_elem_%s[sizeof(%s[0])];\n' % (n, n))
-                else:
-                    o.write('char port_size_%s[sizeof(%s)];\n' % (n, n))
-        # (the PlayStation's C, not the port's, for i386 with 8-byte values
-        # 8-aligned, which lays a structure out as the PlayStation does, as
-        # Fuse64's cdata.py; only the probe's declarations are read, from
-        # the AST: a function's GCC-only C, 28D28's casts as lvalues, is an
-        # error there and doesn't matter)
-        out = subprocess.run([args.clang, '-m32', '-malign-double', '-std=gnu89', '-fsigned-char', '-DM2CTX',
-                              vdef, '-nostdinc', '-I' + os.path.join(root, 'include'), '-w', '-fsyntax-only',
-                              '-Xclang', '-ast-dump=json', '-Xclang', '-ast-dump-filter=port_', probe],
-                             capture_output=True, text=True).stdout
-        for m in re.finditer(r'"name": "port_(elem|size)_(\w+)",.*?"qualType": "char\[(\d+)\]"', out, re.S):
-            psx[m.group(2)] = (m.group(1), int(m.group(3)))
-        for n in names:
-            if n not in psx:
-                sys.exit('exe_data.py: no PlayStation size for %s (%s)' % (n, probe))
-
-    fills = []
     for f in srcs:
         names = sorted(by_file.get(f, []), key=lambda n: syms[n][0])
+        elems = {}
+        unsized = [n for n in names if want[n][1].endswith('[]')]
+        if unsized:
+            probe = os.path.join(args.gen, 'tu', f[:-2] + '.elem.c')
+            with open(probe, 'w') as o:
+                o.write('#include "%s"\n' % os.path.join(src_dir, f))
+                for i, n in enumerate(unsized):
+                    o.write('char port_q%d[sizeof(%s[0]) + 1];\n' % (i, n))
+            vals = probe_values(args.clang, psx_flags, probe)
+            for i, n in enumerate(unsized):
+                if i not in vals:
+                    sys.exit('exe_data.py: no PlayStation element size for %s (%s)' % (n, probe))
+                elems[n] = vals[i]
         with open(os.path.join(args.gen, 'tu', f), 'w') as o:
             o.write('/* Generated by port/tools/exe_data.py: src/%s, then the executable\'s data it\n'
                     '   is the first to declare and no C defines (zeros: port/host/exefill.c fills them). */\n' % f)
             o.write('#include "%s"\n' % os.path.join(src_dir, f))
             for n in names:
-                addr, size = syms[n]
-                kind, s = psx[n]
-                qt = want[n][1]
-                if kind == 'elem':
-                    count = size // s
-                    o.write('__typeof__(%s[0]) %s[%d]; /* %08X, 0x%X bytes */\n' % (n, n, count, addr, size))
-                    psize = count * s
+                addr, size, _ = syms[n]
+                if n in elems:
+                    want[n] = (want[n][0], want[n][1][:-2] + '[%d]' % (size // elems[n]))
+                    o.write('__typeof__(%s[0]) %s[%d]; /* %08X, 0x%X bytes */\n' % (n, n, size // elems[n], addr, size))
                 else:
                     o.write('__typeof__(%s) %s; /* %08X, 0x%X bytes */\n' % (n, n, addr, size))
-                    psize = s
-                off = addr - T_ADDR + HEADER
-                data = exe[off:off + psize] if addr < 0x801F8A48 else b''
-                if any(data):
-                    fills.append((n, f, off, psize, data))
+
+    # what to fill: those whose bytes in the executable aren't zeros
+    cand = dict(want)
+    cand.update(tentative)
+    fill = {}
+    for n, (f, qt) in cand.items():
+        addr, size, _ = syms[n]
+        off = addr - T_ADDR + HEADER
+        if addr < BSS and size and any(exe[off:off + size]):
+            fill[n] = (f, qt)
+
+    # their layouts on both sides
+    leaves = {}
+    problems = {}
+    owners = {}
+    for n, (f, qt) in fill.items():
+        owners.setdefault(f, []).append(n)
+    psx_size = {}
+    for f, names in sorted(owners.items()):
+        plan = Plan(types)
+        roots = {}
+        for n in names:
+            roots[n] = plan.node(n, fill[n][1])
+        probe = os.path.join(args.gen, 'tu', f[:-2] + '.probe.c')
+        with open(probe, 'w') as o:
+            o.write('#include "%s"\n' % os.path.join(args.gen, 'tu', f))
+            for i, e in enumerate(plan.exprs):
+                o.write('char port_q%d[(%s) + 1];\n' % (i, e))
+        hv = probe_values(args.clang, host_flags, probe)
+        pv = probe_values(args.clang, psx_flags, probe)
+        for n in names:
+            out, prob = [], []
+            evaluate(roots[n], hv, pv, 0, 0, out, prob, n)
+            leaves[n] = merge(out)
+            problems[n] = prob
+            psx_size[n] = pv.get(roots[n][1])
+            if psx_size[n] is None:
+                sys.exit('exe_data.py: no PlayStation size for %s (%s)' % (n, probe))
+
+    # each pointer: the symbol its word points into, and the offset there
+    by_addr = sorted((a, s, n) for n, (a, s, fn) in syms.items())
+    addrs = [a for a, s, n in by_addr]
+    targets = []
+    target_index = {}
+    unresolved = 0
+
+    c_vars = set(declared) | defined
+    blobs = {}  # name -> (exe offset or None, size): data the C doesn't know, copied as bytes
+
+    def host_delta(name, delta):
+        if not syms[name][2] and name not in c_vars:
+            a, s, _ = syms[name]
+            blobs[name] = max(s, delta + 1)
+            return delta
+        if delta == 0:
+            return 0
+        if name in leaves:
+            for leaf in leaves[name]:
+                if leaf[0] == 'copy' and leaf[2] <= delta < leaf[2] + leaf[3]:
+                    return leaf[1] + delta - leaf[2]
+            return None
+        qt = (cand.get(name) or declared.get(name) or (None, None))[1]
+        if qt is not None and types.has_ptr(qt):
+            return None
+        return delta  # (a type without pointers: the same layout)
+
+    tables = []
+    for n in sorted(fill, key=lambda n: syms[n][0]):
+        addr, size, _ = syms[n]
+        off = addr - T_ADDR + HEADER
+        psize = min(psx_size[n], size)
+        rows = []
+        for leaf in leaves[n]:
+            if leaf[0] == 'copy':
+                if leaf[2] + leaf[3] <= psize:
+                    rows.append((leaf[1], leaf[2], leaf[3], -1, 0, ''))
+                continue
+            if leaf[2] + 4 > psize:
+                continue
+            w = struct.unpack_from('<I', exe, off + leaf[2])[0]
+            if w == 0:
+                continue
+            i = bisect.bisect_right(addrs, w) - 1
+            tgt = None
+            while i >= 0:
+                a, s, name = by_addr[i]
+                if a == w or a <= w < a + s:
+                    tgt = name
+                    break
+                if a < w - 0x100000:
+                    break
+                i -= 1
+            hd = host_delta(tgt, w - syms[tgt][0]) if tgt else None
+            if hd is None:
+                unresolved += 1
+                rows.append((leaf[1], leaf[2], 4, -2, w,
+                             '%s+0x%X' % (tgt, w - syms[tgt][0]) if tgt else '0x%08X' % w))
+                continue
+            if tgt not in target_index:
+                target_index[tgt] = len(targets)
+                targets.append(tgt)
+            rows.append((leaf[1], leaf[2], 4, target_index[tgt], hd, ''))
+        tables.append((n, off, psize, rows, problems[n]))
+
+    for t in sorted(blobs, key=lambda t: syms[t][0]):
+        a = syms[t][0]
+        n = min(blobs[t], max(0, BSS - a))
+        if n:
+            tables.append((t, a - T_ADDR + HEADER, n, [(0, 0, n, -1, 0, '')], []))
     h = 0x811C9DC5
-    for n, f, off, psize, data in fills:
-        h = fnv1a(data, h)
+    for n, off, psize, rows, prob in tables:
+        h = fnv1a(exe[off:off + psize], h)
     with open(os.path.join(args.gen, 'exe_fill.c'), 'w') as o:
         o.write('/* Generated by port/tools/exe_data.py: where the executable has the bytes of the\n'
-                '   variables gen/tu/ defines (docs/PORT.md, "The executable\'s data"). */\n')
+                '   variables the asm defines and the C reads, and how they map onto the host\'s\n'
+                '   layout (docs/PORT.md, "The executable\'s data"). */\n')
         o.write('#include "exefill.h"\n\n')
-        for n, f, off, psize, data in fills:
-            o.write('extern char %s[];\n' % n)
-        o.write('\n/* The variables\' host sizes come from gen/tu (exefill_sizes.c). */\n')
-        o.write('const PortExeFill port_exe_fill[] = {\n')
-        for n, f, off, psize, data in fills:
-            o.write('    { "%s", %s, 0x%X, 0x%X },\n' % (n, n, off, psize))
+        for n, *_ in tables:
+            if n not in blobs:
+                o.write('extern char %s[];\n' % n)
+        o.write('\n/* data the C doesn\'t declare that pointers point into: its bytes, as they\n'
+                '   are (gen/exe_fill.c\'s port_exe_fill copies them) */\n')
+        for t in sorted(blobs):
+            o.write('static char %s[0x%X];\n' % (t, blobs[t]))
+        o.write('\n/* what pointers point into (weak: NULL when the port has no such symbol) */\n')
+        for t in targets:
+            if t in blobs:
+                continue
+            if syms[t][2]:
+                o.write('extern void %s(void) __attribute__((weak));\n' % t)
+            else:
+                o.write('extern char %s[] __attribute__((weak));\n' % t)
+        o.write('\nvoid *const port_exe_targets[] = {\n')
+        for t in targets:
+            o.write('    (void *) %s,\n' % t)
+        o.write('    0\n};\nconst char *const port_exe_target_names[] = {\n')
+        for t in targets:
+            o.write('    "%s",\n' % t)
+        o.write('    0\n};\n\n')
+        for n, off, psize, rows, prob in tables:
+            for p in prob:
+                o.write('/* %s */\n' % p)
+            o.write('static const PortExeLeaf leaves_%s[] = {\n' % n)
+            for ho, po, s, t, d, why in rows:
+                o.write('    { 0x%X, 0x%X, %d, %d, %d },%s\n' % (ho, po, s, t, d, (' /* %s */' % why) if why else ''))
+            if not rows:
+                o.write('    { 0, 0, 0, -1, 0 },\n')
+            o.write('};\n')
+        o.write('\nconst PortExeFill port_exe_fill[] = {\n')
+        for n, off, psize, rows, prob in tables:
+            o.write('    { "%s", %s, 0x%X, 0x%X, leaves_%s, %d, %d },\n' % (n, n, off, psize, n, len(rows), len(prob)))
         o.write('};\n')
-        o.write('const int port_exe_fill_count = %d;\n' % len(fills))
+        o.write('const int port_exe_fill_count = %d;\n' % len(tables))
         o.write('const unsigned port_exe_fill_fnv = 0x%08X;\n' % h)
-    # each owner TU also records the host size of what it fills
-    fill_names = {n for n, *_ in fills}
-    for f in srcs:
-        names = [n for n in by_file.get(f, []) if n in fill_names]
-        if not names:
-            continue
-        with open(os.path.join(args.gen, 'tu', f), 'a') as o:
-            for n in sorted(names, key=lambda n: syms[n][0]):
-                o.write('const unsigned long port_host_size_%s = sizeof(%s);\n' % (n, n))
-    with open(os.path.join(args.gen, 'exe_fill_sizes.c'), 'w') as o:
-        o.write('/* Generated by port/tools/exe_data.py: the filled variables\' host sizes. */\n')
-        o.write('#include "exefill.h"\n\n')
-        for n, *_ in fills:
-            o.write('extern const unsigned long port_host_size_%s;\n' % n)
-        o.write('\nconst unsigned long *const port_exe_fill_host_size[] = {\n')
-        for n, *_ in fills:
-            o.write('    &port_host_size_%s,\n' % n)
-        o.write('    0\n};\n')
-    total = sum(p for _, _, _, p, _ in fills)
-    print('exe_data.py: %d variables defined, %d with bytes to fill (%d bytes)' % (len(want), len(fills), total))
+    total = sum(t[2] for t in tables)
+    nprob = sum(1 for t in tables if t[4])
+    print('exe_data.py: %d variables defined, %d filled (%d bytes, %d of them tentative definitions), '
+          '%d pointers resolved, %d not, %d variables not wholly converted'
+          % (len(want), len(tables), total, sum(1 for t in tables if t[0] in tentative),
+             sum(1 for t in tables for r in t[3] if r[3] >= 0), unresolved, nprob))
 
 
 if __name__ == '__main__':
