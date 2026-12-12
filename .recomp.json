@@ -1,0 +1,15 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Steel Reign",
+  "project": "FutureTankSR",
+  "targets": ["PS1"],
+  "wikidata": "Q65091029",
+  "system": "PS1",
+  "type": ["decomp", "port"],
+  "original": [
+    { "region": "USA", "serial": "SCUS-94902", "sha1": "63b24b0bf50f9b6b77978ae2fcc4aba5022f8b31" },
+    { "region": "Europe", "serial": "SCES-01023", "sha1": "035cf19850ca80643e7216e160fc3a8107e92be9" }
+  ],
+  "toolchain": "Splat",
+  "status": "in-progress"
+}
