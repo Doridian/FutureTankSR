@@ -28,6 +28,7 @@ string(TOUPPER "VERSION_${PORT_VERSION}" PORT_VERSION_DEFINE)
 option(PORT_SDL "a window and input (SDL2); off: headless only" ON)
 option(PORT_GL "the OpenGL renderer (--renderer gl: libepoxy, with PORT_SDL)" ON)
 option(PORT_SANITIZE "AddressSanitizer and UndefinedBehaviorSanitizer, for the game and the host" OFF)
+option(PORT_STATE_SECTIONS "the game's variables in sections of their own, for --state-log (port/host/state.c)" OFF)
 
 get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 set(GEN ${CMAKE_CURRENT_BINARY_DIR}/gen)
@@ -99,7 +100,6 @@ target_compile_definitions(sr_game PRIVATE ${PORT_DEFS} NON_MATCHING PORT_ALIASE
 target_include_directories(sr_game PRIVATE ${ROOT}/include ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/gte)
 target_compile_options(sr_game PRIVATE -std=gnu89 ${PORT_C_FLAGS} -include ${GEN}/port_aliases.h
-    "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/include/game_sections.h"
     -Wall -Wno-unused -Wno-missing-braces -Wno-uninitialized -Wno-sometimes-uninitialized
     -Wno-parentheses -Wno-pointer-sign -Wno-incompatible-pointer-types-discards-qualifiers
     -Wno-deprecated-non-prototype -Wno-visibility -Wno-tautological-compare -Wno-array-bounds
@@ -107,6 +107,11 @@ target_compile_options(sr_game PRIVATE -std=gnu89 ${PORT_C_FLAGS} -include ${GEN
     -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=implicit-function-declaration
     -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast
     -Wno-error=incompatible-pointer-types-discards-qualifiers)
+# --state-log's build: the game's variables apart from the host's (their
+# layout differs from the default build's)
+if(PORT_STATE_SECTIONS)
+    target_compile_options(sr_game PRIVATE "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/include/game_sections.h")
+endif()
 
 # ---- the Psy-Q libraries the game calls (port/psyq, port/gte, port/gpu) ----
 # the headers they need (include/, port/include, the version): sr_psyq_headers

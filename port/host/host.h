@@ -59,6 +59,7 @@ void host_wide_attach(struct PsxGl *gl);
 void host_state_open(const char *path);
 void host_state_dump_at(long frame);
 void host_state_frame(uint32_t frame);
+void host_state_call(int hook, uint32_t value); /* rand(), srand() (port_timing_check) */
 
 /* input.c: the keyboard and game controllers as the two pads */
 void host_input_event(const void *sdl_event);
