@@ -303,11 +303,21 @@ $(GPU_TEST): $(GPU_TEST_SRC) $(wildcard port/gpu/*.h) include/psyq/libgpu.h incl
 	$(CC) -std=c11 -O1 -g -Wall -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1 -I include -I port/gpu \
 		-o $@ $(GPU_TEST_SRC)
 
+# port/spu's disc-free tests (the Gaussian table, decoding, key-on, libspu's
+# initialisation), likewise (port/spu/README.md)
+SPU_TEST     = build/tools/test_spu
+SPU_TEST_SRC = port/spu/tests/test_spu.c port/spu/libspu.c port/spu/spu.c
+
+$(SPU_TEST): $(SPU_TEST_SRC) $(wildcard port/spu/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O1 -g -Wall -DTARGET_PC -DVERSION_US=1 -I port/spu -o $@ $(SPU_TEST_SRC) -lm
+
 # what CI checks without a disc
-selftest: $(CDSECTOR_LIB) $(GPU_TEST)
+selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(SPU_TEST)
 	$(PYTHON) $(TOOLS_DIR)/disc.py selftest
 	$(PYTHON) -m py_compile $(TOOLS_DIR)/*.py
 	$(GPU_TEST)
+	$(SPU_TEST)
 
 clean:
 	rm -rf asm assets build/us build/eu $(BASENAME).*.ld undefined_*_auto.*.txt .version
