@@ -14,7 +14,11 @@
 
 #if defined(PORT_HAVE_SDL) && defined(PORT_HAVE_GL)
 #include <SDL.h>
+#ifdef __EMSCRIPTEN__
+#include <GLES3/gl3.h> /* (WebGL 2: the renderer's OpenGL ES 3.0 path) */
+#else
 #include <epoxy/gl.h>
+#endif
 
 #include "gpu_gl.h"
 
@@ -55,9 +59,16 @@ int host_gl_init(void) {
         port_log("gl: SDL: %s: the software renderer\n", SDL_GetError());
         return 0;
     }
+#ifdef __EMSCRIPTEN__
+    /* the canvas's WebGL 2 context */
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+#else
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+#endif
 #ifdef __APPLE__
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
 #endif
@@ -80,7 +91,10 @@ int host_gl_init(void) {
         return 0;
     }
     SDL_GL_MakeCurrent(win, ctx);
+#ifndef __EMSCRIPTEN__
+    /* (the page's frames are the browser's: web.c) */
     SDL_GL_SetSwapInterval(host_no_pace ? 0 : 1);
+#endif
     PsxGlOptions o = { host_gl_scale > 0 ? host_gl_scale : (host_headless ? 1 : window_scale()), host_gl_msaa,
                        host_gl_dither };
     gl = psxgl_create(&o);
@@ -125,6 +139,13 @@ int host_gl_init(void) {
     }
     return 1;
 }
+
+#ifdef __EMSCRIPTEN__
+/* the renderer's counts, for the page's scripts (web.c) */
+const PsxGlStats *host_gl_stats(void) {
+    return gl ? psxgl_stats(gl) : NULL;
+}
+#endif
 
 /* the picture at the internal resolution, RGBA bytes */
 const uint32_t *host_gl_picture(int *w, int *h) {

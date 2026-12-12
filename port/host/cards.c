@@ -167,6 +167,9 @@ void port_card_flush(int slot) {
         port_log("card %d: %s: %s (not saved)\n", slot + 1, cards[slot].path, strerror(errno));
         remove(tmp);
     }
+#ifdef PORT_WASM_WEB
+    host_web_cards_written();
+#endif
 }
 
 static void load(int slot, const char *path) {

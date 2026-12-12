@@ -80,4 +80,12 @@ void port_timing_list(FILE *o);
 int host_cards_option(int argc, char **argv, int *i);
 void host_cards_init(void);
 
+#ifdef PORT_WASM_WEB
+/* web.c: the page's side (the WebAssembly build in a browser) */
+int host_web_file_open(const char *path, double *size); /* a .bin the player gave: its handle, 0: none */
+int host_web_file_read(int h, long off, void *buf, int n);
+void host_web_wait(double next);   /* main.c's pace: the browser's turn until `next` */
+void host_web_cards_written(void); /* a card's file changed: to IndexedDB */
+#endif
+
 #endif /* HOST_H */

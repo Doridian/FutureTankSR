@@ -117,11 +117,15 @@ void port_host_vblank(void) {
             next = t;
         }
         next += period;
+#ifdef PORT_WASM_WEB
+        host_web_wait(next); /* (the browser's turn: web.c) */
+#else
         while ((t = now_s()) < next) {
             struct timespec ts = { 0, (long) ((next - t) * 1e9) };
 
             nanosleep(&ts, NULL);
         }
+#endif
     }
 }
 
