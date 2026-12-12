@@ -22,19 +22,15 @@
 #include "game/pad.h"
 #include "8E34.h"
 
-/* .sdata and .sbss the C reaches through $gp: tentative definitions until
-   the object's data is C (D_801F8960 "BASCUS-94902", D_801F8964 "STEEL
-   REIGN": the save files' name and title; D_801F8AA8, .sbss: the menu
-   shown) */
-char *D_801F8960;
-char *D_801F8964;
-#if VERSION_EU
-char *D_801F8E7C_eu;
-#endif
+/* .sbss the C reaches through $gp: a tentative definition until the
+   object's .sbss is C (D_801F8AA8: the menu shown) */
 UnkStruct_800609B8 *D_801F8AA8;
-char *D_801F89F8;
-char *D_801F89FC;
-char *D_801F8A00;
+/* .sdata after 3370's card events, which follow the object's C .sdata
+   (D_801F8A28 = -1; still asm).  The original's func_80060624 reaches these
+   with lui and func_800628CC through $gp: what an assembler reading the
+   file once does with data defined between the two (48A24's D_801F88F0,
+   its own .sdata defined after its uses, is reached with lui).  maspsx
+   decides for the whole file, so one of the two can't match. */
 s32 D_801F8A28;
 s32 D_801F8A2C;
 
@@ -70,12 +66,38 @@ const char D_80011D34[] = "\\STEEL\\MENU\\MENU0.MNU;1";
 const char D_80011D4C[] = "\\STEEL\\L{\\MENU{.MNU;1";
 const char D_80011D64[] = "\\STEEL\\MENU\\MENUGAME.MNU;1";
 
-/* .sdata, not C yet */
+/* .sdata, in the original's order (strings of 8 bytes or less are .sdata):
+   the save files' name and title, the short words of the files' titles
+   (D_801DECDC's, in .data; the long ones are .rodata's, above), then
+   func_8005AC20's "bu00:" and the rest, defined after it. */
+#if VERSION_EU
+char *D_801F8960 = (char *) D_80011C48_eu;
+char *D_801F8E7C_eu = (char *) D_80011C30; /* us's saves, read too */
+#else
+char *D_801F8960 = (char *) D_80011C30;
+#endif
+char *D_801F8964 = (char *) D_80011C40;
+char D_801F8968[] = " ALPHA";
+char D_801F8970[] = " BRAVO";
+char D_801F8978[] = " DELTA";
+char D_801F8980[] = " ECHO";
+char D_801F8988[] = " GOLF";
+char D_801F8990[] = " HOTEL";
+char D_801F8998[] = " INDIA";
+char D_801F89A0[] = " JULIET";
+char D_801F89A8[] = " KILO";
+char D_801F89B0[] = " LIMA";
+char D_801F89B8[] = " MIKE";
+char D_801F89C0[] = " OSCAR";
+char D_801F89C8[] = " PAPA";
 extern char D_801F89D8[]; /* "(Empty)" */
 extern char D_801F89E0[]; /* "Saving" */
 extern char D_801F89E8[]; /* "Loading" */
 extern char D_801F89F0[]; /* "Yes" */
 extern char D_801F89F4[]; /* "No" */
+extern char *D_801F89F8;
+extern char *D_801F89FC;
+extern char *D_801F8A00;
 
 /* The next word of a stream. */
 static inline s32 stream_word(UnkStruct_800593A0 *stream) {
@@ -244,7 +266,24 @@ void func_8005AADC(UnkStruct_801DED1C *card, char *dst, s32 as_word) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AC20);
+/* The save file's path: "bu00:", the name and a free letter. */
+char *func_8005AC20(UnkStruct_801DED1C *card) {
+    strcpy(card->unk4AC, "bu00:");
+    strcat(card->unk4AC, D_801F8960);
+    func_8005AADC(card, card->unk4AC, 0);
+    return card->unk4AC;
+}
+
+/* The rest of the .sdata, after func_8005AC20's literal: the words the
+   menus show and the menus' files (MENU0.MNU, the level's, MENUGAME.MNU). */
+char D_801F89D8[] = "(Empty)";
+char D_801F89E0[] = "Saving";
+char D_801F89E8[] = "Loading";
+char D_801F89F0[] = "Yes";
+char D_801F89F4[] = "No";
+char *D_801F89F8 = (char *) D_80011D34;
+char *D_801F89FC = (char *) D_80011D4C;
+char *D_801F8A00 = (char *) D_80011D64;
 
 char *func_8005AC80(UnkStruct_801DED1C *card) {
     strcpy(card->unk4CA, D_801F8964);
@@ -2410,7 +2449,7 @@ void func_8006032C(UnkStruct_800609B8 *form, UnkStruct_800600A8 *def) {
 }
 
 #ifdef NON_MATCHING
-/* 10 differing words (us 10, eu 10): its D_801F8A28 and D_801F8A2C are reached with lui, func_800628CC's through $gp (two of the original's files?) */
+/* 10 differing words (us 10, eu 10): its D_801F8A28 and D_801F8A2C are reached with lui, func_800628CC's through $gp (see their definitions) */
 /* Puts the units the items of kind 8 show back in D_800934AC's pool. */
 void func_80060624(UnkStruct_800609B8 *form) {
     UnkStruct_8005C79C *item;
