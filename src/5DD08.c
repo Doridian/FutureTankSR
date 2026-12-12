@@ -23,6 +23,13 @@ void func_8006D508(UnkStruct_8006D75C *lists) {
     func_80063670(lists->unk0, lists->unk4);
 }
 
+#ifdef TARGET_PC
+/* func_800633F0 calls a function of a void * (UBSan's -fsanitize=function) */
+static void func_8006D508_thunk(void *lists) {
+    func_8006D508(lists);
+}
+#endif
+
 /* Sorts entries (func_8006D508), with $sp on D_8008EBC4's stack
    (func_800633F0) when it has room. */
 void func_8006D534(UnkStruct_8006D75C *lists, UnkStruct_8006D534_Entry *entries, s32 n) {
@@ -37,7 +44,11 @@ void func_8006D534(UnkStruct_8006D75C *lists, UnkStruct_8006D534_Entry *entries,
         D_8008EBC8.unk4 = new;
         lists->unk0 = entries;
         lists->unk4 = entries + n;
+#ifdef TARGET_PC
+        func_800633F0(D_8008EBC4 + new - words + n + 0x13, func_8006D508_thunk, lists);
+#else
         func_800633F0(D_8008EBC4 + new - words + n + 0x13, (void (*)(void *)) func_8006D508, lists);
+#endif
         D_8008EBC8.unk4 = saved;
     } else {
         lists->unk0 = entries;

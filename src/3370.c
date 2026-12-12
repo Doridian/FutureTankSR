@@ -196,7 +196,11 @@ void func_80012C48(s32 movie) {
 #if VERSION_EU
     func_8001BEEC(&D_80085CE8.unk0[0], 0, 0, 0);
 #else
+#ifdef TARGET_PC
+    func_8001BE0C(); /* (it doesn't read the display it is passed) */
+#else
     ((UnprototypedDisplayFn)func_8001BE0C)(&D_80085CE8);
+#endif
 #endif
     SetDispMask(1);
 }
