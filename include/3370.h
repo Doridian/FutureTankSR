@@ -74,6 +74,8 @@ void func_800181AC(UnkStruct_8008E6AC *pads);
 /* Looks the last buttons pressed up in a list of sequences (each its
    buttons, 0 and what it gives; a 0 ends the list): what it gives, or -1. */
 s32 func_800181CC(UnkStruct_8008E6AC *pads, s32 *seq);
+/* a byte of pad i's buffer */
+s32 func_80018284(UnkStruct_8008E6AC *pads, s32 i, s32 byte);
 /* an analog axis (a byte of the pad's buffer), -0x1000..0x1000 */
 s32 func_800182AC(UnkStruct_8008E6AC *pads, s32 i, s32 byte);
 
