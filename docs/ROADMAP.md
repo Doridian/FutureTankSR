@@ -248,7 +248,14 @@ in NOTICES.md.
         where the game can use it) and card files.
       - libapi/libetc: threads, events, VSync and the root counters on the
         host clock.
-- [ ] **Every version** runs: us and eu (50 Hz).
+- [ ] **Every version** runs: us and eu (50 Hz).  (Both run
+      mission1's script to its end.)
+- [ ] **Frame for frame the emulator's**: `make port-check` (docs/PORT.md,
+      "Checking the port against the emulator") runs the port with the
+      emulator's timing (its library calls' answers and frames, traced
+      by psx_run) and compares every frame's picture with the emulator's.
+      Done to us's frame 2042 and eu's 1523 of 7800; left: the
+      differences after them (docs/PORT.md, "Left to do").
 - [ ] **Deterministic from the start**: headless runs against committed
       references, the gameplay state's digest equal to an emulator's
       (the shift check's harness, phase 2), sanitizers, a big-endian and
