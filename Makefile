@@ -84,7 +84,7 @@ C_OBJS   := $(sort $(filter %.c.o,$(O_FILES)))
 # sector framing in C (tools/cdsector.py falls back to Python)
 CDSECTOR_LIB = build/tools/libcdsector.so
 
-.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check \
+.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check spu-check \
 	shift-check shift-build symbols progress nonmatching-check port-equiv-check
 
 all: disc
@@ -229,7 +229,7 @@ shift-build:
 	$(MAKE) VERSION=$(VERSION) SHIFT=0
 	$(MAKE) VERSION=$(VERSION) SHIFT=1
 
-$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh $(TOOLS_DIR)/pcsx_gpulog.patch
+$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh $(TOOLS_DIR)/pcsx_gpulog.patch $(TOOLS_DIR)/pcsx_spulog.patch
 	$(TOOLS_DIR)/get_psx_core.sh
 
 $(PSX_RUN): $(TOOLS_DIR)/src/psx_run.c $(PSX_CORE)
@@ -273,6 +273,25 @@ gpu-check: $(PSX_RUN) $(GPU_REPLAY)
 $(GPU_REPLAY): port/gpu/tools/gpu_replay.c port/gpu/gpu.c port/gpu/gpu_soft.c $(wildcard port/gpu/*.h)
 	@mkdir -p $(dir $@)
 	$(CC) -std=c11 -O2 -g -Wall -o $@ port/gpu/tools/gpu_replay.c port/gpu/gpu.c port/gpu/gpu_soft.c
+
+# port/spu's replay test: the original disc run with mission1's input, what
+# the SPU is fed recorded over SPU_FRAMES frames from the first (psx_run's
+# $$PSX_RUN_SPULOG, tools/pcsx_spulog.patch; CD audio off, it's the CD-ROM's)
+# into build/<v>/spu.log (about 7 KB a frame: the game's data, never
+# committed), replayed into port/spu's SPU: sound RAM compared at
+# checkpoints, the output sample by sample (port/spu/README.md).
+SPU_FRAMES ?= 7800
+SPU_REPLAY  = build/tools/spu_replay
+SPU_LOG     = $(BUILD_DIR)/spu.log
+
+spu-check: $(PSX_RUN) $(SPU_REPLAY)
+	PSX_RUN_SPULOG=$(SPU_LOG) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) $(BUILD_DIR)/spu-run $(SPU_FRAMES) \
+		$(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+	$(SPU_REPLAY) $(SPU_REPLAY_FLAGS) $(SPU_LOG)
+
+$(SPU_REPLAY): port/spu/tools/spu_replay.c port/spu/spu.c port/spu/spu.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O2 -g -Wall -I port/spu -o $@ port/spu/tools/spu_replay.c port/spu/spu.c -lm
 
 # port/gpu's disc-free tests (the rasteriser's rules, libgpu's ordering
 # tables), built straight from their sources (port/gpu/README.md)
