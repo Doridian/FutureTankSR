@@ -13,7 +13,9 @@
      animation frame while the next vertical blank is more than a third of
      a display frame away, so the picture is shown on the display's beat;
    - the memory cards are files in IDBFS (/save), synced to IndexedDB after
-     the game writes one (cards.c's port_card_flush). */
+     the game writes one (cards.c's port_card_flush);
+   - the page's on-screen buttons (touch) are pad 1's too (input.c);
+   - the sound is audio.c's AudioWorklet. */
 #include "host.h"
 
 #ifdef PORT_WASM_WEB
@@ -177,6 +179,17 @@ EMSCRIPTEN_KEEPALIVE double web_waited_ms(void) {
     return waited * 1000;
 }
 
+/* and the in-between images presented (--interpolate, main.c) */
+static uint32_t inbetweens;
+
+void host_web_inbetween_shown(void) {
+    inbetweens++;
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t web_inbetweens(void) {
+    return inbetweens;
+}
+
 /* the GL renderer's batches and draws so far (gpu_gl.h's PsxGlStats) */
 #ifdef PORT_HAVE_GL
 #include "gpu_gl.h"
@@ -205,6 +218,16 @@ EMSCRIPTEN_KEEPALIVE double web_gl_draws(void) {
 
 void host_web_cards_written(void) {
     web_cards_written();
+}
+
+/* the page's on-screen buttons held (shell.html's touch controls: pad bits,
+   active high), read at each vertical blank as the keyboard is */
+EM_JS(int, web_touch_buttons, (void), {
+    return Module.touchButtons | 0;
+});
+
+uint16_t host_web_touch_buttons(void) {
+    return (uint16_t) web_touch_buttons();
 }
 
 #endif /* PORT_WASM_WEB */
