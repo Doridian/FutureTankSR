@@ -407,14 +407,13 @@ void func_8002F978(UnkStruct_8002F184 *ctx, s32 delay, s32 kind, s32 unused, s32
 }
 
 #ifdef NON_MATCHING
-/* 75 differing words (us 75, eu 75): dist in a1, loaded late, in the original (ours a2 or a3, loaded early); point moved to a2 (ours a3) */
+/* 35 differing words (us 35, eu 35): the angle sums' loads scheduled otherwise (the original loads D_800D6368.unk60 and unk62 first) and ax masked into another register */
 /* Sets up one of D924's D_800BCA54 objects from the camera's parameters
    (D_800D6368, game/tun.h) at the event's place, or the unit's (its point
    unk490[point] when point is below 16), turned its way. */
 void func_8002FAF8(UnkStruct_8002F184 *ctx, u32 point) {
     UnkStruct_8001EC14 *obj;
     SVECTOR pos;
-    s16 dist;
 
     obj = D_800BCA54.unk7304;
     if (obj == NULL) {
@@ -423,12 +422,13 @@ void func_8002FAF8(UnkStruct_8002F184 *ctx, u32 point) {
     if (ctx->unk78 != NULL) {
         s16 ay;
         s16 ax;
+        s16 dist;
 
         if (ctx->unk78->unk4 == 1 || ctx->unk78->unk4 == 2 || ctx->unk78->unk4 == 3 || ctx->unk78->unk4 == 4
             || ctx->unk78->unk4 == 5 || ctx->unk78->unk4 == 6) {
             D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk78->unk1C.vx) & 0xFFF;
             D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk78->unk1C.vy) & 0xFFF;
-            ax = ctx->unk78->unk1C.vx + D_800D6368.unk60;
+            ax = D_800D6368.unk60 + ctx->unk78->unk1C.vx;
             ay = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
             ax &= 0xFFF;
             ay &= 0xFFF;
@@ -442,10 +442,11 @@ void func_8002FAF8(UnkStruct_8002F184 *ctx, u32 point) {
     } else if (ctx->unk8 != NULL) {
         s16 ay;
         s16 ax;
+        s16 dist;
 
         D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk8->unk6C.unkB4.vy) & 0xFFF;
-        ax = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
+        ax = D_800D6368.unk60 + ctx->unk8->unk6C.unkB4.vx;
         ay = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
         ax &= 0xFFF;
         ay &= 0xFFF;
@@ -466,14 +467,13 @@ INCLUDE_ASM("asm/nonmatchings/1F950", func_8002FAF8);
 #endif
 
 #ifdef NON_MATCHING
-/* 75 differing words (us 75, eu 75): as func_8002FAF8's */
+/* 35 differing words (us 35, eu 35): as func_8002FAF8's */
 /* Sets up one of D924's D_800C3D5C objects from the camera's parameters
    (D_800D6368, game/tun.h) at the event's place, or the unit's (its point
    unk490[point] when point is below 16), turned its way. */
 void func_80030274(UnkStruct_8002F184 *ctx, u32 point) {
     UnkStruct_8001EFC4 *obj;
     SVECTOR pos;
-    s16 dist;
 
     obj = D_800C3D5C.unk3E04;
     if (obj == NULL) {
@@ -482,12 +482,13 @@ void func_80030274(UnkStruct_8002F184 *ctx, u32 point) {
     if (ctx->unk78 != NULL) {
         s16 ay;
         s16 ax;
+        s16 dist;
 
         if (ctx->unk78->unk4 == 1 || ctx->unk78->unk4 == 2 || ctx->unk78->unk4 == 3 || ctx->unk78->unk4 == 4
             || ctx->unk78->unk4 == 5 || ctx->unk78->unk4 == 6) {
             D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk78->unk1C.vx) & 0xFFF;
             D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk78->unk1C.vy) & 0xFFF;
-            ax = ctx->unk78->unk1C.vx + D_800D6368.unk60;
+            ax = D_800D6368.unk60 + ctx->unk78->unk1C.vx;
             ay = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
             ax &= 0xFFF;
             ay &= 0xFFF;
@@ -501,10 +502,11 @@ void func_80030274(UnkStruct_8002F184 *ctx, u32 point) {
     } else if (ctx->unk8 != NULL) {
         s16 ay;
         s16 ax;
+        s16 dist;
 
         D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk8->unk6C.unkB4.vy) & 0xFFF;
-        ax = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
+        ax = D_800D6368.unk60 + ctx->unk8->unk6C.unkB4.vx;
         ay = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
         ax &= 0xFFF;
         ay &= 0xFFF;
@@ -885,13 +887,12 @@ void func_8003138C(UnkStruct_8002F184 *ctx, s32 bit, s32 set) {
 }
 
 #ifdef NON_MATCHING
-/* 70 differing words (us 70, eu 70): as func_8002FAF8's */
+/* 35 differing words (us 35, eu 35): as func_8002FAF8's */
 /* As func_80030274, with the camera's parameters' unk4C set to arg1 and
    unk48 to the event's unk6 or the unit's kind for the while; an event
    only of kind 2, turned by what it points at. */
 void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
     UnkStruct_8001EFC4 *obj;
-    s16 dist;
 
     obj = D_800C3D5C.unk3E04;
     if (obj == NULL) {
@@ -902,6 +903,7 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         SVECTOR pos;
         s16 ay;
         s16 ax;
+        s16 dist;
         s32 saved4C;
         s32 saved48;
 
@@ -912,7 +914,7 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         what = (UnkStruct_800D8DE8_5F8 *) ctx->unk78->unk8;
         D_800D6368.unk10 = (D_800D6368.unk10 + what->unk10.unk5000->unk8.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + what->unk10.unk5000->unk8.vy) & 0xFFF;
-        ax = ctx->unk78->unk1C.vx + D_800D6368.unk60;
+        ax = D_800D6368.unk60 + ctx->unk78->unk1C.vx;
         ay = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
         ax &= 0xFFF;
         ay &= 0xFFF;
@@ -928,6 +930,7 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         SVECTOR pos;
         s16 ay;
         s16 ax;
+        s16 dist;
         s32 saved4C;
         s32 saved48;
 
@@ -937,7 +940,7 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         D_800D6368.unk48 = ctx->unk8->unk8;
         D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk8->unk6C.unkB4.vy) & 0xFFF;
-        ax = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
+        ax = D_800D6368.unk60 + ctx->unk8->unk6C.unkB4.vx;
         ay = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
         ax &= 0xFFF;
         ay &= 0xFFF;
