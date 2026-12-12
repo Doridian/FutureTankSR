@@ -8,7 +8,8 @@ A function is C when its object is src/<object>.c and it isn't one of the
 file's INCLUDE_ASM lines; its size is the distance to the next symbol in
 the map.  The game's objects are those before the libraries
 (lib_objects.<v>.txt), less crt0 (32B4, Psy-Q's); 53BF0 is handwritten
-asm and stays asm.  The libraries' code is Psy-Q's, matched by signature
+asm and stays asm (its src/53BF0.c is the port's, not counted: a line says
+so).  The libraries' code is Psy-Q's, matched by signature
 (docs/LIBRARIES.md): not counted.  Last, the `/* fake:` markers in
 src/ (docs/DECOMPILING.md, "Fakes"): C that matches only so, to burn
 down.
@@ -104,6 +105,10 @@ def main():
     verbose = "-v" in sys.argv[1:]
     for v in args or list(layout.VERSIONS):
         progress(v, verbose)
+    for obj in layout.PORT_ONLY_C:
+        if os.path.exists(layout.c_source(obj)):
+            print(f"{obj}: handwritten asm, kept; the port has C for it (src/{obj}.c, "
+                  f"make port-equiv-check), not counted above")
     marks = fakes()
     print(f"fakes: {sum(marks.values())} /* fake: markers to burn down"
           + (" (" + ", ".join(f"{o} {n}" for o, n in marks.items()) + ")" if marks else ""))

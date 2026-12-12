@@ -190,7 +190,10 @@ evidence is what the code refers to (`objects.py --explain` lists it):
   forms, `or x,y,$zero` or `xor x,x,x` as moves and zeroes, `and
   x,$zero,..`, a frame under 0x18 bytes in a function that calls) is cut
   out before the graph runs, and everything else keeps its cuts.  In us
-  that is `53BF0` (0x800633F0-0x80063738, 0x348 bytes): it stays asm.
+  that is `53BF0` (0x800633F0-0x80063738, 0x348 bytes): it stays asm in
+  the PlayStation build; the port has C equivalents in `src/53BF0.c`
+  (TARGET_PC only), tested against the asm by `make port-equiv-check`
+  (docs/DECOMPILING.md, "Handwritten code").
   (34B68, 259C4 and 5DD08 have functions with GTE `cop2` code, which is
   compiled C with inline asm, not handwritten.)
 - **The libraries** start at the first function from which on nothing
