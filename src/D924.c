@@ -654,7 +654,209 @@ void func_8001FB48(UnkStruct_8001FADC *p, s32 kind) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/D924", func_8001FBBC);
+/* Sparks where p is (of kind) and halfway back to where it was (of
+   kind2; unkB8, worked out in mid), which then moves up to where it is.
+   A macro: its arguments are worked out at each use, its mid is the
+   caller's. */
+#define FUNC_8001FBBC_TRAIL(p, q, mid, kind, kind2)                                 \
+    do {                                                                            \
+        q = func_8002B0F0_free(&D_800C7B64);                                        \
+        if (q != NULL) {                                                            \
+            func_8001F2C8(q, &(p)->unk10.unk48, kind);                              \
+            func_8002B0F0(&D_800C7B64, q);                                          \
+        }                                                                           \
+        (mid).vx = ((p)->unkB8.vx + (p)->unk10.unk48.vx) >> 1;                      \
+        (mid).vy = ((p)->unkB8.vy + (p)->unk10.unk48.vy) >> 1;                      \
+        (mid).vz = ((p)->unkB8.vz + (p)->unk10.unk48.vz) >> 1;                      \
+        q = func_8002B0F0_free(&D_800C7B64);                                        \
+        if (q != NULL) {                                                            \
+            func_8001F2C8(q, &(mid), kind2);                                        \
+            func_8002B0F0(&D_800C7B64, q);                                          \
+        }                                                                           \
+        (p)->unkB8 = (p)->unk10.unk48;                                              \
+    } while (0)
+
+/* Keeps *cur and *to within a turn: how far *to is past *cur. */
+static inline s16 func_8001FBBC_wrap(s16 *to, s16 *cur) {
+    *cur &= 0xFFF;
+    *to &= 0xFFF;
+    return *to - *cur;
+}
+
+/* p turns toward its target (unkB4), lim at most each way, aiming unkA6
+   off.  A macro, as FUNC_8001FBBC_TRAIL; step is compared as an s16. */
+#define FUNC_8001FBBC_HOME(p, lim)                                                  \
+    do {                                                                            \
+        UnkStruct_800219C4 *t = (p)->unkB4;                                         \
+        s16 dz = t->unk6C.unkBC.vz - (p)->unk10.unk48.vz - (p)->unkA6;              \
+        s16 dx = t->unk6C.unkBC.vx - (p)->unk10.unk48.vx - (p)->unkA6;              \
+        s16 dy = t->unk6C.unkBC.vy + t->unk532 - (p)->unk10.unk48.vy - (p)->unkA6;  \
+        s16 d = SquareRoot0(dz * dz + dx * dx);                                     \
+        s16 a;                                                                      \
+        s32 step;                                                                   \
+                                                                                    \
+        a = ratan2(-dx, dz);                                                        \
+        step = func_8001FBBC_wrap(&a, &(p)->unk10.unk44);                           \
+        if (step > 0x800) {                                                         \
+            step -= 0x1000;                                                         \
+        } else if (step < -0x800) {                                                 \
+            step += 0x1000;                                                         \
+        }                                                                           \
+        if ((s16) step > (lim)) {                                                   \
+            step = (lim);                                                           \
+        } else if ((s16) step < -(lim)) {                                           \
+            step = -(lim);                                                          \
+        }                                                                           \
+        (p)->unk10.unk44 = ((p)->unk10.unk44 + step) & 0xFFF;                       \
+        a = ratan2(-dy, d);                                                         \
+        step = func_8001FBBC_wrap(&a, &(p)->unk10.unk46);                           \
+        if (step > 0x800) {                                                         \
+            step -= 0x1000;                                                         \
+        } else if (step < -0x800) {                                                 \
+            step += 0x1000;                                                         \
+        }                                                                           \
+        if ((s16) step > (lim)) {                                                   \
+            step = (lim);                                                           \
+        } else if ((s16) step < -(lim)) {                                           \
+            step = -(lim);                                                          \
+        }                                                                           \
+        func_80058004(&(p)->unk10, (s16) ((p)->unk10.unk46 + step));                \
+    } while (0)
+
+void func_8001FBBC(UnkStruct_8001FADC *p) {
+    s16 on;
+    s16 y;
+    s16 g;
+    UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_800219C4 *u;
+    UnkStruct_800219C4 *next;
+    UnkStruct_8001F240 *q;
+    s32 late;
+
+    if (p->unkC == 18) {
+        p->unk10.unk42 = 0;
+    } else if (p->unkC == 5) {
+        p->unk10.unk44 = p->unk68.unk0.unk2C >> 12;
+        p->unkA4 = (p->unkA4 + D_801F8540 * 8) & 0xFFF;
+        y = func_8003E80C(&D_800D8DE8, p->unk10.unk48.vx, p->unk10.unk48.vz, p->unk10.unk48.vy, &on) - 0x20;
+        p->unk10.unk48.vy = y;
+        p->unk10.unk8.unk2C = y << 12;
+    } else if (p->unkC == 9) {
+        if (p->unkA8 == 0) {
+            g = func_8003DF10(&D_800D8DE8, p->unk10.unk48.vx, p->unk10.unk48.vz);
+            p->unk10.unk46 += D_801F8540 << 6;
+            if (g < p->unk10.unk48.vy) {
+                p->unkA8 = 1;
+                p->unk10.unk48.vy = g - 8;
+            } else {
+                s32 cx = p->unk10.unk48.vx >> 8;
+                s32 cz = p->unk10.unk48.vz >> 8;
+
+                cell = &D_800D8DE8.unk5F8[cx][cz];
+                if ((cell->unk0 & 0x7000) == 0x1000) {
+                    if (cell->unk10.unk1000->unk0 < p->unk10.unk48.vy && cell->unk10.unk1000->unk0 >= p->unk10.unk50.vy) {
+                        goto hit;
+                    }
+                } else if ((cell->unk0 & 0x7000) == 0x2000 && g - (cell->unk10.unk2000->unk0 << 8) < p->unk10.unk48.vy) {
+                hit:
+                    p->unk10.unk48 = p->unk10.unk50;
+                    p->unkA8 = 1;
+                }
+            }
+            if (p->unkA8 == 1) {
+                func_8005A1CC(&D_8008EBD0, 7, 0xFF, 0xFF);
+                func_80057E9C(&p->unk10);
+                func_80057E24(&p->unk68);
+                p->unkAC = D_801F8538 + 99;
+            }
+        } else if (p->unkA8 == 1) {
+            if (p->unkAC - 9 < D_801F8538) {
+                func_8003F9C0(&D_800D8DE8, &p->unk10.unk48, p->unkB0);
+                func_8003F7B0(&D_800D8DE8, &p->unk10.unk48, p->unkC);
+                func_8005A1CC(&D_8008EBD0, 9, 0xFF, 0xFF);
+                u = D_800B77AC;
+                while (1) {
+                    if (u == NULL) {
+                        break;
+                    }
+                    next = u->next;
+                    if (func_8001DA78_dist(u->unk6C.unkBC.vx - p->unk10.unk48.vx, u->unk6C.unkBC.vz - p->unk10.unk48.vz) <= 0x100) {
+                        func_80029944(u, p->unkB0, 9, (rand() << 13) >> 16);
+                    }
+                    u = next;
+                }
+                if (p->unkB0 != NULL) {
+                    p->unkB0->unk57C++;
+                }
+                p->unkA8 = 2;
+                p->unkAC = D_801F8538 - 1;
+            }
+        }
+    } else if (p->unkC == 10) {
+        s16 dx = p->unk10.unk48.vx - p->unk10.unk50.vx;
+        s16 dz = p->unk10.unk48.vz - p->unk10.unk50.vz;
+
+        p->unk10.unk44 = p->unk68.unk0.unk2C >> 12;
+        p->unkA4 = (p->unkA4 + (D_801F8540 << 6)) & 0xFFF;
+        p->unk10.unk46 = ratan2(p->unk10.unk50.vy - p->unk10.unk48.vy, SquareRoot0(dx * dx + dz * dz));
+    } else if (p->unkC == 17) {
+        SVECTOR mid;
+
+        FUNC_8001FBBC_TRAIL(p, q, mid, 8, 7);
+    } else if (p->unkC == 7) {
+        if (p->unkB0 != NULL) {
+            switch (p->unkB0->unk8) {
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 5:
+                case 6:
+                case 9:
+                case 10:
+                case 11:
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                    break;
+                case 0: {
+                    SVECTOR mid;
+
+                    FUNC_8001FBBC_TRAIL(p, q, mid, 9, 9);
+                    if (p->unkB0 != NULL && p->unkB4 != NULL) {
+                        FUNC_8001FBBC_HOME(p, 0xB6);
+                    }
+                    break;
+                }
+                case 7:
+                    {
+                        SVECTOR mid;
+
+                        FUNC_8001FBBC_TRAIL(p, q, mid, 12, 12);
+                    }
+                    break;
+                case 8: {
+                    SVECTOR mid;
+
+                    late = D_801F8538 > p->unkB0->unk54C;
+                    FUNC_8001FBBC_TRAIL(p, q, mid, late ? 12 : 5, late ? 12 : 5);
+                    if (p->unkB0 != NULL && p->unkB4 != NULL && late) {
+                        FUNC_8001FBBC_HOME(p, 0xB6);
+                    }
+                    break;
+                }
+            }
+        }
+    } else if (p->unkC == 6) {
+        SVECTOR mid;
+
+        FUNC_8001FBBC_TRAIL(p, q, mid, 5, 5);
+        if (p->unkB0 != NULL && p->unkB4 != NULL) {
+            FUNC_8001FBBC_HOME(p, 0x5B);
+        }
+    }
+}
 
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002092C);
 
