@@ -39,7 +39,7 @@ typedef struct PsxGlOptions {
    PsxPrim.hint's chain (gpu.h's PsxHint, magic PSXGL_PRECISE_MAGIC).  When
    a polygon has one, its coverage and plane come from these instead of the
    integer vertices (already offset by the drawing offset, as v[].x).
-   Nothing produces them yet. */
+   The host's --interpolate gives them to its in-between pictures. */
 #define PSXGL_PRECISE_MAGIC 0x56585350u /* "PSXV" */
 typedef struct PsxGlPrecise {
     PsxHint h;
