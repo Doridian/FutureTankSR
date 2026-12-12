@@ -196,7 +196,11 @@ void func_80012C48(s32 movie) {
 #if VERSION_EU
     func_8001BEEC(&D_80085CE8.unk0[0], 0, 0, 0);
 #else
+#ifdef TARGET_PC
+    func_8001BE0C(); /* (it doesn't read the display it is passed) */
+#else
     ((UnprototypedDisplayFn)func_8001BE0C)(&D_80085CE8);
+#endif
 #endif
     SetDispMask(1);
 }
@@ -647,6 +651,9 @@ void func_800130C8(UnkStruct_8008527C *game) {
             }
             unit = unit->next;
         }
+#ifdef TARGET_PC
+        port_timing_now(); /* the step is the frame's time, which the port's work doesn't take */
+#endif
         if (last < D_801F8538) {
             d = D_801F8538 - last;
         } else {

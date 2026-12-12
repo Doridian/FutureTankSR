@@ -60,6 +60,11 @@ static const struct {
        CdReadyCallback): made by the emulator's interrupts */
     [PORT_T_DRAWSYNC_CB] = {"DrawSyncCallback", "func_800141C8", "I"},
     [PORT_T_CDREADY_CB] = {"CdReadyCallback", "func_8005666C", "I"},
+    /* (3370's VSyncCallback function: the emulator can lose a vertical
+       blank's interrupt, as in us's frame 6943, where 28D28's LoadImages
+       keep the GPU's DMA interrupt busy; the port runs it after the blanks
+       the emulator did, port_timing_vsync_callback) */
+    [PORT_T_VSYNC_CB] = {"VSyncCallback", "func_800141DC", "I"},
     [PORT_T_CDSEARCHFILE] = {"CdSearchFile", "CdSearchFile", "R"},
     [PORT_T_CDINIT] = {"CdInit", "CdInit", "R"},
     /* the frame only: when the game's CPU time shows (the screen changing
@@ -68,6 +73,10 @@ static const struct {
     [PORT_T_PUTDISPENV] = {"PutDispEnv", "PutDispEnv", "RS"},
     [PORT_T_LOADIMAGE] = {"LoadImage", "LoadImage", "RS"},
     [PORT_T_DRAWOTAG] = {"DrawOTag", "DrawOTag", "RS"},
+    /* game functions whose entry is where the game reads its counter of
+       vertical blanks mid-frame (port_timing_mark): 34B68's radar, which
+       blinks by it */
+    [PORT_T_RADAR] = {"func_80055514", "func_80055514", "ES"},
     /* checked, not replayed (port_timing_check) */
     [PORT_T_RAND] = {"rand", "rand", "R"},
     [PORT_T_SRAND] = {"srand", "srand", "E"},
@@ -87,6 +96,8 @@ static size_t nwords;
 static int active;
 static uint32_t log_from = 1, log_to; /* $PORT_TIMING_LOG=A-B: each call in frames A-B */
 static void (*deliver[PORT_TIMING_HOOKS])(uint32_t a0, uint32_t a1);
+static uint8_t *vsync_cb_frames; /* a bit a frame: the VSyncCallback function ran in it */
+static uint32_t vsync_cb_n;
 static const uint32_t *mem_last[PORT_TIMING_HOOKS];
 static uint32_t mem_last_n[PORT_TIMING_HOOKS];
 
@@ -178,6 +189,20 @@ void port_timing_load(const char *path) {
             n = sscanf(line + used, "%lu %lu", &a, &b);
             (void) n;
         }
+        if (h == PORT_T_VSYNC_CB) {
+            if (frame >= vsync_cb_n) {
+                uint32_t n = ((uint32_t) frame + 4096) & ~7u;
+
+                vsync_cb_frames = realloc(vsync_cb_frames, n / 8 + 1);
+                if (!vsync_cb_frames) {
+                    port_fatal("out of memory\n");
+                }
+                memset(vsync_cb_frames + vsync_cb_n / 8, 0, n / 8 + 1 - vsync_cb_n / 8);
+                vsync_cb_n = n;
+            }
+            vsync_cb_frames[frame / 8] |= 1 << (frame % 8);
+            continue;
+        }
         ev[nev].frame = (uint32_t) frame;
         ev[nev].a = (uint32_t) a;
         ev[nev].b = (uint32_t) b;
@@ -263,6 +288,50 @@ void port_timing_check(int hook, uint32_t value) {
         fprintf(stderr, "timing: frame %u: %s gives 0x%X on the port, 0x%X in the emulator%s\n", port_vblanks + 1,
                 hooks[hook].name, value, v, differ == 1 ? " (the first to differ)" : "");
     }
+}
+
+/* (common.h) the frame of the emulator's next call, which comes right
+   after: what the game's counter of vertical blanks says there */
+/* (common.h) the frame of the emulator's entry into fn, a hook's symbol */
+void port_timing_mark(const char *fn) {
+    int h;
+
+    if (!active) {
+        return;
+    }
+    for (h = 0; h < PORT_TIMING_HOOKS; h++) {
+        if (strcmp(hooks[h].psx, fn) == 0 && hooks[h].flags[0] == 'E') {
+            port_timing_call(h, 'E', -1, NULL);
+            return;
+        }
+    }
+    port_fatal("port_timing_mark: no hook for %s\n", fn);
+}
+
+void port_timing_now(void) {
+    size_t i;
+
+    if (!active) {
+        return;
+    }
+    for (i = cur; i < nev; i++) {
+        if (ev[i].kind != 'I' && ev[i].kind != 'M') {
+            sync_to(ev[i].frame);
+            return;
+        }
+    }
+}
+
+int port_timing_vsync_callback(uint32_t frame) {
+    uint32_t f = frame + 1;
+
+    if (!active || !vsync_cb_frames) {
+        return -1;
+    }
+    if (f >= vsync_cb_n) {
+        return 1; /* (past the trace's end: as the port would) */
+    }
+    return vsync_cb_frames[f / 8] >> (f % 8) & 1;
 }
 
 int port_timing_following(void) {

@@ -446,6 +446,18 @@ void func_8003643C(UnkStruct_800363B4 *rows, u16 maxx, u16 maxz) {
     }
 }
 
+#ifdef TARGET_PC
+/* func_800633F0 calls a function of a void * (the port checks the type of
+   a call through a pointer, UBSan's -fsanitize=function) */
+static void func_80035BA8_thunk(void *f) {
+    func_80035BA8(f);
+}
+
+static void func_80038014_thunk(void *f) {
+    func_80038014(f);
+}
+#endif
+
 /* The rows of cells the camera sees out to r, into the level's unk28698
    (func_80035BA8, on D_8008EBC4's stack). */
 /* the top of the stack that starts at word i of D_8008EBC4's (a frame's
@@ -469,7 +481,11 @@ void func_80036720(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 r) {
     f->unk8 = r;
     f->unkC = rows;
     f->unk10 = map->unk28698;
+#ifdef TARGET_PC
+    func_800633F0(sp, func_80035BA8_thunk, f);
+#else
     func_800633F0(sp, (void (*)(void *)) func_80035BA8, f);
+#endif
     D_8008EBC8.unk0 = top;
 }
 
@@ -968,7 +984,11 @@ void func_80038248(UnkStruct_800D8DE8 *map, UnkStruct_80036344 *dst, SVECTOR cen
     f->unk4 = map;
     f->unk10 = dst;
     f->unk8 = r;
+#ifdef TARGET_PC
+    func_800633F0(sp, func_80038014_thunk, f);
+#else
     func_800633F0(sp, (void (*)(void *)) func_80038014, f);
+#endif
     D_8008EBC8.unk0 = top;
 }
 
