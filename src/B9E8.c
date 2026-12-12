@@ -369,7 +369,7 @@ static inline void *func_8001C3DC_alloc(UnkStruct_8010304C *heap, u32 size) {
     u32 words = size >> 2;
 
     if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
+        heap->unkDB6EC = 1;
         return NULL;
     }
     heap->unk4 += words;
@@ -437,7 +437,7 @@ s32 func_8001C3DC(UnkStruct_80085CE8 *s) {
 done:
     func_8001C088(s);
     if (D_8010304C.unk0 - D_8010304C.unk4 >= 0) {
-        return D_801DE734 == 0xC0C0C0C0;
+        return D_8010304C.unkDB6E8 == 0xC0C0C0C0;
     }
     return 0;
 }

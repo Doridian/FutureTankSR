@@ -123,7 +123,7 @@ s32 func_8002BE10(UnkStruct_800D62E0 *slots) {
    allocations are heap_alloc_bottom's. */
 static inline void *heap_alloc_bottom_w(UnkStruct_8010304C *heap, u32 words) {
     if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
+        heap->unkDB6EC = 1;
         return NULL;
     }
     heap->unk4 += words;

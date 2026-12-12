@@ -304,12 +304,6 @@ void func_80012D50(UnkStruct_8008527C *game) {
 INCLUDE_ASM("asm/nonmatchings/3370", func_80012D50);
 #endif
 
-#ifdef NON_MATCHING
-/* 1037 differing words (us 1037, eu 1037): 22 once aligned.  The first
-   loop: GCC strength-reduces &D_801F85C0[i] (the original indexes it with
-   i << 2, as the other arrays), which shifts everything after it; and
-   D_801DE738's address isn't kept in a register (it would be, were it
-   not small data: a field of the heap's struct, game/heap.h?) */
 void func_800130C8(UnkStruct_8008527C *game) {
     s32 i;
     s32 j;
@@ -350,11 +344,10 @@ void func_800130C8(UnkStruct_8008527C *game) {
                 other = NULL;
             } else if (i == 0) {
                 other = D_80101484.unk0[1];
+            } else if (i == 1) {
+                other = D_80101484.unk0[0];
             } else {
                 other = NULL;
-                if (i == 1) {
-                    other = D_80101484.unk0[0];
-                }
             }
             func_8002D324(&game->unkB4[i], i != 0, D_800851D0[D_801F85C0[i]], D_80085220[D_801F85C8[i]],
                           D_80085270[D_801F85C8[i]], D_801F85C8[i], D_80101484.unk0[i], other);
@@ -702,9 +695,9 @@ void func_800130C8(UnkStruct_8008527C *game) {
                 game->unk180 = D_801F8544;
             }
         }
-        if (D_801DE738 != 0) {
+        if (D_8010304C.unkDB6EC != 0) {
             running = 0;
-            D_801DE738 = 0;
+            D_8010304C.unkDB6EC = 0;
             D_801F8544 = 0x2F;
         }
     }
@@ -719,9 +712,6 @@ void func_800130C8(UnkStruct_8008527C *game) {
     func_80037F38(&D_800D8DE8);
     game->unk174 = D_801F8538;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_800130C8);
-#endif
 
 
 void func_800141C8(void) {
@@ -772,9 +762,9 @@ void func_8001428C(void) {
     D_8008EBC8.unk0 = 0x100;
     D_8008EBC4 = (s32 *)0x1F800000;
     D_80103040.unk8 = D_801E7D08;
-    D_801DE738 = 0;
+    D_8010304C.unkDB6EC = 0;
     D_8010304C.unk4 = 0;
-    D_801DE734 = 0xC0C0C0C0;
+    D_8010304C.unkDB6E8 = 0xC0C0C0C0;
     D_8008EBC8.unk4 = 0;
     D_80103040.unk0 = 0x4000;
     D_80103040.unk4 = 0;
@@ -868,14 +858,14 @@ void func_800145CC(void) {
     func_80060624(form);
 }
 
-/* Takes words off the heap's top, NULL (and D_801DE738 set) when there
+/* Takes words off the heap's top, NULL (and unkDB6EC set) when there
    isn't room: game/heap.h's heap_alloc_top counted in words, with one
    return (as 28D28's). */
 static inline void *heap_alloc_top_words(UnkStruct_8010304C *heap, u32 words) {
     u32 *p;
 
     if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
+        heap->unkDB6EC = 1;
         p = NULL;
     } else {
         heap->unk0 -= words;

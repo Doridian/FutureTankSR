@@ -1511,7 +1511,7 @@ static inline s32 *func_80033094_alloc(UnkStruct_8010304C *heap, s32 size) {
     u32 n = words;
 
     if ((u32) (heap->unk0 - heap->unk4) < n) {
-        D_801DE738 = 1;
+        heap->unkDB6EC = 1;
         return NULL;
     }
     heap->unk4 += n;
