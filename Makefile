@@ -482,6 +482,17 @@ port-check: port $(PORT_EMU_LOG)
 		$(PORT_TIMING) --gpulog $(PORT_CHECK_DIR)/port.log $(PORT_RUN_FLAGS) disc/$(VERSION)/*.cue
 	$(PORT_CHECK) --frames 8-$(PORT_FRAMES) $(PORT_CHECK_FLAGS) $(PORT_EMU_LOG) $(PORT_CHECK_DIR)/port.log
 
+# The port's determinism (docs/PORT.md, "Determinism"): PORT_DET_RUNS runs
+# of each renderer at once, ASLR on, mission1's input for PORT_FRAMES
+# frames; every run's picture hashes and sound must be the same
+# (tools/port_determinism.sh, into build/<v>/port-determinism/).
+PORT_DET_RUNS  ?= 2
+
+.PHONY: port-determinism
+port-determinism: port
+	tools/port_determinism.sh $(PORT_EXE) disc/$(VERSION)/*.cue $(PORT_INPUT) $(PORT_FRAMES) \
+		$(PORT_DET_RUNS) $(BUILD_DIR)/port-determinism
+
 # The port's movies and CD audio (port/mdec/, port/xa/, their READMEs):
 # - test_mdec, test_xa (in selftest): disc-free unit tests.
 # - av-oracle-check (in selftest): port/mdec's MDEC and port/xa's decoder

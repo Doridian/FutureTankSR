@@ -26,7 +26,10 @@ CMake's options: `PORT_GL` (on: the OpenGL renderer, which needs
 libepoxy and `PORT_SDL`), `PORT_VERSION` (`us`, the default, or `eu`: the tree must
 be extracted for it, `.version`), `PORT_SDL` (on: a window and input
 through SDL2; off: headless only) and `PORT_SANITIZE` (AddressSanitizer
-and UndefinedBehaviorSanitizer, for the game's C and the host alike).
+and UndefinedBehaviorSanitizer, for the game's C and the host alike);
+`PORT_AUTO_VAR_INIT` is `-ftrivial-auto-var-init`'s value (`zero`, the
+default: locals start zeroed; `pattern` or `uninitialized` to see whether
+anything reads one unset: "Determinism", below).
 The compiler must be clang (port/tools/exe_data.py reads the C through
 clang's AST).  The port is written for 64-bit hosts (LP64) first.
 
@@ -126,7 +129,8 @@ of lines that run off the screen) differ in the same way when
 `gpu_replay` (port/gpu/tools) draws the emulator's own recording with the
 port's software renderer: they are where that renderer and the
 emulator's GPU plugin draw the same commands differently, not the game.
-The run is the same every time, picture and sound (`--hash`, `--wav`);
+The run is the same every time, picture and sound (`--hash`, `--wav`),
+whatever the addresses (`make port-determinism`, "Determinism" below);
 the sanitizer build (`PORT_SANITIZE`) runs it to the end too, with no
 AddressSanitizer error and its pictures the plain build's (all 7793
 frames the emulator's, us), and the UndefinedBehaviorSanitizer reports
@@ -239,6 +243,58 @@ returning 0 past their box tests where the PlayStation returns what the
 last test left in `$v0` (`in_box_v0`); the VSyncCallback function run
 after a blank the emulator lost (the CD-wait squares blinking a frame
 early from 6964); the radar's blink read a frame early (eu's 2036).
+
+### Determinism
+
+```
+make VERSION=us port-determinism                    # ~40 s; build/us/port-determinism/
+make VERSION=us port-determinism PORT_DET_RUNS=5
+```
+
+runs the port `PORT_DET_RUNS` (2) times with each renderer at once
+(tools/port_determinism.sh): the software renderer, and GL at scale 2 and
+16:9 without in-between images, headless with mission1's input for
+`PORT_FRAMES` (7800) frames, ASLR on (each run's heap, stack, libraries
+and the executable itself somewhere else), and compares every frame's
+picture hash and the sound (`--hash`, `--wav`) across the runs: they must
+be the same files.  A pointer used as a number, a read of memory the run
+never set, anything that depends on where things are or on the time
+shows up there.
+
+It holds: 5 runs of each, three times over, all the same (and the
+software renderer's 40 runs before that, and the sanitizer build's).
+What else was tried, mission1.us, us:
+
+- the PORT_STATE_SECTIONS build's `--state-log` with ASLR on: the
+  variables' digests differ from the first frame (pointers are among
+  their bytes), but the GTE's registers and the `rand()` results and
+  seeds are the same in every frame, with either renderer;
+- `PORT_AUTO_VAR_INIT=pattern` and `=uninitialized`: the same pictures as
+  the default `zero`;
+- MemorySanitizer (`-fsanitize=memory`, PORT_SDL and PORT_GL off): reads
+  of unset stack in two places, neither of which changes what is drawn (the
+  runs above): 4B16C's `func_800628CC` updates the box of a text
+  (`unk20`-`unk2C` of `UnkStruct_80062DA0`) that `func_800626F0`'s
+  callers never set first (`func_80062DA0` doesn't: on the PlayStation it
+  starts as what the stack held), and the GTE's `ldv` reads an SVECTOR's
+  `pad`, which the register drops (259C4's `func_80037164`, 34B68's
+  `func_8004F540` and others leave it unset).
+
+What did differ from run to run was the GL renderer on an RX 7900 XTX
+(radeonsi, and zink on RADV too; Mesa 26.3.2), with or without ASLR
+(`setarch -R`): about every other run of mission1 at scale 2, one frame's
+picture, a different frame each run (its simulation, `--state-log`'s GTE
+and `rand()`, the same).  Drawing the display twice in a row gave two
+pictures 4 to 16 pixels apart, a 2x2-native-pixel tile of the target as
+it was before the frame's last draws into it; the second was right.
+`glFinish()` before the display hid it at 4:3 but not at 16:9 (the wide
+screens sample the target mid-frame), `glFlush()` and
+`glTextureBarrier()` at each framebuffer change didn't, and no draw has a
+texture both bound to a unit its program samples and attached to its
+framebuffer.  With AMD's delta colour compression off (`AMD_DEBUG=nodcc`,
+`RADV_DEBUG=nodcc`) and with llvmpipe every run is the same, so it is the
+driver's handling of compressed targets, not the port's; the check runs
+GL with it off.
 
 ## How it works
 
@@ -885,7 +941,10 @@ them in full):
 - **eu**: runs mission1.eu.txt to its end; checked against the emulator
   to frame 4546 (`make port-check`, above).
 - **Determinism**: a gameplay digest against the emulator's, committed
-  references for headless runs, a big-endian and a 32-bit host.
+  references for headless runs, a big-endian and a 32-bit host; the GL
+  renderer's pictures on radeonsi with delta colour compression (a tile
+  now and then from before the last draws, "Determinism" above); the two
+  unset reads MemorySanitizer finds (harmless with locals zeroed).
 - **Frame rate**: the corners whose screen position the game changes on
   the CPU after the GTE (about 1 in 10) moved from what it does to them; the
   holds read from the game's step instead of guessed ("Frame rate").
