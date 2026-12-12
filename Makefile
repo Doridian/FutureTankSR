@@ -85,7 +85,8 @@ C_OBJS   := $(sort $(filter %.c.o,$(O_FILES)))
 CDSECTOR_LIB = build/tools/libcdsector.so
 
 .PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs \
-	shift-check shift-build symbols progress nonmatching-check port-equiv-check
+	shift-check shift-build symbols progress nonmatching-check port-equiv-check \
+	gte-check gte-oracle-check
 
 all: disc
 
@@ -253,9 +254,39 @@ $(EQUIV_53BF0): $(TOOLS_DIR)/src/equiv_53BF0.c src/53BF0.c $(wildcard include/*.
 	@mkdir -p $(dir $@)
 	$(CC) $(EQUIV_CFLAGS) -DTARGET_PC $(VERSION_DEFINE) -I include -o $@ $(TOOLS_DIR)/src/equiv_53BF0.c src/53BF0.c
 
+# The port's GTE (port/gte/, port/gte/README.md) against two emulators'
+# GTEs, Mednafen's and PCSX-ReARMed's (tools/src/gte_oracle.c; their source
+# fetched by tools/get_gte_oracles.sh, test-only), GTE_CASES random and
+# edge cases; no disc needed.
+GTE_ORACLES   = build/tools/gte_oracles
+GTE_ORACLE    = build/tools/gte_oracle
+GTE_CASES    ?= 1000000
+GTE_SRC       = port/gte/gte.c port/gte/gte.h
+GTE_PCSX_INC  = -I $(GTE_ORACLES)/pcsx/libpcsxcore -I $(GTE_ORACLES)/pcsx/include
+
+gte-check: gte-oracle-check
+
+gte-oracle-check: $(GTE_ORACLE)
+	$(GTE_ORACLE) $(GTE_CASES)
+
+$(GTE_ORACLES)/pcsx/libpcsxcore/gte.c: $(TOOLS_DIR)/get_gte_oracles.sh
+	$(TOOLS_DIR)/get_gte_oracles.sh
+
+$(GTE_ORACLE): $(TOOLS_DIR)/src/gte_oracle.c $(TOOLS_DIR)/src/gte_oracle_pcsx.c \
+		$(TOOLS_DIR)/src/gte_oracle_mednafen.cpp $(GTE_SRC) $(GTE_ORACLES)/pcsx/libpcsxcore/gte.c
+	@mkdir -p $(dir $@)/gte_oracle.o
+	$(CC) -O2 -w -c $(GTE_PCSX_INC) -o $@.o/pcsx_gte.o $(GTE_ORACLES)/pcsx/libpcsxcore/gte.c
+	$(CC) -O2 -w -c $(GTE_PCSX_INC) -o $@.o/pcsx_divider.o $(GTE_ORACLES)/pcsx/libpcsxcore/gte_divider.c
+	$(CC) -O2 -Wall -c $(GTE_PCSX_INC) -o $@.o/pcsx_shim.o $(TOOLS_DIR)/src/gte_oracle_pcsx.c
+	$(CXX) -O2 -w -c -I $(GTE_ORACLES)/mednafen/src/psx -o $@.o/mednafen.o $(TOOLS_DIR)/src/gte_oracle_mednafen.cpp
+	$(CC) $(EQUIV_CFLAGS) -Wextra -c -o $@.o/gte.o port/gte/gte.c
+	$(CC) $(EQUIV_CFLAGS) -c -I port/gte -o $@.o/main.o $(TOOLS_DIR)/src/gte_oracle.c
+	$(CXX) -o $@ $@.o/main.o $@.o/gte.o $@.o/pcsx_gte.o $@.o/pcsx_divider.o $@.o/pcsx_shim.o $@.o/mednafen.o
+
 # what CI checks without a disc
-selftest: $(CDSECTOR_LIB)
+selftest: $(CDSECTOR_LIB) $(GTE_ORACLE)
 	$(PYTHON) $(TOOLS_DIR)/disc.py selftest
+	$(GTE_ORACLE) $(GTE_CASES)
 	$(PYTHON) -m py_compile $(TOOLS_DIR)/*.py
 
 clean:
