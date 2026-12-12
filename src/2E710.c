@@ -1047,7 +1047,7 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
 }
 
 #ifdef NON_MATCHING
-/* 192 differing words (us 192, eu 192): the shape is the original's; cx and cz swap s4 and s5 (GCC ranks cz, 38 uses over 756 insns, above cx, 38 over 765), hx, hz and the edges' t take each other's registers, and the turn's operands v0 and v1 */
+/* 16 differing words (us 16, eu 16): the turn's angles in each other's registers (v0 and v1), its difference in a0 */
 /* whether the cell stops something at height y going onto it */
 static inline s32 func_800406AC_solid(UnkStruct_800D8DE8_5F8 *cell, s16 y) {
     if ((cell->unk0 & 0x7000) == 0x2000) {
@@ -1096,7 +1096,6 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
     s32 hx;
     s32 hz;
     s32 e;
-    s32 t;
     u8 k;
     u8 what;
     u16 n;
@@ -1163,6 +1162,8 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
             wheel->unk2E = 1;
             d = -1;
             if (unit->unk6C.unkBC.vx < (cx << 8) + (hx << 7)) {
+                s32 t;
+
                 t = wheel->unk10.vx - ((cx << 8) + (hx << 7));
                 if (d < t) {
                     if (hx == 1) {
@@ -1189,6 +1190,8 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 e -= 0x80;
             }
             if (e < unit->unk6C.unkBC.vx) {
+                s32 t;
+
                 t = e - wheel->unk10.vx;
                 if (d < t) {
                     if (!hx) {
@@ -1215,6 +1218,8 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 e += 0x80;
             }
             if (unit->unk6C.unkBC.vz < e) {
+                s32 t;
+
                 t = wheel->unk10.vz - e;
                 if (d < t) {
                     if (hz == 1) {
@@ -1244,6 +1249,8 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 e -= 0x80;
             }
             if (e < unit->unk6C.unkBC.vz) {
+                s32 t;
+
                 t = e - wheel->unk10.vz;
                 if (d < t) {
                     if (hz == 1) {
@@ -1278,6 +1285,8 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
             wheel->unk2E = 1;
             d = -1;
             if (unit->unk6C.unkBC.vx < cx << 8) {
+                s32 t;
+
                 t = wheel->unk10.vx - (cx << 8);
                 if (d < t && !func_800406AC_solid(&map->unk5F8[cx - 1][cz], unit->unk6C.unkBC.vy)) {
                     wheel->unk18.unk0 = wheel->unk10;
@@ -1288,6 +1297,8 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 }
             }
             if (unit->unk6C.unkBC.vx > (cx + 1) << 8) {
+                s32 t;
+
                 t = ((cx + 1) << 8) - wheel->unk10.vx;
                 if (d < t && !func_800406AC_solid(&map->unk5F8[cx + 1][cz], unit->unk6C.unkBC.vy)) {
                     wheel->unk18.unk0 = wheel->unk10;
@@ -1298,6 +1309,8 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 }
             }
             if (unit->unk6C.unkBC.vz < cz << 8) {
+                s32 t;
+
                 t = wheel->unk10.vz - (cz << 8);
                 if (d < t && !func_800406AC_solid(&map->unk5F8[cx][cz - 1], unit->unk6C.unkBC.vy)) {
                     wheel->unk18.unk0 = wheel->unk10;
@@ -1308,6 +1321,8 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 }
             }
             if (unit->unk6C.unkBC.vz > (cz + 1) << 8) {
+                s32 t;
+
                 t = ((cz + 1) << 8) - wheel->unk10.vz;
                 if (d < t && !func_800406AC_solid(&map->unk5F8[cx][cz + 1], unit->unk6C.unkBC.vy)) {
                     wheel->unk18.unk0 = wheel->unk10;
@@ -1344,8 +1359,10 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 if (func_8003EC44(side, fx, fz, &wheel->unk18, 0x40)) {
                     wheel->unk2E = what;
                     if (unit->unk568 != 0 && what == 6) {
-                        if (D_801F85D4[idx].unkA2 >= 0) {
-                            cell->unk10.unk3000->unk0 = D_801F85D4[idx].unkA2;
+                        UnkStruct_801F85D4 *r = &D_801F85D4[idx];
+
+                        if (r->unkA2 >= 0) {
+                            cell->unk10.unk3000->unk0 = r->unkA2;
                             func_8005A1CC(&D_8008EBD0, 0x17, 0xFF, 0xFF);
                         }
                     } else if (what == 1) {
@@ -1354,7 +1371,7 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                         s32 turn;
 
                         wheel->unk18.unk0 = wheel->unk10;
-                        a = unit->unk6C.unkB4.vy + wheel->unk28;
+                        a = wheel->unk28 + unit->unk6C.unkB4.vy;
                         ang[0] = a & 0xFFF;
                         ang[1] = wheel->unk18.unk8;
                         turn = func_800406AC_turn(ang);
@@ -1373,9 +1390,9 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
     }
     if (wheel->unk2E == 2) {
         unit->unk5AA++;
-        wheel->unk30 = map->unk5F8[cx + 1][cz + 1].unk6 + (map->unk5F8[cx + 1][cz].unk6 - map->unk5F8[cx][cz].unk6) -
+        wheel->unk30 = (map->unk5F8[cx + 1][cz].unk6 - map->unk5F8[cx][cz].unk6) + map->unk5F8[cx + 1][cz + 1].unk6 -
                        map->unk5F8[cx][cz + 1].unk6;
-        wheel->unk32 = map->unk5F8[cx + 1][cz + 1].unk6 + (map->unk5F8[cx][cz + 1].unk6 - map->unk5F8[cx][cz].unk6) -
+        wheel->unk32 = (map->unk5F8[cx][cz + 1].unk6 - map->unk5F8[cx][cz].unk6) + map->unk5F8[cx + 1][cz + 1].unk6 -
                        map->unk5F8[cx + 1][cz].unk6;
     } else if (wheel->unk2E == 4) {
         unit->unk5A6++;
