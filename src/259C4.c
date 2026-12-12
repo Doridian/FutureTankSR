@@ -31,6 +31,11 @@ static inline char *D_80011244_unused(void) {
 
 /* Called (8E34) and its result tested, but empty. */
 s32 func_800351C4(s32 a, s32 b, s32 c) {
+#ifdef TARGET_PC
+    /* the PlayStation returns what $v0 held at the call: nonzero at two
+       of 8E34's three calls (a comparison that was true, a pointer) */
+    return 1;
+#endif
 }
 
 void func_800351CC(UnkStruct_800D8DE8 *map, DRAWENV *env) {
@@ -561,7 +566,7 @@ void func_800367C0(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
    stores them in order and reads the base back. */
 void func_80036E20(UnkStruct_800D8DE8 *map) {
     volatile UnkStruct_8008EBC8 *ends;
-    s32 *volatile *base;
+    StackWord *volatile *base;
     s32 i;
     UnkStruct_80036344 *rows;
 
@@ -569,7 +574,7 @@ void func_80036E20(UnkStruct_800D8DE8 *map) {
     base = &D_8008EBC4;
     map->unk10 = D_80103050;
     ends->unk0 = 0x100;
-    *base = (s32 *) 0x1F800000;
+    *base = SCRATCHPAD;
     D_8008EBC8.unk4 = 0;
     rows = (UnkStruct_80036344 *) &(*base)[D_8008EBC8.unk4];
     D_8008EBC8.unk4 += 0xE;
@@ -598,6 +603,26 @@ void func_80036E20(UnkStruct_800D8DE8 *map) {
 /* Walks this frame's ordering table: 0 when it ends well, -1 on a
    primitive the GPU wouldn't know or after 20000 of them. */
 s32 func_800370A4(void) {
+#ifdef TARGET_PC
+    /* the same walk over the port's tags (include/psyq/libgpu.h): p is the
+       tag that links to the next primitive; the end of the list with
+       another length than 4 is a primitive at 0x80FFFFFF on the
+       PlayStation, which isn't memory, and here -1 */
+    OTTag tag;
+    P_TAG *p;
+    s32 n;
+
+    n = 0;
+    tag = D_8008E5C0.unk0[0x7FF];
+    while (1) {
+        if (tag.addr == NULL && tag.len == 4) {
+            break;
+        }
+        if (n++ > 20000 || tag.addr == NULL) {
+            return -1;
+        }
+        p = tag.addr;
+#else
     u32 p;
     s32 n;
 
@@ -612,6 +637,7 @@ s32 func_800370A4(void) {
         }
         p &= 0xFFFFFF;
         p |= 0x80000000;
+#endif
         if (getlen(p) != 0) {
             if (isendprim(p)) {
                 return 0;
@@ -643,7 +669,11 @@ s32 func_800370A4(void) {
                     return -1;
             }
         }
+#ifdef TARGET_PC
+        tag = *(OTTag *) p;
+#else
         p = *(u32 *) p;
+#endif
     }
     return 0;
 }
@@ -980,7 +1010,7 @@ void func_80038300(UnkStruct_800D8DE8 *map) {
                 m->unk1C.vz = 0;
                 m->unk6 = cell->unk10.unk1000->unkA;
                 m->unk5 = 0;
-                m->unk8 = 0;
+                m->unk8.value = 0;
                 m->unkC = 0;
             }
             z++;

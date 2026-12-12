@@ -23,13 +23,13 @@ SIZE_CHECK(UnkStruct_8001B248, 0x354);
 
 /* One ordering-table buffer (func_8001B2A8 flips them). */
 typedef struct UnkStruct_8001B2A8 {
-    /* 0x0000 */ u32 unk0[0x800];    /* ordering table, ClearOTagR */
-    /* 0x2000 */ u32 unk2000[0x800]; /* ordering table, ClearOTagR */
+    /* 0x0000 */ OTTag unk0[0x800];    /* ordering table, ClearOTagR */
+    /* 0x2000 */ OTTag unk2000[0x800]; /* ordering table, ClearOTagR */
     /* 0x4000 */ DR_ENV unk4000;     /* SetDrawEnv: func_8001B468's and func_8001B570's environments */
     /* 0x4040 */ DR_ENV unk4040;     /* SetDrawEnv: func_8001B4EC's and func_8001B5F4's */
     /* 0x4080 */ struct UnkStruct_8001B2A8 *unk4080; /* the other buffer */
-    /* 0x4084 */ u32 unk4084[2];     /* ordering table, ClearOTagR */
-    /* 0x408C */ u32 unk408C[2];     /* ordering table, ClearOTagR */
+    /* 0x4084 */ OTTag unk4084[2];     /* ordering table, ClearOTagR */
+    /* 0x408C */ OTTag unk408C[2];     /* ordering table, ClearOTagR */
     /* 0x4094 */ DR_ENV unk4094;     /* SetDrawEnv: func_8001B780's */
     /* 0x40D4 */ DR_ENV unk40D4;     /* SetDrawEnv: func_8001B804's */
 } UnkStruct_8001B2A8;
@@ -76,8 +76,8 @@ SIZE_CHECK(UnkStruct_8001C3DC, 0x28);
    table and a cursor's limit from the cursor's address, which offsets from
    D_80085CE8 would be too large for. */
 typedef struct UnkStruct_8008E5C0 {
-    /* 0x00 */ u32 *unk0;                /* the ordering table: its first entry */
-    /* 0x04 */ u32 *unk4;                /* its last entry, where ClearOTagR starts */
+    /* 0x00 */ OTTag *unk0;                /* the ordering table: its first entry */
+    /* 0x04 */ OTTag *unk4;                /* its last entry, where ClearOTagR starts */
     /* 0x08 */ UnkStruct_8001C3DC unk8[2];
     /* 0x58 */ UnkStruct_8001C3DC *unk58; /* this frame's pools */
     /* 0x5C */ UnkStruct_8001BF88 unk5C;  /* each pool's size, in primitives */

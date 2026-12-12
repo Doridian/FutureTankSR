@@ -475,7 +475,7 @@ s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
                     e->unk14 = p;
                     e->unk6 = 9;
                     e->unk5 = 1;
-                    e->unk8 = 0;
+                    e->unk8.value = 0;
                     e->unkC = 0;
                 }
                 /* the quarter's nibble becomes 0 (value, shifted as mask is) */
@@ -624,7 +624,7 @@ void func_8003F4C0(UnkStruct_800D8DE8_5F8 *cell, SVECTOR *pos) {
         e->unk4 = 3;
         e->unk5 = 0;
         e->unk6 = cell->unk10.unk4000->unk8;
-        e->unk8 = (s32) cell;
+        e->unk8.cell = cell;
         e->unkC = 0;
         e->unk14 = *pos;
         e->unk1C = cell->unk10.unk5000->unk8;
@@ -655,7 +655,7 @@ void func_8003F64C(UnkStruct_800D8DE8_5F8 *cell, SVECTOR *pos) {
         e->unk4 = 2;
         e->unk5 = 0;
         e->unk6 = cell->unk10.unk5000->unk10;
-        e->unk8 = (s32) cell;
+        e->unk8.cell = cell;
         e->unkC = 0;
         e->unk14 = *pos;
         e->unk1C = cell->unk10.unk5000->unk8;
@@ -749,7 +749,7 @@ void func_8003F9C0(UnkStruct_800D8DE8 *map, SVECTOR *pos, UnkStruct_800219C4 *by
         e->unk1C.vz = 0;
         e->unk6 = 10;
         e->unk5 = 1;
-        e->unk8 = 0;
+        e->unk8.value = 0;
         e->unkC = 0;
     }
     unit = D_800B77AC;
@@ -891,7 +891,7 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
                                 e->unk1C.vz = 0;
                                 e->unk6 = kind;
                                 e->unk5 = 1;
-                                e->unk8 = 0;
+                                e->unk8.value = 0;
                                 e->unkC = 0;
                             }
                         }
@@ -922,7 +922,7 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
                                     e->unk1C.vz = 0;
                                     e->unk6 = kind;
                                     e->unk5 = 2;
-                                    e->unk8 = 0;
+                                    e->unk8.value = 0;
                                     e->unkC = 0;
                                 }
                             }
@@ -955,7 +955,7 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
                                     e->unk14 = body->unk48;
                                     e->unk6 = kind;
                                     e->unk5 = 3;
-                                    e->unk8 = 0;
+                                    e->unk8.value = 0;
                                     e->unkC = 0;
                                 }
                             }
@@ -994,7 +994,7 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
                                     e->unk1C.vz = 0;
                                     e->unk6 = kind;
                                     e->unk5 = 4;
-                                    e->unk8 = 0;
+                                    e->unk8.value = 0;
                                     e->unkC = 0;
                                 }
                             }
@@ -1023,7 +1023,7 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
                                     e->unk1C.vz = 0;
                                     e->unk6 = kind;
                                     e->unk5 = 6;
-                                    e->unk8 = 0;
+                                    e->unk8.value = 0;
                                     e->unkC = 0;
                                 }
                             }

@@ -1,0 +1,277 @@
+# FutureTankSR
+
+FutureTankSR is a port of Steel Reign (Chantemar Creations / Sony,
+PlayStation, 1997) to the PC, built from this decompilation's C.  It is
+Phase 6 of docs/ROADMAP.md, and follows the author's earlier ports,
+DozerEncore (Blast Corps) and Fuse64 (Bomberman 64): their docs/PORT.md
+are the model for what is here and what is planned (NOTICES.md says what
+is adapted from them).
+
+The player gives the port their own disc: nothing of the game's code or
+data is in the repository or in a built port.
+
+## Building and running
+
+The port reads the decompilation's build, so the version's extract and
+build come first:
+
+```
+make setup && make VERSION=us extract && make VERSION=us
+cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang
+cmake --build build/port
+build/port/futuretanksr "disc/us/Steel Reign (USA).cue"
+```
+
+CMake's options: `PORT_VERSION` (`us`, the default, or `eu`: the tree must
+be extracted for it, `.version`), `PORT_SDL` (on: a window and input
+through SDL2; off: headless only) and `PORT_SANITIZE` (AddressSanitizer
+and UndefinedBehaviorSanitizer, for the game's C and the host alike).
+The compiler must be clang (port/tools/exe_data.py reads the C through
+clang's AST).  The port is written for 64-bit hosts (LP64) first.
+
+The disc is a cue sheet with its bin files, a Redump image as the
+repository's zips hold.  The port reads SYSTEM.CNF's boot file, takes the
+version from its name (SCUS_949.02 is us, SCES_010.23 eu) and refuses a
+disc of the other version than it was built for.
+
+```
+futuretanksr [options] DISC.cue
+  --headless        no window (the default without SDL)
+  --frames N        stop after N frames (vertical blanks)
+  --fast            don't keep the PlayStation's pace (headless's default)
+  --pace            keep it
+  --hash            each frame's picture hash on stdout
+  --shots DIR       a BMP of the picture every --shot-every frames (60)
+  --shot-every N
+  --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)
+  --renderer soft   the renderer (soft: port/gpu's; gl: planned)
+  -q                no log
+```
+
+With a window: the arrow keys, X or Space (cross), C (circle), Z
+(square), S (triangle), Q W A D (L1 R1 L2 R2), Return (start), Right
+Shift or Backspace (select), and SDL's game controllers.
+
+`--input` takes the scripts `make shift-check` plays in the emulator
+(tools/inputs/, tools/src/psx_run.c has the format), so a headless run
+can go where the emulator's run goes:
+
+```
+build/port/futuretanksr --headless --frames 7800 --input tools/inputs/mission1.us.txt \
+    --shots build/shots --shot-every 300 "disc/us/Steel Reign (USA).cue"
+```
+
+### How far it gets
+
+us, headless, with mission1.us.txt (7800 frames, about 4 seconds on a
+desktop): the intro movie skipped (no movies yet), the logos, the title,
+the main menu, the prototype selection, the first mission loaded and
+played (the HUD, the radar, the sky, the terrain, the units and the
+messages drawn by port/gpu's software renderer), the mission lost and
+started again.  The run is the port's own: without sound timing, movies
+or the precise interrupts it diverges from the emulator's, so the
+emulator's frame numbers (the script's comments) are only a guide.  The
+ground is not drawn on the first mission's first frames (it is later).
+The run is the same every time; the sanitizer build (`PORT_SANITIZE`)
+runs it to the end too, with no AddressSanitizer error, and the
+UndefinedBehaviorSanitizer reports below ("Left to do"), which is also
+why its picture at frame 7800 isn't the plain build's.  eu has not been
+run yet.
+
+## How it works
+
+### The build
+
+`port/CMakeLists.txt` compiles every `src/*.c` with the host's clang as
+ordinary C (`-std=gnu89`, `TARGET_PC`, `VERSION_US` or `VERSION_EU`,
+`NON_MATCHING`), in the host's byte order and pointer size, with the
+port's libraries (`port/psyq`, `port/gte`, `port/gpu`) and the host
+(`port/host`), into one program.  No 2 MB RAM array: every variable is
+an object of its own.  `NON_MATCHING` gives the port the C of the near
+misses (8E34's `func_8001A0E4`, the debug menu); 53BF0's handwritten asm
+has its C under `TARGET_PC` (checked by `make port-equiv-check`).
+
+The PlayStation build doesn't change: every port-only line is under
+`#ifdef TARGET_PC`, or portable C that compiles to the same code (the
+sha1 says so).  Under `TARGET_PC`:
+
+- `include/common.h`: `uintptr_t` is the host's; `SIZE_CHECK` is off (the
+  sizes are the PlayStation's); `SCRATCHPAD` is an array of the port's in
+  place of the 1 KB at 0x1F800000; `port_idle()` (below).
+- `include/game/stack.h`: D_8008EBC4's stack's words are 8 bytes, so that
+  a frame counted in words has room for its structures' pointers.
+- `include/psyq/libc.h`, `libapi.h`: the BIOS's `rand`, `srand` and file
+  functions are renamed (`port_bios_*`) so they don't meet the host's.
+- `src/3370.c`: the game's `main` is `sr_main`; the host's `main` calls it.
+- Functions that fall off their end without a `return` return what the
+  PlayStation's `$v0` holds there, where it was worked out from the
+  objects (4B16C's `func_80060F78`, 259C4, 3370, the start of 5DD08's
+  `func_8006EE34` and `func_800700F0`).
+- Where the original reads past an object into the next one in memory
+  (an out-of-bounds index into a neighbour), the port reads the
+  neighbour by name (D924's `func_80021D9C` and `func_8001D8D4`).
+- 4B16C's forms file is read field by field from the PlayStation's
+  offsets (its records have 4-byte pointers among their fields).
+
+### The executable's data
+
+The C still reads about 200 variables whose bytes the asm defines on the
+PlayStation (`extern`s no C defines, and tentative definitions: docs/
+DECOMPILING.md, "Globals and $gp").  The port's executable mustn't carry
+the game's bytes, so `port/tools/exe_data.py` (run by the build) writes:
+
+- `gen/tu/<object>.c`: `src/<object>.c`, then a definition (zeros) of each
+  such `extern` it is the first to declare, of the C's type (an array the
+  C leaves without a size runs to the next variable the C declares, or
+  `HOST_COUNT`'s length where the code reaches further);
+- `gen/exe_fill.c`: for each variable whose bytes aren't zeros, where they
+  are in the executable and how they map onto the host's layout of its
+  type: runs of bytes, from their PlayStation offsets to their host ones,
+  and pointers, each resolved by the generator from the executable's
+  word to the link's symbol it points into and an offset there (mapped
+  onto that symbol's host layout).  The offsets come from two probes of
+  each file, the port's C on the host and the PlayStation's C on i386
+  with 8-byte values 8-aligned (which lays a structure out as the
+  PlayStation does), read from clang's AST.  Data the C doesn't declare
+  that a pointer reaches is copied as bytes.  A checksum of all those
+  bytes says the disc is this build's version.
+- `gen/port_aliases.h`, included before every file of the game: a name
+  the C declares for a part of another variable (display.h's
+  `D_8008E5C0` is `D_80085CE8.unk88D8`) is made that part,
+  `#define D_8008E5C0 (*port_alias_D_8008E5C0)`, the pointer defined as
+  the part's address (or, for an array that is a run of another's
+  elements of the same type, the element it starts at).  30 for us.
+  Where the alias spans several parts of
+  the other, the generator warns and the two stay apart (below, "Left to
+  do").
+
+At startup `port/host/exefill.c` reads the disc's executable (SYSTEM.CNF's
+boot file), checks the checksum and fills the variables; LIBGTE's tables
+(ratan2's) come from it too.  us: 108 variables, 85 KB, 141 pointers.
+
+### Primitives and ordering tables
+
+On the PlayStation every primitive, and every ordering-table entry,
+starts with a word: the next primitive's address in 24 bits and the
+primitive's length in words.  A host pointer doesn't fit, so on the port
+(`include/psyq/libgpu.h`, P3's: port/gpu/README.md) the tag is
+`OTTag { void *addr; uintptr_t len; }`, NULL ending a list where the
+PlayStation has 0xFFFFFF, every primitive's `u32 tag` is an `OTTag tag`,
+and the game's ordering tables are `OTTag` arrays.  The macros
+(`setaddr`, `getaddr`, `nextPrim`, `isendprim`, `getlen`, `setlen`,
+`addPrim`) work on both.  259C4's `func_800370A4` walks a table checking
+it, and expects the PlayStation's lengths (a list ends at a tag of length
+4 and no address).
+
+### The GTE
+
+`include/psyq/gte.h`'s macros (inline asm on the PlayStation) are, on the
+port, one function each, `gte_<name>(...)` calling `port_gte_<name>(...)`
+over one GTE in C (`port/gte`, P2's: port/gte/README.md), the 38 of
+them (`port/gte/gte_macros.h`; `make selftest`'s gte_macros_check runs
+each against its asm).  LIBGTE's functions (`InitGeom`, `RotMatrix`,
+`ratan2`, ...) are `port/gte/libgte.c`'s.
+
+### The libraries
+
+`port/psyq` has the rest of what the game calls of Psy-Q's libraries and
+the BIOS, from their documented interfaces.  A stub logs its first call
+(`stub: NAME (frame N)`).
+
+| Library | Written | Stubs |
+| --- | --- | --- |
+| libapi | critical sections, `SetMem`/`InitHeap` (no-ops), root counter 1 (`GetRCnt`: the lines of the frames so far), events (opened, delivered, tested), the pads' buffers (`InitPAD`), the scratchpad | other counters, `WaitEvent`'s wait, the BIOS's files (`open` ... fail: no files but the disc's) |
+| libetc | `VSync` (the frame: below), `VSyncCallback`, `ResetCallback`, `PadInit`/`PadRead` | `VSyncCallbacks`, `InterruptCallback`, `DMACallback` |
+| libcd | `CdSearchFile` over the disc's ISO 9660, `CdControl` (`Setloc`, `SeekL`, `Setmode`, ...), `CdRead` (synchronous, also 2340-byte sectors), `CdReadSync`, `CdReady`, `CdGetToc`, `CdIntToPos`/`CdPosToInt` | CD-DA, XA and streaming (`CdRead2`, `St*`: the movies are skipped, `CdSearchFile` doesn't find a `.STR`) |
+| libsnd/libspu | | all of them, silent |
+| libpress | | `DecDCT*` (the MDEC) |
+| libcard | no card in either slot: every operation ends at once with EvSpTIMOUT | `InitCARD`, `_card_format` |
+| libc (BIOS) | `rand`/`srand` (the BIOS's generator) | |
+| unnamed | | `func_80071CC8` (624C8: LIBSND's SsInit), `func_80072BB4` (633B4: LIBSND's shut-down), `func_8007987C` (6A07C: code no signature explains; 0, no card) |
+
+The port has no interrupts: `VSync()` is the frame boundary.  Each
+vertical blank the host shows the picture, reads the input, keeps the
+pace (59.94 Hz, 50 for eu, unless `--fast`), counts `--frames`, then runs
+what the interrupt did, in the PlayStation's order: the pads' buffers,
+then `VSyncCallback`'s function.  A loop that spins on what the interrupt
+changes (49BA0's `func_8005A458`, on D_801F8538) calls `port_idle()`
+under `TARGET_PC`, which runs the next vertical blank.  The game runs on
+the host's main thread; everything is synchronous (a `DrawSync` callback
+runs at the end of the operation, a CD read completes in `CdRead`).
+
+### The host
+
+`port/host`: `main.c` (the options, the frame, the log, `port_stub`'s
+first-call log), `disc.c` (the cue sheet, raw and data sectors, ISO
+9660, SYSTEM.CNF), `exefill.c` (the executable's data), `video.c` (the
+picture from port/gpu's software renderer, `psxsoft_display_rgba()`, to
+an SDL window, BMP shots and a hash per frame), `input.c` (keyboard,
+controllers, `--input`'s scripts).
+
+## Planned
+
+### Renderers
+
+As DozerEncore's (its docs/PORT.md, "Graphics"): a graphics front end in
+`port/host` with back ends chosen by `--renderer`:
+
+- `--renderer soft`: port/gpu's software renderer, the reference, exact to
+  the GPU's rules (written: P3's), the one headless runs and the tests
+  use;
+- `--renderer gl` (planned): OpenGL 3.3 core, and the same code on WebGL 2
+  in the browser (phase 7), the default with a window: VRAM an image it
+  owns, the primitives drawn at the window's resolution with the precise
+  GTE's sub-pixel vertices (port/gpu's `PsxPrim.hint` carries them).
+  The SDL window gets a GL context when it is chosen; headless runs keep
+  the software renderer.
+
+### Enhancements
+
+Each on by default with a window, each with its `--no-` option, none of
+them changing the simulation, all of them in the GL renderer (planned,
+none written; docs/ROADMAP.md, Phase 6, has them in full):
+
+- `--interpolate` (`--no-interpolate`): rendering interpolated between
+  the simulation's frames up to the display's refresh;
+- `--aspect window` (and `--aspect W:H`): a wider
+  projection to the window's shape, the 2D overlay kept in 4:3 or at the
+  edges, full-screen pictures pillarboxed;
+- higher resolution: the renderer at the window's, with multisampling;
+- `--hd-text [FONT]` (`--no-hd-text`): the game's text from an outline
+  font fitted to its bitmap fonts' metrics;
+- the PlayStation's artefacts optional (sub-pixel vertices, perspective-
+  correct texturing, dithering, filtering);
+- `--draw-distance`, `--no-hq-audio`, `--skip-intro`.
+
+## Left to do
+
+- **Sound**: an SPU (libspu/libsnd's VABs and sequences) and the CD's
+  XA-ADPCM and CD-DA; everything is silent.
+- **Movies**: libcd's streaming and an MDEC (libpress); the movies are
+  skipped.
+- **Memory cards** as files.
+- **Aliases the port can't make**: `exe_data.py` warns where a variable
+  the C declares lies inside another's data but spans several of its
+  parts, so the two are separate objects on the port.  The one that shows:
+  `D_80102CFC` (game/list.h's `UnkStruct_80102CFC`, 0x48 bytes) is
+  `D_80102C9C[4..6]` (`UnkStruct_80102C9C`, 0x18 bytes each) on the
+  PlayStation; until it is retyped as those, the animation it gives 4B16C's
+  `func_8005E1B4` is empty and nothing is drawn for it.  The others
+  (`D_8008EE84`, `D_80090318`, `D_800926FC`, `D_8009344C`,
+  `D_800CFFC4`, `D_8010171C`) need the same look; D924's reach from
+  `D_800CFFC4[500..]` into `D_800D1EFC` already has a `TARGET_PC` branch.
+- **Out-of-bounds reads UBSan reports** that read a neighbouring field on
+  both (B9E8's third display buffer, 28D28's and 4B16C's `unk70[16]`
+  read to 0x35, 53F38's `POLY_GT3[16]` to 17, 49BA0's index -1): each
+  needs its fields typed as one array, or a `TARGET_PC` read.
+- **5DD08**: what `func_8006EE34` and `func_800700F0` return when they
+  fall off their end (the port returns 0) isn't worked out yet.
+- **The game's heap** (D_8010304C, 0x36DB8 words) holds structures with
+  pointers, larger on the host: it hasn't run short yet, and its
+  allocations are word-aligned (the sanitizer build leaves alignment
+  out).  1C4B8's one allocation of an array of pointers is sized by
+  `sizeof`; others may need the same.
+- **eu**: built and run once its tree is extracted (50 Hz pacing is in).
+- **Determinism**: a gameplay digest against the emulator's, committed
+  references for headless runs, a big-endian and a 32-bit host.
+- The renderers and enhancements above; WebAssembly (phase 7).

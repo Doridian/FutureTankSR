@@ -71,7 +71,7 @@ void func_80063150(void) {
     func_80062F68();
 }
 
-void func_800631A0(u32 *ot) {
+void func_800631A0(OTTag *ot) {
     s32 i;
 
     for (i = 0; i < 8; i++) {

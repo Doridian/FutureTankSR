@@ -179,7 +179,7 @@ s32 func_8002BEA0(s32 at, s32 percent) {
                 i++;
             }
             func_800585B4(&file, &D_801F8874, 4);
-            D_801F887C = heap_alloc_bottom(&D_8010304C, D_801F8874 * 4);
+            D_801F887C = heap_alloc_bottom(&D_8010304C, D_801F8874 * sizeof(s16 *));
             i = 0;
             while (1) {
                 if (i >= D_801F8874) {

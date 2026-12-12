@@ -287,7 +287,52 @@
                      : "r"(r0)                                                      \
                      : "memory")
 
-#else /* M2CTX or TARGET_PC: no GTE (the port will need its own) */
+#elif defined(TARGET_PC)
+
+/* The port: each macro calls its function in port/gte/gte_macros.h, one
+   to one, over the port's GTE (port/gte/README.md). */
+#include "gte_macros.h"
+
+#define gte_SetLightMatrix(...) port_gte_SetLightMatrix(__VA_ARGS__)
+#define gte_SetRotMatrix(...) port_gte_SetRotMatrix(__VA_ARGS__)
+#define gte_SetTransMatrix(...) port_gte_SetTransMatrix(__VA_ARGS__)
+#define gte_avsz3(...) port_gte_avsz3(__VA_ARGS__)
+#define gte_avsz4(...) port_gte_avsz4(__VA_ARGS__)
+#define gte_intpl(...) port_gte_intpl(__VA_ARGS__)
+#define gte_ldclmv(...) port_gte_ldclmv(__VA_ARGS__)
+#define gte_lddp(...) port_gte_lddp(__VA_ARGS__)
+#define gte_ldfc_sv(...) port_gte_ldfc_sv(__VA_ARGS__)
+#define gte_ldlv0(...) port_gte_ldlv0(__VA_ARGS__)
+#define gte_ldsv_s(...) port_gte_ldsv_s(__VA_ARGS__)
+#define gte_ldtr_v(...) port_gte_ldtr_v(__VA_ARGS__)
+#define gte_ldv0(...) port_gte_ldv0(__VA_ARGS__)
+#define gte_ldv3(...) port_gte_ldv3(__VA_ARGS__)
+#define gte_llv0(...) port_gte_llv0(__VA_ARGS__)
+#define gte_llv0tr(...) port_gte_llv0tr(__VA_ARGS__)
+#define gte_nclip(...) port_gte_nclip(__VA_ARGS__)
+#define gte_rtir(...) port_gte_rtir(__VA_ARGS__)
+#define gte_rtps(...) port_gte_rtps(__VA_ARGS__)
+#define gte_rtpt(...) port_gte_rtpt(__VA_ARGS__)
+#define gte_rtv0(...) port_gte_rtv0(__VA_ARGS__)
+#define gte_rtv0tr(...) port_gte_rtv0tr(__VA_ARGS__)
+#define gte_stclmv(...) port_gte_stclmv(__VA_ARGS__)
+#define gte_stlvl(...) port_gte_stlvl(__VA_ARGS__)
+#define gte_stlvnl(...) port_gte_stlvnl(__VA_ARGS__)
+#define gte_stopz(...) port_gte_stopz(__VA_ARGS__)
+#define gte_stotz(...) port_gte_stotz(__VA_ARGS__)
+#define gte_stsv(...) port_gte_stsv(__VA_ARGS__)
+#define gte_stsxy(...) port_gte_stsxy(__VA_ARGS__)
+#define gte_stsxy3(...) port_gte_stsxy3(__VA_ARGS__)
+#define gte_stsxy3_f4(...) port_gte_stsxy3_f4(__VA_ARGS__)
+#define gte_stsxy3_ft3(...) port_gte_stsxy3_ft3(__VA_ARGS__)
+#define gte_stsxy3_ft4(...) port_gte_stsxy3_ft4(__VA_ARGS__)
+#define gte_stsxy3_g4(...) port_gte_stsxy3_g4(__VA_ARGS__)
+#define gte_stsxy3_gt3(...) port_gte_stsxy3_gt3(__VA_ARGS__)
+#define gte_stsxy3_gt4(...) port_gte_stsxy3_gt4(__VA_ARGS__)
+#define gte_stsz(...) port_gte_stsz(__VA_ARGS__)
+#define gte_sttr(...) port_gte_sttr(__VA_ARGS__)
+
+#else /* M2CTX: no GTE */
 
 #define gte_SetRotMatrix(r0)
 #define gte_SetTransMatrix(r0)

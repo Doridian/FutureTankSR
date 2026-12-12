@@ -13,7 +13,7 @@ struct UnkStruct_8006D534_Entry; /* 5DD08.h */
 /* in address order */
 
 /* fn(arg) with $sp at sp - 4 bytes (on D_8008EBC4's stack, game/stack.h) */
-void func_800633F0(s32 *sp, void (*fn)(void *), void *arg);
+void func_800633F0(void *sp, void (*fn)(void *), void *arg);
 
 /* 259C4's func_800351E4 with the division done beforehand: cell's unkE and
    unkF from its distance dist, 0 nearer than near, else (dist - near) times

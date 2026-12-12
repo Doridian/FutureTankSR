@@ -22,6 +22,29 @@ typedef double f64;
 #define NULL ((void *) 0)
 #endif
 
+/* An integer as wide as a pointer, for the arithmetic the game does on
+   addresses (alignment, distances): u32 on the PlayStation (the same type,
+   so the same code), the host's uintptr_t on the port, where a pointer
+   may not fit in 32 bits (docs/PORT.md, "Where pointers are 8 bytes"). */
+#ifdef TARGET_PC
+#include <stdint.h>
+/* A loop that waits for what an interrupt changes (a counter the vertical
+   blank's callback steps) calls this on the port, which has no interrupts:
+   it runs the next vertical blank (port/psyq/libetc.c). */
+void port_idle(void);
+#else
+typedef u32 uintptr_t;
+#endif
+
+/* The scratchpad, the R3000A's 1 KB of fast RAM at 0x1F800000 (3370 and
+   259C4 keep D_8008EBC4's stack there): an array of the port's own. */
+#ifdef TARGET_PC
+extern s64 port_scratchpad[0x100]; /* (0x100 of game/stack.h's 8-byte words) */
+#define SCRATCHPAD ((void *) port_scratchpad)
+#else
+#define SCRATCHPAD ((s32 *) 0x1F800000)
+#endif
+
 /* The version being built: exactly one is 1.  The C is us's; eu's
    differences are `#if VERSION_EU` (docs/DECOMPILING.md, "Versions"). */
 #ifndef VERSION_US
@@ -59,9 +82,10 @@ typedef double f64;
 #define ARRAY_COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 /* After every struct of the game's: fails to compile if a field moved.
-   The sizes are the PlayStation's, with 4-byte pointers: a port build on a
-   host with other pointers (TARGET_PC, LP64) doesn't check them. */
-#if defined(TARGET_PC) && defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+   The sizes are the PlayStation's, with 4-byte pointers and 4-byte
+   ordering-table tags: the port (TARGET_PC: other pointers, and OTTag a
+   pointer and a length) doesn't check them. */
+#if defined(TARGET_PC)
 #define SIZE_CHECK(type, size) typedef char SIZE_CHECK_##type[1]
 #else
 #define SIZE_CHECK(type, size) \

@@ -1,0 +1,21 @@
+/* FutureTankSR: the C library's functions the port can't take from the
+   host's: rand() and srand() are the PlayStation BIOS's (A0:0x2F, A0:0x30),
+   whose sequence the game's randomness is.  The documented generator: a
+   32-bit linear congruential one, x = x * 0x41C64E6D + 0x3039, the result
+   bits 16-30 of the new x.  The rest of LIBC (memcpy, strcmp, printf, ...)
+   is the host's. */
+#include "common.h"
+#include "psyq/libc.h"
+
+/* the seed before the first srand (the game calls srand; this value is
+   not checked against a BIOS) */
+static u32 bios_seed = 0x24040001;
+
+s32 rand(void) {
+    bios_seed = bios_seed * 0x41C64E6D + 0x3039;
+    return (s32) ((bios_seed >> 16) & 0x7FFF);
+}
+
+void srand(u32 seed) {
+    bios_seed = seed;
+}

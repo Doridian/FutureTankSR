@@ -6,6 +6,18 @@
 
 #include "common.h"
 
+#ifdef TARGET_PC
+/* the host's C library, but rand() and srand(): the BIOS's (the game's
+   random numbers are the PlayStation's), port/psyq/libc.c */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#define rand port_bios_rand
+#define srand port_bios_srand
+s32 rand(void);
+void srand(u32 seed);
+#else
 void *memcpy(void *dst, void *src, s32 n);
 void *memset(void *dst, s32 c, s32 n);
 void bzero(void *p, s32 n);
@@ -21,5 +33,7 @@ void srand(u32 seed);
 s32 printf(char *fmt, ...);
 s32 puts(char *s);
 s32 setjmp(s32 *env);
+
+#endif
 
 #endif /* PSYQ_LIBC_H */

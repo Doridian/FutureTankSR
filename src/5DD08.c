@@ -576,6 +576,16 @@ s32 func_8006EE34(UnkStruct_8001E154 *obj, UnkStruct_800219C4 *unit) {
     s32 hit2;
     UnkStruct_8002BB90 *e;
 
+#ifdef TARGET_PC
+    /* Where the C falls off the end, the PlayStation returns what $v0
+       holds, which the caller tests (a hit ends its loop): here the
+       object's unkB8, so its own unit counts as a hit.  Past the tests below
+       it is what they left (not worked out yet: docs/PORT.md, "Left to
+       do"); the port returns 0 there. */
+    if (unit == obj->unkB8 || obj->unkB8 == NULL) {
+        return obj->unkB8 != NULL;
+    }
+#endif
     if (unit != obj->unkB8 && obj->unkB8 != NULL) {
         kind = &D_80091304[unit->unk8];
         hit = 0;
@@ -597,7 +607,7 @@ s32 func_8006EE34(UnkStruct_8001E154 *obj, UnkStruct_800219C4 *unit) {
                     e->unk1C.vz = 0;
                     e->unk6 = obj->unkBC;
                     e->unk5 = 5;
-                    e->unk8 = unit->unk568;
+                    e->unk8.value = unit->unk568;
                     e->unkC = (unit->unk584 & 0x40) != 0;
                 }
                 return 1;
@@ -620,7 +630,7 @@ s32 func_8006EE34(UnkStruct_8001E154 *obj, UnkStruct_800219C4 *unit) {
                     e->unk1C.vz = 0;
                     e->unk6 = obj->unkBC;
                     e->unk5 = 5;
-                    e->unk8 = unit->unk568;
+                    e->unk8.value = unit->unk568;
                     e->unkC = (unit->unk584 & 0x40) != 0;
                 }
                 return 1;
@@ -664,13 +674,16 @@ s32 func_8006EE34(UnkStruct_8001E154 *obj, UnkStruct_800219C4 *unit) {
                     e->unk1C.vz = 0;
                     e->unk6 = obj->unkBC;
                     e->unk5 = 5;
-                    e->unk8 = unit->unk568;
+                    e->unk8.value = unit->unk568;
                     e->unkC = (unit->unk584 & 0x40) != 0;
                 }
                 return 1;
             }
         }
     }
+#ifdef TARGET_PC
+    return 0;
+#endif
 }
 
 void func_8006FDB4(UnkStruct_800D8DE8 *map) {
@@ -794,6 +807,16 @@ s32 func_800700F0(UnkStruct_8001E62C *obj, UnkStruct_800219C4 *unit) {
     s32 hit;
     UnkStruct_8002BB90 *e;
 
+#ifdef TARGET_PC
+    /* Where the C falls off the end, the PlayStation returns what $v0
+       holds, which the caller tests (a hit ends its loop): here the
+       object's unk80, so its own unit counts as a hit.  Past the tests below
+       it is what they left (not worked out yet: docs/PORT.md, "Left to
+       do"); the port returns 0 there. */
+    if (unit == obj->unk80 || obj->unk80 == NULL) {
+        return obj->unk80 != NULL;
+    }
+#endif
     if (unit != obj->unk80 && obj->unk80 != NULL) {
         hit = 0;
         mid.vx = (obj->unk8.unk48.vx + obj->unk8.unk50.vx) >> 1;
@@ -828,12 +851,15 @@ s32 func_800700F0(UnkStruct_8001E62C *obj, UnkStruct_800219C4 *unit) {
                 e->unk1C.vz = 0;
                 e->unk6 = obj->unk74;
                 e->unk5 = 5;
-                e->unk8 = unit->unk568;
+                e->unk8.value = unit->unk568;
                 e->unkC = (unit->unk584 & 0x40) != 0;
             }
             return 1;
         }
     }
+#ifdef TARGET_PC
+    return 0;
+#endif
 }
 
 void func_800705E4(UnkStruct_800D8DE8 *map) {
@@ -893,7 +919,7 @@ void func_800706B0(UnkStruct_800D8DE8 *map) {
                     e->unk14 = obj->unk8.unk48;
                     e->unk6 = obj->unk60->unk0;
                     e->unk5 = obj->unk68;
-                    e->unk8 = 0;
+                    e->unk8.value = 0;
                     e->unkC = 0;
                 }
             }
@@ -1037,7 +1063,7 @@ void func_80070C94(UnkStruct_80070C94 *tmp, UnkStruct_801DFA34 *line, UnkStruct_
     s32 w;
     s32 width;
     POLY_FT4 *p;
-    u32 *ot;
+    OTTag *ot;
     UnkStruct_801F85A4 *img;
 
     gte_sttr(tmp->unk64.t);

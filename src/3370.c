@@ -24,6 +24,8 @@
 #include "B9E8.h"
 #include "259C4.h"
 #include "3370.h"
+#include "8E34.h"
+#include "34B68.h"
 
 /* us's value or eu's: eu is PAL, 256 lines to us's 240. */
 #if VERSION_EU
@@ -767,7 +769,7 @@ void func_8001428C(void) {
     func_8005A96C(&D_801DED1C);
     D_8010304C.unk0 = 0x36DB8;
     D_8008EBC8.unk0 = 0x100;
-    D_8008EBC4 = (s32 *)0x1F800000;
+    D_8008EBC4 = SCRATCHPAD;
     D_80103040.unk8 = D_801E7D08;
     D_8010304C.unkDB6EC = 0;
     D_8010304C.unk4 = 0;
@@ -2078,6 +2080,10 @@ void func_80015388(void) {
 }
 
 /* The game: set-up, the movie, the front end (func_80015388), shut-down. */
+#ifdef TARGET_PC
+/* (the host has the program's main, port/host/main.c, which calls this) */
+#define main sr_main
+#endif
 s32 main(void) {
     s32 i;
 #if VERSION_EU
@@ -2262,6 +2268,11 @@ s32 func_800170CC(void) {
         return 0;
     }
     ExitCriticalSection();
+#ifdef TARGET_PC
+    /* the PlayStation returns ExitCriticalSection's $v0 (its caller
+       doesn't look) */
+    return 1;
+#endif
 }
 
 void func_80017204(void) {

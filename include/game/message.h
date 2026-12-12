@@ -15,7 +15,10 @@ typedef struct UnkStruct_8002BB90 {
     /* 0x04 */ u8 unk4;  /* what it is */
     /* 0x05 */ u8 unk5;
     /* 0x06 */ s16 unk6;
-    /* 0x08 */ s32 unk8;
+    /* 0x08 */ union {
+        s32 value;                          /* a script's (1F950's func_8002F978) */
+        struct UnkStruct_800D8DE8_5F8 *cell; /* kinds 2 and 3: the cell whose thing goes (2E710) */
+    } unk8;
     /* 0x0C */ s32 unkC;
     /* 0x10 */ s32 unk10; /* when, in D_801F8538's frames */
     /* 0x14 */ SVECTOR unk14; /* where */

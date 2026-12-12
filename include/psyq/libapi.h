@@ -63,6 +63,17 @@ struct DIRENTRY {
 #define FNBLOCK 0x0004
 #define FCREAT  0x0200
 #define FASYNC  0x8000
+#ifdef TARGET_PC
+/* the BIOS's file functions are the port's (port/psyq/libapi.c: the memory
+   cards' files), not the host's of the same names */
+#define open port_bios_open
+#define close port_bios_close
+#define read port_bios_read
+#define write port_bios_write
+#define erase port_bios_erase
+#define firstfile2 port_bios_firstfile2
+#define nextfile port_bios_nextfile
+#endif
 s32 open(char *devname, s32 flag);
 s32 close(s32 fd);
 s32 read(s32 fd, void *buf, s32 n);
