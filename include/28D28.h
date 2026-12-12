@@ -23,6 +23,18 @@ typedef struct UnkStruct_80038878 {
 } UnkStruct_80038878;
 SIZE_CHECK(UnkStruct_80038878, 0x8);
 
+/* Halfwords of the level header that func_80038D54 reads into a local and
+   doesn't use (the frame has them). */
+typedef struct UnkStruct_80038D54 {
+    /* 0x00 */ s16 unk0;
+    /* 0x02 */ s16 unk2;
+    /* 0x04 */ s16 unk4[3];
+    /* 0x0A */ s16 unkA[3];
+    /* 0x10 */ s16 unk10[3];
+    /* 0x16 */ s16 unk16[3];
+} UnkStruct_80038D54;
+SIZE_CHECK(UnkStruct_80038D54, 0x1C);
+
 /* What 28D28 uses of other objects (not C yet). */
 /* The level's use of the heap, in words, by what it holds (.sdata, the
    3370 piece; 8E34's "Memory Usage" and "Level Breakdown" menus show them
@@ -52,6 +64,11 @@ extern s32 D_801F85B0; /* how many images D_801F85A4 has (.sdata, the 3370 piece
 extern s32 D_801F85D0; /* how many records D_801F85D4 has (.sdata, the 3370 piece) */
 extern UnkStruct_801F85A4 *D_801F85A8[2]; /* each player's images (.sdata, the 3370 piece) */
 extern struct UnkStruct_801DF20C D_801DF20C; /* (.data) given to func_80062424 */
+/* the fonts' files, for D_80085CDC, D_80085CD0 and D_80085CC4 (.data, the
+   3370 piece) */
+extern struct UnkStruct_800625A0 D_801DF4C8;
+extern struct UnkStruct_800625A0 D_801DF5DC;
+extern struct UnkStruct_800625A0 D_801DF6F0;
 s32 func_80062424(struct UnkStruct_801DF20C *forms, s32 which);   /* 4B16C */
 
 void func_80038528(char *pattern, char *dst, s32 n);

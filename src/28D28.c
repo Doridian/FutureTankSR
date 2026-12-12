@@ -9,6 +9,11 @@
 #include "2E710.h"
 #include "53F38.h"
 #include "game/list.h"
+#include "game/text.h"
+#include "game/unit.h"
+#include "D924.h"
+#include "34B68.h"
+#include "46130.h"
 
 /* .sdata of the 3370 piece reached through $gp: declared here as the
    original's file did (tentative definitions, docs/DECOMPILING.md,
@@ -118,6 +123,22 @@ static inline void *heap_alloc_top_words(UnkStruct_8010304C *heap, u32 words) {
 /* Takes size bytes (a multiple of 4) off the heap's bottom. */
 static inline void *heap_alloc_bottom_bytes(UnkStruct_8010304C *heap, u32 size) {
     return heap_alloc_bottom_words(heap, size >> 2);
+}
+
+/* Takes size bytes, in words, off the heap's bottom, NULL (and D_801DE738
+   set) when there isn't room: heap_alloc_bottom with one return. */
+static inline void *heap_alloc_bottom_rounded(UnkStruct_8010304C *heap, s32 size) {
+    u32 words = (u32) (size + 3) >> 2;
+    u32 *p;
+
+    if ((u32) (heap->unk0 - heap->unk4) < words) {
+        D_801DE738 = 1;
+        p = NULL;
+    } else {
+        heap->unk4 += words;
+        p = &heap->unk8[heap->unk4] - words;
+    }
+    return p;
 }
 
 /* Copies a file name's pattern, its first ~ replaced by n's tens and the
@@ -328,7 +349,477 @@ s32 func_80038CA8(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     return *size = *((s32 *) chunk->unk4)++;
 }
 
-INCLUDE_ASM("asm/nonmatchings/28D28", func_80038D54);
+/* The level header: the level's settings, its fonts' images, the sky,
+   the units' spawn points, the things the scripts name, the animations
+   (D_80102C9C) and the sky's image; for a .LVL file of kind 2 (a
+   vehicle's) only its size. */
+s32 func_80038D54(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *size) {
+    UnkStruct_80038D54 unused;
+    s32 i;
+    s32 j;
+    u16 v;
+    u16 font0;
+    u16 font1;
+    u16 font2;
+    s32 n;
+    UnkStruct_80102C9C *anim;
+    s32 dir;
+    s32 frame;
+    s32 word; /* the last word read: a count, a size, a value */
+
+    D_801F8A60 = chunk_s32(chunk);
+    if (D_801F8A60 < 2) {
+        func_80043C68();
+        level->unk5F0 = 0;
+        level->unk5F4 = 0;
+        i = 0;
+        while (1) {
+            if (!(i < 2)) {
+                break;
+            }
+            level->unk4[i] = chunk_u16(chunk);
+            level->unk8[i] = chunk_u16(chunk);
+            i++;
+        }
+        unused.unk0 = chunk_u16(chunk);
+        unused.unk2 = chunk_u16(chunk);
+        i = 0;
+        while (1) {
+            if (!(i < 3)) {
+                break;
+            }
+            unused.unk4[i] = chunk_u16(chunk);
+            unused.unkA[i] = chunk_u16(chunk);
+            unused.unk10[i] = chunk_u16(chunk);
+            unused.unk16[i] = chunk_u16(chunk);
+            i++;
+        }
+        word = chunk_s32(chunk);
+        level->unk24 = word;
+        word = chunk_s32(chunk);
+        level->unk38 = word;
+        word = chunk_s32(chunk);
+        level->unk48 = word;
+        word = chunk_s32(chunk);
+        level->unk4C = word;
+        word = chunk_s32(chunk);
+        level->unk50 = word;
+        word = chunk_s32(chunk);
+        level->unk54 = word;
+        level->unk44 = chunk_s32(chunk);
+        level->unk3C.r = chunk_u8(chunk);
+        level->unk3C.g = chunk_u8(chunk);
+        level->unk3C.b = chunk_u8(chunk);
+        level->unk40 = level->unk3C.b + (level->unk3C.r + level->unk3C.g) == 0;
+        chunk->unk4++;
+        i = 0;
+        while (1) {
+            if (!(i < 6)) {
+                break;
+            }
+            v = chunk_u16(chunk);
+            level->unk58[i] = v;
+            level->unk64[i] = v;
+            i++;
+        }
+        level->unk64[4] = level->unk64[5] = (u32) ((s16) level->unk64[1] + (s16) level->unk64[2]) >> 1;
+        font0 = chunk_u16(chunk);
+        font1 = chunk_u16(chunk);
+        font2 = chunk_u16(chunk);
+        chunk_u16(chunk);
+        /* 0x35 images in a row, unk70 on to unkDA */
+        i = 0;
+        while (1) {
+            if (!(i < 0x35)) {
+                break;
+            }
+            level->unk70[i] = chunk_u16(chunk);
+            i++;
+        }
+        chunk_u16(chunk);
+        i = 0;
+        while (1) {
+            if (!(i < 18)) {
+                break;
+            }
+            j = 0;
+            while (1) {
+                if (!(j < 3)) {
+                    break;
+                }
+                level->unkDA[i][j] = chunk_u16(chunk);
+                j++;
+            }
+            i++;
+        }
+        i = 0;
+        while (1) {
+            if (!(i < 8)) {
+                break;
+            }
+            level->unk146[i] = chunk_u16(chunk);
+            i++;
+        }
+        i = 0;
+        while (1) {
+            if (!(i < 2)) {
+                break;
+            }
+            level->unk5B8[i] = chunk_u16(chunk);
+            level->unk5BC[i] = chunk_u16(chunk);
+            level->unk5C0[i] = chunk_u16(chunk);
+            i++;
+        }
+        func_800625A0(&D_80085CC4, &D_801DF6F0, font2);
+        func_800625A0(&D_80085CD0, &D_801DF5DC, font1);
+        func_800625A0(&D_80085CDC, &D_801DF4C8, font0);
+
+        D_801F8604 = heap_bottom(&D_8010304C);
+        word = chunk_s32(chunk);
+        level->unk2867C = word;
+        level->unk28680 = heap_alloc_bottom_bytes(&D_8010304C, word * sizeof(UnkStruct_800467B8));
+        if (level->unk28680 == NULL) {
+            return 0;
+        }
+        i = 0;
+        while (1) {
+            if (!(i < level->unk2867C)) {
+                break;
+            }
+            level->unk28680[i].unk0.vx = chunk_u16(chunk);
+            level->unk28680[i].unk0.vy = chunk_u16(chunk);
+            level->unk28680[i].unk0.vz = chunk_u16(chunk);
+            level->unk28680[i].unk8.vx = chunk_u16(chunk);
+            level->unk28680[i].unk8.vy = chunk_u16(chunk);
+            level->unk28680[i].unk8.vz = chunk_u16(chunk);
+            level->unk28680[i].unk10.vx = chunk_u16(chunk);
+            level->unk28680[i].unk10.vy = chunk_u16(chunk);
+            level->unk28680[i].unk10.vz = chunk_u16(chunk);
+            level->unk28680[i].unk18 = chunk_u16(chunk);
+            level->unk28680[i].unk1A = chunk_u16(chunk);
+            chunk_u16(chunk);
+            i++;
+        }
+        word = chunk_s32(chunk);
+        level->unk28684 = word;
+        word = chunk_s32(chunk);
+        level->unk28686 = word;
+        word = chunk_s32(chunk);
+        level->unk28688 = word;
+        level->unk2868C = heap_alloc_bottom_bytes(&D_8010304C, level->unk28684 * sizeof(SVECTOR));
+        level->unk28690 = heap_alloc_bottom_bytes(&D_8010304C, level->unk28686 * sizeof(UnkStruct_80045D74));
+        level->unk28694 = heap_alloc_bottom_bytes(&D_8010304C, level->unk28688 * sizeof(UnkStruct_80045D74));
+        if (level->unk2868C == NULL || level->unk28690 == NULL || level->unk28694 == NULL) {
+            return 0;
+        }
+        i = 0;
+        while (1) {
+            if (!(i < level->unk28684)) {
+                break;
+            }
+            level->unk2868C[i].vx = chunk_u16(chunk);
+            level->unk2868C[i].vy = chunk_u16(chunk);
+            level->unk2868C[i].vz = chunk_u16(chunk);
+            i++;
+        }
+        i = 0;
+        while (1) {
+            if (!(i < level->unk28686)) {
+                break;
+            }
+            level->unk28690[i].unk0[0] = chunk_u16(chunk);
+            level->unk28690[i].unk0[1] = chunk_u16(chunk);
+            level->unk28690[i].unk0[2] = chunk_u16(chunk);
+            level->unk28690[i].unk0[3] = chunk_u16(chunk);
+            level->unk28690[i].unk8[0][0] = chunk_u8(chunk);
+            level->unk28690[i].unk8[0][1] = chunk_u8(chunk);
+            level->unk28690[i].unk8[0][2] = chunk_u8(chunk);
+            level->unk28690[i].unk8[1][0] = chunk_u8(chunk);
+            level->unk28690[i].unk8[1][1] = chunk_u8(chunk);
+            level->unk28690[i].unk8[1][2] = chunk_u8(chunk);
+            level->unk28690[i].unk8[2][0] = chunk_u8(chunk);
+            level->unk28690[i].unk8[2][1] = chunk_u8(chunk);
+            level->unk28690[i].unk8[2][2] = chunk_u8(chunk);
+            level->unk28690[i].unk8[3][0] = chunk_u8(chunk);
+            level->unk28690[i].unk8[3][1] = chunk_u8(chunk);
+            level->unk28690[i].unk8[3][2] = chunk_u8(chunk);
+            i++;
+        }
+        i = 0;
+        while (1) {
+            if (!(i < level->unk28688)) {
+                break;
+            }
+            level->unk28694[i].unk0[0] = chunk_u16(chunk);
+            level->unk28694[i].unk0[1] = chunk_u16(chunk);
+            level->unk28694[i].unk0[2] = chunk_u16(chunk);
+            level->unk28694[i].unk0[3] = chunk_u16(chunk);
+            level->unk28694[i].unk8[0][0] = chunk_u8(chunk);
+            level->unk28694[i].unk8[0][1] = chunk_u8(chunk);
+            level->unk28694[i].unk8[0][2] = chunk_u8(chunk);
+            level->unk28694[i].unk8[1][0] = chunk_u8(chunk);
+            level->unk28694[i].unk8[1][1] = chunk_u8(chunk);
+            level->unk28694[i].unk8[1][2] = chunk_u8(chunk);
+            level->unk28694[i].unk8[2][0] = chunk_u8(chunk);
+            level->unk28694[i].unk8[2][1] = chunk_u8(chunk);
+            level->unk28694[i].unk8[2][2] = chunk_u8(chunk);
+            level->unk28694[i].unk8[3][0] = chunk_u8(chunk);
+            level->unk28694[i].unk8[3][1] = chunk_u8(chunk);
+            level->unk28694[i].unk8[3][2] = chunk_u8(chunk);
+            i++;
+        }
+        D_801F8604 = heap_bottom(&D_8010304C) - D_801F8604;
+
+        level->unk5C4 = chunk_s32(chunk);
+        level->unk5C8 = heap_alloc_bottom_bytes(&D_8010304C, level->unk5C4 * sizeof(s32));
+        i = 0;
+        while (1) {
+            if (!(i < level->unk5C4)) {
+                break;
+            }
+            level->unk5C8[i] = chunk_s32(chunk);
+            i++;
+        }
+
+        D_801F8608 = heap_bottom(&D_8010304C);
+        level->unk2869C.unk8 = chunk_s32(chunk);
+        level->unk2869C.unk14 = heap_alloc_bottom_bytes(&D_8010304C, level->unk2869C.unk8 * sizeof(UnkStruct_8001D7C4));
+        if (level->unk2869C.unk14 == NULL) {
+            return 0;
+        }
+        i = 0;
+        while (1) {
+            if (!(i < level->unk2869C.unk8)) {
+                break;
+            }
+            level->unk2869C.unk14[i].unk0.unk0 = chunk_s16(chunk);
+            level->unk2869C.unk14[i].unk0.unk4.vx = chunk_u16(chunk);
+            level->unk2869C.unk14[i].unk0.unk4.vy = chunk_u16(chunk);
+            level->unk2869C.unk14[i].unk0.unk4.vz = chunk_u16(chunk);
+            level->unk2869C.unk14[i].unk0.unkC = chunk_s32(chunk);
+            level->unk2869C.unk14[i].unk0.unk14 = chunk_u16(chunk);
+            level->unk2869C.unk14[i].unk0.unk16 = chunk_u16(chunk);
+            level->unk2869C.unk14[i].unk0.unk18 = chunk_s32(chunk);
+            level->unk2869C.unk14[i].unk0.unk10 = chunk_s32(chunk);
+            level->unk2869C.unk14[i].unk0.unk1A = chunk_s32(chunk);
+            level->unk2869C.unk14[i].unk0.unk1C = chunk_s32(chunk);
+            level->unk2869C.unk14[i].unk0.unk20 = chunk_s32(chunk);
+            level->unk2869C.unk14[i].unk0.unk24 = chunk_s32(chunk);
+            level->unk2869C.unk14[i].unk3C = chunk_s16(chunk);
+            level->unk2869C.unk14[i].unk40 = chunk_s16(chunk);
+            level->unk2869C.unk14[i].unk44 = chunk_s32(chunk);
+            level->unk2869C.unk14[i].unk48 = chunk_u16(chunk);
+            level->unk2869C.unk14[i].unk4A = chunk_u16(chunk);
+            level->unk2869C.unk14[i].unk4C = chunk_u16(chunk);
+            level->unk2869C.unk14[i].unk50 = chunk_s16(chunk);
+            level->unk2869C.unk14[i].unk54 = heap_alloc_bottom_bytes(&D_8010304C, level->unk2869C.unk14[i].unk50 * sizeof(SVECTOR));
+            j = 0;
+            while (1) {
+                if (!(j < level->unk2869C.unk14[i].unk50)) {
+                    break;
+                }
+                level->unk2869C.unk14[i].unk54[j].vx = chunk_u16(chunk);
+                level->unk2869C.unk14[i].unk54[j].vy = chunk_u16(chunk);
+                level->unk2869C.unk14[i].unk54[j].vz = chunk_u16(chunk);
+                chunk_u16(chunk);
+                j++;
+            }
+            i++;
+        }
+        D_801F8608 = heap_bottom(&D_8010304C) - D_801F8608;
+
+        D_801F860C = heap_bottom(&D_8010304C);
+        level->unk2869C.unkC = chunk_s32(chunk);
+        level->unk2869C.unk18 = heap_alloc_bottom_bytes(&D_8010304C, level->unk2869C.unkC * sizeof(UnkStruct_8001DB40));
+        if (level->unk2869C.unk18 == NULL) {
+            return 0;
+        }
+        i = 0;
+        while (1) {
+            if (!(i < level->unk2869C.unkC)) {
+                break;
+            }
+            level->unk2869C.unk18[i].unk0.unk0 = chunk_s16(chunk);
+            level->unk2869C.unk18[i].unk44 = 0;
+            level->unk2869C.unk18[i].unk0.unk4.vx = chunk_u16(chunk);
+            level->unk2869C.unk18[i].unk0.unk4.vy = chunk_u16(chunk);
+            level->unk2869C.unk18[i].unk0.unk4.vz = chunk_u16(chunk);
+            level->unk2869C.unk18[i].unk0.unkC = chunk_s32(chunk);
+            level->unk2869C.unk18[i].unk0.unk14 = chunk_u16(chunk);
+            level->unk2869C.unk18[i].unk0.unk16 = chunk_u16(chunk);
+            level->unk2869C.unk18[i].unk0.unk18 = chunk_s32(chunk);
+            level->unk2869C.unk18[i].unk0.unk10 = chunk_s32(chunk);
+            level->unk2869C.unk18[i].unk0.unk1A = chunk_s32(chunk);
+            level->unk2869C.unk18[i].unk0.unk1C = chunk_s32(chunk);
+            level->unk2869C.unk18[i].unk0.unk20 = chunk_s32(chunk);
+            level->unk2869C.unk18[i].unk0.unk24 = chunk_s32(chunk);
+            level->unk2869C.unk18[i].unk3C = chunk_s32(chunk);
+            level->unk2869C.unk18[i].unk40 = 0;
+            level->unk2869C.unk18[i].unk42 = 0x7F;
+            i++;
+        }
+        D_801F860C = heap_bottom(&D_8010304C) - D_801F860C;
+
+        level->unk2869C.unk10 = chunk_s32(chunk);
+        level->unk2869C.unk1C = heap_alloc_bottom_bytes(&D_8010304C, level->unk2869C.unk10 * sizeof(UnkStruct_801014A0));
+        if (level->unk2869C.unk1C == NULL) {
+            return 0;
+        }
+        i = 0;
+        while (1) {
+            if (!(i < level->unk2869C.unk10)) {
+                break;
+            }
+            level->unk2869C.unk1C[i].unk0 = chunk_u16(chunk);
+            level->unk2869C.unk1C[i].unk2 = chunk_u16(chunk);
+            level->unk2869C.unk1C[i].unk4 = chunk_u16(chunk);
+            level->unk2869C.unk1C[i].unk8 = chunk_u16(chunk);
+            level->unk2869C.unk1C[i].unkA = 0;
+            i++;
+        }
+
+        i = 0; /* (first, as the original has it) */
+        D_801F862C = heap_bottom(&D_8010304C);
+        {
+            UnkStruct_80102C9C *p = D_80102C9C;
+
+            for (; i < 0x16; i++) {
+                p->unk8 = 0;
+                p->unk0 = 0;
+                p++;
+            }
+        }
+        n = chunk_s32(chunk);
+        while (1) {
+            if (--n == -1) {
+                break;
+            }
+            anim = &D_80102C9C[chunk_s16(chunk)];
+            anim->unk0 = chunk_u16(chunk);
+            anim->unk2 = chunk_u16(chunk);
+            anim->unk4 = chunk_u16(chunk);
+            anim->unk6 = chunk_u16(chunk);
+            anim->unk8 = chunk_u16(chunk);
+            /* 4 bytes for each of the unk0 halfwords read into it */
+            anim->unkC = heap_alloc_bottom_bytes(&D_8010304C, anim->unk0 * 4);
+            anim->unk14 = heap_alloc_bottom_words(&D_8010304C, 8 * sizeof(UnkStruct_80057680 *) / 4); /* a direction each */
+            if (anim->unkC == NULL || anim->unk14 == NULL) {
+                return 0;
+            }
+            dir = 0;
+            while (1) {
+                if (!(dir < 8)) {
+                    break;
+                }
+                anim->unk14[dir] = heap_alloc_bottom_bytes(&D_8010304C, anim->unk8 * sizeof(UnkStruct_80057680));
+                if (anim->unk14[dir] == NULL) {
+                    return 0;
+                }
+                dir++;
+            }
+            i = 0;
+            while (1) {
+                if (!(i < anim->unk0)) {
+                    break;
+                }
+                anim->unkC[i] = chunk_u16(chunk);
+                i++;
+            }
+            if (anim->unk0 & 1) {
+                chunk_u16(chunk);
+            }
+            dir = 0;
+            while (1) {
+                if (!(dir < 8)) {
+                    break;
+                }
+                frame = 0;
+                while (1) {
+                    if (!(frame < anim->unk8)) {
+                        break;
+                    }
+                    word = chunk_s32(chunk);
+                    if (word != 0) {
+                        anim->unk14[dir][frame].unk4 = heap_alloc_bottom_rounded(&D_8010304C, word);
+                        if (anim->unk14[dir][frame].unk4 == NULL) {
+                            return 0;
+                        }
+                        anim->unk14[dir][frame].unk2 = word;
+                        memcpy(anim->unk14[dir][frame].unk4, chunk->unk4, word);
+                        chunk->unk4 += word;
+                    } else {
+                        anim->unk14[dir][frame].unk4 = NULL;
+                    }
+                    frame++;
+                }
+                dir++;
+            }
+            dir = 0;
+            while (1) {
+                if (!(dir < 8)) {
+                    break;
+                }
+                frame = 0;
+                while (1) {
+                    UnkStruct_80057680 *f;
+                    s32 from;
+
+                    if (!(frame < anim->unk8)) {
+                        break;
+                    }
+                    f = &anim->unk14[dir][frame];
+                    if (f->unk4 != NULL) {
+                        f->unk0 = 0;
+                    } else {
+                        if (dir == 0) {
+                            from = 4;
+                        } else if (dir == 4) {
+                            from = 0;
+                        } else {
+                            from = 8 - dir;
+                        }
+                        f->unk0 = 1;
+                        if (anim->unk14[from][frame].unk4 == NULL) {
+                            for (from = 0; from < 8; from++) {
+                                if (anim->unk14[from][frame].unk4 != NULL) {
+                                    break;
+                                }
+                            }
+                        }
+                        f->unk4 = anim->unk14[from][frame].unk4;
+                        f->unk2 = anim->unk14[from][frame].unk2;
+                    }
+                    frame++;
+                }
+                dir++;
+            }
+            if (anim->unk4 != 0) {
+                anim->unk10 = heap_alloc_bottom_bytes(&D_8010304C, anim->unk0 * sizeof(UnkStruct_80057634));
+                if (anim->unk10 == NULL) {
+                    return 0;
+                }
+            } else {
+                anim->unk10 = NULL;
+            }
+        }
+
+        D_801F88E8 = chunk_s32(chunk);
+        D_801F88EC = heap_alloc_bottom_rounded(&D_8010304C, D_801F88E8);
+        if (D_801F88EC == NULL) {
+            return 0;
+        }
+        word = chunk_s32(chunk);
+        level->unk34 = heap_alloc_bottom_rounded(&D_8010304C, word);
+        if (level->unk34 == NULL) {
+            return 0;
+        }
+        memcpy(level->unk34, chunk->unk4, word);
+        chunk->unk4 += word;
+        D_801F862C = heap_bottom(&D_8010304C) - D_801F862C;
+    }
+    *size = chunk_s32(chunk);
+    return 1;
+}
 
 #ifdef NON_MATCHING
 /* 54 differing words (us 54, eu 54): the chunk pointer and the bits go in other registers, the early return is a branch over a jump, and the bits and the row are zero-extended where they are used (as if they were halfword registers) */
