@@ -23,6 +23,13 @@ void func_8006D508(UnkStruct_8006D75C *lists) {
     func_80063670(lists->unk0, lists->unk4);
 }
 
+#ifdef TARGET_PC
+/* func_800633F0 calls a function of a void * (UBSan's -fsanitize=function) */
+static void func_8006D508_thunk(void *lists) {
+    func_8006D508(lists);
+}
+#endif
+
 /* Sorts entries (func_8006D508), with $sp on D_8008EBC4's stack
    (func_800633F0) when it has room. */
 void func_8006D534(UnkStruct_8006D75C *lists, UnkStruct_8006D534_Entry *entries, s32 n) {
@@ -37,7 +44,11 @@ void func_8006D534(UnkStruct_8006D75C *lists, UnkStruct_8006D534_Entry *entries,
         D_8008EBC8.unk4 = new;
         lists->unk0 = entries;
         lists->unk4 = entries + n;
+#ifdef TARGET_PC
+        func_800633F0(D_8008EBC4 + new - words + n + 0x13, func_8006D508_thunk, lists);
+#else
         func_800633F0(D_8008EBC4 + new - words + n + 0x13, (void (*)(void *)) func_8006D508, lists);
+#endif
         D_8008EBC8.unk4 = saved;
     } else {
         lists->unk0 = entries;
@@ -158,6 +169,31 @@ static inline s32 in_box(SVECTOR *half, SVECTOR c, SVECTOR *off, SVECTOR *p) {
         && p->vz > c.vz - half->vz && p->vz < c.vz + half->vz
         && p->vy > c.vy - half->vy && p->vy < c.vy + half->vy;
 }
+
+#ifdef TARGET_PC
+/* What in_box leaves in $v0 on the PlayStation when p isn't inside (GCC's
+   code for it, where func_8006EE34 and func_800700F0 fall off their end
+   after it): the value in the delay slot of the test that failed, the
+   next test's operand. */
+static s32 in_box_v0(SVECTOR *half, SVECTOR c, SVECTOR *off, SVECTOR *p) {
+    c.vx += off->vx;
+    c.vy += off->vy;
+    c.vz += off->vz;
+    if (!(p->vx > c.vx - half->vx)) {
+        return 0;
+    }
+    if (!(p->vx < c.vx + half->vx)) {
+        return (s32) ((u32) (u16) c.vz << 16);
+    }
+    if (!(p->vz > c.vz - half->vz)) {
+        return c.vz + half->vz;
+    }
+    if (!(p->vz < c.vz + half->vz)) {
+        return (s32) ((u32) (u16) c.vy << 16);
+    }
+    return c.vy + half->vy; /* the last two tests: the same */
+}
+#endif
 
 /* Whether p is inside the box of half sizes *half about c, seen from above. */
 static inline s32 in_box_xz(SVECTOR *c, SVECTOR *half, SVECTOR *p) {
@@ -580,8 +616,8 @@ s32 func_8006EE34(UnkStruct_8001E154 *obj, UnkStruct_800219C4 *unit) {
     /* Where the C falls off the end, the PlayStation returns what $v0
        holds, which the caller tests (a hit ends its loop): here the
        object's unkB8, so its own unit counts as a hit.  Past the tests below
-       it is what they left (not worked out yet: docs/PORT.md, "Left to
-       do"); the port returns 0 there. */
+       it is what the last box test left (in_box_v0), which ends the loop
+       just as a hit does. */
     if (unit == obj->unkB8 || obj->unkB8 == NULL) {
         return obj->unkB8 != NULL;
     }
@@ -635,6 +671,9 @@ s32 func_8006EE34(UnkStruct_8001E154 *obj, UnkStruct_800219C4 *unit) {
                 }
                 return 1;
             }
+#ifdef TARGET_PC
+            return in_box_v0(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &obj->unk60.unk48);
+#endif
         } else {
             SVECTOR q1;
             SVECTOR mid;
@@ -679,11 +718,11 @@ s32 func_8006EE34(UnkStruct_8001E154 *obj, UnkStruct_800219C4 *unit) {
                 }
                 return 1;
             }
+#ifdef TARGET_PC
+            return in_box_v0(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &q3);
+#endif
         }
     }
-#ifdef TARGET_PC
-    return 0;
-#endif
 }
 
 void func_8006FDB4(UnkStruct_800D8DE8 *map) {
@@ -811,8 +850,7 @@ s32 func_800700F0(UnkStruct_8001E62C *obj, UnkStruct_800219C4 *unit) {
     /* Where the C falls off the end, the PlayStation returns what $v0
        holds, which the caller tests (a hit ends its loop): here the
        object's unk80, so its own unit counts as a hit.  Past the tests below
-       it is what they left (not worked out yet: docs/PORT.md, "Left to
-       do"); the port returns 0 there. */
+       it is what the last box test left (in_box_v0). */
     if (unit == obj->unk80 || obj->unk80 == NULL) {
         return obj->unk80 != NULL;
     }
@@ -856,10 +894,10 @@ s32 func_800700F0(UnkStruct_8001E62C *obj, UnkStruct_800219C4 *unit) {
             }
             return 1;
         }
-    }
 #ifdef TARGET_PC
-    return 0;
+        return in_box_v0(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &mid);
 #endif
+    }
 }
 
 void func_800705E4(UnkStruct_800D8DE8 *map) {

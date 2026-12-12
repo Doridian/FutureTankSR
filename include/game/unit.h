@@ -76,7 +76,7 @@ SIZE_CHECK(UnkStruct_800219C4_5C0, 0x38);
 typedef struct UnkStruct_8001FADC {
     /* 0x00 */ struct UnkStruct_8001FADC *next;
     /* 0x04 */ struct UnkStruct_8001FADC *prev;
-    /* 0x08 */ s32 unk8;
+    /* 0x08 */ s32 unk8; /* its model: index into D_80091304, 0x7A for none (34B68) */
     /* 0x0C */ s32 unkC; /* its kind: 5, 10 (33060); 0x12 once gone (2E710's func_800426F0) */
     /* 0x10 */ UnkStruct_80057E58 unk10; /* unk44 its heading, unk48 its position (33060) */
     /* 0x68 */ UnkStruct_80057DE8 unk68; /* its speed (1CCE8's func_8002D4C8 drives it) */

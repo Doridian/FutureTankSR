@@ -95,12 +95,14 @@ enum {
     PORT_T_TESTEVENT,
     PORT_T_DRAWSYNC_CB,
     PORT_T_CDREADY_CB,
+    PORT_T_VSYNC_CB,
     PORT_T_CDSEARCHFILE,
     PORT_T_CDINIT,
     PORT_T_SETDISPMASK,
     PORT_T_PUTDISPENV,
     PORT_T_LOADIMAGE,
     PORT_T_DRAWOTAG,
+    PORT_T_RADAR,
     PORT_T_RAND,
     PORT_T_SRAND,
     PORT_TIMING_HOOKS
@@ -129,5 +131,9 @@ const uint32_t *port_timing_words(int hook, uint32_t *n);
 void port_timing_set_callback(int hook, void (*fn)(uint32_t a0, uint32_t a1));
 /* the vertical blank that ends frame `frame`: the callbacks due by then */
 void port_timing_vblank(uint32_t frame);
+/* whether the emulator's VSyncCallback function ran after the vertical
+   blank that ends frame `frame` (in frame + 1): 1 or 0, -1 without
+   --timing (the port runs it at every one) */
+int port_timing_vsync_callback(uint32_t frame);
 
 #endif /* PORT_H */
