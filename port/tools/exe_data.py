@@ -655,6 +655,14 @@ def main():
             elif aliases[m][0] == f:
                 lines.append('#ifdef PORT_ALIASES\n__typeof__(port_alias_%s) port_alias_%s = (__typeof__(port_alias_%s)) %s;\n'
                              '#endif\n' % (m, m, m, addr_of(aliases[m][1])))
+                # the name's type must be its part's: the host lays the two
+                # out by their own types (the alias of an array, its elements')
+                if aliases[m][1].startswith('(&'):
+                    mine, part = '(*port_alias_%s)[0]' % m, '*%s' % aliases[m][1]
+                else:
+                    mine, part = '*port_alias_%s' % m, aliases[m][1]
+                lines.append('_Static_assert(__builtin_types_compatible_p(__typeof__(%s), __typeof__(%s)), '
+                             '"%s is not of the type of its part %s");\n' % (mine, part, m, aliases[m][1]))
         open(path, 'w').write(''.join(lines))
     by_file = {}
     for n, (f, qt) in want.items():
