@@ -279,6 +279,7 @@ void port_timing_check(int hook, uint32_t value) {
     uint32_t v;
     char kind = strchr(hooks[hook].flags, 'R') ? 'R' : 'E';
 
+    host_state_call(hook, value);
     if (port_timing_call(hook, kind, -1, &v) && v != value && differ++ < 10) {
         fprintf(stderr, "timing: frame %u: %s gives 0x%X on the port, 0x%X in the emulator%s\n", port_vblanks + 1,
                 hooks[hook].name, value, v, differ == 1 ? " (the first to differ)" : "");

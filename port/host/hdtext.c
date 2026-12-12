@@ -55,7 +55,7 @@ static int find_char(const UnkStruct_80085CC4 *f, int u, int v, int w) {
     return -1;
 }
 
-static const void *hint(const void *prim) {
+const void *hdtext_hint(const void *prim) {
     const POLY_FT4 *p = prim;
     int k;
 
@@ -77,8 +77,8 @@ static const void *hint(const void *prim) {
         c = find_char(f, p->u0 - img->unk24[0], p->v0 - img->unk24[1], w);
         if (c < 0)
             continue;
-        if (!glyphs[k][c].magic) {
-            glyphs[k][c].magic = PSXGL_GLYPH_MAGIC;
+        if (!glyphs[k][c].h.magic) {
+            glyphs[k][c].h.magic = PSXGL_GLYPH_MAGIC;
             glyphs[k][c].font = (uint8_t)k;
             glyphs[k][c].ch = (uint8_t)c;
             glyphs[k][c].cell_w = (uint8_t)w;
@@ -130,5 +130,5 @@ const unsigned char *hdtext_font(void) {
 }
 
 void hdtext_attach(void) {
-    libgpu_port_set_prim_hint(hdtext_on == 1 ? hint : NULL);
+    host_hints_attach();
 }

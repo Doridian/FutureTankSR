@@ -722,6 +722,9 @@ void func_80037164(UnkStruct_800D8DE8 *map, s32 player, UnkStruct_80043310 *cam)
     s16 r;
     s16 h;
 
+#ifdef TARGET_PC
+    port_wide_world();
+#endif
     func_800632F8(4);
     D_801F857C = player;
     me = map->unk2869C.unk0[player];

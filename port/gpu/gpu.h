@@ -63,6 +63,24 @@ enum {
     PSXPRIM_SEMI = 1 << 3,       /* semi-transparent */
 };
 
+/* The host's hints (PsxPrim.hint) are a chain: each kind is a structure
+   that starts with a PsxHint, its magic saying which kind it is, `next` the
+   next hint of the same primitive (or NULL).  So several feeders (the wide
+   picture's HUD sides, sub-pixel vertices, a glyph...) can each hang theirs
+   on one primitive; a renderer takes the kinds it knows (psxhint_find). */
+typedef struct PsxHint {
+    uint32_t magic;
+    const struct PsxHint *next;
+} PsxHint;
+
+static inline const void *psxhint_find(const void *hint, uint32_t magic) {
+    const PsxHint *h;
+    for (h = (const PsxHint *)hint; h; h = h->next)
+        if (h->magic == magic)
+            return h;
+    return NULL;
+}
+
 /* A polygon (3 or 4 vertices: a quad is drawn as v0-v1-v2 then v1-v2-v3),
    a line segment (2: a polyline comes as its segments), or a rectangle (1:
    its top-left, with w and h). */
@@ -73,9 +91,9 @@ typedef struct PsxPrim {
     uint16_t w, h;               /* rectangles */
     PsxVertex v[4];
     PsxDrawState st;
-    /* the host's hint for this primitive, or NULL: whatever the feeder set
-       with psxgpu_set_hint() (libgpu's DrawOTag hook: a glyph, sub-pixel
-       vertices...).  The software renderer ignores it. */
+    /* the host's hints for this primitive, or NULL: whatever the feeder set
+       with psxgpu_set_hint() (libgpu's DrawOTag hook: a chain of PsxHints,
+       above).  The software renderer ignores it. */
     const void *hint;
 } PsxPrim;
 

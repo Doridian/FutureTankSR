@@ -700,6 +700,70 @@ void func_80045D74(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
     }
 }
 
+#ifdef TARGET_PC
+/* Widescreen (port/host/wide.c): the ring's columns past the quarter
+   func_800467B8 draws, port_wide_sky_columns(n) on each side of columns
+   k0..k0+count-1, as it draws them, but into primitives of the host's
+   (port_wide_sky_prim), which the wide picture draws just before the first
+   of the game's (the pools' next ones, port_wide_sky_first), and with the
+   GTE's registers kept: nothing of the game's changes. */
+static void func_800467B8_wide(UnkStruct_800D8DE8 *map, s32 k0, s32 count) {
+    POLY_F4 f4;
+    POLY_FT4 ft4;
+    s32 sxy;
+    s32 p;
+    s32 flag;
+    UnkStruct_800467B8 *a;
+    UnkStruct_800467B8 *b;
+    UnkStruct_801F85A4 *img;
+    s32 n;
+    s32 mask;
+    s32 extra;
+    s32 i;
+    s32 k;
+
+    n = map->unk2867C;
+    mask = n - 1;
+    extra = port_wide_sky_columns(n);
+    if (extra <= 0) {
+        return;
+    }
+    port_wide_sky_first(D_8008E5C0.unkA4.unk1C, D_8008E5C0.unkA4.unkC);
+    port_wide_gte(1);
+    SetPolyF4(&f4);
+    SetPolyFT4(&ft4);
+    for (i = 0; i < 2 * extra; i++) {
+        k = i < extra ? k0 - extra + i : k0 + count + (i - extra);
+        a = &map->unk28680[(k + 1) & mask];
+        b = &map->unk28680[k & mask];
+        if (RotAverageNclip4(&a->unk8, &b->unk8, &a->unk0, &b->unk0, (s32 *) &f4.x0, (s32 *) &f4.x1,
+                             (s32 *) &f4.x2, (s32 *) &f4.x3, &sxy, &p, &flag) > 0) {
+            f4.r0 = map->unk3C.r & 0xF8;
+            f4.g0 = map->unk3C.g & 0xF8;
+            f4.b0 = map->unk3C.b & 0xF8;
+            port_wide_sky_prim(&f4);
+        }
+        if (RotAverageNclip4(&a->unk10, &b->unk10, &a->unk8, &b->unk8, (s32 *) &ft4.x0, (s32 *) &ft4.x1,
+                             (s32 *) &ft4.x2, (s32 *) &ft4.x3, &sxy, &p, &flag) > 0) {
+            img = &D_801F85A4[b->unk1A];
+            ft4.clut = img->unk0[0];
+            ft4.tpage = img->unk20;
+            ft4.u0 = img->unk24[2];
+            ft4.v0 = img->unk24[3];
+            ft4.u1 = img->unk24[0];
+            ft4.v1 = img->unk24[1];
+            ft4.u2 = img->unk24[6];
+            ft4.v2 = img->unk24[7];
+            ft4.u3 = img->unk24[4];
+            ft4.v3 = img->unk24[5];
+            ft4.r0 = ft4.g0 = ft4.b0 = 0x80;
+            port_wide_sky_prim(&ft4);
+        }
+    }
+    port_wide_gte(0);
+}
+
+#endif
 /* The sky: a quarter of its ring of columns, around the way the camera
    looks, each a band of plain colour over an image. */
 void func_800467B8(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
@@ -728,6 +792,9 @@ void func_800467B8(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
     mask = n - 1;
     count = n >> 2;
     k = ((cam->unk0.vy * n) >> 12) - (n >> 3);
+#ifdef TARGET_PC
+    func_800467B8_wide(map, k, count);
+#endif
     i = 0;
     while (1) {
         if (i >= count) {
@@ -3337,7 +3404,13 @@ static inline void func_80053FF4_draw(UnkStruct_80062DA0 *t, char *s, s32 right)
         t->unk2 = y;
         t->unkE = y;
     }
+#ifdef TARGET_PC
+    port_wide_hud(&D_8008E5C0.unkA4, right ? 1 : -1);
+#endif
     func_800628CC(t, s, -1, -1);
+#ifdef TARGET_PC
+    port_wide_hud(&D_8008E5C0.unkA4, 0);
+#endif
 }
 
 void func_80053FF4(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
@@ -3771,6 +3844,9 @@ void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1, s32 arg2)
             D_801F8A7C = D_801F8A78 >> 1;
         }
         if (arg1->unkC != 4) {
+#ifdef TARGET_PC
+            port_wide_hud(&D_8008E5C0.unkA4, -1);
+#endif
             D_801F8A70 = 0x18;
             if (arg2 != 0) {
 #if VERSION_EU
@@ -3801,6 +3877,9 @@ void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1, s32 arg2)
             func_80052024(0, arg0->unkDA[arg1->unk7A4][0], arg1->unk7A8[arg1->unk7A4].unk0);
             D_801F8A74 -= 2;
             func_8005292C(arg0, arg1);
+#ifdef TARGET_PC
+            port_wide_hud(&D_8008E5C0.unkA4, 1);
+#endif
             D_801F8A70 = D_801F85DC - 0x18;
             if (arg2 != 0) {
 #if VERSION_EU
@@ -3829,6 +3908,9 @@ void func_80055514(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1, s32 arg2)
             func_80052024(1, arg0->unkDA[arg1->unk7A0][0], arg1->unk7A8[arg1->unk7A0].unk0);
             D_801F8A74 -= 2;
             func_80054820(arg0, arg1);
+#ifdef TARGET_PC
+            port_wide_hud(&D_8008E5C0.unkA4, 0);
+#endif
         }
     }
 }

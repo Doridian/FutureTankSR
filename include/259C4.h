@@ -9,8 +9,8 @@
 #include "game/camera.h"
 #include "game/unit.h"
 
-/* D924's D_800B803C.unkC00 (its pool's objects in use), by a label of its
-   own: 34B68's func_8004CD4C draws each.  .data (3370's piece) */
+/* .data (3370's piece): D_800B803C's objects in use (its unkC00; 34B68's
+   func_8004CD4C draws each) */
 extern UnkStruct_8001FADC *D_800B8C3C;
 /* 46130's D_80102C30's unk64 and unk68, reached through labels of their own */
 extern s32 D_80102C94;

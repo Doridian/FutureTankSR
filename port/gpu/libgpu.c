@@ -26,6 +26,7 @@ static PsxGpu gpu;
 static PsxSoft soft;
 static int attached, soft_attached;
 static LibgpuPrimHint prim_hint;
+static void (*draw_hook)(int begin);
 
 static DRAWENV draw_env; /* the last PutDrawEnv()'s */
 static DISPENV disp_env; /* the last PutDispEnv()'s */
@@ -71,6 +72,15 @@ PsxSoft *libgpu_port_soft(void) {
 }
 
 void libgpu_port_set_prim_hint(LibgpuPrimHint hook) { prim_hint = hook; }
+void libgpu_port_set_draw_hook(void (*fn)(int begin)) { draw_hook = fn; }
+
+/* a primitive's words (its OTTag first) straight to the GPU: not recorded,
+   without a hint (wide.c's sky, drawn only in the wide picture) */
+void libgpu_port_send_direct(const void *prim) {
+    const OTTag *p = prim;
+    if (p->len)
+        psxgpu_gp0_words(g(), (const u32 *) ((const char *) p + sizeof(OTTag)), (size_t) p->len);
+}
 
 /* ------------------------------------------------------------------ */
 /* the recorder (libgpu_port_log_open): tools/src/psx_run.c's format */
@@ -419,7 +429,13 @@ OTTag *ClearOTagR(OTTag *ot, s32 n) {
     return ot;
 }
 
-void DrawPrim(void *p) { send_prim(p); }
+void DrawPrim(void *p) {
+    if (draw_hook)
+        draw_hook(1);
+    send_prim(p);
+    if (draw_hook)
+        draw_hook(0);
+}
 
 /* the list from p, every primitive's words, to the one whose next is the
    end (NULL) */
@@ -436,7 +452,11 @@ static void draw_otag(OTTag *p) {
 
 void DrawOTag(OTTag *p) {
     timing_point(LIBGPU_T_DRAWOTAG);
+    if (draw_hook)
+        draw_hook(1);
     draw_otag(p);
+    if (draw_hook)
+        draw_hook(0);
 }
 
 DRAWENV *PutDrawEnv(DRAWENV *env) {
@@ -450,7 +470,11 @@ DRAWENV *PutDrawEnv(DRAWENV *env) {
 void DrawOTagEnv(OTTag *p, DRAWENV *env) {
     SetDrawEnv(&env->dr_env, env);
     setaddr(&env->dr_env, p);
+    if (draw_hook)
+        draw_hook(1);
     draw_otag(&env->dr_env.tag);
+    if (draw_hook)
+        draw_hook(0);
     memcpy(&draw_env, env, sizeof draw_env);
 }
 
