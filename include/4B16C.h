@@ -101,8 +101,7 @@ typedef struct UnkStruct_8005C79C {
     /* 0x09 */ u8 unk9;
     /* 0x0A */ u8 unkA;
     /* 0x0B */ u8 unkB;
-    /* 0x0C */ s16 unkC;  /* x */
-    /* 0x0E */ s16 unkE;  /* y */
+    /* 0x0C */ DVECTOR unkC; /* where: x, y (func_8005DC38 copies it whole) */
     /* 0x10 */ s16 unk10; /* width */
     /* 0x12 */ s16 unk12; /* height */
     /* 0x14 */ char *unk14; /* its text (in D_801DF20C.unkAC) */
@@ -234,6 +233,9 @@ s32 func_80016ED0(void);   /* 0 when the card's events can't be opened */
 void func_80017204(void);
 s32 func_80017300(void);   /* the card's state: 1 when it is there */
 void func_800175A8(char *name);
+/* lists the card's files (name: a pattern after "bu00:", or NULL) into
+   dirs, 15 at most: how many, or -1 without a card */
+s32 func_800175F0(struct DIRENTRY *dirs, char *name);
 s8 func_800179AC(char *name, void *buf, s32 size);
 s32 func_80017D6C(UnkStruct_8008E6AC *pads, s32 i);
 /* 3370's .sdata, by player (3370's main sets them up; the saved game
@@ -288,6 +290,7 @@ void func_8005CF9C(UnkStruct_8005C79C *item);
 void func_8005D15C(UnkStruct_8005C8D4 *pic);
 void func_8005D328(UnkStruct_8005C8D4 *pic, s16 image);
 void func_8005D514(UnkStruct_8005C79C *item, s16 image, s32 centre, s32 turns, s32 flip, s32 on_corner);
+void func_8005D814(UnkStruct_8005C79C *item);
 void func_8005DC38(UnkStruct_8005C79C *item);
 void func_8005DE90(UnkStruct_8005C79C *item);
 void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner);

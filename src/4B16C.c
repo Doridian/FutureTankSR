@@ -19,6 +19,7 @@
 #include "game/level.h"
 #include "1CCE8.h"
 #include "game/pad.h"
+#include "8E34.h"
 
 /* .sdata and .sbss the C reaches through $gp: tentative definitions until
    the object's data is C (D_801F8960 "BASCUS-94902", D_801F8964 "STEEL
@@ -93,6 +94,24 @@ static inline void text_moveto(UnkStruct_80062DA0 *t, s16 x, s16 y) {
         t->unk2 = y;
         t->unkE = y;
     }
+}
+
+/* A button pressed since the last frame (pads->unk4: the buttons seen
+   down), as 1CCE8 has it. */
+static inline s32 pressed(UnkStruct_8008E6AC *pads, s32 i, s32 button) {
+    s32 down = pads->unk0;
+    s32 mask = button << (i * 16);
+
+    if (down & mask) {
+        pads->unk64 = pads->unk4;
+        pads->unk4 |= mask;
+        if (!(pads->unk64 & mask)) {
+            return 1;
+        }
+    } else {
+        pads->unk4 &= ~mask;
+    }
+    return 0;
 }
 
 /* A text cursor's characters' size, unshifted. */
@@ -246,7 +265,100 @@ void func_8005ACD0(UnkStruct_801DED1C *card) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AD24);
+/* Reads the card's files: their headers, each file of several blocks
+   taking as many slots, the icons into VRAM (when unk4EC is set and the
+   level has room for them) and the titles, from Shift-JIS. */
+void func_8005AD24(UnkStruct_801DED1C *card) {
+    UnkStruct_8005C12C file[2]; /* only [0]: the original's buffer is 0x1000 bytes */
+    s32 more[15];
+    RECT rect;
+    UnkStruct_8005C12C *f;
+    s32 m;
+    s32 n;
+    s32 i;
+    s32 j;
+    s32 k;
+    s32 frames;
+    s32 frame;
+    u8 *src;
+    char *dst;
+    u8 c;
+
+    f = &file[0];
+    card->unk8 = func_800175F0(card->unkC, NULL);
+    if (card->unk8 >= 16) {
+        card->unk8 = 15;
+    }
+    card->unk4A8 = 1;
+    for (m = 14; m >= 0; m--) {
+        more[m] = 0;
+    }
+    i = 0;
+    while (1) {
+        if (i >= card->unk8) {
+            break;
+        }
+        func_800179AC(card->unkC[i].name, f, 0x200);
+        if (f->file.unk2 >= 20) {
+            f->file.unk2 = 17;
+        }
+        if (f->file.unk3 >= 2 && more[i] == 0) {
+            j = 1;
+            while (1) {
+                if (j >= f->file.unk3 || card->unk8 >= 15) {
+                    break;
+                }
+                for (n = 15; n > i; n--) {
+                    card->unkC[n] = card->unkC[n - 1];
+                }
+                more[i + j] = 1;
+                card->unk8++;
+                j++;
+            }
+        }
+        src = f->file.unk4;
+        if (card->unk4EC != 0 && D_800D8DE8.unkBA >= 0) {
+            frame = 0;
+            rect.h = 1;
+            rect.w = 16;
+            rect.x = D_800D8DE8.unk568[i][0];
+            rect.y = D_800D8DE8.unk568[i][1];
+            LoadImage(&rect, (u32 *) f->file.unk60);
+            frames = (f->file.unk2 & 0xF) - 1;
+            rect.w = 4;
+            rect.h = 16;
+            for (k = 0; k < 3; k++) {
+                rect.x = D_800D8DE8.unk5A4[0] + i * 4;
+                rect.y = D_800D8DE8.unk5A4[1] + k * 16;
+                LoadImage(&rect, (u32 *) f->file.unk80[frame]);
+                if (k < frames) {
+                    frame++;
+                }
+            }
+            src = f->file.unk4;
+        }
+        dst = card->unk28C[i];
+        for (k = 0; k < 32; k++) {
+            c = *src;
+            if (c == 0) {
+                break;
+            }
+            if (c & 0x80) {
+                src++;
+                *dst = func_80017B98((c << 8) | *src++);
+            } else {
+                *dst = c;
+                src++;
+            }
+            dst++;
+        }
+        *dst = 0;
+        i++;
+    }
+    for (m = 0; m < 15; m++) {
+        card->unk46C[m] = m < card->unk8 ? m : -1;
+    }
+}
 
 s32 func_8005B090(UnkStruct_801DED1C *card, s32 file, void *buf, s32 size) {
     return func_800179AC(card->unkC[file].name, buf, size);
@@ -849,7 +961,7 @@ void func_8005C79C(UnkStruct_8005C79C *item) {
     item->unk28[1].r = item->unk28[1].g = item->unk28[1].b = 127;
     item->unk28[2].r = item->unk28[2].g = item->unk28[2].b = 127;
     item->unk28[3].r = item->unk28[3].g = item->unk28[3].b = 127;
-    item->unkC = item->unkE = item->unk10 = item->unk12 = 0;
+    item->unkC.vx = item->unkC.vy = item->unk10 = item->unk12 = 0;
     item->unk14 = NULL;
     item->unk38.unk38 = NULL;
     item->unk44 = 0;
@@ -974,13 +1086,13 @@ void func_8005CC60(UnkStruct_8005C79C *item, s32 dx) {
         arrow.unk8 = 7;
         arrow.unkA = 24;
         arrow.unk45 = 8;
-        arrow.unkC = item->unkC - img->unk2C - 8;
-        arrow.unkE = item->unkE;
+        arrow.unkC.vx = item->unkC.vx - img->unk2C - 8;
+        arrow.unkC.vy = item->unkC.vy;
         arrow.unk12 = item->unk12;
         func_8005F8D0(&arrow);
-        x = item->unkC;
+        x = item->unkC.vx;
         arrow.unkA = 25;
-        arrow.unkC = x + dx + arrow.unk45;
+        arrow.unkC.vx = x + dx + arrow.unk45;
         func_8005F8D0(&arrow);
     }
 }
@@ -1003,8 +1115,8 @@ void func_8005CD84(UnkStruct_8005C79C *item) {
     s16 y;
 
     lit = item->unk3C * item->unk44 / (item->unk40 - item->unk3E);
-    x = item->unkC;
-    y = item->unkE;
+    x = item->unkC.vx;
+    y = item->unkC.vy;
     for (i = 0; i < item->unk44; i++) {
         p = D_8008E5C0.unkA4.unk1C;
         if (p >= D_8008E5C0.unkC8.unk1C) {
@@ -1042,14 +1154,14 @@ void func_8005CF9C(UnkStruct_8005C79C *item) {
     p = D_8008E5C0.unkA4.unk14;
     if (p < D_8008E5C0.unkC8.unk14) {
         SetSemiTrans(p, item->unk20_10);
-        p->x0 = item->unkC;
-        p->y0 = item->unkE;
-        p->x1 = item->unkC + item->unk10;
-        p->y1 = item->unkE;
-        p->x2 = item->unkC;
-        p->y2 = item->unkE + item->unk12;
-        p->x3 = item->unkC + item->unk10;
-        p->y3 = item->unkE + item->unk12;
+        p->x0 = item->unkC.vx;
+        p->y0 = item->unkC.vy;
+        p->x1 = item->unkC.vx + item->unk10;
+        p->y1 = item->unkC.vy;
+        p->x2 = item->unkC.vx;
+        p->y2 = item->unkC.vy + item->unk12;
+        p->x3 = item->unkC.vx + item->unk10;
+        p->y3 = item->unkC.vy + item->unk12;
         setRGB0(p, item->unk28[0].r, item->unk28[0].g, item->unk28[0].b);
         setRGB1(p, item->unk28[1].r, item->unk28[1].g, item->unk28[1].b);
         setRGB2(p, item->unk28[2].r, item->unk28[2].g, item->unk28[2].b);
@@ -1243,8 +1355,8 @@ void func_8005D514(UnkStruct_8005C79C *item, s16 image, s32 centre, s32 turns, s
     p->tpage = img->unk20;
     w = item->unk10 != 0 ? item->unk10 : img->unk2C;
     h = item->unk12 != 0 ? item->unk12 : img->unk32;
-    x = item->unkC;
-    y = item->unkE;
+    x = item->unkC.vx;
+    y = item->unkC.vy;
     if (centre) {
         x += (w - img->unk2C) >> 1;
         y += (h - img->unk32) >> 1;
@@ -1313,9 +1425,108 @@ void func_8005D514(UnkStruct_8005C79C *item, s16 image, s32 centre, s32 turns, s
     D_8008E5C0.unkA4.unkC++;
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005D814);
+/* Draws a grid over an item: lines at its edges and middle in unk28[0]
+   (down) and unk28[1] (across), and every eighth in unk28[2], unk28[3]. */
+void func_8005D814(UnkStruct_8005C79C *item) {
+    LINE_G2 *p;
+    s32 i;
+    u32 *ot;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005DC38);
+    if (D_8008E5C0.unkA4.unkC >= D_8008E5C0.unkC8.unkC) {
+        return;
+    }
+    if (D_8008E5C0.unkA4.unk20 + 20 >= D_8008E5C0.unkC8.unk20) {
+        return;
+    }
+    for (i = 0; i <= item->unk10; i += item->unk10 >> 1) {
+        p = D_8008E5C0.unkA4.unk20;
+        p->x0 = p->x1 = item->unkC.vx + i;
+        p->y0 = item->unkC.vy;
+        p->y1 = item->unkC.vy + item->unk12;
+        p->r0 = p->r1 = item->unk28[0].r;
+        p->g0 = p->g1 = item->unk28[0].g;
+        p->b0 = p->b1 = item->unk28[0].b;
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, p);
+        D_8008E5C0.unkA4.unk20++;
+    }
+    for (i = 0; i <= item->unk12; i += item->unk12 >> 1) {
+        p = D_8008E5C0.unkA4.unk20;
+        p->x0 = item->unkC.vx;
+        p->x1 = item->unkC.vx + item->unk10;
+        p->y0 = p->y1 = item->unkC.vy + i;
+        p->r0 = p->r1 = item->unk28[1].r;
+        p->g0 = p->g1 = item->unk28[1].g;
+        p->b0 = p->b1 = item->unk28[1].b;
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, p);
+        D_8008E5C0.unkA4.unk20++;
+    }
+    for (i = item->unk10 >> 3; i <= item->unk10; i += item->unk10 >> 3) {
+        p = D_8008E5C0.unkA4.unk20;
+        p->x0 = p->x1 = item->unkC.vx + i;
+        p->y0 = item->unkC.vy;
+        p->y1 = item->unkC.vy + item->unk12;
+        p->r0 = p->r1 = item->unk28[2].r;
+        p->g0 = p->g1 = item->unk28[2].g;
+        p->b0 = p->b1 = item->unk28[2].b;
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, p);
+        D_8008E5C0.unkA4.unk20++;
+    }
+    for (i = item->unk12 >> 3; i <= item->unk12; i += item->unk12 >> 3) {
+        p = D_8008E5C0.unkA4.unk20;
+        p->x0 = item->unkC.vx;
+        p->x1 = item->unkC.vx + item->unk10;
+        p->y0 = p->y1 = item->unkC.vy + i;
+        p->r0 = p->r1 = item->unk28[3].r;
+        p->g0 = p->g1 = item->unk28[3].g;
+        p->b0 = p->b1 = item->unk28[3].b;
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, p);
+        D_8008E5C0.unkA4.unk20++;
+    }
+}
+
+/* The choosing player's pad's byte `byte` and analog axis (func_8005DC38). */
+static inline s32 pad_byte(s32 byte) {
+    return func_80018284(&D_8008E6AC, D_801F8AA8->unk20 - 1, byte);
+}
+
+static inline s32 pad_axis(s32 byte) {
+    return func_800182AC(&D_8008E6AC, D_801F8AA8->unk20 - 1, byte);
+}
+
+/* Draws an item of kind 15: its picture (kind unkA, or unk9 once unk3C
+   is set) moved by the choosing player's pad, an analog stick's bytes
+   (unk44: 0 the right stick, 1 the left), then the item as kind 1. */
+void func_8005DC38(UnkStruct_8005C79C *item) {
+    UnkStruct_8005C79C pic;
+
+    func_8005C79C(&pic);
+    pic.unkC = item->unkC;
+    if (item->unk3C == 0) {
+        pic.unkA = item->unkA;
+        if (item->unk44 == 0) {
+            pic.unkC.vx = item->unkC.vx + ((pad_byte(6) * item->unk10) >> 8);
+            pic.unkC.vy = item->unkC.vy + ((pad_byte(7) * item->unk12) >> 8);
+        } else if (item->unk44 == 1) {
+            pic.unkC.vx = item->unkC.vx + ((pad_byte(4) * item->unk10) >> 8);
+            pic.unkC.vy = item->unkC.vy + ((pad_byte(5) * item->unk12) >> 8);
+        }
+    } else {
+        pic.unkA = item->unk9;
+        if (item->unk44 == 0) {
+            pic.unkC.vx = item->unkC.vx + (((pad_axis(6) + 0x1000) * item->unk10) >> 13);
+            pic.unkC.vy = item->unkC.vy + (((pad_axis(7) + 0x1000) * item->unk12) >> 13);
+        } else if (item->unk44 == 1) {
+            pic.unkC.vx = item->unkC.vx + (((pad_axis(4) + 0x1000) * item->unk10) >> 13);
+            pic.unkC.vy = item->unkC.vy + (((pad_axis(5) + 0x1000) * item->unk12) >> 13);
+        }
+    }
+    func_8005E1B4(&pic, 1);
+    func_8005D814(item);
+}
 
 /* The screen's height (PAL's in eu) */
 #if VERSION_EU
@@ -1364,8 +1575,8 @@ void func_8005DE90(UnkStruct_8005C79C *item) {
     if (image < 0) {
         return;
     }
-    x0 = item->unkC - (item->unk10 >> 1);
-    y0 = item->unkE - (item->unk12 >> 1);
+    x0 = item->unkC.vx - (item->unk10 >> 1);
+    y0 = item->unkC.vy - (item->unk12 >> 1);
     while (x0 > 0) {
         x0 -= item->unk10;
     }
@@ -1582,7 +1793,7 @@ void func_8005F134(UnkStruct_8005C79C *item) {
     t.unk10 = c;
     t.unk12 = c;
     t.unk14 = c;
-    text_moveto(&t, item->unkC + 16, item->unkE + 18);
+    text_moveto(&t, item->unkC.vx + 16, item->unkC.vy + 18);
     if (item->unk1C >= D_801DED1C.unk8) {
         func_800626F0(&t, D_801F89D8, 0, 2);
         return;
@@ -1720,8 +1931,8 @@ void func_8005F4F0(UnkStruct_8005C79C *item) {
         SetSemiTrans(p, item->unk20_10);
         p->clut = img->unk0[item->unk1C + 1];
         p->tpage = img->unk20;
-        x = item->unkC;
-        y = item->unkE;
+        x = item->unkC.vx;
+        y = item->unkC.vy;
         if (item->unk10 != 0) {
             x += (item->unk10 - 32) >> 1;
         }
@@ -1790,7 +2001,7 @@ void func_8005F8D0(UnkStruct_8005C79C *item) {
     }
     text_size(&t, item->unk18, item->unk1A);
     text_colour(&t, item->unk28[0].r, item->unk28[0].g, item->unk28[0].b);
-    text_moveto(&t, item->unkC, item->unkE);
+    text_moveto(&t, item->unkC.vx, item->unkC.vy);
     switch (item->unk8) {
     case 0:
     case 1:
@@ -2091,13 +2302,13 @@ void func_8006078C(UnkStruct_800609B8 *form) {
         for (item = form->unk0; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
             if (form->unk14 != NULL && item->unk20_8 && !item->unk20_9
                 && (item == form->unkC[0] || item == form->unkC[1])) {
-                form->unk14->unkC = item->unkC - form->unk14->unk10 - 2;
-                form->unk14->unkE = item->unkE - ((form->unk14->unk12 - item->unk12) >> 1);
+                form->unk14->unkC.vx = item->unkC.vx - form->unk14->unk10 - 2;
+                form->unk14->unkC.vy = item->unkC.vy - ((form->unk14->unk12 - item->unk12) >> 1);
                 shown = 1;
             }
         }
         if (!shown) {
-            form->unk14->unkC = 0x201;
+            form->unk14->unkC.vx = 0x201;
         }
     }
     for (text = form->unk4; text != NULL; text = (UnkStruct_8005C924 *) text->unk0.unk0) {
@@ -2179,7 +2390,7 @@ void func_80060A90(UnkStruct_800609B8 *form) {
         }
     }
     if (form->unk14 != NULL && form->unkC[0] == NULL && form->unkC[1] == NULL) {
-        form->unk14->unkC = 0x201;
+        form->unk14->unkC.vx = 0x201;
     }
 }
 
@@ -2276,7 +2487,7 @@ s32 func_80060E68(UnkStruct_800609B8 *form, s32 player) {
 
     cur = item = form->unkC[player];
     if (item != NULL) {
-        x = item->unkC;
+        x = item->unkC.vx;
         item = (UnkStruct_8005C79C *) item->unk0.unk4;
         if (item == NULL) {
             item = (UnkStruct_8005C79C *) func_80055BB0(&form->unk0->unk0);
@@ -2286,7 +2497,7 @@ s32 func_80060E68(UnkStruct_800609B8 *form, s32 player) {
         if (item == NULL || item == cur) {
             break;
         }
-        if (item->unk20_8 && x == item->unkC && (item->unk20_0 == 0 || item->unk20_0 == player - 1)) {
+        if (item->unk20_8 && x == item->unkC.vx && (item->unk20_0 == 0 || item->unk20_0 == player - 1)) {
             form->unkC[player] = item;
             return 1;
         }
@@ -2306,7 +2517,7 @@ s32 func_80060F78(UnkStruct_800609B8 *form, s32 player) {
 
     cur = item = form->unkC[player];
     if (item != NULL) {
-        x = item->unkC;
+        x = item->unkC.vx;
         item = (UnkStruct_8005C79C *) item->unk0.unk0;
         if (item == NULL) {
             item = form->unk0;
@@ -2316,7 +2527,7 @@ s32 func_80060F78(UnkStruct_800609B8 *form, s32 player) {
         if (item == NULL || item == cur) {
             break;
         }
-        if (item->unk20_8 && x == item->unkC && (item->unk20_0 == 0 || item->unk20_0 == player - 1)) {
+        if (item->unk20_8 && x == item->unkC.vx && (item->unk20_0 == 0 || item->unk20_0 == player - 1)) {
             form->unkC[player] = item;
             return 1;
         }
@@ -2341,7 +2552,7 @@ s32 func_80061038(UnkStruct_800609B8 *form, s32 player) {
     if (func_8005FF90(item)) {
         return 1;
     }
-    y = item->unkE;
+    y = item->unkC.vy;
     item = (UnkStruct_8005C79C *) item->unk0.unk0;
     if (item == NULL) {
         item = form->unk0;
@@ -2350,7 +2561,7 @@ s32 func_80061038(UnkStruct_800609B8 *form, s32 player) {
         if (item == NULL || item == cur) {
             break;
         }
-        if (item->unk20_8 && y == item->unkE && (item->unk20_0 == 0 || item->unk20_0 == player - 1)) {
+        if (item->unk20_8 && y == item->unkC.vy && (item->unk20_0 == 0 || item->unk20_0 == player - 1)) {
             form->unkC[player] = item;
             return 1;
         }
@@ -2376,7 +2587,7 @@ s32 func_80061148(UnkStruct_800609B8 *form, s32 player) {
     if (func_8005FFE8(item)) {
         return 1;
     }
-    y = item->unkE;
+    y = item->unkC.vy;
     item = (UnkStruct_8005C79C *) item->unk0.unk4;
     if (item == NULL) {
         item = (UnkStruct_8005C79C *) func_80055BB0(&form->unk0->unk0);
@@ -2385,7 +2596,7 @@ s32 func_80061148(UnkStruct_800609B8 *form, s32 player) {
         if (item == NULL || item == cur) {
             break;
         }
-        if (item->unk20_8 && y == item->unkE && (item->unk20_0 == 0 || item->unk20_0 == player - 1)) {
+        if (item->unk20_8 && y == item->unkC.vy && (item->unk20_0 == 0 || item->unk20_0 == player - 1)) {
             form->unkC[player] = item;
             return 1;
         }
@@ -2397,7 +2608,93 @@ s32 func_80061148(UnkStruct_800609B8 *form, s32 player) {
     return 0;
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8006126C);
+/* Player `player`'s pad on a form: start, cross and triangle say what
+   was pressed (unk2C), the directions move the selection (up, down: a
+   sound 28; left, right: 29), held ones repeating after unk8C frames,
+   then every unk90 (the timers unk6C[player]: left, right, up, down). */
+void func_8006126C(UnkStruct_800609B8 *form, s32 player) {
+    if (pressed(&D_8008E6AC, player, 0x800)) {
+        form->unk2C[player] = 0;
+        func_8005A1CC(&D_8008EBD0, 27, 255, 255);
+    } else if (func_80018F6C(&D_8008E6AC, player)) {
+        form->unk2C[player] = 1;
+        form->unk18[player] = D_801F8538;
+        func_8005A1CC(&D_8008EBD0, 27, 255, 255);
+    } else if (func_8001906C(&D_8008E6AC, player)) {
+        form->unk2C[player] = 2;
+        func_8005A1CC(&D_8008EBD0, 27, 255, 255);
+    }
+    if (func_800189AC(&D_8008E6AC, player)) {
+        if (func_80060E68(form, player)) {
+            func_8005A1CC(&D_8008EBD0, 28, 255, 255);
+        }
+        form->unk6C[player][2] = 0;
+    } else if (func_80018634(&D_8008E6AC, player)) {
+        if (form->unk6C[player][2] == 0) {
+            form->unk6C[player][2] = D_801F8538 + form->unk8C;
+        } else if (form->unk6C[player][2] < D_801F8538 || D_801F8538 < form->unk6C[player][2] - form->unk8C) {
+            if (func_80060E68(form, player)) {
+                func_8005A1CC(&D_8008EBD0, 28, 255, 255);
+            }
+            form->unk6C[player][2] = D_801F8538 + form->unk90;
+        }
+    } else {
+        form->unk6C[player][2] = 0;
+    }
+    if (func_80018B1C(&D_8008E6AC, player)) {
+        if (func_80060F78(form, player)) {
+            func_8005A1CC(&D_8008EBD0, 28, 255, 255);
+        }
+        form->unk6C[player][3] = 0;
+    } else if (func_80018710(&D_8008E6AC, player)) {
+        if (form->unk6C[player][3] == 0) {
+            form->unk6C[player][3] = D_801F8538 + form->unk8C;
+        } else if (form->unk6C[player][3] < D_801F8538 || D_801F8538 < form->unk6C[player][3] - form->unk8C) {
+            if (func_80060F78(form, player)) {
+                func_8005A1CC(&D_8008EBD0, 28, 255, 255);
+            }
+            form->unk6C[player][3] = D_801F8538 + form->unk90;
+        }
+    } else {
+        form->unk6C[player][3] = 0;
+    }
+    if (func_80018C8C(&D_8008E6AC, player)) {
+        form->unk2C[player] = 3;
+        if (func_80061148(form, player)) {
+            func_8005A1CC(&D_8008EBD0, 29, 255, 255);
+        }
+        form->unk6C[player][0] = 0;
+    } else if (func_800187F0(&D_8008E6AC, player)) {
+        if (form->unk6C[player][0] == 0) {
+            form->unk6C[player][0] = D_801F8538 + form->unk8C;
+        } else if (form->unk6C[player][0] < D_801F8538 || D_801F8538 < form->unk6C[player][0] - form->unk8C) {
+            if (func_80061148(form, player)) {
+                func_8005A1CC(&D_8008EBD0, 29, 255, 255);
+            }
+            form->unk6C[player][0] = D_801F8538 + form->unk90;
+        }
+    } else {
+        form->unk6C[player][0] = D_801F8538 + form->unk8C;
+    }
+    if (func_80018DFC(&D_8008E6AC, player)) {
+        form->unk2C[player] = 4;
+        if (func_80061038(form, player)) {
+            func_8005A1CC(&D_8008EBD0, 29, 255, 255);
+        }
+        form->unk6C[player][1] = 0;
+    } else if (func_800188CC(&D_8008E6AC, player)) {
+        if (form->unk6C[player][1] == 0) {
+            form->unk6C[player][1] = D_801F8538 + form->unk8C;
+        } else if (form->unk6C[player][1] < D_801F8538 || D_801F8538 < form->unk6C[player][1] - form->unk8C) {
+            if (func_80061038(form, player)) {
+                func_8005A1CC(&D_8008EBD0, 29, 255, 255);
+            }
+            form->unk6C[player][1] = D_801F8538 + form->unk90;
+        }
+    } else {
+        form->unk6C[player][1] = D_801F8538 + form->unk8C;
+    }
+}
 
 /* Reads the pads and lets each player (or the one) move through the form. */
 void func_80061804(UnkStruct_800609B8 *form) {
@@ -2559,7 +2856,60 @@ s32 func_80061E3C(UnkStruct_800609B8 *form) {
     return (u32) form->unk18[1] < (u32) form->unk18[0];
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_80061E70);
+/* Fills in the items after `id` from the vehicle item `id` shows (its
+   number in D_800D38B0): four of its values against the greatest
+   (unk94..unkA0), and its index, twice. */
+void func_80061E70(UnkStruct_800609B8 *form, s32 id) {
+    UnkStruct_8005C79C *item;
+    s32 vehicle;
+    s32 i;
+
+    i = func_800606E0(form, id);
+    if (i < 0) {
+        return;
+    }
+    vehicle = i;
+    for (i = 0; D_800D38B0.unk0[i].unk0 != 0x7A; i++) {
+        if (D_800D38B0.unk0[i].unk0 != vehicle) {
+            continue;
+        }
+        item = func_800606B8(form, id + 1);
+        if (item != NULL) {
+            if (form->unk94 > 0) {
+                item->unk3C = D_800D38B0.unk0[i].unk4 * item->unk40 / form->unk94;
+            } else {
+                item->unk3C = 0;
+            }
+        }
+        item = func_800606B8(form, id + 2);
+        if (item != NULL) {
+            if (form->unk98 > 0) {
+                item->unk3C = D_800D38B0.unk0[i].unk24 * item->unk40 / form->unk98;
+            } else {
+                item->unk3C = 0;
+            }
+        }
+        item = func_800606B8(form, id + 3);
+        if (item != NULL) {
+            if (form->unk9C > 0) {
+                item->unk3C = D_800D38B0.unk0[i].unk2C * item->unk40 / form->unk9C;
+            } else {
+                item->unk3C = 0;
+            }
+        }
+        item = func_800606B8(form, id + 4);
+        if (item != NULL) {
+            if (form->unkA0 > 0) {
+                item->unk3C = D_800D38B0.unk0[i].unk36 * item->unk40 / form->unkA0;
+            } else {
+                item->unk3C = 0;
+            }
+        }
+        func_80060720(form, id + 5, i);
+        func_80060720(form, id + 6, i);
+        return;
+    }
+}
 
 /* Shows form `n` of the file's. */
 UnkStruct_800609B8 *func_8006213C(UnkStruct_801DF20C *forms, s32 n) {
@@ -2691,7 +3041,7 @@ void func_80062920_eu(UnkStruct_801DF20C *forms, s32 dy) {
 
     for (form = forms->unk0; form != NULL; form = (UnkStruct_800600A8 *) form->unk0.unk0) {
         for (item = form->unkC; item != NULL; item = (UnkStruct_8005C79C *) item->unk0.unk0) {
-            item->unkE += dy;
+            item->unkC.vy += dy;
         }
         for (text = form->unk10; text != NULL; text = (UnkStruct_8005C924 *) text->unk0.unk0) {
             text->unkA += dy;
