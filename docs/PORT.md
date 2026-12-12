@@ -8,23 +8,30 @@ are the model for what is here and what is planned (NOTICES.md says what
 is adapted from them).
 
 The player gives the port their own disc: nothing of the game's code or
-data is in the repository or in a built port.
+data is in the repository or in a built port.  The page plays in the
+browser at <https://doridian.github.io/FutureTankSR/> (below, "The page").
 
 ## Building and running
 
-The port reads the decompilation's build, so the version's extract and
-build come first:
+The port builds from the repository alone (clang, CMake, SDL2 and
+libepoxy), from the snapshot of what it reads of the decompilation's
+build (below, "The snapshot"):
 
 ```
-make setup && make VERSION=us extract && make VERSION=us
 cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang
 cmake --build build/port
 build/port/futuretanksr "disc/us/Steel Reign (USA).cue"
 ```
 
+With the version's extract and build (`make setup && make VERSION=us
+extract && make VERSION=us`), it reads those instead: that is how the
+snapshot is made, and what a change to the game's C is built from.
+
 CMake's options: `PORT_GL` (on: the OpenGL renderer, which needs
-libepoxy and `PORT_SDL`), `PORT_VERSION` (`us`, the default, or `eu`: the tree must
-be extracted for it, `.version`), `PORT_SDL` (on: a window and input
+libepoxy and `PORT_SDL`), `PORT_VERSION` (`us`, the default, or `eu`),
+`PORT_SNAPSHOT` (`AUTO`, the default: the extract when the tree is
+extracted and built for `PORT_VERSION`, else `port/snapshot/<v>`; `ON`,
+`OFF`), `PORT_SDL` (on: a window and input
 through SDL2; off: headless only) and `PORT_SANITIZE` (AddressSanitizer
 and UndefinedBehaviorSanitizer, for the game's C and the host alike);
 `PORT_AUTO_VAR_INIT` is `-ftrivial-auto-var-init`'s value (`zero`, the
@@ -82,6 +89,11 @@ futuretanksr [options] DISC.cue
   --no-true-color   gl above scale 1: shading cut to 5 bits a component, as the
                     GPU does (the default: in full precision, no banding)
   --precise-stats   the precise path's counts at the end (how its vertices were found)
+  --draw-distance N the world drawn N times as far (1: the game's, the default; up
+                    to max, 2.5), the fog pushed out with it ("Draw distance")
+  --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro
+                    movie or logos (the default with a window, without --input)
+  --no-skip-intro   show them
   --state-log FILE  a digest of the game's variables each frame (a
                     PORT_STATE_SECTIONS build: "Widescreen", below)
   --state-dump N    and frame N's variables beside it
@@ -395,6 +407,89 @@ the .sbss and .bss: zeros) is the link's `main_bss_VRAM`, each
 version's own; of the link's names for one address the C's is the one a
 pointer resolves to (eu's link also has `D_801F8E84_eu`, us's
 `D_801F8968`).
+
+### The snapshot
+
+The port builds without the disc from `port/snapshot/<v>` (committed, us
+and eu, 106 KB and 107 KB in two files each), as CI builds it. The build
+reads nothing else outside the repository: exe_data.py's two inputs from
+the extract, `build/<v>/sr.<v>.elf`'s symbols and the executable, are
+all it takes from there, and the snapshot holds what it reads of them
+and none of the disc's bytes; nothing in it depends on the host or the
+compiler:
+
+- `symbols.txt`: the link's symbols as exe_data.py keeps them (`nm -S`'s
+  format: address, size, code or data, name; about 2950, the names
+  `symbol_addrs.<v>.txt`'s and the asm's labels), `main_bss_VRAM` among
+  them.
+- `exe.json`: exe_data.py's answers from the executable's bytes, keyed by
+  where in the file it asked: for each variable it considers (offset and
+  size) whether its bytes are all zeros (174 for us); the word at each
+  offset of a pointer it resolves, an address (or NULL: 264); and the
+  runs the host fills from the player's disc (108, 85 KB) with their
+  FNV-1a checksum, the one exefill.c checks at startup (one 32-bit sum
+  over 85 KB: it tells this executable from another and says nothing of
+  a value). exe_data.py reads the executable through these three
+  questions only (its `Exe`), so the snapshot is everything it learns
+  from it.
+
+With the snapshot, gen/ (`tu/*.c`, `exe_fill.c`, `port_aliases.h`) is
+the same, byte for byte, as from the extract, and so is the program:
+`gen/exe_fill.c` holds names, offsets, sizes, symbol resolutions and the
+checksum, never the game's bytes (its pointers are symbols and offsets;
+a pointer it can't resolve would be the word, an address, and there are
+none).
+
+`port/tools/snapshot.py` writes it, after `make VERSION=<v> extract` and
+`make VERSION=<v>`: it runs exe_data.py from the extract for the host's
+clang and for emcc (wasm32, the other pointer size: `$EMSDK`'s or the
+PATH's emcc), checks the two read the same, writes the two files and runs
+`port/tools/disc_free_check.py` on them:
+
+```
+make VERSION=us port-snapshot   # then make clean, make VERSION=eu extract && make VERSION=eu port-snapshot
+make port-snapshot-check        # (in make layout-check)
+```
+
+**When to regenerate it**: whenever `make port-snapshot-check` fails,
+for both versions. It fails when a change to src/ or include/ changes the
+data the snapshot covers: a variable the C newly declares and no C
+defines (an `extern` of the asm's data), one it no longer reads, a type
+that puts pointers elsewhere or changes a variable's size or extent, or
+a change to the split or the link that moves the symbols. Its first part
+needs no disc and runs in CI: exe_data.py from each version's snapshot
+with `--strict`, which fails when the C asks for an answer the snapshot
+doesn't have or no longer asks for one it has (a CMake build from a
+stale snapshot fails the same way, at the generator). Its second part,
+for the version the tree is extracted and built for, writes the snapshot
+again from the extract into `build/snapshot/<v>/` and compares it with
+the committed one, and compares the generated C from the two.
+
+`disc_free_check.py --snapshot port/snapshot/<v>` checks the files' form
+without the disc (every line of `symbols.txt` an address, a size and a
+name; `exe.json`'s values booleans, NULL or addresses inside the 2 MB,
+and one checksum); `--disc FILES...` scans any files whole, with the
+extract, for runs of the disc's bytes: the executable's data the port
+leaves out (the snapshot's fill runs) and every other file of the data
+track (32 bytes or more with 6 or more distinct values, not a counting
+progression: a font's tables count up too). The game's C and its own
+initialized data are compiled in, as they are in the repository; those
+aren't the bytes looked for.
+
+Checked (2026-12-12, both versions): for native x86-64 (clang 21), the
+page and node's build (emcc 6.0.12), CMake's build from the extract and
+from the snapshot in one directory gives the same gen/ files and the same
+binary (`futuretanksr`, `futuretanksr.wasm`), so mission1's 7800 frames
+give the same `--hash` (us `9604c575...`, eu `6d55b1b3...`). A clone
+without the disc, the extract or `.version` builds the native port for
+both versions, the libraries' tests and the page from the snapshot
+alone, with the same `--hash` over mission1 for both versions, and the
+page plays from it in headless Chromium (web_check.mjs, the us disc: the
+executable's data filled, 60 frames/s). `disc_free_check.py --disc` finds
+nothing of the disc's in the snapshots, the native binary or the page's
+three files. A test declaration of an asm variable in src/ fails the check
+and the build ("no answer for whether the 0xCC bytes at 0x75904 are
+zeros").
 
 ### Primitives and ordering tables
 
@@ -989,6 +1084,122 @@ it) stay whole pixels, and their polygons get no perspective.  The cost
 is small: two tables of 1.5 MB, and the shader's extra work only for
 textured world polygons.
 
+### Skipping the logos and the introductions
+
+`--skip-intro` (`--no-skip-intro`; on by default with a window and
+without `--input`, as DozerEncore's, whose logos can always be skipped)
+goes straight to the main menu.  Before it, the game shows (src/3370.c's
+`main`): eu's anti-piracy screen (PIRACY.TIM, 200 frames, which nothing
+skips), the intro movie (STEEL.STR, 48EB4's `func_80058ECC`, which CROSS
+held at its start leaves out, as START or CROSS stops it), then the
+front end's state 0, `func_80014A0C`: the Sony and Chantemar logos
+(BG.TIM, CHANT.TIM, 600 frames each, which a button press ends).  Each
+is left out by the game's own way of leaving it out, through one
+`port_skip_intro()` hook each (port/host/intro.c): the anti-piracy loop
+not run (eu); `D_801F88FA` set, as CROSS held at the movie's start sets
+it; and `func_80014A0C` returning as its pad test returns.  The menu then
+loads the demo level and shows its form as it does after the logos.
+
+The proof (`scratch/distance/proof_intro*`, a PORT_STATE_SECTIONS build
+under `setarch -R`): a run with `--skip-intro` against one with START
+tapped every 8 frames from the first, each dumped one frame after the
+main menu's form first shows (us: frames 10 and 97; eu: 14 and 299).  The
+variables differ only in the frame counters (`D_801F8538`,
+`D_801F853C`) and the timestamps the loading stored from them, all by the
+same number of frames (0x10 in us, 0x16 in eu), the pad's previous
+buttons and timestamp, and the movie player's own variables (its stream
+is never opened: `D_801F88F4`..`D_801F8900`, `D_801F8C28`, and in eu its
+two environments `D_80102EE4`, which it sets again whenever a movie
+starts).  `rand()` is seeded once (`srand(0x17)`, frame 1) and not called
+again before the first mission in either run, so the sequence is the
+same.
+
+### Draw distance
+
+`--draw-distance N` (a multiplier from 1, the game's and the default, or
+`max`) draws the world N times as far, with the fog pushed out to match.
+It changes only the picture: the simulation's state is the game's
+(below).
+
+**What decides what is drawn.**  259C4's `func_80037164` draws a view:
+the land's cells in a fan from the camera out to 0xC00 (`func_80036720`,
+`func_80035BA8`: 45 degrees on each side, 25 rows at most), each cell's
+fog from its distance (`func_800352C0`: a CLUT step 0-15 and a fade, from
+`map->unk44` percent of the far distance to all of it at 0xC00), 53F38's
+patches from those cells, the units (34B68's `func_80049128`: culled at
+0xC00), the things, wrecks and objects (34B68, five tests at 0xC00 with
+the same fog), 5DD08's lines and the sky.  The fog is CLUT-based: each
+cell or model takes one of 16 darker CLUTs and a fade by its distance,
+none of it baked into the textures, so scaling the far distance scales
+the fog with it.  Two players' split screen uses 0x733.
+
+**Why not just widen it.**  Drawing keeps state the simulation reads: a
+unit within 0xC00 gets its points and wheels from its model
+(`func_8004B3CC`), one farther away an estimate (`func_8004B018`); the
+projected positions the lock-on reads; the cells' flags and fog; 5DD08
+draws random numbers; the primitive pools' cursors (the radar returns
+early when its pool is full); the land's blocks come from free lists
+that grow from the heap.  Widening any test in place would change those.
+
+**How.**  `func_80037164` asks `port_far_view()` first (port/host/
+distance.c).  It runs `func_80037164` as the game does, so the game's
+state after it is the game's own.  It then takes the game's whole
+state: every variable the game's C defines (`port/tools/game_vars.py`
+writes their table from the C through clang's AST, about 1.7 MB in 335
+variables, port/host/gamevars.c), the scratchpad, the GTE's registers
+and `rand()`'s seed.  Then it runs a second pass of the same drawing
+calls, the far distance N times 0xC00 (the models' tests through 34B68's
+`DRAW_FAR`, `port_far_dist()`), with these changes:
+
+- into the host's own ordering table of 0x800 places;
+- into the host's own primitive pools (eight times the game's, set up
+  as `func_8001C088` sets up the game's);
+- with the host's own blocks for the land's ten free lists (grown when
+  they run out), and the heap made full, so nothing comes from the
+  game's memory;
+- with its own land rows: the fan out to the far distance, at least 60
+  degrees on each side for wide pictures, up to the map's 64 rows.
+
+The timing meter and the image loads between the calls are left out.
+The library calls the pass makes (the sky dome's `LoadImage` and
+`DrawSync`, the same image to the same place again) are kept out of
+`--timing` and the state digest (timing.c's `host_timing_quiet`).
+Afterwards every variable is given back.  When DrawOTag sends the game's
+table, libgpu's walk hook sends, in each of its 0x800 places, the pass's
+primitives in place of those the game's run put there.  What was put in
+the place before the view and after it (the HUD) is sent as before.  A
+primitive the pass put outside the host's memory would be copied out
+before the state is given back.  Over mission1 there are none.
+
+**The proof.**  Over mission1 (`setarch -R`, the PORT_STATE_SECTIONS
+build), `--state-log` is identical for `--draw-distance` 1, 2 and max:
+us 7200 frames, eu 7000.  `PORT_FAR_CHECK=1` compares every variable
+after each frame's pass with what it took, and stops at the first that
+differs: none over mission1 at max.  With `--timing` (port-check's trace)
+at max, the summary is the same as without the option: 970659 calls
+followed, `rand()` the emulator's throughout.  `make port-check` runs
+without the option and is unchanged.  The wasm build draws the same
+pictures (frame 4300's hash at max).  The shots are in
+`scratch/distance/shots4x/` (4x, 16:9, 1, 2 and max).
+
+**The limits.**
+
+- **The ordering table.**  The game sorts by a quarter of the depth into
+  0x800 places, and tests for an OTZ under 0x800 throughout, so nothing
+  past a depth of about 0x2000 can be sorted.  `max` is 2.5 (0x1E00).
+  Going further would mean changing those tests and the Z shift in the
+  game's drawing code for the pass.
+- **The land is all there.**  The map is 64 by 64 cells, all loaded,
+  and the rows are clamped to it, so the edge of the level shows where
+  the game never let it.
+- **Two players.**  The split screen keeps the game's 0x733.
+- **The cost.**  Each frame's view is drawn twice, and the pass's
+  primitives (18 million over mission1 at max) replace the game's.
+  Headless with the software renderer, mission1's 7200 frames take 14.6 s
+  at max against 10.5 s without: under a millisecond a frame.
+- **The sky's backdrop.**  The skyline drawn into the sky's ring now
+  meets real land in front of it.
+
 ## WebAssembly
 
 The same build for wasm32 with emscripten (after DozerEncore's and
@@ -998,7 +1209,7 @@ for the tests, or a page that plays in a browser.
 ```
 # emsdk anywhere (git clone https://github.com/emscripten-core/emsdk;
 # ./emsdk install latest && ./emsdk activate latest), then in its shell,
-# after the extract and build (above):
+# (from the snapshot, or after the extract and build: above):
 emcmake cmake -S port -B build/port-wasm -G Ninja
 cmake --build build/port-wasm
 node build/port-wasm/futuretanksr.js --headless --frames 7800 --hash \
@@ -1131,14 +1342,57 @@ SwiftShader (Chromium's CPU WebGL) keeps 60 in the menus but falls to
 page should use the software renderer (`?args=--renderer%20soft`), which
 the page doesn't yet choose by itself.
 
-Left to do: deployment (GitHub Pages) and the page's zip as a package
-(phase 7's second item); choosing the software renderer where WebGL 2 is
+Left to do: choosing the software renderer where WebGL 2 is
 the CPU's; the sound through an `AudioWorklet` of the port's own, as
 DozerEncore's and Fuse64's, in place of SDL's deprecated
 `ScriptProcessorNode`; in-between frames on a display above 60 Hz seen in
 a browser (headless Chromium's frames are 60 Hz); touch input; eu in the
-page (built and run the same way, not yet tried); the CPU's and GPU's
-share on a real laptop.
+page (built and run the same way, not yet tried; the deployed page is
+us's, and an eu disc is refused there); the CPU's and GPU's share on a
+real laptop.
+
+## The page and packages
+
+`.github/workflows/build.yml` (after Fuse64's and DozerEncore's), on
+every push and pull request, builds from the snapshot alone (no disc,
+none in any artifact):
+
+| job | runner | what |
+|---|---|---|
+| `snapshot` | `ubuntu-24.04` | `snapshot.py --check` (both versions' snapshots current against the C, no disc: "The snapshot") and `disc_free_check.py --snapshot` on each |
+| `linux` | `ubuntu-24.04`, us and eu | clang and lld, SDL2 and libepoxy from apt (libepoxy's pkg-config file wants `libx11-dev`), `PORT_SNAPSHOT=ON`; checked to have SDL and GL and to start (`--help`); port/gpu's, spu's, mdec's and xa's tests; `futuretanksr-<v>-linux-x86_64.tar.gz` (the binary, LICENSE, NOTICES.md) |
+| `web` | `ubuntu-24.04`, emsdk `EMSDK_VERSION` (6.0.12) | the page, us's (`PORT_WASM_TARGET=web`): `futuretanksr-web.zip`, and on `main` the Pages artifact (`futuretanksr.html` also as `index.html`, `.js`, `.wasm`), checked by `disc_free_check.py --page` to hold only those files |
+| `pages` | | on a push to `main`, once `snapshot` and `web` pass: deploys the page to GitHub Pages (`actions/deploy-pages`; the repository's Pages source is GitHub Actions) |
+| `release` | | on a `v*` tag, once the others pass: creates the tag's release if there is none (`gh release create --verify-tag --generate-notes`) and uploads every artifact to it (`--clobber`) |
+
+`ci.yml` (the decompilation's tools and the libraries' WebAssembly tests,
+without a disc) is unchanged. The actions are pinned to major versions as
+in the siblings (Renovate keeps them current).
+
+### The page
+
+<https://doridian.github.io/FutureTankSR/> is `main`'s page: the three
+files of the `web` job, served as they are (one thread, no special
+headers: "WebAssembly"). The player brings their own US disc (SCUS-94902)
+as the page asks; it is kept in the browser's storage, never uploaded.
+CI has no disc to scan the page's files for its bytes, so it checks the
+site's files are only the page's (no emscripten preload package, no file
+of the disc's names, nothing larger than the module could be); the scan
+itself (`disc_free_check.py --disc`) is run locally with the extract, on
+the page built from the snapshot ("The snapshot": nothing found).
+
+### Packages
+
+Left to do (phase 7's second item), after Fuse64's "Releases" and
+DozerEncore's "Packages": an AppImage for Linux x86-64 and arm64 (an
+`appimage.py` with linuxdeploy, on the oldest supported Ubuntu, for
+glibc), a Windows `.exe` (MSYS2 CLANG64 with SDL2 and libepoxy linked in:
+a `PORT_STATIC` option, and the host's POSIX calls, cards.c's directories
+among them, made portable first), a macOS app in a dmg (SDL2 built from
+source and linked in, libepoxy bundled with dylibbundler, an Info.plist
+and an icon), and `PORT_RELEASE` (the tag's name in `--help`). Until then
+the `linux` job's tarballs (a binary that needs the system's SDL2 and
+libepoxy) and the page's zip are what a release carries.
 
 ## Planned
 
@@ -1168,7 +1422,10 @@ them in full):
 - the PlayStation's artefacts optional: sub-pixel vertices, perspective-
   correct texturing, filtering, true colour, dithering (written: "The
   precise GTE path", above; filtering off by default);
-- `--draw-distance`, `--no-hq-audio`, `--skip-intro`.
+- `--draw-distance N` (written: "Draw distance", above; off by default,
+  up to 2.5) and `--skip-intro` (written: "Skipping the logos and the
+  introductions", above);
+- `--no-hq-audio`.
 
 ## Left to do
 

@@ -1,9 +1,10 @@
 # FutureTankSR, a port of Steel Reign (Chantemar Creations / Sony, 1997)
 # built from this decompilation.  See docs/PORT.md.
 #
-# Needs the version's extract and build (make VERSION=us extract && make
+# Reads the version's extract and build (make VERSION=us extract && make
 # VERSION=us: port/tools/exe_data.py reads the link's symbols and the
-# executable), then
+# executable) or, without them, the snapshot of what it reads there
+# (port/snapshot/<v>, PORT_SNAPSHOT; docs/PORT.md, "The snapshot"):
 #   cmake -S port -B build/port -G Ninja -DCMAKE_C_COMPILER=clang
 #   cmake --build build/port
 #   build/port/futuretanksr "disc/us/Steel Reign (USA).cue"
@@ -62,19 +63,55 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT EMSCRIPTEN)
     message(WARNING "a host with ${CMAKE_SIZEOF_VOID_P}-byte pointers: the port is written for 64-bit (LP64) hosts first")
 endif()
 
-# the extract this build reads (asm/, assets/, build/<v>/: one version at a time)
-if(NOT EXISTS ${ROOT}/.version)
-    message(FATAL_ERROR "no extract: make VERSION=${PORT_VERSION} extract && make VERSION=${PORT_VERSION} first")
+# what exe_data.py reads: the extract (asm/, assets/, build/<v>/: one version
+# at a time) and the PlayStation build's link, or the snapshot of what it
+# reads there (port/snapshot/<v>: the link's symbols and facts about the
+# executable's bytes, none of them; docs/PORT.md, "The snapshot").  AUTO:
+# the extract when the tree is extracted and built for this version, else
+# the snapshot.
+set(PORT_SNAPSHOT AUTO CACHE STRING "build from port/snapshot/<v> in place of the extract: AUTO, ON or OFF")
+set_property(CACHE PORT_SNAPSHOT PROPERTY STRINGS AUTO ON OFF)
+if(NOT PORT_SNAPSHOT MATCHES "^(AUTO|ON|OFF)$")
+    message(FATAL_ERROR "PORT_SNAPSHOT is AUTO, ON or OFF, not ${PORT_SNAPSHOT}")
 endif()
-file(READ ${ROOT}/.version EXTRACTED)
-string(STRIP "${EXTRACTED}" EXTRACTED)
-if(NOT EXTRACTED STREQUAL PORT_VERSION)
-    message(FATAL_ERROR "the tree is extracted for ${EXTRACTED}, not ${PORT_VERSION}")
+set(EXTRACTED "")
+if(EXISTS ${ROOT}/.version)
+    file(READ ${ROOT}/.version EXTRACTED)
+    string(STRIP "${EXTRACTED}" EXTRACTED)
 endif()
 set(PSX_ELF ${ROOT}/build/${PORT_VERSION}/sr.${PORT_VERSION}.elf)
-if(NOT EXISTS ${PSX_ELF})
-    message(FATAL_ERROR "no ${PSX_ELF}: make VERSION=${PORT_VERSION} first (the port takes where the "
-        "executable has its data from the link)")
+set(SNAPSHOT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/snapshot/${PORT_VERSION})
+set(USE_SNAPSHOT ${PORT_SNAPSHOT})
+if(PORT_SNAPSHOT STREQUAL "AUTO")
+    if(EXTRACTED STREQUAL PORT_VERSION AND EXISTS ${PSX_ELF})
+        set(USE_SNAPSHOT OFF)
+    else()
+        set(USE_SNAPSHOT ON)
+    endif()
+endif()
+if(USE_SNAPSHOT)
+    if(NOT EXISTS ${SNAPSHOT_DIR}/symbols.txt OR NOT EXISTS ${SNAPSHOT_DIR}/exe.json)
+        message(FATAL_ERROR "no snapshot in ${SNAPSHOT_DIR}: make VERSION=${PORT_VERSION} extract && make "
+            "VERSION=${PORT_VERSION} first (or make VERSION=${PORT_VERSION} port-snapshot)")
+    endif()
+    message(STATUS "the executable's data: from the snapshot (port/snapshot/${PORT_VERSION})")
+    set(EXE_DATA_INPUT --snapshot ${SNAPSHOT_DIR} --strict)
+    set(EXE_DATA_DEPENDS ${SNAPSHOT_DIR}/symbols.txt ${SNAPSHOT_DIR}/exe.json)
+else()
+    if(NOT EXTRACTED)
+        message(FATAL_ERROR "no extract: make VERSION=${PORT_VERSION} extract && make VERSION=${PORT_VERSION} first")
+    endif()
+    if(NOT EXTRACTED STREQUAL PORT_VERSION)
+        message(FATAL_ERROR "the tree is extracted for ${EXTRACTED}, not ${PORT_VERSION}")
+    endif()
+    if(NOT EXISTS ${PSX_ELF})
+        message(FATAL_ERROR "no ${PSX_ELF}: make VERSION=${PORT_VERSION} first (the port takes where the "
+            "executable has its data from the link)")
+    endif()
+    message(STATUS "the executable's data: from the extract and build/${PORT_VERSION}")
+    find_program(NM NAMES llvm-nm nm REQUIRED)
+    set(EXE_DATA_INPUT --nm ${NM})
+    set(EXE_DATA_DEPENDS ${PSX_ELF})
 endif()
 
 # ---- the game's C: each src/<object>.c through gen/tu/<object>.c, which
@@ -87,13 +124,12 @@ foreach(src ${GAME_SRCS})
     get_filename_component(name ${src} NAME)
     list(APPEND GAME_TUS ${GEN}/tu/${name})
 endforeach()
-find_program(NM NAMES llvm-nm nm REQUIRED)
 add_custom_command(
     OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c ${GEN}/port_aliases.h
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py --root ${ROOT}
-        --version ${PORT_VERSION} --gen ${GEN} --clang ${CMAKE_C_COMPILER} --nm ${NM}
+        --version ${PORT_VERSION} --gen ${GEN} --clang ${CMAKE_C_COMPILER} ${EXE_DATA_INPUT}
         --port-include ${CMAKE_CURRENT_SOURCE_DIR}/include --port-include ${CMAKE_CURRENT_SOURCE_DIR}/gte
-    DEPENDS ${GAME_SRCS} ${GAME_HEADERS} ${PSX_ELF} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py
+    DEPENDS ${GAME_SRCS} ${GAME_HEADERS} ${EXE_DATA_DEPENDS} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py
         ${CMAKE_CURRENT_SOURCE_DIR}/gte/gte_macros.h
     COMMENT "port/tools/exe_data.py: the executable's data the C declares"
     VERBATIM)
@@ -117,7 +153,26 @@ endif()
 # the game's C: as written for GCC 2.7.2 (gnu89), its near misses' C too
 # (NON_MATCHING: functionally the same as their asm), warnings for what a
 # host must not get wrong (pointers as integers, a missing prototype)
-add_library(sr_game OBJECT ${GAME_TUS})
+# each through gen/vars/<object>.c, which adds the table of every variable
+# it defines (port/tools/game_vars.py: the host takes and gives back the
+# game's whole state, port/host/gamevars.c)
+set(GAME_VARS_TUS)
+foreach(tu ${GAME_TUS})
+    get_filename_component(name ${tu} NAME)
+    list(APPEND GAME_VARS_TUS ${GEN}/vars/${name})
+endforeach()
+add_custom_command(
+    OUTPUT ${GAME_VARS_TUS} ${GEN}/game_vars.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/game_vars.py --gen ${GEN}
+        --clang ${CMAKE_C_COMPILER} --flag=-std=gnu89 --flag=-fsigned-char --flag=-DTARGET_PC
+        --flag=-D${PORT_VERSION_DEFINE}=1 --flag=-DNON_MATCHING --flag=-DPORT_ALIASES
+        --flag=-I${ROOT}/include --flag=-I${CMAKE_CURRENT_SOURCE_DIR}/include
+        --flag=-I${CMAKE_CURRENT_SOURCE_DIR}/gte --flag=-include --flag=${GEN}/port_aliases.h
+        ${GAME_TUS}
+    DEPENDS ${GAME_TUS} ${GEN}/port_aliases.h ${CMAKE_CURRENT_SOURCE_DIR}/tools/game_vars.py
+    COMMENT "port/tools/game_vars.py: the game's variables"
+    VERBATIM)
+add_library(sr_game OBJECT ${GAME_VARS_TUS})
 target_compile_definitions(sr_game PRIVATE ${PORT_DEFS} NON_MATCHING PORT_ALIASES)
 target_include_directories(sr_game PRIVATE ${ROOT}/include ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/gte)
@@ -181,8 +236,8 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
     VERBATIM)
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
-    host/cards.c host/wide.c host/state.c host/hdtext.c host/interp.c host/precise.c ${GEN}/hdtext_font.c
-    ${GEN}/exe_fill.c
+    host/cards.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c host/interp.c host/precise.c ${GEN}/hdtext_font.c
+    ${GEN}/exe_fill.c ${GEN}/game_vars.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
 target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -190,6 +245,9 @@ target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host
 target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
 # hdtext.c reads the game's font tables through the game's headers
 set_source_files_properties(host/hdtext.c host/interp.c host/precise.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include)
+# distance.c calls the game's drawing functions, with its names for parts of others
+set_source_files_properties(host/distance.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include
+    COMPILE_OPTIONS "-include;${GEN}/port_aliases.h" OBJECT_DEPENDS ${GEN}/port_aliases.h)
 # the game's C and the libraries call each other both ways
 target_link_libraries(futuretanksr PRIVATE -Wl,--start-group sr_psyq ${PSYQ_LIBS} -Wl,--end-group)
 # the port's run against an emulator's, frame by frame (make port-check,

@@ -86,7 +86,7 @@ CDSECTOR_LIB = build/tools/libcdsector.so
 
 .PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check spu-check snd-check \
 	shift-check shift-build card-check symbols progress nonmatching-check port-equiv-check \
-	gte-check gte-oracle-check
+	gte-check gte-oracle-check port-snapshot port-snapshot-check
 
 all: disc
 
@@ -133,11 +133,24 @@ symbols:
 
 # sr.<v>.yaml and objects.<v>.txt are what the tools write (objects.py reads
 # both versions' executables; without one it says so and checks nothing)
-layout-check:
+layout-check: port-snapshot-check
 	$(PYTHON) $(TOOLS_DIR)/layout.py --check $(VERSION)
 	$(PYTHON) $(TOOLS_DIR)/objects.py --check
 	$(PYTHON) $(TOOLS_DIR)/vermap.py --check
 	$(PYTHON) $(TOOLS_DIR)/structs.py --check
+
+# The port's snapshot (port/snapshot/<v>: what its build reads of the extract
+# and the link, none of the disc's bytes; docs/PORT.md, "The snapshot").
+# port-snapshot writes VERSION's from the extract (emcc too: $$EMSDK or the
+# PATH); port-snapshot-check checks every version's against the C (no disc
+# needed: a stale one fails) and VERSION's against the extract, when the
+# tree is extracted (needs clang).  Run port-snapshot again for both
+# versions whenever it fails: the C's data, its types or the link changed.
+port-snapshot: $(ELF)
+	$(PYTHON) port/tools/snapshot.py --version $(VERSION)
+
+port-snapshot-check: $(if $(TREE_VERSION),$(ELF))
+	$(PYTHON) port/tools/snapshot.py --check
 
 # how much of the game's text and data is C (docs/DECOMPILING.md)
 progress: $(ELF)

@@ -323,16 +323,25 @@ in NOTICES.md.
         T-junctions are its mesh's and stay;
       - the 2D art scaled cleanly (an integer or sharp-bilinear scale,
         or a resource pack's replacement).
-      - **a longer draw distance** (`--draw-distance`): the fog and the
-        far plane pushed out, where the game's culling is only visual (to
-        be checked in the C first: whatever culls the simulation, AI or
-        collisions stays the game's, so the digest doesn't change);
+      - [x] **a longer draw distance** (`--draw-distance N|max`): the
+        world drawn N times as far, the fog with it.  *Written* (docs/
+        PORT.md, "Draw distance"): the view's drawing run again by the
+        host after the game's, into its own ordering table, pools and
+        land blocks, with the game's whole state taken before and given
+        back after.  `--state-log` is identical at 1, 2 and max, us and
+        eu.  Up to 2.5 (the ordering table's depth); not for two players;
       - **better sound**: the SPU's voices resampled at a higher quality
         than its Gaussian interpolation (`--no-hq-audio` for the
         original's), the music and XA at the host's rate.
-- [ ] **Skipping the logos and the introductions** (`--skip-intro`, as
+- [x] **Skipping the logos and the introductions** (`--skip-intro`, as
       DozerEncore's "Skipping the logos and the introductions"): straight
       to the title, the simulation's state the same as after them.
+      *Written* (docs/PORT.md, "Skipping the logos and the
+      introductions"): straight to the main menu, by the game's own ways
+      of leaving out eu's anti-piracy screen, the movie and the logos.
+      The state matches a run skipped with START, but for the frame
+      counters and the movie player's own variables; no `rand()` calls
+      are skipped.  On with a window, and in the web page's settings.
 - [ ] **Performance**: a measured optimization pass, native and above all
       in the browser (DozerEncore's docs/PORT.md, "Performance", took five
       rounds), with the gameplay digest unchanged.
@@ -361,14 +370,19 @@ in NOTICES.md.
       as .cue + .bin, .bin or the Redump .zip, kept in IndexedDB; the card
       in IDBFS; the options as settings; full screen, keyboard, gamepads),
       node's and the page's pictures equal to native's over mission1, 60
-      frames/s in headless Chromium with every enhancement on.  Left:
-      GitHub Pages, the software renderer chosen by itself where WebGL 2
-      is the CPU's, an AudioWorklet for the sound, a real laptop's
-      numbers.
+      frames/s in headless Chromium with every enhancement on.  Deployed
+      to GitHub Pages by CI from the snapshot (docs/PORT.md, "The
+      snapshot", "The page"): the port builds without the disc.  Left:
+      the software renderer chosen by itself where WebGL 2 is the CPU's,
+      an AudioWorklet for the sound, a real laptop's numbers, eu's page.
 - [ ] Packages built by CI on every push and attached to `v*` releases:
       an AppImage for Linux (x86-64, arm64), an `.exe` for Windows, an app
       for macOS, and a zip of the page.  None of them carries any of the
       disc's data: the port reads everything from the player's disc.
+      *Started*: `.github/workflows/build.yml` builds Linux x86-64 (us,
+      eu) and the page's zip from the snapshot on every push and attaches
+      them to `v*` releases; the AppImage, Windows and macOS packages are
+      left (docs/PORT.md, "Packages").
 
 ## Out of scope, for now
 

@@ -75,6 +75,9 @@
     <label><input type="checkbox" id="interp" checked> in-between frames (above 60 Hz displays)</label>
     <label><input type="checkbox" id="hdtext" checked> high-res text</label>
     <label><input type="checkbox" id="dither"> dithering</label>
+    <label>Draw distance <select id="distance"><option value="1">the game's</option><option value="1.5">1.5x</option>
+      <option value="2">2x</option><option value="max">2.5x (the most)</option></select></label>
+    <label><input type="checkbox" id="skipintro" checked> skip the logos and the intro</label>
   </div>
   <div id="status">Loading...</div>
   <button id="full" class="quiet" hidden>Full screen</button>
@@ -124,7 +127,7 @@
   };
 
   /* ---- the settings (localStorage) ---- */
-  var SETTINGS = ['scale', 'aspect', 'hud', 'msaa', 'interp', 'hdtext', 'dither'];
+  var SETTINGS = ['scale', 'aspect', 'hud', 'msaa', 'interp', 'hdtext', 'dither', 'distance', 'skipintro'];
   SETTINGS.forEach(function (id) {
     var el = document.getElementById(id), v = localStorage.getItem('futuretanksr.' + id);
     if (v !== null) { if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; }
@@ -329,6 +332,8 @@
     if (!document.getElementById('hdtext').checked) args.push('--no-hd-text');
     if (!document.getElementById('interp').checked) args.push('--no-interpolate');
     args.push(document.getElementById('dither').checked ? '--dither' : '--no-dither');
+    if (v('distance') !== '1') args.push('--draw-distance', v('distance'));
+    args.push(document.getElementById('skipintro').checked ? '--skip-intro' : '--no-skip-intro');
     /* more from the address: ?args=--renderer%20soft */
     var q = new URLSearchParams(location.search);
     if (q.get('args')) args = args.concat(q.get('args').split(' ').filter(Boolean));
