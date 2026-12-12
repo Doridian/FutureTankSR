@@ -28,6 +28,21 @@ typedef struct UnkStruct_8001D124 {
 } UnkStruct_8001D124;
 SIZE_CHECK(UnkStruct_8001D124, 0x12);
 
+/* a value for each of a unit's four sides (D924's func_80029944 picks the
+   side a hit comes from); a unit's armour and shields, which the saved game
+   keeps (4B16C's func_8005B4AC) */
+typedef struct UnkStruct_80029944 {
+    /* 0x0 */ s16 unk0[4];
+} UnkStruct_80029944;
+SIZE_CHECK(UnkStruct_80029944, 0x8);
+
+/* what a unit keeps from one level to the next: the saved game holds the
+   player's (4B16C's func_8005B4AC, func_8005BB38) */
+typedef struct UnkStruct_800219C4_10 {
+    /* 0x00 */ s32 unk0[14];
+} UnkStruct_800219C4_10;
+SIZE_CHECK(UnkStruct_800219C4_10, 0x38);
+
 /* where a wheel is against the side of something (2E710's func_8003EC44
    says which side and how far in) */
 typedef struct UnkStruct_8003EC44 {
@@ -132,7 +147,7 @@ typedef struct UnkStruct_800219C4 {
     /* 0x004 */ struct UnkStruct_800219C4 *prev;
     /* 0x008 */ s32 unk8;         /* its kind: index into D_80091304 (33060) */
     /* 0x00C */ s32 unkC;         /* how a camera follows it (33060's func_80043310); 4: 34B68 draws no gauges */
-    /* 0x010 */ u8 unk10[0x38];
+    /* 0x010 */ UnkStruct_800219C4_10 unk10; /* kept in the saved game (4B16C) */
     /* 0x048 */ UnkStruct_80057860 unk48;  /* played when it is destroyed (D924's func_800292A8) */
     /* 0x064 */ struct UnkStruct_8002F184 *unk64; /* a script told when it is destroyed (1F950) */
     /* 0x068 */ s16 unk68;        /* a point it goes to (x, z: 1F950) */
@@ -214,10 +229,10 @@ typedef struct UnkStruct_800219C4 {
     /* 0x6A8 */ s32 unk6A8;
     /* 0x6AC */ s32 unk6AC;
     /* 0x6B0 */ s32 unk6B0;
-    /* 0x6B4 */ s16 unk6B4[4];
-    /* 0x6BC */ s16 unk6BC[4];
-    /* 0x6C4 */ s16 unk6C4[4];
-    /* 0x6CC */ s16 unk6CC[4];
+    /* 0x6B4 */ UnkStruct_80029944 unk6B4; /* armour, each side: destroyed at 0 (D924's func_80029944) */
+    /* 0x6BC */ UnkStruct_80029944 unk6BC; /* unk6B4's most (D924's func_800231A8) */
+    /* 0x6C4 */ UnkStruct_80029944 unk6C4; /* shields, each side: taken first */
+    /* 0x6CC */ UnkStruct_80029944 unk6CC; /* unk6C4's most */
     /* 0x6D4 */ u32 unk6D4[4];    /* a side's shield was hit until this time (D924's func_80029944) */
     /* 0x6E4 */ s16 unk6E4[4];
     /* 0x6EC */ UnkStruct_80057A54 unk6EC[4];

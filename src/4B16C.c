@@ -553,9 +553,76 @@ s32 func_8005B47C(UnkStruct_801014A4 *save) {
     return sum;
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B4AC);
+/* Fills the saved game: the settings, then the first player's unit (its
+   unk10, armour, shields and gauges), and drops the items 500 to 505 held
+   whose spawn points still have objects out. */
+void func_8005B4AC(UnkStruct_801014A4 *save) {
+    UnkStruct_800219C4 *unit;
+    s32 i;
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005B750);
+    save->unk0 = 0x1002;
+    for (i = 0; i < 2; i++) {
+        save->unk4[i] = D_801F85C0[i];
+        save->unkC[i] = D_801F85C8[i];
+        save->unk18[i] = D_801F8594[i];
+    }
+    save->unk14 = D_801F8558;
+    save->unk20 = D_801F854C;
+    save->unk24 = D_8008EBD0.unk2;
+    save->unk26 = D_8008EBD0.unk4;
+    save->unk28 = D_8008EBD0.unk6;
+    save->unk2C = D_801F8580;
+    unit = D_80101484.unk0[0];
+    save->unk30 = unit->unk8;
+    save->unk34 = unit->unk10;
+    save->unk6C = unit->unk6B4;
+    save->unk74 = unit->unk6BC;
+    save->unk7C = unit->unk6C4;
+    save->unk84 = unit->unk6CC;
+    save->unk8C = unit->unk7A0;
+    save->unk90 = unit->unk7A4;
+    for (i = 0; i < 18; i++) {
+        save->unk94[i] = unit->unk7A8[i];
+    }
+    for (i = 0; i < 6; i++) {
+        if (save->unk1D8[D_801F8588][i] != 0 && !func_8005B8C4(save, i + 500)) {
+            save->unk1D8[D_801F8588][i] = 0;
+        }
+    }
+}
+
+/* Item `item` (500 to 505) taken by D_801F8588's player: counts it and,
+   once func_8005B8C4 says it is held, keeps where its spawn points' units
+   are and plays message 0x19. */
+void func_8005B750(UnkStruct_801014A4 *save, s32 item) {
+    UnkStruct_800219C4 *unit;
+    s32 i;
+
+    item -= 500;
+    if ((u32) item < 6) {
+        save->unk1D8[D_801F8588][item]++;
+        if (func_8005B8C4(save, item + 500)) {
+            if (D_801F8580 > 0) {
+                i = 0;
+                while (1) {
+                    if (i >= D_80101484.unk8) {
+                        break;
+                    }
+                    if (D_80101498[i].unk0.unk0 == item + 500) {
+                        for (unit = D_800B77AC; unit != NULL; unit = unit->next) {
+                            if (unit->unk564 == &D_80101484.unk14[i]) {
+                                D_800D1EFC[item].unk8 = unit->unk6C.unkBC;
+                            }
+                        }
+                    }
+                    i++;
+                }
+            }
+            D_800D1EFC[item].unk0 = 0;
+            func_8005A644(&D_8008EBD0, 0x19, D_801F857C + 1, 0);
+        }
+    }
+}
 
 /* Whether item `item` (500 to 505) is held by D_801F8588's player and, when
    D_801F8580 is set, none of its spawn points' objects is out. */
@@ -632,7 +699,31 @@ void func_8005BA8C(UnkStruct_801014A4 *save) {
     D_801F8514[0] = D_801014A4.unk30;
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005BB38);
+/* Takes the saved game: the settings (func_8005BA8C) and, unless
+   D_801F8558 is set, the first player's unit's unk10, armour, shields and
+   gauges (all but gauge 9 when unk2C is 9).  Returns unk2C. */
+s32 func_8005BB38(UnkStruct_801014A4 *save) {
+    UnkStruct_800219C4 *unit;
+    s32 i;
+
+    func_8005BA8C(save);
+    if (D_801F8558 == 0) {
+        unit = D_80101484.unk0[0];
+        unit->unk10 = save->unk34;
+        unit->unk6B4 = save->unk6C;
+        unit->unk6BC = save->unk74;
+        unit->unk6C4 = save->unk7C;
+        unit->unk6CC = save->unk84;
+        unit->unk7A0 = save->unk8C;
+        unit->unk7A4 = save->unk90;
+        for (i = 0; i < 18; i++) {
+            if (save->unk2C != 9 || i != 9) {
+                unit->unk7A8[i] = save->unk94[i];
+            }
+        }
+    }
+    return save->unk2C;
+}
 
 /* A form item's id: `n` of the block `base` (func_8005BCE0: as an inline,
    base + n doesn't become an induction variable of its own). */
@@ -649,8 +740,8 @@ void func_8005BCE0(UnkStruct_801014A4 *save, UnkStruct_800609B8 *form) {
     s32 base;
 
     for (i = 0; i < 4; i++) {
-        func_80060720(form, i + 100, save->unk84[i] != 0 ? save->unk7C[i] * 100 / save->unk84[i] : 0);
-        func_80060720(form, i + 200, save->unk74[i] != 0 ? save->unk6C[i] * 100 / save->unk74[i] : 0);
+        func_80060720(form, i + 100, save->unk84.unk0[i] != 0 ? save->unk7C.unk0[i] * 100 / save->unk84.unk0[i] : 0);
+        func_80060720(form, i + 200, save->unk74.unk0[i] != 0 ? save->unk6C.unk0[i] * 100 / save->unk74.unk0[i] : 0);
     }
     i = 0;
     while (1) {

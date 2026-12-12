@@ -329,10 +329,10 @@ void func_8001DC80(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit) {
             less6CC = 0;
             less6BC = 0;
             for (i = 0; i < 4; i++) {
-                if (unit->unk6B4[i] < unit->unk6BC[i]) {
+                if (unit->unk6B4.unk0[i] < unit->unk6BC.unk0[i]) {
                     less6BC = 1;
                 }
-                if (unit->unk6C4[i] < unit->unk6CC[i]) {
+                if (unit->unk6C4.unk0[i] < unit->unk6CC.unk0[i]) {
                     less6CC = 1;
                 }
             }
@@ -1589,8 +1589,8 @@ void func_800231A8(UnkStruct_800219C4 *unit) {
     s32 i;
 
     for (i = 0; i < 4; i++) {
-        unit->unk6B4[i] = unit->unk6BC[i];
-        unit->unk6C4[i] = unit->unk6CC[i];
+        unit->unk6B4.unk0[i] = unit->unk6BC.unk0[i];
+        unit->unk6C4.unk0[i] = unit->unk6CC.unk0[i];
         if (unit->unk568 != 0) {
             unit->unk6E4[i] = (D_801F85A4[D_800D8EA6].unk2C * 181) >> 8;
             func_80057A54(&unit->unk6EC[i], &unit->unk6E4[i]);
@@ -3230,12 +3230,12 @@ void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s
     } else {
         hit = &D_800D20E8.unk0[kind];
     }
-    if (unit->unk6C4[side] > 0 && hit->unk0 == 0) {
+    if (unit->unk6C4.unk0[side] > 0 && hit->unk0 == 0) {
         unit->unk584 |= 0x40;
-        left = unit->unk6C4[side] -= hit->unk4;
+        left = unit->unk6C4.unk0[side] -= hit->unk4;
         if (left <= 0) {
-            unit->unk6C4[side] = 0;
-            unit->unk6B4[side] += left;
+            unit->unk6C4.unk0[side] = 0;
+            unit->unk6B4.unk0[side] += left;
             if (unit->unk568 != 0) {
                 func_8005A644(&D_8008EBD0, 1, unit->unk568, 0);
             }
@@ -3249,15 +3249,15 @@ void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s
         }
         if (unit->unk540 & 2) {
             for (i = 0; i < 4; i++) {
-                unit->unk6C4[i] = unit->unk6C4[side];
+                unit->unk6C4.unk0[i] = unit->unk6C4.unk0[side];
             }
         }
         func_80029944_flash(unit, side);
     } else {
-        unit->unk6B4[side] -= hit->unk6;
+        unit->unk6B4.unk0[side] -= hit->unk6;
     }
-    if (unit->unk6B4[side] <= 0) {
-        unit->unk6B4[side] = 0;
+    if (unit->unk6B4.unk0[side] <= 0) {
+        unit->unk6B4.unk0[side] = 0;
         if (unit->unk568 != 0) {
             func_8005A644(&D_8008EBD0, 8, unit->unk568, 0);
         }
