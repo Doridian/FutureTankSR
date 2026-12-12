@@ -1629,8 +1629,8 @@ void func_80021BA8(UnkStruct_800219C4 *unit, s32 kind, s32 scale) {
 }
 
 #ifdef NON_MATCHING
-/* 18 differing words (us 18, eu 18): register allocation */
-static inline void func_80021D9C_tilt(UnkStruct_800219C4 *unit, s32 h) {
+/* 13 differing words (us 13, eu 13): register allocation (the first flag, the unkC count, the first limits) */
+static inline void func_80021D9C_tilt(UnkStruct_800219C4 *unit, s16 h) {
     if (h == -1) {
         unit->unk20C.unk0.unk2C = 0;
         unit->unk20C.unk0.unk30 = 0;
@@ -1644,7 +1644,6 @@ static inline void func_80021D9C_tilt(UnkStruct_800219C4 *unit, s32 h) {
 
 void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s16 x, s16 z, struct UnkStruct_8002F184 *arg5) {
     SVECTOR pos;
-    SVECTOR pos2;
     UnkStruct_80091304 *v;
     s32 i;
     s32 k;
@@ -1667,7 +1666,7 @@ void func_80021D9C(UnkStruct_800219C4 *unit, s32 arg1, u32 kind, s16 x, s16 z, s
     unit->unk54C = 0;
     i = unit->unk8;
     unit->unk64 = arg5;
-    unit->unk540 = (unit->unk540 & ~0x10) | ((D_800D2190.unk0[i].unk8[0] & 1) << 4);
+    unit->unk540 = ((D_800D2190.unk0[i].unk8[0] & 1) << 4) | (unit->unk540 & ~0x10);
     unit->unk540 = (unit->unk540 & ~1) | (D_800D2190.unk0[i].unk8[1] & 1);
     unit->unk540 = (unit->unk540 & ~2) | ((D_800D2190.unk0[i].unk8[2] & 1) << 1);
     unit->unk540 = (unit->unk540 & ~4) | ((D_800D2190.unk0[i].unk8[3] & 1) << 2);
