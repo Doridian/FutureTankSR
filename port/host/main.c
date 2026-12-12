@@ -169,6 +169,23 @@ void port_host_vblank(void) {
             next = t;
         }
         next += period;
+#ifdef PORT_WASM_WEB
+        /* the browser's turns (web.c: animation frames) until the next
+           vertical blank; with --interpolate an in-between image after each,
+           as below (shown at the next refresh) */
+        while (host_web_turn(next)) {
+            hz = host_interp_active() ? host_web_display_hz() : 0;
+            t = now_s();
+            if (hz > 61 && next - t > 0.5 / hz) {
+                double phase = 1.0 - (next - t - 1.0 / hz) / period;
+
+                if (phase > 0.0 && phase < 1.0 && host_interp_image(phase)) {
+                    host_gl_present();
+                    host_interp_done();
+                }
+            }
+        }
+#else
         while ((t = now_s()) < next) {
             struct timespec ts = { 0, (long) ((next - t) * 1e9) };
 
@@ -187,6 +204,7 @@ void port_host_vblank(void) {
             }
             nanosleep(&ts, NULL);
         }
+#endif
     }
 }
 

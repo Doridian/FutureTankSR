@@ -83,4 +83,13 @@ void port_timing_list(FILE *o);
 int host_cards_option(int argc, char **argv, int *i);
 void host_cards_init(void);
 
+#ifdef PORT_WASM_WEB
+/* web.c: the page's side (the WebAssembly build in a browser) */
+int host_web_file_open(const char *path, double *size); /* a .bin the player gave: its handle, 0: none */
+int host_web_file_read(int h, long off, void *buf, int n);
+int host_web_turn(double next);    /* main.c's pace: a browser's turn while `next` is ahead */
+int host_web_display_hz(void);     /* the display's rate, from the animation frames (0: unknown) */
+void host_web_cards_written(void); /* a card's file changed: to IndexedDB */
+#endif
+
 #endif /* HOST_H */

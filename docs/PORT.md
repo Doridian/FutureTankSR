@@ -28,7 +28,9 @@ be extracted for it, `.version`), `PORT_SDL` (on: a window and input
 through SDL2; off: headless only) and `PORT_SANITIZE` (AddressSanitizer
 and UndefinedBehaviorSanitizer, for the game's C and the host alike).
 The compiler must be clang (port/tools/exe_data.py reads the C through
-clang's AST).  The port is written for 64-bit hosts (LP64) first.
+clang's AST).  The port was written for 64-bit hosts (LP64) first; the
+WebAssembly build (below, "WebAssembly": `PORT_WASM_TARGET`,
+`PORT_ASYNCIFY`) is a 32-bit one and plays the same.
 
 The disc is a cue sheet with its bin files, a Redump image as the
 repository's zips hold.  The port reads SYSTEM.CNF's boot file, takes the
@@ -557,7 +559,8 @@ headless an offscreen one, and the renderer), `hdtext.c` (`--hd-text`:
 the game's characters recognized for the GL renderer, docs/FONTS.md), `input.c` (keyboard,
 controllers, `--input`'s scripts), `cards.c` (the memory cards' files),
 `wide.c` (widescreen's options and hooks, below), `state.c`
-(`--state-log`).
+(`--state-log`), `web.c` (the page's side of the WebAssembly build: the
+disc from the browser's storage, the frame's wait; "WebAssembly").
 
 ### The renderers
 
@@ -568,7 +571,7 @@ front end libgpu feeds (port/gpu/README.md):
 - `--renderer soft`: the software renderer, the reference, exact to the
   GPU's rules; the default headless, and what the tests use.
 - `--renderer gl`: OpenGL 3.3 core, and the same C and GLSL on OpenGL ES
-  3.0 (WebGL 2 in phase 7); the default with a window, and headless on
+  3.0 (WebGL 2 in the page: "WebAssembly"); the default with a window, and headless on
   request (SDL's offscreen driver: EGL, no display).  VRAM is an `R16UI`
   image on the card, which the shaders take texels and CLUTs from, and a
   colour target at `--scale` times native that the primitives are drawn
@@ -805,13 +808,163 @@ with none moved stays where the next frame has it.  The HUD's 3D parts
 at all.  The hold is a guess from the last two, so a frame that comes
 sooner or later than the last ones is reached early or late.
 
+## WebAssembly
+
+The same build for wasm32 with emscripten (after DozerEncore's and
+Fuse64's docs/PORT.md, "WebAssembly" and "The page"): headless under node,
+for the tests, or a page that plays in a browser.
+
+```
+# emsdk anywhere (git clone https://github.com/emscripten-core/emsdk;
+# ./emsdk install latest && ./emsdk activate latest), then in its shell,
+# after the extract and build (above):
+emcmake cmake -S port -B build/port-wasm -G Ninja
+cmake --build build/port-wasm
+node build/port-wasm/futuretanksr.js --headless --frames 7800 --hash \
+    --input tools/inputs/mission1.us.txt "disc/us/Steel Reign (USA).cue"
+
+emcmake cmake -S port -B build/port-web -G Ninja -DPORT_WASM_TARGET=web
+cmake --build build/port-web   # futuretanksr.html, .js, .wasm: serve the three
+```
+
+**The build.**  CMake's `EMSCRIPTEN` branch (`port/CMakeLists.txt`)
+changes only what the host can't choose for emcc: `PORT_WASM_TARGET`
+`node` (the default: node's files through `-sNODERAWFS`, no SDL, the
+software renderer) or `web` (SDL2 from emscripten's port, WebGL 2 with
+`-sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2`, the shell page); a Release
+build by default (DWARF limits what wasm-opt does) linked at `-O2`; no
+`-msse2` (emscripten calls itself x86); an 8 MB stack, as Linux's; the GL
+renderer (`port/gpu`) without libepoxy, on emscripten's GLES3 headers.
+exe_data.py's probes of the port's C run through emcc, so the host's
+layout is wasm32's (4-byte pointers, 8-aligned `double` and `long long`).
+The page's module is 2.1 MB (with SDL, the renderer and Asyncify), node's
+0.55 MB.
+
+**A 32-bit host.**  The port was written for LP64 first; wasm32 is its
+first 32-bit host, and nothing needed changing: the 8-byte words of
+D_8008EBC4's stack (`StackWord`) and the `OTTag { void *addr; uintptr_t
+len; }` tags are 8 bytes there too, exe_data.py lays every structure out
+from the target's own AST, and the one call through a mismatched type
+that WebAssembly traps on hasn't come up in mission1's 7800 frames.  What
+did break was a test's: port/gpu's `test_gpu` holds a 1.3 MB picture on
+its stack, which overran emscripten's 64 KiB default into the data (its
+link takes an 8 MB stack now).
+
+**The loop.**  The game is one blocking loop: `VSync()` returns after the
+next vertical blank (port/host/main.c's `port_host_vblank`), and the
+movie player and the CD waits spin.  In the page that loop is kept as it
+is and Asyncify (`-sASYNCIFY`, `PORT_ASYNCIFY`, on for `web`) unwinds it
+at its waits, so neither fibers nor a frame callback are needed: one
+thread, no `SharedArrayBuffer`, no COOP/COEP headers, the page is plain
+files.  Binaryen's inlining of one-caller functions is capped as in
+DozerEncore (an unwind walks every frame on the stack).  The
+instrumentation costs about 5% (node, 7800 frames: 16.3 s with it, 15.5
+without, native 13.2), so there is no remove list.  Under node nothing
+waits, and Asyncify is left out.
+
+**The page's waits** (`port/host/web.c`): main.c's pace is the browser's
+turns, each the next animation frame (a timer while the page is hidden),
+as long as the next vertical blank is more than 5 ms away, so the
+pictures are shown on the display's beat (59.94 Hz on a 60 Hz display:
+one picture shown twice every few seconds); a game that is behind gets a
+turn at least every 50 ms anyway.  With `--interpolate` (on by default,
+as with a window) an in-between image is drawn after each turn, as the
+native loop does between refreshes, when the display is faster than 61 Hz
+(its rate from the animation frames' spacing: SDL can't tell in a
+browser).  The sound is SDL's WebAudio (a `ScriptProcessorNode`, whose
+callback runs on the page's thread between the turns) fed by
+`SDL_QueueAudio` as natively; the page resumes a suspended `AudioContext`
+on any key or click.
+
+**The disc in the page.**  disc.c opens and reads the .bin files through
+`bin_open` and `bin_read`; in the page those are the player's files, kept
+in the browser's storage as Blobs and never copied whole into memory:
+`web.c` reads them in 1 MiB pieces into a cache of 64, a missing piece
+read from its Blob asynchronously (Asyncify again), so a mission's load
+waits for a few reads and the movie's streaming for one every few
+seconds.  The cue sheet is a file in the program's memory (`/disc`).
+
+**The page** (`port/web/shell.html`, after DozerEncore's): a clear
+"Nothing of the game is in this page: bring your own disc" note; the disc
+picked once, as a .cue with its .bin files (selected together), a single
+.bin of the data track (no CD music then), or the Redump .zip (its
+central directory read by the page, each entry inflated by the browser's
+`DecompressionStream` into 32 MB parts as it is kept: about 2 s for the
+664 MB of us's); its files kept in IndexedDB (`futuretanksr-disc`), so
+the next visit only needs "Play" ("Forget the disc" clears it); the
+memory card `card1.mcd` in IDBFS at `/save`, synced to IndexedDB half a
+second after the game writes it (`port_card_flush` tells web.c); the
+options as settings kept in `localStorage`: the resolution (`--scale`:
+the window's, 1-4), the shape (`--aspect`: the window's, 4:3, 16:9,
+21:9), the HUD (`--hud`), anti-aliasing (`--msaa`), in-between frames
+(`--interpolate`), high-res text (`--hd-text`), dithering; `?args=` adds
+options (`?args=--renderer%20soft`), `?env=` environment.  The canvas
+fills the page above its panel; SDL makes its pixels the display's for
+that size, and the page passes any change of its stage (the panel, full
+screen) on as a resize.  A Full screen button; SDL's keyboard (the
+port's mapping, above) and the browser's gamepads (SDL's game
+controllers).  The build output has nothing of the game: the three files
+and the player's disc.
+
+**How it was checked** (us, 2026-12-12; `port/tools/web_check.mjs`
+plays the page in headless Chromium through playwright-core, gives it
+the disc through its file picker, presses Play, and reports every 5 s the
+game's speed, the game's thread's time outside its waits, and the GL
+renderer's batches and draws a frame):
+
+- node against native: mission1's 7800 frames, `--hash` and `--wav`
+  byte for byte the native build's (x86-64 against wasm32).
+- the page against native: the same 7800 picture hashes in Chromium with
+  `--renderer soft` and with the GL renderer on WebGL 2 at scale 1, 4:3,
+  with dithering (`?args=--hash`, `--input` written into the page's files:
+  the disc read from IndexedDB, the loop unwound by Asyncify at every
+  frame).
+- the page plays from the picker with the .cue and .bin files and with
+  the Redump .zip, keeps the disc and the card across visits, and goes
+  through the movie, the menus, the prototype selection and the briefing
+  into the first mission with the keyboard (screenshots: the main
+  checkout's scratch/web/).
+
+**Performance** (headless Chromium 158, the machine's GPU through ANGLE on
+Vulkan, a Radeon RX 7900 XTX; mission1's script, 60 s to 130 s):
+
+| the page | frames/s | the game's thread a frame | batches (draws) a frame, mission |
+| --- | --- | --- | --- |
+| scale 1, 2 or 4, the window's shape (16:10) | 59.9 | 1.2 ms | 100-160 (200-320) |
+| scale 2, 4:3 | 59.9 | 1.3 ms | 40-50 (80-100); 22 over the run |
+| scale 4, 4:3, the CPU throttled 6 times (CDP) | 58-60 | 5.0 ms | as above |
+| the window's scale (3), 16:10, 4x MSAA, high-res text | 59.9 | 1.7 ms | 83 (172) over the run |
+| `--renderer soft` | 57.7 | 3.9 ms | (one upload) |
+
+The game's thread's time includes the WebGL calls; the frames are the
+browser's animation frames, so 60 is full speed.  A batch is the GL
+renderer's (port/gpu/README.md: two draws when it has semi-transparent
+primitives); every WebGL draw call of the page is one of those.  At 4:3
+the run averages 22 batches a frame, as natively (P7's 23); the wide
+picture doubles them in the 3D view (its image gets every primitive too:
+"Widescreen").  With the CPU six times slower the thread still has two
+thirds of the frame to spare, so an ordinary laptop's CPU keeps up; its
+GPU's share (the fill at the window's resolution) wasn't measured here.
+SwiftShader (Chromium's CPU WebGL) keeps 60 in the menus but falls to
+13 frames/s in the prototype selection at the window's scale: there the
+page should use the software renderer (`?args=--renderer%20soft`), which
+the page doesn't yet choose by itself.
+
+Left to do: deployment (GitHub Pages) and the page's zip as a package
+(phase 7's second item); choosing the software renderer where WebGL 2 is
+the CPU's; the sound through an `AudioWorklet` of the port's own, as
+DozerEncore's and Fuse64's, in place of SDL's deprecated
+`ScriptProcessorNode`; in-between frames on a display above 60 Hz seen in
+a browser (headless Chromium's frames are 60 Hz); touch input; eu in the
+page (built and run the same way, not yet tried); the CPU's and GPU's
+share on a real laptop.
+
 ## Planned
 
 ### Renderers
 
 The GL renderer's next steps: the GTE's precise vertices into its
-`PsxGlPrecise` hook, texture filtering after the CLUT lookup, WebGL 2
-(phase 7: the GLSL already compiles and runs as GLSL ES 3.00).
+`PsxGlPrecise` hook, texture filtering after the CLUT lookup.
 
 ### Enhancements
 
@@ -885,8 +1038,9 @@ them in full):
 - **eu**: runs mission1.eu.txt to its end; checked against the emulator
   to frame 4546 (`make port-check`, above).
 - **Determinism**: a gameplay digest against the emulator's, committed
-  references for headless runs, a big-endian and a 32-bit host.
+  references for headless runs, a big-endian host (the 32-bit one,
+  wasm32, gives native's pictures and sound: "WebAssembly").
 - **Frame rate**: the corners whose screen position the game changes on
   the CPU after the GTE (about 1 in 10) moved from what it does to them; the
   holds read from the game's step instead of guessed ("Frame rate").
-- The enhancements above; WebAssembly (phase 7).
+- The enhancements above; the page's "Left to do" ("WebAssembly").
