@@ -530,8 +530,6 @@ end:
     D_8008EBC8.unk0 = top;
 }
 
-#ifdef NON_MATCHING
-/* 12 differing words (us 12, eu 12): the triangles' primitive pointer loaded after their face, not before */
 /* The sky's dome (the level's unk2868C..unk28694), around the camera: its
    faces textured with the level's image (unk24, loaded into VRAM first)
    or, without one, Gouraud-shaded. */
@@ -605,12 +603,14 @@ void func_80045D74(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
             i = 0;
             if (D_8008E5C0.unkA4.unk0 + map->unk28688 < D_8008E5C0.unkC8.unk0) {
                 while (1) {
+                    UnkStruct_80045D74 *t;
+
                     if (i >= map->unk28688) {
                         break;
                     }
-                    f = &map->unk28694[i];
-                    if (RotAverageNclip3(&map->unk2868C[f->unk0[0]], &map->unk2868C[f->unk0[1]],
-                                         &map->unk2868C[f->unk0[2]], (s32 *) &D_8008E5C0.unkA4.unk0->x0,
+                    t = &map->unk28694[i];
+                    if (RotAverageNclip3(&map->unk2868C[t->unk0[0]], &map->unk2868C[t->unk0[1]],
+                                         &map->unk2868C[t->unk0[2]], (s32 *) &D_8008E5C0.unkA4.unk0->x0,
                                          (s32 *) &D_8008E5C0.unkA4.unk0->x1, (s32 *) &D_8008E5C0.unkA4.unk0->x2, &sxy,
                                          &p, &flag) > 0) {
                         D_8008E5C0.unkA4.unk0->clut = img->unk0[0];
@@ -622,15 +622,15 @@ void func_80045D74(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
                         D_8008E5C0.unkA4.unk0->v1 = img->unk24[1];
                         D_8008E5C0.unkA4.unk0->u2 = img->unk24[2];
                         D_8008E5C0.unkA4.unk0->v2 = img->unk24[3];
-                        D_8008E5C0.unkA4.unk0->r0 = f->unk8[0][0];
-                        D_8008E5C0.unkA4.unk0->g0 = f->unk8[0][1];
-                        D_8008E5C0.unkA4.unk0->b0 = f->unk8[0][2];
-                        D_8008E5C0.unkA4.unk0->r1 = f->unk8[1][0];
-                        D_8008E5C0.unkA4.unk0->g1 = f->unk8[1][1];
-                        D_8008E5C0.unkA4.unk0->b1 = f->unk8[1][2];
-                        D_8008E5C0.unkA4.unk0->r2 = f->unk8[2][0];
-                        D_8008E5C0.unkA4.unk0->g2 = f->unk8[2][1];
-                        D_8008E5C0.unkA4.unk0->b2 = f->unk8[2][2];
+                        D_8008E5C0.unkA4.unk0->r0 = t->unk8[0][0];
+                        D_8008E5C0.unkA4.unk0->g0 = t->unk8[0][1];
+                        D_8008E5C0.unkA4.unk0->b0 = t->unk8[0][2];
+                        D_8008E5C0.unkA4.unk0->r1 = t->unk8[1][0];
+                        D_8008E5C0.unkA4.unk0->g1 = t->unk8[1][1];
+                        D_8008E5C0.unkA4.unk0->b1 = t->unk8[1][2];
+                        D_8008E5C0.unkA4.unk0->r2 = t->unk8[2][0];
+                        D_8008E5C0.unkA4.unk0->g2 = t->unk8[2][1];
+                        D_8008E5C0.unkA4.unk0->b2 = t->unk8[2][2];
                         if (D_8008E5C0.unkA4.unk0 < D_8008E5C0.unkC8.unk0) {
                             AddPrim(D_8008E5C0.unk4, D_8008E5C0.unkA4.unk0++);
                         }
@@ -671,23 +671,25 @@ void func_80045D74(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
         }
         i = 0;
         while (1) {
+            UnkStruct_80045D74 *t;
+
             if (i >= map->unk28688) {
                 break;
             }
-            f = &map->unk28694[i];
-            if (RotAverageNclip3(&map->unk2868C[f->unk0[0]], &map->unk2868C[f->unk0[1]], &map->unk2868C[f->unk0[2]],
+            t = &map->unk28694[i];
+            if (RotAverageNclip3(&map->unk2868C[t->unk0[0]], &map->unk2868C[t->unk0[1]], &map->unk2868C[t->unk0[2]],
                                  (s32 *) &D_8008E5C0.unkA4.unk10->x0, (s32 *) &D_8008E5C0.unkA4.unk10->x1,
                                  (s32 *) &D_8008E5C0.unkA4.unk10->x2, &sxy, &p, &flag) > 0) {
                 SetSemiTrans(D_8008E5C0.unkA4.unk10, 0);
-                D_8008E5C0.unkA4.unk10->r0 = f->unk8[0][0];
-                D_8008E5C0.unkA4.unk10->g0 = f->unk8[0][1];
-                D_8008E5C0.unkA4.unk10->b0 = f->unk8[0][2];
-                D_8008E5C0.unkA4.unk10->r1 = f->unk8[1][0];
-                D_8008E5C0.unkA4.unk10->g1 = f->unk8[1][1];
-                D_8008E5C0.unkA4.unk10->b1 = f->unk8[1][2];
-                D_8008E5C0.unkA4.unk10->r2 = f->unk8[2][0];
-                D_8008E5C0.unkA4.unk10->g2 = f->unk8[2][1];
-                D_8008E5C0.unkA4.unk10->b2 = f->unk8[2][2];
+                D_8008E5C0.unkA4.unk10->r0 = t->unk8[0][0];
+                D_8008E5C0.unkA4.unk10->g0 = t->unk8[0][1];
+                D_8008E5C0.unkA4.unk10->b0 = t->unk8[0][2];
+                D_8008E5C0.unkA4.unk10->r1 = t->unk8[1][0];
+                D_8008E5C0.unkA4.unk10->g1 = t->unk8[1][1];
+                D_8008E5C0.unkA4.unk10->b1 = t->unk8[1][2];
+                D_8008E5C0.unkA4.unk10->r2 = t->unk8[2][0];
+                D_8008E5C0.unkA4.unk10->g2 = t->unk8[2][1];
+                D_8008E5C0.unkA4.unk10->b2 = t->unk8[2][2];
                 if (D_8008E5C0.unkA4.unk10 < D_8008E5C0.unkC8.unk10) {
                     AddPrim(D_8008E5C0.unk4, D_8008E5C0.unkA4.unk10++);
                 }
@@ -696,9 +698,6 @@ void func_80045D74(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80045D74);
-#endif
 
 /* The sky: a quarter of its ring of columns, around the way the camera
    looks, each a band of plain colour over an image. */
