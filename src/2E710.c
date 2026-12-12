@@ -99,15 +99,12 @@ s16 func_8003E0FC(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
     return h;
 }
 
-#ifdef NON_MATCHING
-/* 63 differing words (us 63, eu 63): the map and the height in each other's saved registers, and the height plus y not computed ahead of the test */
 s16 func_8003E214(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, UnkStruct_800219C4 *unit) {
     s16 h;
     s32 cx;
     s32 cz;
     s32 n;
     UnkStruct_800D8DE8_5F8 *cell;
-    SVECTOR unused;
 
     h = func_8003DF10(map, x, z);
     cx = x >> 8;
@@ -126,26 +123,24 @@ s16 func_8003E214(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, UnkStruct_800219
     if ((cell->unk0 & 0x7000) == 0x1000 && cell->unk10.unk1000->unk0 < h) {
         n = unit->unk5C0[0].unk36 + unit->unk5C0[1].unk36 + unit->unk5C0[3].unk36 + unit->unk5C0[2].unk36;
         if (n > 0) {
-            return cell->unk10.unk1000->unk0 + y;
-        }
-        h = y + func_8003DF10(map, x, z);
-        if (h < cell->unk10.unk1000->unk0 + 0x20) {
-            h = cell->unk10.unk1000->unk0 + 0x20;
-        }
-        if (n != 0) {
-            return h;
+            h = cell->unk10.unk1000->unk0 + y;
+        } else {
+            h = y + func_8003DF10(map, x, z);
+            if (h < cell->unk10.unk1000->unk0 + 0x20) {
+                h = cell->unk10.unk1000->unk0 + 0x20;
+            }
+            if (n == 0 && h > unit->unk6C.unkBC.vy + y) {
+                h = unit->unk6C.unkBC.vy + y;
+            }
         }
     } else {
         h += y;
-    }
-    if (unit->unk6C.unkBC.vy + y < h) {
-        return unit->unk6C.unkBC.vy + y;
+        if (h > unit->unk6C.unkBC.vy + y) {
+            h = unit->unk6C.unkBC.vy + y;
+        }
     }
     return h;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003E214);
-#endif
 
 s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
     s32 cx;
@@ -181,7 +176,7 @@ s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
    stands on the cell, if any (*on: 1 on it, -1 under it, 0 none), less
    at its sides. */
 #ifdef NON_MATCHING
-/* 13 differing words (us 13, eu 13): the cell and `stop` in each other's saved registers */
+/* 11 differing words (us 11, eu 11): the cell and `stop` in each other's saved registers (GCC ranks the cell, 8 uses over 70 insns, just above stop, 3 over 9) */
 s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on) {
     s32 stop;
     s32 cx;
@@ -245,7 +240,8 @@ s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on) {
         fl = cell->unk10.unk3000->unk3;
         idx = cell->unk10.unk3000->unk0;
         if ((fl & 2) && idx >= 0) {
-            stop = D_801F85D4[idx].unkA2 < 0;
+            UnkStruct_801F85D4 *r = &D_801F85D4[idx];
+            stop = r->unkA2 < 0;
         }
         if (!stop && !(cell->unk10.unk3000->unk3 & 4) &&
             func_8003EC44(cell->unk10.unk3000->unk2, x & 0xFF, z & 0xFF, NULL, 0x40)) {
@@ -428,8 +424,6 @@ s32 func_8003EC44(s32 side, s32 x, s32 z, UnkStruct_8003EC44 *out, s32 w) {
     return 0;
 }
 
-#ifdef NON_MATCHING
-/* 49 differing words (us 49, eu 49): the loops are while (1)s, as the original's aren't rotated; registers differ (the message queue taken through game/message.h's inline) */
 s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
     UnkStruct_800D8DE8_5F8 *cell;
     UnkStruct_8002BB90 *e;
@@ -440,9 +434,14 @@ s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
     u16 bits;
     s32 mask;
     s32 value;
+    u16 old;
+    s32 cx;
+    s32 cz;
 
     n = 0;
-    cell = &map->unk5F8[pos->vx >> 8][pos->vz >> 8];
+    cx = pos->vx >> 8;
+    cz = pos->vz >> 8;
+    cell = &map->unk5F8[cx][cz];
     i = 0;
     while (1) {
         if (i >= 2) {
@@ -477,15 +476,19 @@ s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
                     e->unk8 = 0;
                     e->unkC = 0;
                 }
+                /* the quarter's nibble becomes 0 (value, shifted as mask is) */
                 value = 0;
+                old = cell->unk2;
                 mask = 0xF;
                 if (i != 0) {
                     mask = 0xF00;
+                    value <<= 8;
                 }
                 if (j != 0) {
                     mask <<= 4;
+                    value <<= 4;
                 }
-                cell->unk2 = (cell->unk2 & ~mask) | value;
+                cell->unk2 = (old & ~mask) | value;
                 if (cell->unk8 - cell->unk6 < 0x80) {
                     cell->unk8 += 0x20;
                 }
@@ -499,9 +502,6 @@ s32 func_8003ED90(UnkStruct_800D8DE8 *map, SVECTOR *pos, s32 all) {
     }
     return n;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003ED90);
-#endif
 
 void func_8003EF94(UnkStruct_800D8DE8 *map, SVECTOR *pos) {
     s32 cx;
@@ -1047,7 +1047,7 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
 }
 
 #ifdef NON_MATCHING
-/* 852 differing words (us 852, eu 852): the shape is right block by block (11 words short); cx and cz swap registers, and the edge tests' nibbles and depth live in other registers */
+/* 16 differing words (us 16, eu 16): the turn's angles in each other's registers (v0 and v1), its difference in a0 */
 /* whether the cell stops something at height y going onto it */
 static inline s32 func_800406AC_solid(UnkStruct_800D8DE8_5F8 *cell, s16 y) {
     if ((cell->unk0 & 0x7000) == 0x2000) {
@@ -1060,10 +1060,26 @@ static inline s32 func_800406AC_solid(UnkStruct_800D8DE8_5F8 *cell, s16 y) {
         }
         return 1;
     }
-    if ((cell->unk0 & 0x7000) == 0x1000) {
-        return cell->unk10.unk1000->unk0 < y && y < cell->unk10.unk1000->unk0 + 0x80;
+    if ((cell->unk0 & 0x7000) == 0x1000 && cell->unk10.unk1000->unk0 < y) {
+        return y < cell->unk10.unk1000->unk0 + 0x80;
     }
     return 0;
+}
+
+/* the turn from angle a[0] to angle a[1], -0x800..0x800 */
+static inline s16 func_800406AC_turn(s16 *a) {
+    s16 d;
+
+    a[0] &= 0xFFF;
+    a[1] &= 0xFFF;
+    d = a[1] - a[0];
+    if (d > 0x800) {
+        return d - 0x1000;
+    }
+    if (d < -0x800) {
+        return d + 0x1000;
+    }
+    return d;
 }
 
 /* The ground under a wheel: what it is on (its unk2E), and what it is
@@ -1079,17 +1095,13 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
     s32 fz;
     s32 hx;
     s32 hz;
-    s32 d;
     s32 e;
-    s32 t;
     u8 k;
     u8 what;
     u16 n;
-    s16 idx;
+    s32 idx;
     s32 side;
     s32 fl;
-    s16 a;
-    s16 b;
     UnkStruct_800D8DE8_5F8 *cell;
 
     if (D_801F8644 == 0) {
@@ -1145,9 +1157,13 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
         wheel->unk2E = 0;
     } else if (unit->unk540 & 0x10) {
         if (unit->unk568 == 0 && wheel->unk2E == 3 && wheel->unk36 <= 0) {
+            s32 d;
+
             wheel->unk2E = 1;
             d = -1;
             if (unit->unk6C.unkBC.vx < (cx << 8) + (hx << 7)) {
+                s32 t;
+
                 t = wheel->unk10.vx - ((cx << 8) + (hx << 7));
                 if (d < t) {
                     if (hx == 1) {
@@ -1156,9 +1172,11 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                         n = map->unk5F8[cx - 1][cz].unk2 >> 8;
                     }
                     if (hz) {
-                        n >>= 4;
+                        k = (n >> 4) & 0xF;
+                    } else {
+                        k = n & 0xF;
                     }
-                    if ((u8)(n & 0xF) != 3 && (u8)(n & 0xF) != 7) {
+                    if (k != 3 && k != 7) {
                         wheel->unk18.unk0 = wheel->unk10;
                         d = t;
                         wheel->unk18.unk0.vx = (cx << 8) + (hx << 7);
@@ -1172,6 +1190,8 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 e -= 0x80;
             }
             if (e < unit->unk6C.unkBC.vx) {
+                s32 t;
+
                 t = e - wheel->unk10.vx;
                 if (d < t) {
                     if (!hx) {
@@ -1180,9 +1200,11 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                         n = map->unk5F8[cx + 1][cz].unk2;
                     }
                     if (hz) {
-                        n >>= 4;
+                        k = (n >> 4) & 0xF;
+                    } else {
+                        k = n & 0xF;
                     }
-                    if ((u8)(n & 0xF) != 3 && (u8)(n & 0xF) != 7) {
+                    if (k != 3 && k != 7) {
                         wheel->unk18.unk0 = wheel->unk10;
                         d = t;
                         wheel->unk18.unk0.vx = e;
@@ -1196,6 +1218,8 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 e += 0x80;
             }
             if (unit->unk6C.unkBC.vz < e) {
+                s32 t;
+
                 t = wheel->unk10.vz - e;
                 if (d < t) {
                     if (hz == 1) {
@@ -1203,14 +1227,15 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                         if (hx) {
                             n >>= 8;
                         }
+                        k = n & 0xF;
                     } else {
                         n = map->unk5F8[cx][cz - 1].unk2;
                         if (hx) {
                             n >>= 8;
                         }
-                        n >>= 4;
+                        k = (n >> 4) & 0xF;
                     }
-                    if ((u8)(n & 0xF) != 3 && (u8)(n & 0xF) != 7) {
+                    if (k != 3 && k != 7) {
                         wheel->unk18.unk0 = wheel->unk10;
                         d = t;
                         wheel->unk18.unk0.vz = e;
@@ -1224,6 +1249,8 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 e -= 0x80;
             }
             if (e < unit->unk6C.unkBC.vz) {
+                s32 t;
+
                 t = e - wheel->unk10.vz;
                 if (d < t) {
                     if (hz == 1) {
@@ -1231,14 +1258,15 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                         if (hx) {
                             n >>= 8;
                         }
+                        k = n & 0xF;
                     } else {
                         n = map->unk5F8[cx][cz - 1].unk2;
                         if (hx) {
                             n >>= 8;
                         }
-                        n >>= 4;
+                        k = (n >> 4) & 0xF;
                     }
-                    if ((u8)(n & 0xF) != 3 && (u8)(n & 0xF) != 7) {
+                    if (k != 3 && k != 7) {
                         wheel->unk18.unk0 = wheel->unk10;
                         d = t;
                         wheel->unk18.unk0.vz = e;
@@ -1248,12 +1276,17 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 }
             }
             if (d >= 0) {
-                goto against;
+                wheel->unk24 = 1;
+                unit->unk5AC++;
             }
         } else if (func_800406AC_solid(cell, wheel->unk10.vy)) {
+            s32 d;
+
             wheel->unk2E = 1;
             d = -1;
             if (unit->unk6C.unkBC.vx < cx << 8) {
+                s32 t;
+
                 t = wheel->unk10.vx - (cx << 8);
                 if (d < t && !func_800406AC_solid(&map->unk5F8[cx - 1][cz], unit->unk6C.unkBC.vy)) {
                     wheel->unk18.unk0 = wheel->unk10;
@@ -1263,7 +1296,9 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                     wheel->unk18.unkA = d;
                 }
             }
-            if ((cx + 1) << 8 < unit->unk6C.unkBC.vx) {
+            if (unit->unk6C.unkBC.vx > (cx + 1) << 8) {
+                s32 t;
+
                 t = ((cx + 1) << 8) - wheel->unk10.vx;
                 if (d < t && !func_800406AC_solid(&map->unk5F8[cx + 1][cz], unit->unk6C.unkBC.vy)) {
                     wheel->unk18.unk0 = wheel->unk10;
@@ -1274,6 +1309,8 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 }
             }
             if (unit->unk6C.unkBC.vz < cz << 8) {
+                s32 t;
+
                 t = wheel->unk10.vz - (cz << 8);
                 if (d < t && !func_800406AC_solid(&map->unk5F8[cx][cz - 1], unit->unk6C.unkBC.vy)) {
                     wheel->unk18.unk0 = wheel->unk10;
@@ -1283,7 +1320,9 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                     wheel->unk18.unkA = d;
                 }
             }
-            if ((cz + 1) << 8 < unit->unk6C.unkBC.vz) {
+            if (unit->unk6C.unkBC.vz > (cz + 1) << 8) {
+                s32 t;
+
                 t = ((cz + 1) << 8) - wheel->unk10.vz;
                 if (d < t && !func_800406AC_solid(&map->unk5F8[cx][cz + 1], unit->unk6C.unkBC.vy)) {
                     wheel->unk18.unk0 = wheel->unk10;
@@ -1294,14 +1333,15 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 }
             }
             if (d >= 0) {
-                goto against;
+                wheel->unk24 = 1;
+                unit->unk5AC++;
             }
         } else {
             idx = -1;
             if ((cell->unk0 & 0x7000) == 0x1000 && wheel->unk36 > 0) {
                 if (cell->unk10.unk1000->unk4 >= 0) {
-                    idx = cell->unk10.unk1000->unk4;
                     side = cell->unk10.unk1000->unk8;
+                    idx = cell->unk10.unk1000->unk4;
                     fl = 0;
                 } else {
                     wheel->unk2E = 0;
@@ -1319,30 +1359,28 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
                 if (func_8003EC44(side, fx, fz, &wheel->unk18, 0x40)) {
                     wheel->unk2E = what;
                     if (unit->unk568 != 0 && what == 6) {
-                        if (D_801F85D4[idx].unkA2 >= 0) {
-                            cell->unk10.unk3000->unk0 = D_801F85D4[idx].unkA2;
+                        UnkStruct_801F85D4 *r = &D_801F85D4[idx];
+
+                        if (r->unkA2 >= 0) {
+                            cell->unk10.unk3000->unk0 = r->unkA2;
                             func_8005A1CC(&D_8008EBD0, 0x17, 0xFF, 0xFF);
                         }
                     } else if (what == 1) {
+                        s16 ang[2];
+                        s32 a;
+                        s32 turn;
+
                         wheel->unk18.unk0 = wheel->unk10;
-                        a = (unit->unk6C.unkB4.vy + wheel->unk28) & 0xFFF;
-                        b = wheel->unk18.unk8;
-                        a &= 0xFFF;
-                        b &= 0xFFF;
-                        t = (s16)(b - a);
-                        if (t > 0x800) {
-                            t -= 0x1000;
-                        } else if (t < -0x800) {
-                            t += 0x1000;
+                        a = wheel->unk28 + unit->unk6C.unkB4.vy;
+                        ang[0] = a & 0xFFF;
+                        ang[1] = wheel->unk18.unk8;
+                        turn = func_800406AC_turn(ang);
+                        if (turn < 0) {
+                            turn = -turn;
                         }
-                        t = (s16)t;
-                        if (t < 0) {
-                            t = -t;
-                        }
-                        if ((u16)t > 0x400) {
+                        if ((u16)turn > 0x400) {
                             wheel->unk18.unk8 = (wheel->unk18.unk8 + 0x800) & 0xFFF;
                         }
-                    against:
                         wheel->unk24 = 1;
                         unit->unk5AC++;
                     }
@@ -1352,9 +1390,9 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
     }
     if (wheel->unk2E == 2) {
         unit->unk5AA++;
-        wheel->unk30 = map->unk5F8[cx + 1][cz + 1].unk6 + (map->unk5F8[cx + 1][cz].unk6 - map->unk5F8[cx][cz].unk6) -
+        wheel->unk30 = (map->unk5F8[cx + 1][cz].unk6 - map->unk5F8[cx][cz].unk6) + map->unk5F8[cx + 1][cz + 1].unk6 -
                        map->unk5F8[cx][cz + 1].unk6;
-        wheel->unk32 = map->unk5F8[cx + 1][cz + 1].unk6 + (map->unk5F8[cx][cz + 1].unk6 - map->unk5F8[cx][cz].unk6) -
+        wheel->unk32 = (map->unk5F8[cx][cz + 1].unk6 - map->unk5F8[cx][cz].unk6) + map->unk5F8[cx + 1][cz + 1].unk6 -
                        map->unk5F8[cx + 1][cz].unk6;
     } else if (wheel->unk2E == 4) {
         unit->unk5A4.h.unk2++;
@@ -1402,8 +1440,6 @@ void func_800415E4(UnkStruct_800219C4 *unit, s32 lo, s32 target, s32 hi) {
     unit->unk6C.unkBC = a;
 }
 
-#ifdef NON_MATCHING
-/* 137 differing words (us 137, eu 137): the x and z distances in each other's registers; its jump table follows func_8003FCDC's, still asm */
 /* Whether the unit, moving from unkC4 to unkBC, ran into the side of what
    stands on the cell (cx, cz) (func_8003EC44's sides); if so, it is put
    back where it met it (func_800415E4). */
@@ -1424,8 +1460,8 @@ s32 func_8004173C(UnkStruct_800219C4 *unit, s32 cx, s32 cz) {
         if (cell->unk10.unk1000->unk4 < 0) {
             return 0;
         }
-        idx = cell->unk10.unk1000->unk4;
         side = cell->unk10.unk1000->unk8;
+        idx = cell->unk10.unk1000->unk4;
         fl = 0;
     } else if ((cell->unk0 & 0x7000) == 0x3000) {
         side = cell->unk10.unk3000->unk2;
@@ -1441,8 +1477,8 @@ s32 func_8004173C(UnkStruct_800219C4 *unit, s32 cx, s32 cz) {
     }
     x0 = unit->unk6C.unkBC.vx - (cx << 8);
     z0 = unit->unk6C.unkBC.vz - (cz << 8);
-    z1 = unit->unk6C.unkC4.vz - (cz << 8);
     x1 = unit->unk6C.unkC4.vx - (cx << 8);
+    z1 = unit->unk6C.unkC4.vz - (cz << 8);
     switch (side) {
     case 0:
         if (z0 > 0xD0 && z1 < 0xD0) {
@@ -1484,47 +1520,64 @@ s32 func_8004173C(UnkStruct_800219C4 *unit, s32 cx, s32 cz) {
             return 1;
         }
         break;
+    /* the diagonal sides: d is how far unkC4 is past the side, e how far
+       unkBC is short of it; the steps in their own variables, so that
+       nothing is shared with the tests or regrouped, as in the original */
     case 4:
         if (z1 < x1 - 0x30 && x0 - 0x30 < z0) {
-            func_800415E4(unit, 0, x1 - (z1 + 0x30), (x1 - (z1 + 0x30)) + (z0 - x0 + 0x30));
+            s32 t = z1 + 0x30;
+            s32 d = x1 - t;
+            s32 e = z0 - x0 + 0x30;
+            func_800415E4(unit, 0, d, e + d);
             return 1;
         }
         if (x1 + 0x30 < z1 && z0 < x0 + 0x30) {
-            func_800415E4(unit, 0, z1 - x1 - 0x30, (z1 - x1 - 0x30) + (x0 - (z0 - 0x30)));
+            s32 d = z1 - x1 - 0x30;
+            s32 t = z0 - 0x30;
+            s32 e = x0 - t;
+            func_800415E4(unit, 0, d, e + d);
             return 1;
         }
         break;
     case 5:
         if (0xD0 - x0 < z0 && z1 < 0xD0 - x1) {
-            func_800415E4(unit, 0, 0xD0 - z1 - x1, (0xD0 - z1 - x1) + (z0 - 0xD0 + x0));
+            s32 t = 0xD0 - z1;
+            s32 d = t - x1;
+            s32 u = z0 - 0xD0;
+            s32 e = u + x0;
+            func_800415E4(unit, 0, d, e + d);
             return 1;
         }
         if (0x130 - x1 < z1 && z0 < 0x130 - x0) {
-            func_800415E4(unit, 0, z1 - 0x130 + x1, (z1 - 0x130 + x1) + (0x130 - z0 - x0));
+            s32 t = z1 - 0x130;
+            s32 d = t + x1;
+            s32 u = 0x130 - z0;
+            s32 e = u - x0;
+            func_800415E4(unit, 0, d, e + d);
             return 1;
         }
         break;
     }
     return 0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8004173C);
-#endif
 
 void func_80041A74(UnkStruct_800219C4 *unit) {
     func_8004173C(unit, unit->unk6C.unkBC.vx >> 8, unit->unk6C.unkBC.vz >> 8);
 }
 
 /* whether v is within h of c */
-#define WITHIN(c, h, v) ((c) - (h) < (v) && (v) < (c) + (h))
+#define WITHIN(c, h, v) ((v) > (c) - (h) && (v) < (c) + (h))
+
+/* whether p is within the box about c of half sizes h */
+static inline s32 func_80041AA8_inside(SVECTOR *c, SVECTOR *h, SVECTOR *p) {
+    return WITHIN(c->vx, h->vx, p->vx) && WITHIN(c->vz, h->vz, p->vz) && WITHIN(c->vy, h->vy, p->vy);
+}
 
 /* The units against the things on the cells they are on (kinds 0x4000
    and 0x5000): a box about each, unk14.. and unk8.. (unk24..) from their
    positions, unkC.. and unk18.. (unk1C..) its half sizes.  A thing that
    can goes (1C4B8's tables), the wheels within it climb it or bounce off,
    and the unit takes the thing's damage (D924's func_80023348). */
-#ifdef NON_MATCHING
-/* 566 differing words (us 566, eu 566): scheduled and allocated otherwise throughout (D_80091304 kept in a register, the wheels' tests' operands) */
 void func_80041AA8(UnkStruct_800D8DE8 *map) {
     UnkStruct_800219C4 *unit;
     UnkStruct_800219C4 *next;
@@ -1533,6 +1586,7 @@ void func_80041AA8(UnkStruct_800D8DE8 *map) {
     UnkStruct_800927FC *tk;
     UnkStruct_80091304 *vk;
     UnkStruct_8003F498 *th;
+    UnkStruct_8003F498 *thing;
     UnkStruct_80030C94 *th5;
     SVECTOR u;
     SVECTOR c;
@@ -1540,75 +1594,68 @@ void func_80041AA8(UnkStruct_800D8DE8 *map) {
     s32 hit;
     s32 k;
     s32 nk;
+    s32 cx;
+    s32 cz;
 
     unit = D_800B77AC;
-    while (1) {
-        if (unit == NULL) {
-            break;
-        }
-        cell = &map->unk5F8[unit->unk6C.unkBC.vx >> 8][unit->unk6C.unkBC.vz >> 8];
+    /* a loop of gotos: GCC's loop optimizer would take D_80091304's
+       address out of a while's body, and the original's doesn't */
+loop:
+    if (unit != NULL) {
+        cx = unit->unk6C.unkBC.vx >> 8;
+        cz = unit->unk6C.unkBC.vz >> 8;
+        cell = &map->unk5F8[cx][cz];
         next = unit->next;
         if ((cell->unk0 & 0x7000) == 0x4000) {
             kind = &D_80091304[unit->unk8];
+            tk = &D_800927FC[cell->unk10.unk4000->unk8];
             u.vx = unit->unk6C.unkBC.vx + kind->unk14.vx;
             u.vy = unit->unk6C.unkBC.vy + kind->unk14.vy;
             u.vz = unit->unk6C.unkBC.vz + kind->unk14.vz;
-            tk = &D_800927FC[cell->unk10.unk4000->unk8];
             th = cell->unk10.unk4000;
             c.vx = th->unk0.vx + tk->unk8.vx;
             c.vy = th->unk0.vy + tk->unk8.vy;
             c.vz = th->unk0.vz + tk->unk8.vz;
             h.vx = kind->unkC.vx + tk->unk18.vx;
-            h.vy = (u16) kind->unkC.vy + tk->unk18.vy;
+            h.vy = kind->unkC.vy + tk->unk18.vy;
             h.vz = kind->unkC.vz + tk->unk18.vz;
             hit = WITHIN(c.vx, h.vx, u.vx) && WITHIN(c.vz, h.vz, u.vz) && WITHIN(c.vy, h.vy, u.vy);
             if (hit) {
-                th = cell->unk10.unk4000;
-                k = th->unk8;
+                thing = cell->unk10.unk4000;
+                k = thing->unk8;
                 nk = D_800D2D18.unk0[k].unk0;
                 if (D_800D2D18.unk0[k].unk4) {
-                    th->unk8 = nk;
+                    thing->unk8 = nk;
                     func_8005A1CC(&D_8008EBD0, tk->unk4, 0xFF, 0xFF);
                 } else if (D_800D2D18.unk0[k].unk5) {
-                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[0].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[0].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[0].unk10.vy);
-                    if (hit) {
-                        unit->unk5C0[0].unk2C = tk->unk18.vy * 2;
+                    if (func_80041AA8_inside(&c, &tk->unk18, &unit->unk5C0[0].unk10)) {
+                        unit->unk5C0[0].unk2C = tk->unk18.vy << 1;
                     }
-                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[1].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[1].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[1].unk10.vy);
-                    if (hit) {
-                        unit->unk5C0[1].unk2C = tk->unk18.vy * 2;
+                    if (func_80041AA8_inside(&c, &tk->unk18, &unit->unk5C0[1].unk10)) {
+                        unit->unk5C0[1].unk2C = tk->unk18.vy << 1;
                     }
-                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[2].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[2].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[2].unk10.vy);
-                    if (hit) {
-                        unit->unk5C0[2].unk2C = tk->unk18.vy * 2;
+                    if (func_80041AA8_inside(&c, &tk->unk18, &unit->unk5C0[2].unk10)) {
+                        unit->unk5C0[2].unk2C = tk->unk18.vy << 1;
                     }
-                    hit = WITHIN(c.vx, tk->unk18.vx, unit->unk5C0[3].unk10.vx) &&
-                          WITHIN(c.vz, tk->unk18.vz, unit->unk5C0[3].unk10.vz) &&
-                          WITHIN(c.vy, tk->unk18.vy, unit->unk5C0[3].unk10.vy);
-                    if (hit) {
-                        unit->unk5C0[3].unk2C = tk->unk18.vy * 2;
+                    if (func_80041AA8_inside(&c, &tk->unk18, &unit->unk5C0[3].unk10)) {
+                        unit->unk5C0[3].unk2C = tk->unk18.vy << 1;
                     }
                 }
-                func_80023348(unit, D_800D2D18.unk0[cell->unk10.unk4000->unk8].unk6);
+                k = cell->unk10.unk4000->unk8;
+                func_80023348(unit, D_800D2D18.unk0[k].unk6);
             }
         } else if ((cell->unk0 & 0x7000) == 0x5000) {
             kind = &D_80091304[unit->unk8];
+            vk = &D_80091304[cell->unk10.unk5000->unk10];
             u.vx = unit->unk6C.unkBC.vx + kind->unk14.vx;
             u.vy = unit->unk6C.unkBC.vy + kind->unk14.vy;
             u.vz = unit->unk6C.unkBC.vz + kind->unk14.vz;
-            vk = &D_80091304[cell->unk10.unk5000->unk10];
             th5 = cell->unk10.unk5000;
             c.vx = th5->unk0.pos.vx + vk->unk24.vx;
             c.vy = th5->unk0.pos.vy + vk->unk24.vy;
             c.vz = th5->unk0.pos.vz + vk->unk24.vz;
             h.vx = kind->unkC.vx + vk->unk1C.vx;
-            h.vy = (u16) kind->unkC.vy + vk->unk1C.vy;
+            h.vy = kind->unkC.vy + vk->unk1C.vy;
             h.vz = kind->unkC.vz + vk->unk1C.vz;
             hit = WITHIN(c.vx, h.vx, u.vx) && WITHIN(c.vz, h.vz, u.vz) && WITHIN(c.vy, h.vy, u.vy);
             if (hit) {
@@ -1618,28 +1665,16 @@ void func_80041AA8(UnkStruct_800D8DE8 *map) {
                     func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
                 }
                 if (D_800D2190.unk0[k].unk10) {
-                    hit = WITHIN(c.vx, vk->unk1C.vx, unit->unk5C0[0].unk10.vx) &&
-                          WITHIN(c.vz, vk->unk1C.vz, unit->unk5C0[0].unk10.vz) &&
-                          WITHIN(c.vy, vk->unk1C.vy, unit->unk5C0[0].unk10.vy);
-                    if (hit) {
+                    if (func_80041AA8_inside(&c, &vk->unk1C, &unit->unk5C0[0].unk10)) {
                         func_80026A58(unit);
                     }
-                    hit = WITHIN(c.vx, vk->unk1C.vx, unit->unk5C0[1].unk10.vx) &&
-                          WITHIN(c.vz, vk->unk1C.vz, unit->unk5C0[1].unk10.vz) &&
-                          WITHIN(c.vy, vk->unk1C.vy, unit->unk5C0[1].unk10.vy);
-                    if (hit) {
+                    if (func_80041AA8_inside(&c, &vk->unk1C, &unit->unk5C0[1].unk10)) {
                         func_800272DC(unit);
                     }
-                    hit = WITHIN(c.vx, vk->unk1C.vx, unit->unk5C0[2].unk10.vx) &&
-                          WITHIN(c.vz, vk->unk1C.vz, unit->unk5C0[2].unk10.vz) &&
-                          WITHIN(c.vy, vk->unk1C.vy, unit->unk5C0[2].unk10.vy);
-                    if (hit) {
+                    if (func_80041AA8_inside(&c, &vk->unk1C, &unit->unk5C0[2].unk10)) {
                         func_8002837C(unit);
                     }
-                    hit = WITHIN(c.vx, vk->unk1C.vx, unit->unk5C0[3].unk10.vx) &&
-                          WITHIN(c.vz, vk->unk1C.vz, unit->unk5C0[3].unk10.vz) &&
-                          WITHIN(c.vy, vk->unk1C.vy, unit->unk5C0[3].unk10.vy);
-                    if (hit) {
+                    if (func_80041AA8_inside(&c, &vk->unk1C, &unit->unk5C0[3].unk10)) {
                         func_80027B24(unit);
                     }
                 }
@@ -1647,11 +1682,9 @@ void func_80041AA8(UnkStruct_800D8DE8 *map) {
             }
         }
         unit = next;
+        goto loop;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_80041AA8);
-#endif
 
 /* The units (flag 0x10): those with wheels against something (unk2E 1)
    bounce off it by which (D924's func_80025470 and the rest); the others

@@ -46,11 +46,18 @@ s32 D_801F8A24;
 /* the memory card's state: 1 once it has been checked */
 s32 D_801F8AF0;
 
-/* 3370's .sdata (still asm), reached through $gp: a tentative definition
-   here gives the access the original's (docs/DECOMPILING.md, "Data") */
-u32 D_801F8510; /* the frame count when the CD-wait squares blink next; 0: not shown */
-s32 D_801F851C; /* the squares lit */
-char *D_801F8530; /* the ASCII of D_80085C60's first 32, by index (.rodata's D_800101FC) */
+/* 3370's .sdata, in the original's order: these, the memory card's
+   "bu00:" (func_800175A8's literal: GCC puts a string of 8 bytes or less
+   in .sdata, and copies it with a load and a store), then D_801F8530. */
+#if VERSION_EU
+u32 D_801F8A24_eu = 0; /* eu's own (50 Hz): VSyncs since the counts last skipped one */
+#endif
+u32 D_801F8510 = 0; /* the frame count when the CD-wait squares blink next; 0: not shown */
+s32 D_801F8514[2] = { 0 }; /* (game/globals.h) */
+s32 D_801F851C = 0; /* the squares lit */
+/* the memory card's files (func_80017500, only by its address: a literal
+   there would be the same, but its function isn't C yet) */
+char D_801F8520[] = "bu00:*";
 
 /* a run of Shift-JIS codes (full width) that follows ASCII's */
 typedef struct UnkStruct_80085C54 {
@@ -67,10 +74,6 @@ extern u16 D_80085C60[];
 
 /* the CD-wait squares (func_80014398), in 3370's .data */
 extern POLY_F4 D_80085400[3];
-
-/* .sdata, defined elsewhere (reached with lui); 3370's own (0x801F8510-
-   0x801F8533) is still asm: what reaches it is too */
-extern char D_801F8528[]; /* "bu00:" */
 
 /* the BIOS's format() (libapi; not named yet, after LIBCARD's FORMAT.OBJ) */
 s32 func_8007987C(char *device);
@@ -124,8 +127,6 @@ extern char D_80010078_eu[];
 /* "\STEEL\TIM\BG.TIM;1" and "\STEEL\TIM\CHANT.TIM;1" */
 extern char D_8001004C[];
 extern char D_80010060[];
-/* "bu00:*", in 3370's .sdata (still asm) */
-extern char D_801F8520[];
 
 void func_80012B70(void) {
     func_800351CC(&D_800D8DE8, &D_80085CE8.unk0[0].unk0[0]);
@@ -186,12 +187,6 @@ INCLUDE_ASM("asm/nonmatchings/3370", func_800130C8);
 void func_800141C8(void) {
     D_801F8534 = 1;
 }
-
-#if VERSION_EU
-/* eu's own (50 Hz): VSyncs since the counts last skipped one.  eu's
-   3370 .sdata starts with it (still asm); a common gives the $gp access. */
-u32 D_801F8A24_eu;
-#endif
 
 /* The VSync callback: steps the frame counts; eu steps them by one more
    every fifth VSync (50 Hz to us's 60). */
@@ -507,9 +502,165 @@ void func_80014A0C(void) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_80014C30);
+/* A player's controls (form 100-102 with a digital pad, 200-202 or
+   300-301 with an analog one, its value D_801F85C0's or D_801F85C8's):
+   non-zero when it is done. */
+s32 func_80014C30(s32 player) {
+    s32 done = 0;
+    s32 again = 1;
+    s32 d = D_801F85C0[player - 1];
+    s32 a = D_801F85C8[player - 1];
+    s32 kind;
+    s32 lo;
+    s32 hi;
+    s32 id;
+    UnkStruct_800609B8 *form;
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_80014E70);
+    do {
+        kind = func_80017D0C(&D_8008E6AC, player - 1);
+        switch (kind) {
+        case 0:
+            lo = 100;
+            hi = 102;
+            id = d + 100;
+            break;
+        case 1:
+            lo = 200;
+            hi = 202;
+            id = a + 200;
+            break;
+        case 2:
+            lo = 300;
+            hi = 301;
+            id = a + 300;
+            break;
+        }
+        if (id < lo) {
+            id = lo;
+        }
+        if (id > hi) {
+            id = hi;
+        }
+        form = func_8006213C(&D_801DF20C, id);
+        if (form == NULL) {
+            /* (a do-while: GCC then ranks again above player, as the
+               original's registers have them) */
+            do {
+                again = 0;
+            } while (0);
+        } else {
+            func_80060C00(form, player);
+            func_80061A38(form);
+            switch (func_80061E1C(form, player)) {
+            case 0:
+                done = 1;
+            case 1:
+                switch (kind) {
+                case 0:
+                    D_801F85C0[player - 1] = d;
+                    break;
+                case 1:
+                case 2:
+                    D_801F85C8[player - 1] = a;
+                    break;
+                }
+            case 2:
+                again = 0;
+                break;
+            case 3:
+                id--;
+                if (id < lo) {
+                    id = hi;
+                }
+                break;
+            case 4:
+                id++;
+                if (id > hi) {
+                    id = lo;
+                }
+                break;
+            }
+            switch (kind) {
+            case 0:
+                d = id - lo;
+                break;
+            case 1:
+            case 2:
+                a = id - lo;
+                break;
+            }
+            func_80060624(form);
+        }
+    } while (again);
+    return done;
+}
+
+/* A player's analog calibration (form 0x5A): eight steps (func_800183C0
+   to func_8001850C), checked by func_80018590.  Non-zero when it is done
+   (and reset, func_80018540). */
+s32 func_80014E70(s32 player) {
+    UnkStruct_800609B8 *form;
+    s32 done = 0;
+    s32 step = 0;
+    s32 again = 1;
+
+    form = func_8006213C(&D_801DF20C, 0x5A);
+    if (form != NULL) {
+    func_80060C00(form, player);
+    do {
+        func_80060720(form, 10, step);
+        func_80060720(form, 20, step >= 4);
+        func_80060720(form, 30, step >= 8);
+        func_80061A38(form);
+        if (func_80061E1C(form, player) == 0) {
+            func_80018540(&D_8008E6AC, player - 1);
+            done = 1;
+            again = 0;
+        } else if (func_80061E1C(form, player) == 1) {
+            switch (step) {
+            case 0:
+                func_800183C0(&D_8008E6AC, player - 1);
+                break;
+            case 1:
+                func_800183EC(&D_8008E6AC, player - 1);
+                break;
+            case 2:
+                func_80018420(&D_8008E6AC, player - 1);
+                break;
+            case 3:
+                func_8001844C(&D_8008E6AC, player - 1);
+                break;
+            case 4:
+                func_80018480(&D_8008E6AC, player - 1);
+                break;
+            case 5:
+                func_800184AC(&D_8008E6AC, player - 1);
+                break;
+            case 6:
+                func_800184E0(&D_8008E6AC, player - 1);
+                break;
+            case 7:
+                func_8001850C(&D_8008E6AC, player - 1);
+                break;
+            }
+            step++;
+            if (step >= 9) {
+                func_80018590(&D_8008E6AC, player - 1);
+                again = 0;
+            }
+        } else if (func_80061E1C(form, player) == 2) {
+            if (step == 8) {
+                step = 0;
+            } else {
+                again = 0;
+            }
+            func_80018540(&D_8008E6AC, player - 1);
+        }
+    } while (again);
+    func_80060624(form);
+    }
+    return done;
+}
 
 /* A player's controls set-up: with an analog pad, form 0x59 (4B16C) picks
    one of two set-ups (func_80014C30, func_80014E70) until one is done;
@@ -906,18 +1057,24 @@ s32 func_80017300(void) {
 
 /* The memory card's free blocks (of 15), or -1 without a card. */
 #ifdef NON_MATCHING
-/* 39 differing words (us 39, eu 39): the original keeps 7 in $s2 and the card's state in $v1 */
+/* 35 differing words (us 35, eu 35): the original keeps func_80017300's
+   result in $v1 (a copy GCC's combine removes here) and 1 in $v0 */
 s32 func_80017500(void) {
     struct DIRENTRY dir;
     struct DIRENTRY *found;
-    s32 used = 0;
-    u8 tries;
+    s32 used;
+    u8 i;
+    u32 tries;
 
+    used = 0;
     if (func_80017300() != 1) {
         return -1;
     }
-    for (tries = 0; tries < 7; tries++) {
-        if ((found = firstfile2(D_801F8520, &dir)) != NULL) {
+    i = 0;
+    tries = 7;
+    while ((found = firstfile2(D_801F8520, &dir)) == NULL) {
+        i++;
+        if (i >= tries) {
             break;
         }
     }
@@ -932,14 +1089,60 @@ s32 func_80017500(void) {
 INCLUDE_ASM("asm/nonmatchings/3370", func_80017500);
 #endif
 
-INCLUDE_ASM("asm/nonmatchings/3370", func_800175A8);
+/* Deletes a memory card file ("bu00:" + name). */
+void func_800175A8(char *name) {
+    char path[32];
+
+    strcpy(path, "bu00:");
+    strcat(path, name);
+    erase(path);
+}
 
 /* Lists the memory card's files (name: a pattern after "bu00:", or NULL)
    into dirs, 15 at most: how many, or -1 without a card. */
+#ifdef NON_MATCHING
+/* 51 differing words (us 51, eu 51): as func_80017500, func_80017300's
+   result in $v1 and 1 in $v0 */
+s32 func_800175F0(struct DIRENTRY *dirs, char *name) {
+    char path[32];
+    s32 n = 0;
+    u8 i;
+    u32 tries;
+    struct DIRENTRY *found;
+
+    if (func_80017300() == 1) {
+        strcpy(path, "bu00:");
+        if (name != NULL) {
+            strcat(path, name);
+        }
+        i = 0;
+        tries = 7;
+        while ((found = firstfile2(path, dirs)) == NULL) {
+            i++;
+            if (i >= tries) {
+                break;
+            }
+        }
+        if (found != NULL) {
+            do {
+                n++;
+                found = nextfile(&dirs[n]);
+                if (n == 15) {
+                    break;
+                }
+            } while (found != NULL);
+        }
+    } else {
+        n = -1;
+    }
+    return n;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/3370", func_800175F0);
+#endif
 
 s32 func_800176E4(void) {
-    if (func_8007987C(D_801F8528) == 1) {
+    if (func_8007987C("bu00:") == 1) {
         return 1;
     }
     return -1;
@@ -1020,8 +1223,47 @@ void func_80017964(void) {
     TestEvent(D_801F8A24);
 }
 
-/* Reads a memory card file ("bu00:" + name) into buf, trying 7 times. */
+/* Reads a memory card file ("bu00:" + name) into buf, trying 7 times: 1
+   when it did, -1 when not. */
+#ifdef NON_MATCHING
+/* 2 differing words (us 2, eu 2): the original sets the -1 it compares
+   with before the 7 */
+s8 func_800179AC(char *name, void *buf, s32 size) {
+    char path[32];
+    s32 fd;
+    s32 i;
+    s32 tries;
+
+    strcpy(path, "bu00:");
+    strcat(path, name);
+    i = 0;
+    for (tries = 7; i < tries; i++) {
+        fd = open(path, 1);
+        if (fd == -1) {
+            close(fd);
+            continue;
+        }
+        if (read(fd, buf, size) != size) {
+            close(fd);
+            continue;
+        }
+        if (close(fd) != -1) {
+            return 1;
+        }
+    }
+    return -1;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/3370", func_800179AC);
+#endif
+
+/* the ASCII of D_80085C60's first 32, by index (func_80017B98): " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".
+   The string is 3370's last .rodata, after func_80015388's jump tables
+   (the piece objects.<v>.txt calls 9FC): this literal's, once all of
+   3370's .rodata is C; extern until then, so the jump tables before it
+   can be C one function at a time. */
+extern char D_800101FC[];
+char *D_801F8530 = D_800101FC;
 
 /* An ASCII character's Shift-JIS code (full width), or 0 for one it has
    none for. */

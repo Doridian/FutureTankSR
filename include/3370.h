@@ -11,6 +11,7 @@
 #include "game/globals.h"
 #include "game/pad.h"
 #include "game/stack.h"
+#include "psyq/libapi.h"
 
 /* the words of game/stack.h's second stack (D_80085C50; main sets it up) */
 extern s32 D_80085448[0x200];
@@ -51,7 +52,13 @@ s32 func_800170CC(void);
 void func_80017204(void);
 s32 func_800172F4(void);
 s32 func_80017300(void);
+/* the memory card's free blocks (of 15), or -1 without a card */
 s32 func_80017500(void);
+/* deletes a memory card file ("bu00:" + name) */
+void func_800175A8(char *name);
+/* lists the card's files (name: a pattern after "bu00:", or NULL) into
+   dirs, 15 at most: how many, or -1 without a card */
+s32 func_800175F0(struct DIRENTRY *dirs, char *name);
 s32 func_800176E4(void);
 s32 func_80017720(void);
 s32 func_800177A0(void);
@@ -59,6 +66,8 @@ void func_80017850(void);
 s32 func_800178A8(void);
 void func_8001791C(void);
 void func_80017964(void);
+/* reads a memory card file ("bu00:" + name): 1 when it did, -1 when not */
+s8 func_800179AC(char *name, void *buf, s32 size);
 /* an ASCII character's Shift-JIS code, or 0 */
 s32 func_80017A8C(u8 c);
 /* a Shift-JIS code's ASCII character, or ' ' */
@@ -78,5 +87,20 @@ s32 func_800181CC(UnkStruct_8008E6AC *pads, s32 *seq);
 s32 func_80018284(UnkStruct_8008E6AC *pads, s32 i, s32 byte);
 /* an analog axis (a byte of the pad's buffer), -0x1000..0x1000 */
 s32 func_800182AC(UnkStruct_8008E6AC *pads, s32 i, s32 byte);
+/* pad i's analog calibration (func_80014E70's steps): bytes 6 and 7 (one
+   stick) then 4 and 5 (the other), each's low end, low dead zone, high
+   end, high dead zone from the stick as it is */
+void func_800183C0(UnkStruct_8008E6AC *pads, s32 i);
+void func_800183EC(UnkStruct_8008E6AC *pads, s32 i);
+void func_80018420(UnkStruct_8008E6AC *pads, s32 i);
+void func_8001844C(UnkStruct_8008E6AC *pads, s32 i);
+void func_80018480(UnkStruct_8008E6AC *pads, s32 i);
+void func_800184AC(UnkStruct_8008E6AC *pads, s32 i);
+void func_800184E0(UnkStruct_8008E6AC *pads, s32 i);
+void func_8001850C(UnkStruct_8008E6AC *pads, s32 i);
+/* resets pad i's calibration */
+void func_80018540(UnkStruct_8008E6AC *pads, s32 i);
+/* checks pad i's calibration, resetting an axis too narrow to use */
+void func_80018590(UnkStruct_8008E6AC *pads, s32 i);
 
 #endif /* OBJ_3370_H */

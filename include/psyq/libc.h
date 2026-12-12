@@ -12,7 +12,9 @@ void bzero(void *p, s32 n);
 char *strcat(char *dst, char *src);
 s32 strcmp(char *a, char *b);
 s32 strncmp(char *a, char *b, s32 n);
-char *strcpy(char *dst, char *src);
+/* ANSI's prototype: GCC then knows it as its built-in, and copies a
+   literal (the game's "bu00:", 3370 and 4B16C) with loads and stores */
+char *strcpy(char *dst, const char *src);
 s32 strlen(char *s);
 s32 rand(void);
 void srand(u32 seed);
