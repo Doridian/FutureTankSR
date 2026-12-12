@@ -96,10 +96,10 @@ typedef struct UnkStruct_8001D42C {
     /* 0x00 */ s32 unk0;      /* its id, which the scripts name it by (1F950) */
     /* 0x04 */ SVECTOR unk4; /* where: a path's point when it has no points */
     /* 0x0C */ u32 unkC;
-    /* 0x10 */ u8 unk10[0x4];
+    /* 0x10 */ s32 unk10;
     /* 0x14 */ s16 unk14;
     /* 0x16 */ s16 unk16; /* another spawn point's unk0 */
-    /* 0x18 */ u8 unk18[0x2];
+    /* 0x18 */ s16 unk18;
     /* 0x1A */ s16 unk1A;
     /* 0x1C */ s16 unk1C;
     /* 0x1E */ u8 unk1E[0x2];
@@ -122,7 +122,10 @@ typedef struct UnkStruct_8001D7C4 {
     /* 0x3C */ u32 unk3C;
     /* 0x40 */ s32 unk40;
     /* 0x44 */ s32 unk44; /* how many of its objects may be out */
-    /* 0x48 */ u8 unk48[0x8];
+    /* 0x48 */ s16 unk48;
+    /* 0x4A */ s16 unk4A;
+    /* 0x4C */ s16 unk4C;
+    /* 0x4E */ u8 unk4E[0x2];
     /* 0x50 */ s32 unk50; /* how many points: unk54 is where, not unk0.unk4 */
     /* 0x54 */ SVECTOR *unk54; /* the points */
     /* 0x58 */ s32 unk58; /* how many of its objects are out */

@@ -32,11 +32,11 @@ static inline s32 dist_(s16 dx, s16 dz) {
 
 /* out = pos moved dist along the angles *pax (up and down) and *pay
    (around); pos is read anew for each.  The angles are s16 locals the
-   original keeps on the stack, ax at the lower address: their addresses
-   taken, ax's first (the bare (pax)). */
+   original keeps on the stack, ax at the lower address: the callers take
+   ax's address (a bare &ax) before they set it, so it is in memory from
+   the start and gets its slot first. */
 #define FUNC_8002FAF8_AT(out, pos, pax, pay, dist)                                                 \
     {                                                                                              \
-        (pax);                                                                                     \
         (out).vx = (pos).vx + ((((dist * trig_cos(*(pay))) >> 12) * trig_cos(*(pax))) >> 12);     \
         (out).vy = (pos).vy - ((dist * trig_sin(*(pax))) >> 12);                                   \
         (out).vz = (pos).vz + ((((dist * trig_sin(*(pay))) >> 12) * trig_cos(*(pax))) >> 12);     \
@@ -406,15 +406,12 @@ void func_8002F978(UnkStruct_8002F184 *ctx, s32 delay, s32 kind, s32 unused, s32
     *at = event;
 }
 
-#ifdef NON_MATCHING
-/* 75 differing words (us 75, eu 75): dist in a1, loaded late, in the original (ours a2 or a3, loaded early); point moved to a2 (ours a3) */
 /* Sets up one of D924's D_800BCA54 objects from the camera's parameters
    (D_800D6368, game/tun.h) at the event's place, or the unit's (its point
    unk490[point] when point is below 16), turned its way. */
 void func_8002FAF8(UnkStruct_8002F184 *ctx, u32 point) {
     UnkStruct_8001EC14 *obj;
     SVECTOR pos;
-    s16 dist;
 
     obj = D_800BCA54.unk7304;
     if (obj == NULL) {
@@ -423,11 +420,13 @@ void func_8002FAF8(UnkStruct_8002F184 *ctx, u32 point) {
     if (ctx->unk78 != NULL) {
         s16 ay;
         s16 ax;
+        s16 dist;
 
         if (ctx->unk78->unk4 == 1 || ctx->unk78->unk4 == 2 || ctx->unk78->unk4 == 3 || ctx->unk78->unk4 == 4
             || ctx->unk78->unk4 == 5 || ctx->unk78->unk4 == 6) {
             D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk78->unk1C.vx) & 0xFFF;
             D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk78->unk1C.vy) & 0xFFF;
+            &ax; /* in memory from the start (FUNC_8002FAF8_AT) */
             ax = ctx->unk78->unk1C.vx + D_800D6368.unk60;
             ay = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
             ax &= 0xFFF;
@@ -442,9 +441,11 @@ void func_8002FAF8(UnkStruct_8002F184 *ctx, u32 point) {
     } else if (ctx->unk8 != NULL) {
         s16 ay;
         s16 ax;
+        s16 dist;
 
         D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk8->unk6C.unkB4.vy) & 0xFFF;
+        &ax;
         ax = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
         ay = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
         ax &= 0xFFF;
@@ -461,19 +462,13 @@ void func_8002FAF8(UnkStruct_8002F184 *ctx, u32 point) {
         func_8002B760(&D_800BCA54, obj);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_8002FAF8);
-#endif
 
-#ifdef NON_MATCHING
-/* 75 differing words (us 75, eu 75): as func_8002FAF8's */
 /* Sets up one of D924's D_800C3D5C objects from the camera's parameters
    (D_800D6368, game/tun.h) at the event's place, or the unit's (its point
    unk490[point] when point is below 16), turned its way. */
 void func_80030274(UnkStruct_8002F184 *ctx, u32 point) {
     UnkStruct_8001EFC4 *obj;
     SVECTOR pos;
-    s16 dist;
 
     obj = D_800C3D5C.unk3E04;
     if (obj == NULL) {
@@ -482,11 +477,13 @@ void func_80030274(UnkStruct_8002F184 *ctx, u32 point) {
     if (ctx->unk78 != NULL) {
         s16 ay;
         s16 ax;
+        s16 dist;
 
         if (ctx->unk78->unk4 == 1 || ctx->unk78->unk4 == 2 || ctx->unk78->unk4 == 3 || ctx->unk78->unk4 == 4
             || ctx->unk78->unk4 == 5 || ctx->unk78->unk4 == 6) {
             D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk78->unk1C.vx) & 0xFFF;
             D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk78->unk1C.vy) & 0xFFF;
+            &ax;
             ax = ctx->unk78->unk1C.vx + D_800D6368.unk60;
             ay = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
             ax &= 0xFFF;
@@ -501,9 +498,11 @@ void func_80030274(UnkStruct_8002F184 *ctx, u32 point) {
     } else if (ctx->unk8 != NULL) {
         s16 ay;
         s16 ax;
+        s16 dist;
 
         D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk8->unk6C.unkB4.vy) & 0xFFF;
+        &ax;
         ax = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
         ay = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
         ax &= 0xFFF;
@@ -520,9 +519,6 @@ void func_80030274(UnkStruct_8002F184 *ctx, u32 point) {
         func_8002B9C8(&D_800C3D5C, obj);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_80030274);
-#endif
 
 /* The thing the event is about (on its cell, events 2 and 3: 2E710's
    func_8003F64C and func_8003F4C0), or else the unit, becomes the kind it
@@ -884,14 +880,11 @@ void func_8003138C(UnkStruct_8002F184 *ctx, s32 bit, s32 set) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 70 differing words (us 70, eu 70): as func_8002FAF8's */
 /* As func_80030274, with the camera's parameters' unk4C set to arg1 and
    unk48 to the event's unk6 or the unit's kind for the while; an event
    only of kind 2, turned by what it points at. */
 void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
     UnkStruct_8001EFC4 *obj;
-    s16 dist;
 
     obj = D_800C3D5C.unk3E04;
     if (obj == NULL) {
@@ -902,6 +895,7 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         SVECTOR pos;
         s16 ay;
         s16 ax;
+        s16 dist;
         s32 saved4C;
         s32 saved48;
 
@@ -912,6 +906,7 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         what = (UnkStruct_800D8DE8_5F8 *) ctx->unk78->unk8;
         D_800D6368.unk10 = (D_800D6368.unk10 + what->unk10.unk5000->unk8.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + what->unk10.unk5000->unk8.vy) & 0xFFF;
+        &ax;
         ax = ctx->unk78->unk1C.vx + D_800D6368.unk60;
         ay = ctx->unk78->unk1C.vy + D_800D6368.unk62 + 0x400;
         ax &= 0xFFF;
@@ -928,6 +923,7 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         SVECTOR pos;
         s16 ay;
         s16 ax;
+        s16 dist;
         s32 saved4C;
         s32 saved48;
 
@@ -937,6 +933,7 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         D_800D6368.unk48 = ctx->unk8->unk8;
         D_800D6368.unk10 = (D_800D6368.unk10 + ctx->unk8->unk6C.unkB4.vx) & 0xFFF;
         D_800D6368.unk14 = (D_800D6368.unk14 + ctx->unk8->unk6C.unkB4.vy) & 0xFFF;
+        &ax;
         ax = ctx->unk8->unk6C.unkB4.vx + D_800D6368.unk60;
         ay = ctx->unk8->unk6C.unkB4.vy + D_800D6368.unk62 + 0x400;
         ax &= 0xFFF;
@@ -955,9 +952,6 @@ void func_800313F8(UnkStruct_8002F184 *ctx, s32 arg1, u32 point) {
         D_800D6368.unk48 = saved48;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_800313F8);
-#endif
 
 void func_80031C18(UnkStruct_8002F184 *ctx, s32 arg1) {
     D_800D6368.unk5C = arg1;
@@ -1206,14 +1200,16 @@ void func_80032534(UnkStruct_8002F184 *ctx, s32 id) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 7 differing words (us 7, eu 7): the original's loop has no test at its end (ours tests unit again), and unit is v0, D_80101484.unk8's address a2 (ours a2, a3) */
 void func_800325CC(UnkStruct_8002F184 *ctx, s32 id) {
     s32 i = 0;
     UnkStruct_800219C4 *spawned;
-    UnkStruct_800219C4 *unit = ctx->unk8;
 
-    while (unit != NULL) {
+    if (ctx->unk8 == NULL) {
+        return;
+    }
+    /* the found unit returns rather than breaks: a break would have GCC
+       move the spawn out of the loop */
+    while (1) {
         if (i >= D_80101484.unk8) {
             break;
         }
@@ -1222,14 +1218,11 @@ void func_800325CC(UnkStruct_8002F184 *ctx, s32 id) {
             if (spawned != NULL) {
                 spawned->unk6C.unk60.unk0.unk2C = ((ctx->unk8->unk6C.unk60.unk0.unk2C << 4) >> 16) << 12;
             }
-            break;
+            return;
         }
         i++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1F950", func_800325CC);
-#endif
 
 void func_80032694(UnkStruct_8002F184 *ctx, s32 id) {
     s32 i;
