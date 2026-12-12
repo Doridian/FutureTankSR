@@ -72,7 +72,7 @@ typedef struct UnkStruct_80030C94 {
         SVECTOR pos;                     /* where (vx, vy, vz) */
     } unk0;
     /* 0x08 */ SVECTOR unk8; /* its angles (1F950's func_800313F8 turns by vx and vy) */
-    /* 0x10 */ s32 unk10;    /* its kind: index into 1C4B8's D_800D2190 */
+    /* 0x10 */ s32 unk10;    /* its kind: index into 1C4B8's D_800D2190, and into D_80091304 (34B68) */
 } UnkStruct_80030C94;
 SIZE_CHECK(UnkStruct_80030C94, 0x14);
 
@@ -225,9 +225,12 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00098 */ u8 unk98[0xBA - 0x98];
     /* 0x000BA */ s16 unkBA;      /* an image (D_801F85A4), or negative; unk5A4 says where it is in VRAM;
                                      its columns are the memory card's slots, its rows an animation (4B16C) */
-    /* 0x000BC */ u8 unkBC[4];
-    /* 0x000C0 */ s16 unkC0;
-    /* 0x000C2 */ u8 unkC2[4];
+    /* 0x000BC */ u8 unkBC[2];
+    /* 0x000BE */ s16 unkBE;       /* the radar's images (D_801F85A4), or negative (34B68's
+                                      func_80054820): its shields' quad, */
+    /* 0x000C0 */ s16 unkC0;       /* its frame, */
+    /* 0x000C2 */ s16 unkC2;       /* its arrow (CLUT 1 or 2: whose radar), */
+    /* 0x000C4 */ s16 unkC4;       /* its ring, turned by the heading */
     /* 0x000C6 */ s16 unkC6;       /* an image of D_801F85A4, centred on the screen (34B68) */
     /* 0x000C8 */ s16 unkC8;       /* an image of D_801F85A4, on a unit's unk558's spot (34B68) */
     /* 0x000CA */ u8 unkCA[0x10];
