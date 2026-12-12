@@ -55,8 +55,7 @@ s32 D_801F8AF0;
 u32 D_801F8A24_eu = 0; /* eu's own (50 Hz): VSyncs since the counts last skipped one */
 #endif
 u32 D_801F8510 = 0; /* the frame count when the CD-wait squares blink next; 0: not shown */
-s32 D_801F8514 = 0; /* (game/globals.h) */
-s32 D_801F8518 = 0;
+s32 D_801F8514[2] = { 0, 0 }; /* (game/globals.h) */
 s32 D_801F851C = 0; /* the squares lit */
 /* the memory card's files (func_80017500, only by its address: a literal
    there would be the same, but its function isn't C yet) */
@@ -230,10 +229,10 @@ void func_80012D50(UnkStruct_8008527C *game) {
         if (!(i < 2)) {
             break;
         }
-        if ((&D_801F8514)[i] == 0x18) {
-            (&D_801F8514)[i] = 0x76;
+        if (D_801F8514[i] == 0x18) {
+            D_801F8514[i] = 0x76;
         }
-        func_80012D48(&(&D_801F8514)[i]);
+        func_80012D48(&D_801F8514[i]);
         ctl = game->unkB4;
         ctl += i;
         ctl->unk18 = NULL;
@@ -289,7 +288,7 @@ void func_80012D50(UnkStruct_8008527C *game) {
             }
             unit = D_800934AC.unk24304;
             ctx = D_800D82D4;
-            func_80021D9C(unit, i + 1, (&D_801F8514)[i], D_800D8DE8.unk5B8[i], D_800D8DE8.unk5BC[i], ctx);
+            func_80021D9C(unit, i + 1, D_801F8514[i], D_800D8DE8.unk5B8[i], D_800D8DE8.unk5BC[i], ctx);
             if (ctx != NULL) {
                 func_8002F1B8(ctx, unit);
                 func_8002F218(ctx, NULL, 0x16);
@@ -301,8 +300,8 @@ void func_80012D50(UnkStruct_8008527C *game) {
         }
     }
     for (i = 0; i < 2; i++) {
-        if ((&D_801F8514)[i] == 0x76) {
-            (&D_801F8514)[i] = 0x18;
+        if (D_801F8514[i] == 0x76) {
+            D_801F8514[i] = 0x18;
         }
     }
     if (func_8005B37C(&D_801014A4) != 0) {
@@ -339,7 +338,7 @@ void func_800130C8(UnkStruct_8008527C *game) {
     func_80059EFC(&D_8008EBD0);
     D_801F8588 = D_801F8580;
     D_801F8560 = func_8002BD74(&D_800D62E0, D_801F8580);
-    D_801F858C = D_801F8514;
+    D_801F858C = D_801F8514[0];
     if (game->unk17C != 0) {
         D_801F8544 = game->unk180;
     }
@@ -1375,7 +1374,7 @@ void func_80015388(void) {
             D_801F8558 = 1;
             level = func_8002BE10(&D_800D62E0);
             D_801F8560 = level;
-            D_801F8514 = func_8002BDC8(&D_800D62E0);
+            D_801F8514[0] = func_8002BDC8(&D_800D62E0);
             if (level == 0) {
                 if (D_801F856C != 0) {
                     D_801F8544 = 0x15;
@@ -1787,7 +1786,7 @@ void func_80015388(void) {
                 D_801F8544 = 7;
                 break;
             }
-            D_801F8514 = 0;
+            D_801F8514[0] = 0;
             func_80060720(form, 0xA, 0);
             func_80060C00(form, 1);
             if (D_801F8550 == 0) {
@@ -1805,7 +1804,7 @@ void func_80015388(void) {
                     break;
                 }
                 if (func_80061E1C(form, 1) == 1) {
-                    D_801F8514 = func_800606E0(form, 0xA);
+                    D_801F8514[0] = func_800606E0(form, 0xA);
                     D_801F8544 = 9;
                     break;
                 }
@@ -1821,7 +1820,7 @@ void func_80015388(void) {
             func_80060624(form);
             break;
         case 5:
-            D_801F8514 = 1;
+            D_801F8514[0] = 1;
             D_801F8578 = 1;
             level = 0xB;
             func_8001482C(0xB);
@@ -1852,16 +1851,16 @@ void func_80015388(void) {
             }
             D_801F859C[1] = 0;
             D_801F859C[0] = 0;
-            D_801F8518 = 0;
-            D_801F8514 = 0;
+            D_801F8514[1] = 0;
+            D_801F8514[0] = 0;
             if (D_801F8550 == 0) {
                 form->unk24 = 0xA;
                 form->unk28 = 0x14;
             }
             players = D_801F8578;
             D_801F8578 = 2;
-            func_80060720(form, 0xA, D_801F8514);
-            func_80060720(form, 0x14, D_801F8518);
+            func_80060720(form, 0xA, D_801F8514[0]);
+            func_80060720(form, 0x14, D_801F8514[1]);
             func_80060C00(form, 0);
             while (1) {
                 func_80061E70(form, 0xA);
@@ -1875,8 +1874,8 @@ void func_80015388(void) {
                     buf.sel[1] = form->unk18[1];
                 }
                 if (func_80061DEC(form) == 1) {
-                    D_801F8514 = func_800606E0(form, 0xA);
-                    D_801F8518 = func_800606E0(form, 0x14);
+                    D_801F8514[0] = func_800606E0(form, 0xA);
+                    D_801F8514[1] = func_800606E0(form, 0x14);
                     choice = func_80061E3C(form) + 1;
                     D_801F8544 = 0xB;
                     break;
@@ -2147,7 +2146,7 @@ s32 main(void) {
     D_80085CA0[8] = 2;
     for (i = 0; i < 2; i++) {
         D_801F8594[i] = 1;
-        (&D_801F8514)[i] = 0;
+        D_801F8514[i] = 0;
         D_801F85C0[i] = 1;
         D_801F85C8[i] = 1;
         D_801F859C[i] = 0;
