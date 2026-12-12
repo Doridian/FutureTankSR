@@ -1128,11 +1128,6 @@ void func_80070C94(UnkStruct_80070C94 *tmp, UnkStruct_801DFA34 *line, UnkStruct_
     }
 }
 
-/* func_80071150 passes D924's func_80021380 a fifth argument, which it
-   doesn't take: the view */
-#define func_80021380_5 \
-    ((void (*)(UnkStruct_800219C4 *, SVECTOR *, s16 *, s32, UnkStruct_80043310 *)) func_80021380)
-
 /* Each frame: the lines the units carry (unk584's bits; taken from the
    pool when first needed, given back when the bit is clear): bit 1 from
    one of its points (D924's func_80021380) to unk558, bit 2 another, bit
@@ -1182,7 +1177,7 @@ void func_80071150(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *view) {
                     }
                 }
                 if (line != NULL) {
-                    func_80021380_5(unit, &line->unkB0, angle, 0, view);
+                    func_80021380(unit, &line->unkB0, angle, 0, view);
                     line->unkB8 = unit->unk558->unk6C.unkBC;
                     line->unkB8.vx += unit->unk558->unk530;
                     line->unkB8.vy += unit->unk558->unk532;
@@ -1219,7 +1214,7 @@ void func_80071150(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *view) {
                     }
                 }
                 if (line != NULL) {
-                    func_80021380_5(unit, &line->unkB0, angle, 1, view);
+                    func_80021380(unit, &line->unkB0, angle, 1, view);
                     line->unkB8 = unit->unk558->unk6C.unkBC;
                     line->unkB8.vx += unit->unk558->unk530;
                     line->unkB8.vy += unit->unk558->unk532;
@@ -1317,7 +1312,7 @@ void func_80071150(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *view) {
                         }
                     }
                     if (line != NULL) {
-                        func_80021380_5(unit, &line->unkB0, angle, 1, view);
+                        func_80021380(unit, &line->unkB0, angle, 1, view);
                         line->unkB8 = D_8009344C[unit->unk568][i]->unk6C.unkBC;
                         line->unkB8.vx += D_8009344C[unit->unk568][i]->unk530;
                         line->unkB8.vy += D_8009344C[unit->unk568][i]->unk532;
