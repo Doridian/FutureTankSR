@@ -1086,7 +1086,7 @@ void func_80032018(UnkStruct_8002F184 *ctx) {
         return;
     }
     if (ctx->unk8->unk7A0 == 4 || ctx->unk8->unk7A0 == 0 || ctx->unk8->unk7A0 == 1) {
-        func_800250C4(ctx->unk8, 0);
+        func_800250C4(ctx->unk8, NULL);
     } else {
         func_80024F7C(ctx->unk8);
     }

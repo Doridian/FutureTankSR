@@ -634,17 +634,15 @@ void func_8002E240(UnkStruct_8002D324 *ctl) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 0 differing words (us 0, eu 0): it matches, but D924.h's func_80024FCC, func_80025034, func_800250C4 and func_800250EC (and func_8002411C) take the camera as an s32 (D924's to retype), hence the casts */
 void func_8002E5E0(UnkStruct_8002D324 *ctl) {
     if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk3C)) {
         func_800252E0(ctl->unk18, held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk38) ? -1 : 1, 1);
     }
     if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk38)) {
-        func_80024FCC(ctl->unk18, (s32)ctl->unk28);
+        func_80024FCC(ctl->unk18, ctl->unk28);
     }
     if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk38)) {
-        func_800250C4(ctl->unk18, (s32)ctl->unk28);
+        func_800250C4(ctl->unk18, ctl->unk28);
         if (func_80021330(ctl->unk18) == 3) {
             ctl->unk18->unk290 = D_801F8538 + 0x78;
         }
@@ -653,32 +651,29 @@ void func_8002E5E0(UnkStruct_8002D324 *ctl) {
         func_80025310(ctl->unk18, held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk30) ? -1 : 1, 1);
     }
     if (pressed(&D_8008E6AC, ctl->unk0, ctl->unk4->unk30)) {
-        func_80025034(ctl->unk18, (s32)ctl->unk28);
+        func_80025034(ctl->unk18, ctl->unk28);
     }
     if (held(&D_8008E6AC, ctl->unk0, ctl->unk4->unk30)) {
-        func_800250EC(ctl->unk18, (s32)ctl->unk28);
+        func_800250EC(ctl->unk18, ctl->unk28);
         if (func_80021330(ctl->unk18) == 3) {
             ctl->unk18->unk290 = D_801F8538 + 0x78;
         }
     }
     if (func_80017D0C(&D_8008E6AC, ctl->unk0) == 2) {
         if (pressed(&D_8008E6AC, ctl->unk0, 0x400)) {
-            func_80024FCC(ctl->unk18, (s32)ctl->unk28);
+            func_80024FCC(ctl->unk18, ctl->unk28);
         }
         if (held(&D_8008E6AC, ctl->unk0, 0x400)) {
-            func_800250C4(ctl->unk18, (s32)ctl->unk28);
+            func_800250C4(ctl->unk18, ctl->unk28);
         }
         if (pressed(&D_8008E6AC, ctl->unk0, 0x200)) {
-            func_80025034(ctl->unk18, (s32)ctl->unk28);
+            func_80025034(ctl->unk18, ctl->unk28);
         }
         if (held(&D_8008E6AC, ctl->unk0, 0x200)) {
-            func_800250EC(ctl->unk18, (s32)ctl->unk28);
+            func_800250EC(ctl->unk18, ctl->unk28);
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/1CCE8", func_8002E5E0);
-#endif
 
 /* One frame of a player's controls in their unit: the weapons, the turret's aim (at the unit aimed at, or back to the middle), and the sticks' or the buttons' driving. */
 void func_8002EAF8(UnkStruct_8002D324 *ctl) {

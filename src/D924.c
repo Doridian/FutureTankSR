@@ -866,22 +866,22 @@ INCLUDE_ASM("asm/nonmatchings/D924", func_80023388);
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002411C);
 
 void func_80024F7C(UnkStruct_800219C4 *unit) {
-    func_8002411C(unit, unit->unk7A0, 0, 0);
+    func_8002411C(unit, unit->unk7A0, NULL, 0);
 }
 
 void func_80024FA4(UnkStruct_800219C4 *unit) {
-    func_8002411C(unit, unit->unk7A4, 0, 0);
+    func_8002411C(unit, unit->unk7A4, NULL, 0);
 }
 
-void func_80024FCC(UnkStruct_800219C4 *unit, s32 arg1) {
-    func_8002411C(unit, unit->unk7A0, arg1, 0);
+void func_80024FCC(UnkStruct_800219C4 *unit, UnkStruct_80043310 *camera) {
+    func_8002411C(unit, unit->unk7A0, camera, 0);
     if (func_8001D210(&unit->unk7A8[unit->unk7A0]) != 0) {
         func_800252E0(unit, 1, 1);
     }
 }
 
-void func_80025034(UnkStruct_800219C4 *unit, s32 arg1) {
-    func_8002411C(unit, unit->unk7A4, arg1, 0);
+void func_80025034(UnkStruct_800219C4 *unit, UnkStruct_80043310 *camera) {
+    func_8002411C(unit, unit->unk7A4, camera, 0);
     if (func_8001D210(&unit->unk7A8[unit->unk7A4]) != 0) {
         func_80025310(unit, 1, 1);
         if (unit->unk7A4 == 15 || unit->unk7A4 == 4) {
@@ -890,12 +890,12 @@ void func_80025034(UnkStruct_800219C4 *unit, s32 arg1) {
     }
 }
 
-void func_800250C4(UnkStruct_800219C4 *unit, s32 arg1) {
-    func_8002411C(unit, unit->unk7A0, arg1, 1);
+void func_800250C4(UnkStruct_800219C4 *unit, UnkStruct_80043310 *camera) {
+    func_8002411C(unit, unit->unk7A0, camera, 1);
 }
 
-void func_800250EC(UnkStruct_800219C4 *unit, s32 arg1) {
-    func_8002411C(unit, unit->unk7A4, arg1, 1);
+void func_800250EC(UnkStruct_800219C4 *unit, UnkStruct_80043310 *camera) {
+    func_8002411C(unit, unit->unk7A4, camera, 1);
 }
 
 void func_80025114(UnkStruct_800219C4 *unit, s32 *slot, s32 step, s32 skip, s32 which) {
