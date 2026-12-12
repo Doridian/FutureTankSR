@@ -1,0 +1,22 @@
+# Controller 1 for tools/card_check.py (us, NTSC: 60 frames a second): the
+# first saved game on the memory card in slot 1 loaded, in the emulator
+# (psx_run) and in the port alike (tools/src/psx_run.c has the format).
+#
+# The intro skipped (START), the main menu by 1000: DOWN DOWN to LOAD,
+# CROSS: the card's saved games (an unformatted card: "FORMAT MEMORY CARD
+# NO" there, LEFT for YES), CROSS on the first: the game goes on from the
+# saved level, the prototype selection by 1500 (D_801014A4, the saved game,
+# read from the card), then CROSS: the level's briefing (save.us.txt's
+# game: 2, Occupied City) by 1700.
+200  - every 60 START
+900  -
+1000 DOWN
+1006 -
+1020 DOWN
+1026 -
+1060 CROSS
+1066 -
+1200 CROSS
+1206 -
+1500 - every 90 CROSS
+1800 -

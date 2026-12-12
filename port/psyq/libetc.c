@@ -12,8 +12,10 @@ void port_libapi_vblank(void);
 static void (*vsync_cb)(void);
 static u32 vsync_last;
 
-/* one vertical blank: what its interrupt does */
+/* one vertical blank: what its interrupt does (and, with --timing, the
+   emulator's callbacks due by the end of the frame it ends) */
 static void vblank(void) {
+    port_timing_vblank(port_vblanks + 1);
     port_host_vblank();
     port_libapi_vblank();
     if (vsync_cb != NULL) {
@@ -27,6 +29,17 @@ static void vblank(void) {
    the last (0 here: the port has no time within a frame); -1: the
    vertical blanks so far */
 s32 VSync(s32 mode) {
+    uint32_t v;
+
+    /* --timing: the emulator's call, from its frame to its return's */
+    if (port_timing_call(PORT_T_VSYNC, 'E', (long) (u32) mode, NULL)) {
+        if (port_timing_call(PORT_T_VSYNC, 'R', -1, &v)) {
+            if (mode >= 0) {
+                vsync_last = port_vblanks;
+            }
+            return (s32) v;
+        }
+    }
     if (mode < 0) {
         return (s32) port_vblanks;
     }
@@ -46,6 +59,10 @@ s32 VSync(s32 mode) {
 
 /* a busy wait's turn (include/common.h): the next vertical blank */
 void port_idle(void) {
+    vblank();
+}
+
+void port_vblank(void) {
     vblank();
 }
 

@@ -113,7 +113,7 @@ add_library(sr_psyq_headers INTERFACE)
 target_compile_definitions(sr_psyq_headers INTERFACE ${PORT_DEFS})
 target_include_directories(sr_psyq_headers INTERFACE ${ROOT}/include ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set(PSYQ_SRCS
-    psyq/libapi.c psyq/libetc.c psyq/libcd.c psyq/libcd_stream.c psyq/libcard.c
+    psyq/libapi.c psyq/libetc.c psyq/libcd.c psyq/libcd_stream.c psyq/libcard.c psyq/bu.c
     psyq/libc.c psyq/unnamed.c)
 set(PSYQ_LIBS)
 # the GTE, its macros' functions and LIBGTE (port/gte/README.md)
@@ -152,8 +152,8 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
     COMMENT "port/tools/embed.cmake: --hd-text's font"
     VERBATIM)
 add_executable(futuretanksr
-    host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c
-    host/hdtext.c ${GEN}/hdtext_font.c
+    host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
+    host/cards.c host/hdtext.c ${GEN}/hdtext_font.c
     ${GEN}/exe_fill.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
@@ -164,6 +164,11 @@ target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -We
 set_source_files_properties(host/hdtext.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include)
 # the game's C and the libraries call each other both ways
 target_link_libraries(futuretanksr PRIVATE -Wl,--start-group sr_psyq ${PSYQ_LIBS} -Wl,--end-group)
+# the port's run against an emulator's, frame by frame (make port-check,
+# port/tools/port_check.c)
+add_executable(port_check tools/port_check.c)
+target_link_libraries(port_check PRIVATE psx_gpu_core)
+
 if(PORT_SDL)
     find_package(SDL2 REQUIRED)
     target_compile_definitions(futuretanksr PRIVATE PORT_HAVE_SDL)

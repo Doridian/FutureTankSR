@@ -46,7 +46,16 @@ import sys
 
 T_ADDR = 0x80010000
 HEADER = 0x800
-BSS = 0x801F8A48  # (the executable's file ends here: what is after is zeros)
+BSS = None  # where .bss starts, the link's main_bss_VRAM (us 0x801F8A48): what is after is zeros
+
+# Arrays the C declares without a size that are an array field of another
+# variable, its extent (to the next symbol) running on past that field: the
+# alias is of the field, the elements the code reads being only the field's.
+ALIAS_FIELD = {
+    # game/hud.h's D_8008EE4C.unk38[2], the map's frame's colours (4B16C and
+    # 34B68 read [0] and [1])
+    'D_8008EE84',
+}
 
 # Arrays the C declares without a size whose code reaches further than the
 # data the original gives them: the port defines them with this many.
@@ -57,6 +66,11 @@ HOST_COUNT = {
     # D924's func_80021330 reads it by a unit's kind, 0-2: D_801F8594[2]
     # (4B16C) are its 1 and 2, labels of their own
     'D_801F8590': 3,
+    # D_80103040's words (B9E8.h): func_8001C3DC takes both frames' POLY_GT4
+    # pools from it, 2 * 0x258 of them, 0xF3C0 bytes of its 0x10000 on the
+    # PlayStation (52 bytes each) but 0x12C00 on the host (64: the tag is a
+    # pointer and a length), which would run over the next variables
+    'D_801E7D08': 2 * 0x258 * 64 // 4,
 }
 
 
@@ -207,6 +221,9 @@ def elf_symbols(nm, elf):
             addr, size, t, name = int(f[0], 16), 0, f[1], f[2]
         else:
             continue
+        if name == 'main_bss_VRAM':
+            global BSS
+            BSS = addr
         if name.endswith('.NON_MATCHING') or t in 'aAU' or not re.match(r'^[A-Za-z_]\w*$', name):
             continue
         # (the link has one section: a function is what isn't named as data)
@@ -389,6 +406,8 @@ def main():
     exe_path = args.exe or os.path.join(root, 'assets', 'disc', 'files', 'SCUS_949.02' if v == 'us' else 'SCES_010.23')
     exe = open(exe_path, 'rb').read()
     syms = elf_symbols(args.nm, elf)
+    if BSS is None:
+        sys.exit('exe_data.py: %s: no main_bss_VRAM (where .bss starts)' % elf)
 
     # the declarations, and every record and typedef
     types = Types()
@@ -492,6 +511,18 @@ def main():
                 o.write('#include "%s"\n' % os.path.join(args.gen, 'tu', f))
                 o.write('char port_q0[sizeof(%s) + 1];\n' % n)
             psx_sizes[n] = probe_values(args.clang, psx_flags, probe).get(0)
+    # (HOST_COUNT's arrays are longer on the host only: on the PlayStation
+    # they end where their data does)
+    for n in HOST_COUNT:
+        if psx_sizes.get(n):
+            psx_sizes[n] = min(psx_sizes[n], extent(n))
+
+    def psx_elem_size(f, n):
+        probe = os.path.join(args.gen, 'tu', f[:-2] + '.size.c')
+        with open(probe, 'w') as o:
+            o.write('#include "%s"\n' % os.path.join(args.gen, 'tu', f))
+            o.write('char port_q0[sizeof(%s[0]) + 1];\n' % n)
+        return probe_values(args.clang, psx_flags, probe).get(0)
 
     def fields_of(rid):
         res = []
@@ -565,6 +596,12 @@ def main():
                     sc = types.classify(want[m][1])
                     expr = navigate(cand_types(want, tentative)[v][0], v, cand_types(want, tentative)[v][1], syms[m][0] - a, psx_sizes[m],
                                     sc[1] if sc[0] == 'array' else None)
+                    # (ALIAS_FIELD's: the array it begins, from its first element)
+                    if expr is None and sc[0] == 'array' and m in ALIAS_FIELD:
+                        es = psx_elem_size(want[m][0], m)
+                        if es:
+                            expr = navigate(cand_types(want, tentative)[v][0], v, cand_types(want, tentative)[v][1],
+                                            syms[m][0] - a, es, sc[1])
             if expr is None:
                 print('exe_data.py: warning: %s (0x%X bytes) holds %s at +0x%X: two objects on the host'
                       % (v, vsize, m, syms[m][0] - a))
@@ -663,8 +700,10 @@ def main():
                 sys.exit('exe_data.py: no PlayStation size for %s (%s)' % (n, probe))
 
     # each pointer: the symbol its word points into, and the offset there
-    by_addr = sorted((a, s, n) for n, (a, s, fn) in syms.items())
-    addrs = [a for a, s, n in by_addr]
+    # (of the symbols at one address, a name the C knows last, so it is the
+    # one found: eu's link also has its own names, "D_801F8E84_eu", for us's)
+    by_addr = sorted((a, n in all_c, s, n) for n, (a, s, fn) in syms.items())
+    addrs = [a for a, c, s, n in by_addr]
     targets = []
     target_index = {}
     unresolved = 0
@@ -711,7 +750,7 @@ def main():
             i = bisect.bisect_right(addrs, w) - 1
             tgt = None
             while i >= 0:
-                a, s, name = by_addr[i]
+                a, _, s, name = by_addr[i]
                 if a == w or a <= w < a + s:
                     tgt = name
                     break

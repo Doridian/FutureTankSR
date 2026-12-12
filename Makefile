@@ -85,7 +85,7 @@ C_OBJS   := $(sort $(filter %.c.o,$(O_FILES)))
 CDSECTOR_LIB = build/tools/libcdsector.so
 
 .PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check spu-check snd-check \
-	shift-check shift-build symbols progress nonmatching-check port-equiv-check \
+	shift-check shift-build card-check symbols progress nonmatching-check port-equiv-check \
 	gte-check gte-oracle-check
 
 all: disc
@@ -232,6 +232,15 @@ shift-build:
 
 $(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh $(TOOLS_DIR)/pcsx_gpulog.patch $(TOOLS_DIR)/pcsx_spulog.patch
 	$(TOOLS_DIR)/get_psx_core.sh
+
+# The port's memory cards against the emulator's (tools/card_check.py,
+# docs/PORT.md "Memory cards"): a game saved in each from a blank card,
+# the two cards compared, each loaded in the other.  Needs the port built
+# for VERSION (build/port, or PORT=) and gdb.
+PORT ?= build/port/futuretanksr
+
+card-check: $(PSX_RUN)
+	$(PYTHON) $(TOOLS_DIR)/card_check.py $(VERSION) --port $(PORT)
 
 $(PSX_RUN): $(TOOLS_DIR)/src/psx_run.c $(PSX_CORE)
 	@mkdir -p $(dir $@)
@@ -418,6 +427,60 @@ $(TEXT_FIT_TEST): port/gpu/tests/test_text_fit.c port/gpu/text_fit.c port/gpu/te
 	@mkdir -p $(dir $@)
 	$(CC) -std=c11 -O1 -g -Wall -ffp-contract=off -I port/gpu -o $@ port/gpu/tests/test_text_fit.c \
 		port/gpu/text_fit.c -lm
+
+# The port against the emulator (docs/PORT.md, "Checking the port against
+# the emulator"): the original disc in PCSX-ReARMed and the port
+# (build/port, port/CMakeLists.txt), both with mission1's input for
+# PORT_FRAMES frames, each recording what its GPU is fed (psx_run's
+# $$PSX_RUN_GPULOG, the port's --gpulog) into build/<v>/port-check/.  The
+# emulator's run also traces the library calls whose answers depend on
+# time ($$PSX_RUN_TRACE, the hooks the port lists with --timing-hooks at
+# their addresses in the ELF, from the game's code: 3370's text to
+# 624C8's), and the port replays them (--timing).  port_check
+# (port/tools/port_check.c) compares the two frame by frame (the picture,
+# VRAM) and reports the first frame that differs and how.
+# PORT_CHECK_FLAGS goes to port_check (--dump DIR, --align, --list N,
+# --frames A-B, ...); PORT_RUN_FLAGS to the port (PORT_TIMING= for none).
+# The emulator's recording is kept until the disc, the script or the hooks
+# change.
+PORT_BUILD     ?= build/port
+PORT_EXE        = $(PORT_BUILD)/futuretanksr
+PORT_CHECK      = $(PORT_BUILD)/port_check
+PORT_FRAMES    ?= 7800
+PORT_CHECK_DIR  = $(BUILD_DIR)/port-check
+PORT_INPUT      = $(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+PORT_EMU_LOG    = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log
+PORT_TRACE      = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).trace
+PORT_HOOKS      = $(PORT_CHECK_DIR)/hooks.txt
+PORT_TIMING    ?= --timing $(PORT_TRACE)
+
+.PHONY: port port-check
+port:
+	test -f $(PORT_BUILD)/CMakeCache.txt || cmake -S port -B $(PORT_BUILD) -G Ninja \
+		-DCMAKE_C_COMPILER=clang -DPORT_VERSION=$(VERSION)
+	nice -n 10 cmake --build $(PORT_BUILD)
+
+# (rewritten only when what it holds changes, so that the recording stays)
+$(PORT_HOOKS): port $(ELF)
+	@mkdir -p $(PORT_CHECK_DIR)
+	$(PORT_EXE) --timing-hooks | awk 'NR == FNR { a[$$3] = $$1; next } \
+		!($$1 in a) { print "no symbol " $$1 > "/dev/stderr"; exit 1 } { print a[$$1], $$2, $$3 }' \
+		<($(CROSS)nm $(ELF)) - >$@.new
+	awk '$$1 == "3370" { lo = $$2 } $$1 == "624C8" { hi = $$2 } END { print "callers", lo, hi }' \
+		objects.$(VERSION).txt >>$@.new
+	if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
+
+$(PORT_EMU_LOG): $(CUE) $(PORT_INPUT) $(PORT_HOOKS) | $(PSX_RUN)
+	@mkdir -p $(PORT_CHECK_DIR)/emu
+	PSX_RUN_GPULOG=$@.part PSX_RUN_GPULOG_FRAMES=1-$(PORT_FRAMES) PSX_RUN_TRACE=$(PORT_TRACE) \
+		PSX_RUN_HOOKS=$(PORT_HOOKS) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
+		$(PORT_CHECK_DIR)/emu $(PORT_FRAMES) $(PORT_INPUT)
+	mv $@.part $@
+
+port-check: port $(PORT_EMU_LOG)
+	nice -n 10 $(PORT_EXE) --headless -q --no-sound --frames $(PORT_FRAMES) --input $(PORT_INPUT) \
+		$(PORT_TIMING) --gpulog $(PORT_CHECK_DIR)/port.log $(PORT_RUN_FLAGS) disc/$(VERSION)/*.cue
+	$(PORT_CHECK) --frames 8-$(PORT_FRAMES) $(PORT_CHECK_FLAGS) $(PORT_EMU_LOG) $(PORT_CHECK_DIR)/port.log
 
 # The port's movies and CD audio (port/mdec/, port/xa/, their READMEs):
 # - test_mdec, test_xa (in selftest): disc-free unit tests.

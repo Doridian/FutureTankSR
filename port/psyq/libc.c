@@ -6,16 +6,25 @@
    is the host's. */
 #include "common.h"
 #include "psyq/libc.h"
+#include "port.h"
 
 /* the seed before the first srand (the game calls srand; this value is
    not checked against a BIOS) */
 static u32 bios_seed = 0x24040001;
 
 s32 rand(void) {
+    s32 r;
+
     bios_seed = bios_seed * 0x41C64E6D + 0x3039;
-    return (s32) ((bios_seed >> 16) & 0x7FFF);
+    r = (s32) ((bios_seed >> 16) & 0x7FFF);
+    /* --timing: checked against the emulator's (the first call that gives
+       another number, or that it didn't make, is where the game's state
+       left the emulator's) */
+    port_timing_check(PORT_T_RAND, (uint32_t) r);
+    return r;
 }
 
 void srand(u32 seed) {
+    port_timing_check(PORT_T_SRAND, seed);
     bios_seed = seed;
 }

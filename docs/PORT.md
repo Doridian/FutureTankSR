@@ -45,6 +45,9 @@ futuretanksr [options] DISC.cue
   --shots DIR       a BMP of the picture every --shot-every frames (60)
   --shot-every N
   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)
+  --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)
+  --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE, below)
+  --timing-hooks    list the calls --timing follows, for psx_run, and exit
   --renderer R      soft (port/gpu's software renderer, headless's default) or gl
                     (OpenGL 3.3, the default with a window)
   --scale N         gl: the internal resolution, N times the PlayStation's
@@ -52,10 +55,22 @@ futuretanksr [options] DISC.cue
   --msaa N          gl: N-sample multisampling
   --no-dither       gl: no dithering (the default above scale 1)
   --dither          gl: the GPU's dithering at any scale
+  --hd-text [FONT]  gl above scale 1: the game's text from an outline font (the
+                    default; FONT a .ttf/.otf, else the built-in Rajdhani Bold)
+  --no-hd-text      gl: the game's text as its bitmap fonts draw it
   --wav FILE        the sound to a WAV file (44100 Hz stereo, 16 bits)
   --no-sound        no audio device (the sound is still made, for --wav)
+  --card1 FILE      slot 1's memory card: a 128 KiB card image (or none, blank)
+  --card2 FILE      slot 2's (none by default)
   -q                no log
 ```
+
+The memory cards are card image files (below, "Memory cards"): with a
+window, slot 1's is `card1.mcd` in the user's data directory
+(`$XDG_DATA_HOME/futuretanksr`, else `~/.local/share/futuretanksr`;
+`%APPDATA%\FutureTankSR` on Windows) unless `--card1` names another;
+headless, slot 1 holds a blank card that isn't kept (as psx_run's
+emulator runs), so a test never depends on the user's saves.
 
 With a window: the arrow keys, X or Space (cross), C (circle), Z
 (square), S (triangle), Q W A D (L1 R1 L2 R2), Return (start), Right
@@ -82,13 +97,105 @@ LEVELS.XA, the CD's music track, the sound effects), the mission lost and
 started again.  The run is the port's own: without the precise
 interrupts and the drive's seek times it diverges from the emulator's
 (it reaches the intro movie about 290 frames sooner), so the emulator's
-frame numbers (the script's comments) are only a guide.  The
-ground is not drawn on the first mission's first frames (it is later).
+frame numbers (the script's comments) are only a guide.
+
+With the emulator's timing (`make port-check`, below) it is frame for
+frame the emulator's: us's frames 8 to 2042 are the emulator's pictures,
+pixel for pixel (the intro movie, the logos, the title, the menus with
+their cursor, the prototype selection, the loads, and the first mission's
+first 40 frames); from 2043 a few small polygons of the mission's models
+are missing on the port, more and more until 2085 (where they are all
+gone and the pictures are the same again, to 2150), and so on, 2778 of
+the 7793 frames compared the same.  `rand()`'s numbers are the
+emulator's until frame 3152, where the emulator's game makes a call the
+port's doesn't: the game's state has left the emulator's by then.  eu's
+frames 8 to 1523 are the emulator's (to the first mission's loading
+screen, where the CD-wait loop's polls fall one frame later on the
+port); its `rand()` leaves the emulator's at frame 1892.
 The run is the same every time, picture and sound (`--hash`, `--wav`);
 the sanitizer build (`PORT_SANITIZE`) runs it to the end too, with no AddressSanitizer error, and the
 UndefinedBehaviorSanitizer reports below ("Left to do"), which is also
-why its picture at frame 7800 isn't the plain build's.  eu has not been
-run yet.
+why its picture at frame 7800 isn't the plain build's.
+
+eu (`-DPORT_VERSION=eu`), headless, with mission1.eu.txt (7000 frames): the
+anti-piracy screen (PIRACY.TIM, eu's own), the intro movie (with its
+sound), the logos, the title, the main menu, the prototype selection, the
+first mission loaded and played and lost, as us's, at 50 Hz (882 samples
+a vertical blank, libsnd's 6 ticks every 5), the display 256 lines high
+(512x256 in the menus and the mission, 320x256 for the movie and the
+anti-piracy screen: the emulator's sizes).  Its run is the same every
+time too; with the emulator's timing it is the emulator's frame for frame
+to frame 1523 (below, "Checking the port against the emulator").
+
+Saving and loading work in both versions: tools/card_check.py (below,
+"Memory cards") saves a game in the port and in the emulator, and each
+loads the other's.
+
+### Checking the port against the emulator
+
+```
+make VERSION=us port-check                          # ~40 s; build/us/port-check/
+make VERSION=us port-check PORT_CHECK_FLAGS="--dump DIR --list 3"
+make VERSION=eu PORT_BUILD=build/port-eu port-check # (an eu tree extracted)
+```
+
+runs the original disc in PCSX-ReARMed (psx_run) and the port, both with
+`tools/inputs/mission1.<v>.txt` for `PORT_FRAMES` (7800) frames, each
+recording every word its GPU is fed, and compares them frame by frame
+with `port_check` (port/tools/port_check.c): each frame's picture (the
+display area of VRAM, as the display registers show it) and VRAM.  It
+reports the first frame whose picture differs: on each side the commands
+of that frame (polygons, lines, rectangles, uploads, E1-E6, GP1 words),
+the display, the rectangle of pixels that differ; `--dump DIR` writes
+both pictures and VRAMs (PPM) and both sides' GP0 commands one a line
+(without the bits the GPU doesn't read: the top byte of a Gouraud
+polygon's later colours, the top half of the third and fourth texture
+coordinates, which the game leaves as they were) for `diff`; `--align`
+shows which of the emulator's frames each of the port's shows;
+`--frames A-B`, `--at F`, `--list N`, `--vram` (VRAM, not the picture,
+decides).  The recordings are psx_run's `$PSX_RUN_GPULOG` format (its
+header has it); the port writes it with `--gpulog`.  Frames 1-7 are
+left out: the emulator's HLE BIOS has the display on (640x480) before
+the executable runs, the port has no BIOS.
+
+The game's frames depend on time: its mission loop's step is how many
+vertical blanks the last frame took, the CD-wait loop draws a square for
+every poll of a read, 259C4 loads images only when `DrawSync(1)` says the
+GPU is done, the XA player waits for a callback.  The port's work takes
+no time, so on its own it can't be frame for frame the emulator's.  So
+the emulator's run also writes a trace (psx_run's `$PSX_RUN_TRACE`,
+through the core's interpreter hook, tools/pcsx_spulog.patch): every
+call the game's code (3370's text to 624C8's) makes of the library
+functions the port lists with `--timing-hooks` (VSync, DrawSync, the CD's
+syncs and commands with their result bytes, CdGetSector's words,
+CdSearchFile, CdInit, GetRCnt, TestEvent; the DrawSync and CdReady
+callbacks from anywhere; rand and srand), with its frame and what it
+returned.  With `--timing TRACE` (port/host/timing.c) each such call of
+the port's takes the emulator's next call of the same function, runs
+vertical blanks until the port's frame is the emulator's, and returns the
+emulator's answer; the callbacks are made when the emulator's were.
+SetDispMask, PutDispEnv, LoadImage and DrawOTag are points that only
+bring the frame (when the emulator's next call is theirs), where the
+game's CPU time shows without any answer.  `rand()` and `srand()` aren't
+replayed but checked: the first number that differs from the emulator's
+is reported, the first sign that the game's state has left the
+emulator's.  Everything else is the port's own, so what still differs is
+a bug in the port.  Without `--timing` (`PORT_TIMING=`) the comparison
+is of the port's own run (`--align` then shows how its timing drifts).
+
+The emulator's frame n ends where its n-th `retro_run` does, just before
+the vertical blank; the port's frame n ends at its n-th blank
+(`port_vblanks == n`).  The script's buttons for frame n are the ones the
+BIOS reads in the blank that starts it, as psx_run's.
+
+Bugs this found, now fixed: B9E8's POLY_GT4 pools (0x12C00 bytes on the
+host) overran `D_801E7D08` (0x10000) into .sdata, which made the
+player's camera an unknown mode and nothing 3D was drawn (exe_data's
+`HOST_COUNT`); `ClearOTag`'s terminator is Psy-Q's 4-NOP primitive; the
+menus' cursor (4B16C's `D_80102CFC`, below); the map's and radar's frame
+colours (`D_8008EE84`, an alias of `D_8008EE4C.unk38` now:
+`ALIAS_FIELD`); eu's .sdata past us's `.bss` start, which wasn't filled
+(the eu port crashed loading its first level).
 
 ## How it works
 
@@ -159,7 +266,12 @@ the game's bytes, so `port/tools/exe_data.py` (run by the build) writes:
 
 At startup `port/host/exefill.c` reads the disc's executable (SYSTEM.CNF's
 boot file), checks the checksum and fills the variables; LIBGTE's tables
-(ratan2's) come from it too.  us: 108 variables, 85 KB, 141 pointers.
+(ratan2's) come from it too.  us: 108 variables, 85 KB, 141 pointers;
+eu: 109, 85 KB, 141.  Where the executable's data ends (what follows is
+the .sbss and .bss: zeros) is the link's `main_bss_VRAM`, each
+version's own; of the link's names for one address the C's is the one a
+pointer resolves to (eu's link also has `D_801F8E84_eu`, us's
+`D_801F8968`).
 
 ### Primitives and ordering tables
 
@@ -192,14 +304,14 @@ the BIOS, from their documented interfaces.  A stub logs its first call
 
 | Library | Written | Stubs |
 | --- | --- | --- |
-| libapi | critical sections, `SetMem`/`InitHeap` (no-ops), root counter 1 (`GetRCnt`: the lines of the frames so far), events (opened, delivered, tested), the pads' buffers (`InitPAD`), the scratchpad | other counters, `WaitEvent`'s wait, the BIOS's files (`open` ... fail: no files but the disc's) |
+| libapi | critical sections, `SetMem`/`InitHeap` (no-ops), root counter 1 (`GetRCnt`: the lines of the frames so far), events (opened, delivered, tested), the pads' buffers (`InitPAD`), the scratchpad; the BIOS's files on the memory cards (`open`, `read`, `write`, `close`, `erase`, `firstfile2`, `nextfile` on "bu00:", port/psyq/bu.c: below, "Memory cards") | other counters, `WaitEvent`'s wait |
 | libetc | `VSync` (the frame: below), `VSyncCallback`, `ResetCallback`, `PadInit`/`PadRead` | `VSyncCallbacks`, `InterruptCallback`, `DMACallback` |
 | libcd | `CdSearchFile` over the disc's ISO 9660, `CdRead` (synchronous, also 2340-byte sectors), `CdReadSync`, `CdGetToc`, `CdIntToPos`/`CdPosToInt`; a drive with its own clock for the rest (below, "Sound and movies"): `CdControl` (`Setloc`, `SeekL`, `Setmode`, `Setfilter`, `Play`, `ReadN`/`ReadS`, `Pause`, `Stop`, `Mute`, ...), `CdRead2`, `CdReadyCallback`, `CdGetSector`, `CdMix`, the streaming ring (`StSetRing`, `StSetStream`, `StGetNext`, `StFreeRing`, `StClearRing`, `StUnSetRing`) | `CdlForward`/`Backward`, `CdlGetloc*`, `CdlGetTN`/`TD` (the game doesn't send them), `CdSyncCallback`'s and `CdReadCallback`'s calls |
 | libsnd/libspu | port/spu (P4's: port/spu/README.md), translated from the game's copy, over an SPU in software | |
 | libpress | port/mdec (P5's: port/mdec/README.md), over an MDEC in software | |
-| libcard | no card in either slot: every operation ends at once with EvSpTIMOUT | `InitCARD`, `_card_format` |
+| libcard | the cards as files (below, "Memory cards"): `_card_info`, `_card_load`, `_card_read`, `_card_write`, `_card_clear`, `_new_card`, `_card_status`, `_card_format` (FORMAT.OBJ's, from its asm) | `InitCARD`, `StartCARD`, `StopCARD`, `_bu_init` (nothing to do) |
 | libc (BIOS) | `rand`/`srand` (the BIOS's generator) | |
-| unnamed | `func_80071CC8` (624C8: LIBSND's SsInit) and `func_80072BB4` (633B4: LIBSND's shut-down) are port/spu's | `func_8007987C` (6A07C: code no signature explains; 0, no card) |
+| unnamed | `func_80071CC8` (624C8: LIBSND's SsInit) and `func_80072BB4` (633B4: LIBSND's shut-down) are port/spu's; `func_8007987C` (6A07C, after FORMAT.OBJ: "buXY:" formatted by `_card_format`, from its asm) is libcard.c's | |
 
 The port has no interrupts: `VSync()` is the frame boundary.  Each
 vertical blank the host shows the picture, reads the input, keeps the
@@ -306,6 +418,88 @@ port's `--shots` and `--wav`):
   or CD-DA sector is dropped.  The SPU's voices alone (without the CD)
   are heard throughout: the menus' music and the mission's effects.
 
+### Memory cards
+
+A card is a file: the card's 128 KiB as the card stores them, 1024 frames
+of 128 bytes (psx-spx, "Memory Card Data Format"), the raw image
+emulators use (.mcd, .mcr, PCSX-ReARMed's .srm), so saves go back and
+forth between the port and an emulator.  DexDrive's .gme (a 3904-byte
+header) and the .mem/.vgs images (64 bytes) are read too, their header
+kept.  `port/host/cards.c` has the files: one image per slot in memory; a
+file that isn't there is created, formatted as PCSX-ReARMed formats a new
+card (frame 0 "MC", the 15 directory frames free, the 20 broken-sector
+frames empty, the rest zeros); and at the end of each operation that
+changed the card the whole image is written to `FILE.tmp`, synced, and
+renamed over the card's file, so a card is never left half written.
+
+The game (3370's `func_80016ED0` on, 4B16C) uses the card in slot 1
+through two layers, both over the image:
+
+- **libcard** (`port/psyq/libcard.c`), on frames: `_card_info` (is a card
+  there), `_card_load` (the directory: here only whether the card is
+  formatted, its frame 0 "MC"), `_card_read` and `_card_write` (a frame),
+  `_card_clear` (a write of frame 63 from address 0: on the PlayStation
+  the kernel's first 128 bytes, the port leaves the frame as it is),
+  `_new_card`, and FORMAT.OBJ's `_card_format` as its asm does it (each
+  frame written and read back until its checksum reads right; the
+  directory free, the broken-sector frames' first word 0xFFFFFFFF, their
+  next-block field 0, unlike PCSX-ReARMed's blank card's 0xFFFF, then frame
+  0), called by 6A07C's `func_8007987C("bu00:")` when the player agrees to
+  format.  Each delivers its event, software (SwCARD: `_card_info`,
+  `_card_load`) or hardware (HwCARD: `_card_read`, `_card_write`): EvSpIOE
+  when done, EvSpTIMOUT with no card, EvSpERROR for a frame past the end,
+  EvSpNEW for a new card: the card's flag, set when it is inserted (at
+  startup) and cleared by its first write, which `_card_info`,
+  `_card_read` and `_card_write` report unless `_new_card()` came just
+  before; `_card_load` reports EvSpNEW for an unformatted card.
+- **the BIOS's files** (`port/psyq/bu.c`) on "bu00:" (slot 1) and "bu10:":
+  the directory in block 0's frames 1-15 (frame i for block i: its state,
+  0x51 a file's first block, 0x52 a middle one, 0x53 its last, 0xA0 free,
+  0xA1-0xA3 a deleted file's; the size in the first; the next block,
+  0xFFFF in the last; the name in the first; a checksum).
+  `open(name, FCREAT | blocks << 16)` takes the first free directory
+  frames in order (a deleted file's too) and fails when the file exists
+  or there is no room; `open` without FCREAT finds the file; `read` and
+  `write` go through its blocks from where the last left off, in
+  multiples of 128 bytes, up to its size; `close` returns the descriptor
+  (the game checks); `erase` marks the frames deleted; `firstfile2` and
+  `nextfile` list the files a pattern matches ('?' a character, '*' the
+  rest; an empty name is "*"), the DIRENTRY's size the file's, `head` its
+  first frame, and `firstfile2` delivers a hardware EvSpIOE (it reads the
+  card, as PCSX-ReARMed's HLE BIOS has it).
+
+**The timing**: every operation finishes within its call and its event is
+delivered before it returns, so the game's busy waits on `TestEvent`
+(3370's `func_800177A0`, `func_800178A8`) end at once and no vertical
+blank passes during a card operation.  The PlayStation's card takes some
+milliseconds a frame (a save writes 17: the directory's and 0x800 bytes; lag
+frames there, none here).  That keeps the run the same every time
+and the card's state machine (4B16C's `func_8005B208`, once a frame)
+seeing the card on the same frames; the async BIOS mode (FASYNC) isn't
+modelled (the game doesn't use it).
+
+**Against the emulator** (`make VERSION=<v> card-check`,
+tools/card_check.py, both versions): the port (gdb winning the first
+mission at the script's frame: D_801F8548 5, D_801F8544 14, what the level
+script's "won" opcode does) and PCSX-ReARMed through psx_run
+(`$PSX_RUN_CARD1`, `$PSX_RUN_POKE`) each play tools/inputs/save.<v>.txt
+from a blank card: the results screen, SAVE GAME, the first slot.  The
+two cards' directories and the save file's header (title "STEEL REIGN
+ALPHA", the icon) are the same bytes (BASCUS-94902A for us, BESCES-01023A
+for eu); the saved games differ in 2 bytes, the mission's state when it
+was won (a gauge and the sum), since the two runs aren't the same frame
+for frame; frame 63 differs too (the HLE BIOS's `_card_clear` writes its
+RAM's first 128 bytes there).  Then each loads the other's card with
+tools/inputs/load.<v>.txt (LOAD, the first file): both go on at the saved
+level, 2, Occupied City.  By hand, also: a second save (BASCUS-94902B,
+directory frame 2), an overwrite ("OVERWRITE YES": the file erased, frame
+1 taken again by BASCUS-94902C) the same bytes in both, and an
+unformatted card (all zeros): the port's game offers to format it and
+formats it as FORMAT.OBJ does.  The emulator's HLE BIOS reports every card
+formatted (its `_card_load` always ends in EvSpIOE), so there the game
+says "NO SAVED GAMES" instead; a real BIOS (`$PSX_BIOS`, none here)
+would be the check.
+
 ### The host
 
 `port/host`: `main.c` (the options, the frame, the log, `port_stub`'s
@@ -315,8 +509,9 @@ vertical blank's sound and CD drive), `disc.c` (the cue sheet, raw and data sect
 picture from port/gpu's software renderer, `psxsoft_display_rgba()`, or
 the GL renderer's, to an SDL window, BMP shots and a hash per frame),
 `video_gl.c` (`--renderer gl`: the window's OpenGL context, or
-headless an offscreen one, and the renderer), `input.c` (keyboard,
-controllers, `--input`'s scripts).
+headless an offscreen one, and the renderer), `hdtext.c` (`--hd-text`:
+the game's characters recognized for the GL renderer, docs/FONTS.md), `input.c` (keyboard,
+controllers, `--input`'s scripts), `cards.c` (the memory cards' files).
 
 ### The renderers
 
@@ -344,7 +539,14 @@ front end libgpu feeds (port/gpu/README.md):
   the context can't be had (no GL 3.3, no SDL, a build with `PORT_GL`
   off), the port says so and draws with the software renderer.
   Sub-pixel vertices have their hook (`PsxGlPrecise` in `PsxPrim.hint`),
-  nothing fills it yet.
+  nothing fills it yet.  Above scale 1 the game's text is drawn from an
+  outline font (`--hd-text`, docs/FONTS.md): the host's `hdtext.c`
+  recognizes each character's `POLY_FT4` by its font's image and cell
+  (from the port's side, src/ untouched) and hints it as a
+  `PsxGlGlyph`; the renderer fits Rajdhani Bold's glyph to the bitmap
+  glyph's ink and draws it anti-aliased with the game's colour,
+  semi-transparency and font 2's drop shadow.  Text baked into images
+  (the briefing, LOADING) stays as it is.
 
 ## Planned
 
@@ -357,8 +559,9 @@ The GL renderer's next steps: the GTE's precise vertices into its
 ### Enhancements
 
 Each on by default with a window, each with its `--no-` option, none of
-them changing the simulation, all of them in the GL renderer (only the
-higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
+them changing the simulation, all of them in the GL renderer (the
+higher resolution and HD text are written; docs/ROADMAP.md, Phase 6, has
+them in full):
 
 - `--interpolate` (`--no-interpolate`): rendering interpolated between
   the simulation's frames up to the display's refresh;
@@ -368,7 +571,8 @@ higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
 - higher resolution: the renderer at the window's, with multisampling
   (written: `--scale`, `--msaa`, above);
 - `--hd-text [FONT]` (`--no-hd-text`): the game's text from an outline
-  font fitted to its bitmap fonts' metrics;
+  font fitted to its bitmap fonts' metrics (written, above; the debug
+  menu's text not yet seen);
 - the PlayStation's artefacts optional (sub-pixel vertices, perspective-
   correct texturing, dithering, filtering);
 - `--draw-distance`, `--no-hq-audio`, `--skip-intro`.
@@ -381,17 +585,27 @@ higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
   (port/spu); `--no-hq-audio` with it.  The libspu waits' samples
   (`LIBSPU_WAIT_SAMPLES`) take the CD audio a few samples early, so a
   movie's XA can be a few samples short before its next sector.
-- **Memory cards** as files.
+- **Memory cards**: checked against PCSX-ReARMed's HLE BIOS only (a real
+  BIOS's `_card_load` on an unformatted card, the BIOS's FCREAT on a file
+  that exists, a 20-character name's NUL); the card's own timing (none
+  here); swapping cards while the game runs (a window's menu, the flag
+  set again).
 - **Aliases the port can't make**: `exe_data.py` warns where a variable
   the C declares lies inside another's data but spans several of its
-  parts, so the two are separate objects on the port.  The one that shows:
-  `D_80102CFC` (game/list.h's `UnkStruct_80102CFC`, 0x48 bytes) is
-  `D_80102C9C[4..6]` (`UnkStruct_80102C9C`, 0x18 bytes each) on the
-  PlayStation; until it is retyped as those, the animation it gives 4B16C's
-  `func_8005E1B4` is empty and nothing is drawn for it.  The others
-  (`D_8008EE84`, `D_80090318`, `D_800926FC`, `D_8009344C`,
+  parts, so the two are separate objects on the port.  `D_80102CFC`
+  (game/list.h's `UnkStruct_80102CFC`, 0x48 bytes) is `D_80102C9C[4..6]`
+  (`UnkStruct_80102C9C`, 0x18 bytes each) on the PlayStation; until it is
+  retyped as those, 4B16C's `func_8005E1B4` (the menus' cursor) reads
+  `D_80102C9C[4]` under `TARGET_PC` (D924 and 2E710 only pass its
+  address on).  `D_8008EE84` is `D_8008EE4C.unk38` (exe_data's
+  `ALIAS_FIELD`).  The others (`D_80090318`, `D_800926FC`, `D_8009344C`,
   `D_800CFFC4`, `D_8010171C`) need the same look; D924's reach from
   `D_800CFFC4[500..]` into `D_800D1EFC` already has a `TARGET_PC` branch.
+- **The frames that still differ from the emulator's** (`make
+  port-check`): us's from 2043 (a few of the mission's models' polygons
+  missing on the port), the game's state apart by frame 3152 (`rand()`);
+  eu's from 1524 (the CD-wait loop's polls a frame late), its state apart
+  by 1892.
 - **Out-of-bounds reads UBSan reports** that read a neighbouring field on
   both (B9E8's third display buffer, 28D28's and 4B16C's `unk70[16]`
   read to 0x35, 53F38's `POLY_GT3[16]` to 17, 49BA0's index -1): each
@@ -403,7 +617,8 @@ higher resolution is written; docs/ROADMAP.md, Phase 6, has them in full):
   allocations are word-aligned (the sanitizer build leaves alignment
   out).  1C4B8's one allocation of an array of pointers is sized by
   `sizeof`; others may need the same.
-- **eu**: built and run once its tree is extracted (50 Hz pacing is in).
+- **eu**: runs mission1.eu.txt to its end; checked against the emulator
+  to frame 1523 (`make port-check`, above).
 - **Determinism**: a gameplay digest against the emulator's, committed
   references for headless runs, a big-endian and a 32-bit host.
 - The enhancements above; WebAssembly (phase 7).

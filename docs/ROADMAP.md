@@ -245,10 +245,21 @@ in NOTICES.md.
         browser's upload), by name; streaming, XA and CD-DA on a drive
         with its own clock (done for bin/cue).
       - libpad and memory cards: SDL input (keyboard, gamepads, mouse
-        where the game can use it) and card files.
+        where the game can use it) and card files.  (Card files done: raw
+        128 KiB images, the format emulators use, libcard and the BIOS's
+        "bu" files over them; `make card-check` saves in the port and the
+        emulator and loads each in the other, us and eu.  Left: a real
+        BIOS's check, the card's timing, swapping cards in a window.)
       - libapi/libetc: threads, events, VSync and the root counters on the
         host clock.
-- [ ] **Every version** runs: us and eu (50 Hz).
+- [x] **Every version** runs: us and eu (50 Hz).  (eu to the same point
+      as us: the movie, the menus, mission1's script to its end, saves.)
+- [ ] **Frame for frame the emulator's**: `make port-check` (docs/PORT.md,
+      "Checking the port against the emulator") runs the port with the
+      emulator's timing (its library calls' answers and frames, traced
+      by psx_run) and compares every frame's picture with the emulator's.
+      Done to us's frame 2042 and eu's 1523 of 7800; left: the
+      differences after them (docs/PORT.md, "Left to do").
 - [ ] **Deterministic from the start**: headless runs against committed
       references, the gameplay state's digest equal to an emulator's
       (the shift check's harness, phase 2), sanitizers, a big-endian and
