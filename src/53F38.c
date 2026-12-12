@@ -464,28 +464,38 @@ void func_80064558(UnkStruct_800D8DE8 *map, UnkStruct_80036344 *rows) {
     }
 }
 
+#define ABS_IN_PLACE(v)          \
+    do {                         \
+        if ((v) < 0) {           \
+            (v) = -(v);          \
+        }                        \
+    } while (0)
+
+/* how far y is from a cell's ground (d) and from its top (e) */
+#define CELL_DIFFS(d, e, cell, y)                \
+    do {                                         \
+        (d) = (y) - (cell)->unk8;                \
+        ABS_IN_PLACE(d);                         \
+        (e) = (y) - (cell)->unk10.unk1000->unk0; \
+        ABS_IN_PLACE(e);                         \
+    } while (0)
+
+/* the camera's height less half a layer.  An inline: written out in the
+   sum, GCC folds the 0x80 into it */
+static inline s32 cam_lo(s16 y) {
+    return y - 0x80;
+}
+
 /* sets the flags (unkC) of the cells in view, from where the camera is (x, z
    in cells, y): the sides of a cell's layers it sees and each layer's
-   detail by its distance (kind 0x2000), the patches to make (0x8000) */
-#ifdef NON_MATCHING
-/* 161 differing words (us 161, eu 161): the inner loop keeps the constant 0x1000 of its three type tests in a register (loop.c combines the three loads and moves them out; the original loads it at each test), so $s0-$s5 for the original's $s0-$s4; the original also has 8 bytes of locals in its frame */
+   detail by its distance (kind 0x2000), the patches to make (0x8000).
+   GCC 2.7.2's loop.c takes y's sign extension out of the outer loop, and
+   leaves cam_lo(y) in it, only when the cell loop is as long as the
+   macros' and blocks' notes make it: a move pays when its register's
+   lifetime, counted in insns and notes, outweighs the loop's insns */
 void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
     s32 i;
     s32 zz;
-    s32 row;
-    UnkStruct_800D8DE8_5F8 *cell;
-    u16 kind;
-    u16 f;
-    UnkStruct_80064E7C *layers;
-    s32 h;
-    s32 n;
-    s32 bits;
-    s32 j;
-    s32 hj;
-    s32 d;
-    s32 e;
-    s32 far;
-    s32 lo;
 
     i = 0;
     while (1) {
@@ -493,8 +503,12 @@ void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
             break;
         }
         zz = map->unk28698->unk4[i][0];
-        lo = y - 0x80;
         while (1) {
+            s32 row;
+            UnkStruct_800D8DE8_5F8 *cell;
+            s32 kind;
+            u16 f;
+
             if (map->unk28698->unk4[i][1] < zz) {
                 break;
             }
@@ -503,6 +517,10 @@ void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
             kind = cell->unk0;
             f = 0;
             if ((kind & 0x7000) == 0x2000) {
+                UnkStruct_80064E7C *layers;
+                s32 h;
+                s32 n;
+
                 f = (z < zz) << 1;
                 if (zz < z) {
                     f |= 1;
@@ -518,18 +536,21 @@ void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
                 h = cell->unk8;
                 n = layers->unk0;
                 if (f != 0) {
+                    s32 bits;
+                    s32 far;
+                    s32 j;
+
                     bits = 0;
                     far = cell->unkB;
                     j = n - 1;
-                    hj = n << 8;
                     while (1) {
+                        s32 d;
+
                         if (j < 0) {
                             break;
                         }
-                        d = (h - hj) - lo;
-                        if (d < 0) {
-                            d = -d;
-                        }
+                        d = (h - ((j + 1) << 8)) - cam_lo(y);
+                        ABS_IN_PLACE(d);
                         d = (d >> 6) + far;
                         if (d < 6) {
                             bits |= 4;
@@ -539,7 +560,6 @@ void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
                             bits |= 1;
                         }
                         bits <<= 3;
-                        hj -= 0x100;
                         j--;
                     }
                     layers->unk2 = bits >> 3;
@@ -549,17 +569,15 @@ void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
                 }
             }
             if (kind & 0x8000) {
-                far = cell->unkB;
-                if (far < 6) {
+                s32 dist;
+
+                dist = cell->unkB;
+                if (dist < 6) {
                     if ((kind & 0x7000) == 0x1000) {
-                        d = y - cell->unk8;
-                        if (d < 0) {
-                            d = -d;
-                        }
-                        e = y - cell->unk10.unk1000->unk0;
-                        if (e < 0) {
-                            e = -e;
-                        }
+                        s32 d;
+                        s32 e;
+
+                        CELL_DIFFS(d, e, cell, y);
                         if (e < d) {
                             f |= 0xA20;
                         } else {
@@ -568,16 +586,12 @@ void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
                     } else {
                         f |= 0x840;
                     }
-                } else if (far < 16) {
+                } else if (dist < 16) {
                     if ((kind & 0x7000) == 0x1000) {
-                        d = y - cell->unk8;
-                        if (d < 0) {
-                            d = -d;
-                        }
-                        e = y - cell->unk10.unk1000->unk0;
-                        if (e < 0) {
-                            e = -e;
-                        }
+                        s32 d;
+                        s32 e;
+
+                        CELL_DIFFS(d, e, cell, y);
                         if (e < d) {
                             f |= 0x110;
                         } else {
@@ -599,9 +613,6 @@ void func_800645F0(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
         i++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_800645F0);
-#endif
 
 void func_800648EC(UnkStruct_800D8DE8 *map) {
     func_80064924(map);
