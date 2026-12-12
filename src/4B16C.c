@@ -2129,8 +2129,6 @@ void func_8005E528(UnkStruct_8005C79C *item) {
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005E528);
 #endif
 
-#ifdef NON_MATCHING
-/* 6 differing words (us 6, eu 6): the colour in v1, the original's in v0, and &t's addiu scheduled before its stores */
 /* Draws a memory card file's title in an item (kind 9), up to 3 lines
    broken at spaces, brighter when player 1 has it selected; "(Empty)" for
    none. */
@@ -2142,20 +2140,21 @@ void func_8005F134(UnkStruct_8005C79C *item) {
     char *d;
     s32 n;
     s32 lines;
-    s16 c;
 
     func_80062DA0(&t, 0);
     t.unk4 = 1;
     t.unk6 = 1;
     t.unk8 = 0;
     t.unk28 = &D_80085CC4;
-    c = 0x7F;
     if (D_801F8AA8->unkC[0] == item) {
-        c = 0xC0;
+        t.unk10 = 0xC0;
+        t.unk12 = 0xC0;
+        t.unk14 = 0xC0;
+    } else {
+        t.unk10 = 0x7F;
+        t.unk12 = 0x7F;
+        t.unk14 = 0x7F;
     }
-    t.unk10 = c;
-    t.unk12 = c;
-    t.unk14 = c;
     text_moveto(&t, item->unkC.vx + 16, item->unkC.vy + 18);
     if (item->unk1C >= D_801DED1C.unk8) {
         func_800626F0(&t, D_801F89D8, 0, 2);
@@ -2191,9 +2190,6 @@ void func_8005F134(UnkStruct_8005C79C *item) {
         n++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005F134);
-#endif
 
 /* An item of kind 9, a save file: lists the card's save files (none: the
    card's state 10), steps the item's icon every unk46 frames and draws it
