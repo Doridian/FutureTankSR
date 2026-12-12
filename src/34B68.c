@@ -877,8 +877,16 @@ void func_80046B68(UnkStruct_8003D178 *model, s32 clut, u16 bright, UnkStruct_80
     }
 }
 
-#ifdef NON_MATCHING
-/* 12 differing words (us 12, eu 12): the two angles' copy for the turn is made before their sign extension, not after */
+/* func_800470DC's turns, taking the angle first (its copy for the sine
+   then comes after the cosine's sign extension, as in the original) */
+static inline void func_800470DC_y(s16 a, MATRIX *m) {
+    func_8004CD4C_y(m, a);
+}
+
+static inline void func_800470DC_x(s16 a, MATRIX *m) {
+    func_8004CD4C_x(m, a);
+}
+
 /* D_800C3D5C's objects in use, each within 0xC00 of the camera: its
    kind's model tree (unk60's unk8) at its place, turned about y and x
    (unkAC's and unk70's unk2C, in degrees), darker and with a later CLUT
@@ -903,7 +911,7 @@ void func_800470DC(UnkStruct_800D8DE8 *map, MATRIX *view, UnkStruct_80043310 *ca
     s16 clut;
     s16 fade;
     s32 far;
-    s16 ang;
+    s32 ang;
     s32 part;
 
     saved = D_8008EBC8.unk0;
@@ -933,9 +941,9 @@ void func_800470DC(UnkStruct_800D8DE8 *map, MATRIX *view, UnkStruct_80043310 *ca
         pos.vz = obj->unk8.unk48.vz;
         func_80049128_move(&w->unk260, &pos);
         ang = (obj->unkAC.unk0.unk2C >> 12) * 0xB60B >> 12;
-        func_8004CD4C_y(&w->unk260, ang);
+        func_800470DC_y(ang, &w->unk260);
         ang = (obj->unk70.unk0.unk2C >> 12) * 0xB60B >> 12;
-        func_8004CD4C_x(&w->unk260, ang);
+        func_800470DC_x(ang, &w->unk260);
         all = 1;
         if (obj->unk68 != -1) {
             all = 0;
@@ -1082,9 +1090,6 @@ void func_800470DC(UnkStruct_800D8DE8 *map, MATRIX *view, UnkStruct_80043310 *ca
     gte_SetRotMatrix(view);
     gte_SetTransMatrix(view);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/34B68", func_800470DC);
-#endif
 
 /* the GTE's translation moved up the unit's unk3C4.unk24 (>> 12) in m's
    frame, into m */
