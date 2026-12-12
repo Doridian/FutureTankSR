@@ -18,23 +18,21 @@
 #include "3370.h"
 #include "259C4.h"
 #include "game/level.h"
+#include "game/trig.h"
+#include "1F950.h"
 #include "1CCE8.h"
 #include "game/pad.h"
 #include "8E34.h"
 
-/* .sdata and .sbss the C reaches through $gp: tentative definitions until
-   the object's data is C (D_801F8960 "BASCUS-94902", D_801F8964 "STEEL
-   REIGN": the save files' name and title; D_801F8AA8, .sbss: the menu
-   shown) */
-char *D_801F8960;
-char *D_801F8964;
-#if VERSION_EU
-char *D_801F8E7C_eu;
-#endif
+/* .sbss the C reaches through $gp: a tentative definition until the
+   object's .sbss is C (D_801F8AA8: the menu shown) */
 UnkStruct_800609B8 *D_801F8AA8;
-char *D_801F89F8;
-char *D_801F89FC;
-char *D_801F8A00;
+/* .sdata after 3370's card events, which follow the object's C .sdata
+   (D_801F8A28 = -1; still asm).  The original's func_80060624 reaches these
+   with lui and func_800628CC through $gp: what an assembler reading the
+   file once does with data defined between the two (48A24's D_801F88F0,
+   its own .sdata defined after its uses, is reached with lui).  maspsx
+   decides for the whole file, so one of the two can't match. */
 s32 D_801F8A28;
 s32 D_801F8A2C;
 
@@ -70,12 +68,38 @@ const char D_80011D34[] = "\\STEEL\\MENU\\MENU0.MNU;1";
 const char D_80011D4C[] = "\\STEEL\\L{\\MENU{.MNU;1";
 const char D_80011D64[] = "\\STEEL\\MENU\\MENUGAME.MNU;1";
 
-/* .sdata, not C yet */
+/* .sdata, in the original's order (strings of 8 bytes or less are .sdata):
+   the save files' name and title, the short words of the files' titles
+   (D_801DECDC's, in .data; the long ones are .rodata's, above), then
+   func_8005AC20's "bu00:" and the rest, defined after it. */
+#if VERSION_EU
+char *D_801F8960 = (char *) D_80011C48_eu;
+char *D_801F8E7C_eu = (char *) D_80011C30; /* us's saves, read too */
+#else
+char *D_801F8960 = (char *) D_80011C30;
+#endif
+char *D_801F8964 = (char *) D_80011C40;
+char D_801F8968[] = " ALPHA";
+char D_801F8970[] = " BRAVO";
+char D_801F8978[] = " DELTA";
+char D_801F8980[] = " ECHO";
+char D_801F8988[] = " GOLF";
+char D_801F8990[] = " HOTEL";
+char D_801F8998[] = " INDIA";
+char D_801F89A0[] = " JULIET";
+char D_801F89A8[] = " KILO";
+char D_801F89B0[] = " LIMA";
+char D_801F89B8[] = " MIKE";
+char D_801F89C0[] = " OSCAR";
+char D_801F89C8[] = " PAPA";
 extern char D_801F89D8[]; /* "(Empty)" */
 extern char D_801F89E0[]; /* "Saving" */
 extern char D_801F89E8[]; /* "Loading" */
 extern char D_801F89F0[]; /* "Yes" */
 extern char D_801F89F4[]; /* "No" */
+extern char *D_801F89F8;
+extern char *D_801F89FC;
+extern char *D_801F8A00;
 
 /* The next word of a stream. */
 static inline s32 stream_word(UnkStruct_800593A0 *stream) {
@@ -244,7 +268,24 @@ void func_8005AADC(UnkStruct_801DED1C *card, char *dst, s32 as_word) {
     }
 }
 
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005AC20);
+/* The save file's path: "bu00:", the name and a free letter. */
+char *func_8005AC20(UnkStruct_801DED1C *card) {
+    strcpy(card->unk4AC, "bu00:");
+    strcat(card->unk4AC, D_801F8960);
+    func_8005AADC(card, card->unk4AC, 0);
+    return card->unk4AC;
+}
+
+/* The rest of the .sdata, after func_8005AC20's literal: the words the
+   menus show and the menus' files (MENU0.MNU, the level's, MENUGAME.MNU). */
+char D_801F89D8[] = "(Empty)";
+char D_801F89E0[] = "Saving";
+char D_801F89E8[] = "Loading";
+char D_801F89F0[] = "Yes";
+char D_801F89F4[] = "No";
+char *D_801F89F8 = (char *) D_80011D34;
+char *D_801F89FC = (char *) D_80011D4C;
+char *D_801F8A00 = (char *) D_80011D64;
 
 char *func_8005AC80(UnkStruct_801DED1C *card) {
     strcpy(card->unk4CA, D_801F8964);
@@ -1858,7 +1899,239 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
     }
 }
 
+/* The level's place `i` (game/level.h's D_80101484). */
+static inline UnkStruct_801014A0 *level_place(s32 i) {
+    return &D_80101484.unk1C[i];
+}
+
+/* A POLY_G3's corners. */
+static inline void g3_xy(POLY_G3 *p, s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32 y2) {
+    p->x0 = x0;
+    p->y0 = y0;
+    p->x1 = x1;
+    p->y1 = y1;
+    p->x2 = x2;
+    p->y2 = y2;
+}
+
+#ifdef NON_MATCHING
+/* 20 differing words (us 20, eu 20): the arrow's colours: 8 in v1 and the frame count's in v0, the original's the other way round, and its green stored before the centre's y is worked out */
+/* Draws the map: a frame (D_8008EE84[0] its sides, [1] its top and
+   bottom); in a level with a map (D_801F8580), the first player as an
+   arrow turned his way, spawn points 500..505 still to take (a blinking
+   triangle where they or their units are; the menu's item for the one to
+   take first), the places the scripts flag, and the map's image. */
+void func_8005E528(UnkStruct_8005C79C *item) {
+    UnkStruct_801F85A4 *img;
+    SVECTOR pos;
+    s32 x;
+    s32 y;
+    s32 w;
+    s32 h;
+    s32 i;
+    s32 j;
+    u32 *ot;
+
+    x = item->unkC.vx;
+    y = item->unkC.vy;
+    if (D_801F8580 > 0) {
+        img = &D_801F85A4[D_800D8DE8.unkBC];
+        w = (img->unk2C - 32) * 2;
+        h = img->unk32 - 32;
+    } else {
+        w = item->unk10;
+        h = item->unk12;
+    }
+    if (D_8008E5C0.unkA4.unk20 + 4 < D_8008E5C0.unkC8.unk20) {
+        LINE_G2 *l;
+
+        l = D_8008E5C0.unkA4.unk20;
+        l->x0 = l->x1 = x;
+        l->y0 = y;
+        l->y1 = y + h;
+        l->r0 = l->r1 = D_8008EE84[0].r;
+        l->g0 = l->g1 = D_8008EE84[0].g;
+        l->b0 = l->b1 = D_8008EE84[0].b;
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, l);
+        D_8008E5C0.unkA4.unk20++;
+        l = D_8008E5C0.unkA4.unk20;
+        l->x0 = l->x1 = x + w;
+        l->y0 = y;
+        l->y1 = y + h;
+        l->r0 = l->r1 = D_8008EE84[0].r;
+        l->g0 = l->g1 = D_8008EE84[0].g;
+        l->b0 = l->b1 = D_8008EE84[0].b;
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, l);
+        D_8008E5C0.unkA4.unk20++;
+        l = D_8008E5C0.unkA4.unk20;
+        l->x0 = x;
+        l->x1 = x + w;
+        l->y0 = l->y1 = y;
+        l->r0 = l->r1 = D_8008EE84[1].r;
+        l->g0 = l->g1 = D_8008EE84[1].g;
+        l->b0 = l->b1 = D_8008EE84[1].b;
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, l);
+        D_8008E5C0.unkA4.unk20++;
+        l = D_8008E5C0.unkA4.unk20;
+        l->x0 = x;
+        l->x1 = x + w;
+        l->y0 = l->y1 = y + h;
+        l->r0 = l->r1 = D_8008EE84[1].r;
+        l->g0 = l->g1 = D_8008EE84[1].g;
+        l->b0 = l->b1 = D_8008EE84[1].b;
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, l);
+        D_8008E5C0.unkA4.unk20++;
+    }
+    if (D_801F8580 > 0 && D_8008E5C0.unkA4.unk10 < D_8008E5C0.unkC8.unk10) {
+        POLY_G3 *p;
+        s32 cx;
+        s32 cy;
+        s16 a;
+
+        p = D_8008E5C0.unkA4.unk10;
+        cx = D_80101484.unk0[0]->unk6C.unkBC.vx;
+        cy = D_80101484.unk0[0]->unk6C.unkBC.vz;
+        a = D_80101484.unk0[0]->unk6C.unkB4.vy;
+        p->r0 = p->r1 = p->r2 = 8;
+        p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
+        p->b0 = p->b1 = p->b2 = 8;
+        cx = (cx >> 7) + x;
+        cy = y + h - (cy >> 8);
+        p->x0 = cx - ((trig_sin(a) * 5 + 0x400) >> 11);
+        p->y0 = cy - ((trig_cos(a) * 5 + 0x800) >> 12);
+        p->x1 = cx - ((trig_sin(a + 0x600) * 3 + 0x400) >> 11);
+        p->y1 = cy - ((trig_cos(a + 0x600) * 3 + 0x800) >> 12);
+        p->x2 = cx - ((trig_sin(a - 0x600) * 3 + 0x400) >> 11);
+        p->y2 = cy - ((trig_cos(a - 0x600) * 3 + 0x800) >> 12);
+        ot = D_8008E5C0.unk0 + 1;
+        addPrim(ot, p);
+        D_8008E5C0.unkA4.unk10++;
+    }
+    i = 0;
+    while (1) {
+        s32 dx;
+        s32 dy;
+
+        j = 0;
+        if (i >= 6) {
+            break;
+        }
+        if (D_800D1EFC[i].unk4 == 0) {
+            i++;
+            continue;
+        }
+        pos = D_800D1EFC[i].unk8;
+        if (D_801F8580 > 0) {
+            while (1) {
+                if (j >= D_80101484.unk8) {
+                    break;
+                }
+                if (D_80101484.unk14[j].unk0.unk0 == i + 500) {
+                    UnkStruct_800219C4 *unit;
+
+                    for (unit = D_800B77AC; unit != NULL; unit = unit->next) {
+                        if (unit->unk564 == &D_80101484.unk14[j]) {
+                            pos = unit->unk6C.unkBC;
+                        }
+                    }
+                }
+                j++;
+            }
+        }
+        dx = pos.vx * w / (D_801F85E0 << 8);
+        dy = pos.vz * h / (D_801F85E4 << 8);
+        if (D_800D1EFC[i].unk0 == 0) {
+            UnkStruct_8005C79C *mark;
+
+            mark = D_801F8AA8->unk14;
+            if (mark != NULL) {
+                mark->unkC.vx = dx + x - (mark->unk10 >> 1);
+                mark = D_801F8AA8->unk14;
+                mark->unkC.vy = y + h - dy - (mark->unk12 >> 1);
+                func_8005F8D0(D_801F8AA8->unk14);
+            }
+        } else if (D_8008E5C0.unkA4.unk10 < D_8008E5C0.unkC8.unk10) {
+            POLY_G3 *p;
+
+            p = D_8008E5C0.unkA4.unk10;
+            dx += x;
+            dy = y + h - dy;
+            p->r0 = p->r1 = p->r2 = (D_801F8538 & 0x3F) * 4;
+            p->g0 = p->g1 = p->g2 = 8;
+            p->b0 = p->b1 = p->b2 = 8;
+            g3_xy(p, dx - 3, dy, dx + 3, dy + 3, dx - 3, dy + 3);
+            ot = D_8008E5C0.unk0 + 1;
+            addPrim(ot, p);
+            D_8008E5C0.unkA4.unk10++;
+        }
+        i++;
+    }
+    j = 0;
+    while (1) {
+        UnkStruct_801014A0 *place;
+
+        if (j >= D_80101484.unk10) {
+            break;
+        }
+        place = level_place(j);
+        if (place->unkA != 0) {
+            POLY_G3 *p;
+            s32 cx;
+            s32 cy;
+
+            cx = (place->unk0 >> 7) + x;
+            cy = y + h - (place->unk4 >> 8);
+            p = D_8008E5C0.unkA4.unk10;
+            p->r0 = p->r1 = p->r2 = (D_801F8538 & 0x3F) * 4;
+            p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
+            g3_xy(p, cx - 3, cy, cx + 3, cy + 3, cx - 3, cy + 3);
+            p->b0 = p->b1 = p->b2 = (D_801F8538 & 0x3F) * 4;
+            ot = D_8008E5C0.unk0 + 1;
+            addPrim(ot, p);
+            D_8008E5C0.unkA4.unk10++;
+        }
+        j++;
+    }
+    {
+        POLY_FT4 *q;
+
+        q = D_8008E5C0.unkA4.unkC;
+        if (D_801F8580 > 0 && q < D_8008E5C0.unkC8.unkC) {
+            SetSemiTrans(q, item->unk20_10);
+            q->clut = img->unk0[0];
+            q->tpage = img->unk20;
+            q->x0 = x;
+            q->y0 = y;
+            q->x1 = x + w;
+            q->y1 = y;
+            q->x2 = x;
+            q->y2 = y + h;
+            q->x3 = x + w;
+            q->y3 = y + h;
+            q->u0 = img->unk24[0] + 16;
+            q->u1 = img->unk24[2] - 16;
+            q->u2 = img->unk24[4] + 16;
+            q->u3 = img->unk24[6] - 16;
+            q->v0 = img->unk24[1] + 16;
+            q->v1 = img->unk24[3] + 16;
+            q->v2 = img->unk24[5] - 16;
+            q->v3 = img->unk24[7] - 16;
+            q->r0 = item->unk28[0].r;
+            q->g0 = item->unk28[0].g;
+            q->b0 = item->unk28[0].b;
+            ot = D_8008E5C0.unk0 + 1;
+            addPrim(ot, q);
+            D_8008E5C0.unkA4.unkC++;
+        }
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005E528);
+#endif
 
 #ifdef NON_MATCHING
 /* 6 differing words (us 6, eu 6): the colour in v1, the original's in v0, and &t's addiu scheduled before its stores */
@@ -2410,7 +2683,7 @@ void func_8006032C(UnkStruct_800609B8 *form, UnkStruct_800600A8 *def) {
 }
 
 #ifdef NON_MATCHING
-/* 10 differing words (us 10, eu 10): its D_801F8A28 and D_801F8A2C are reached with lui, func_800628CC's through $gp (two of the original's files?) */
+/* 10 differing words (us 10, eu 10): its D_801F8A28 and D_801F8A2C are reached with lui, func_800628CC's through $gp (see their definitions) */
 /* Puts the units the items of kind 8 show back in D_800934AC's pool. */
 void func_80060624(UnkStruct_800609B8 *form) {
     UnkStruct_8005C79C *item;
