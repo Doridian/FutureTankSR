@@ -229,7 +229,7 @@ shift-build:
 	$(MAKE) VERSION=$(VERSION) SHIFT=0
 	$(MAKE) VERSION=$(VERSION) SHIFT=1
 
-$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh
+$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh $(TOOLS_DIR)/pcsx_gpulog.patch
 	$(TOOLS_DIR)/get_psx_core.sh
 
 $(PSX_RUN): $(TOOLS_DIR)/src/psx_run.c $(PSX_CORE)
