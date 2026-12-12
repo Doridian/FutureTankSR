@@ -1122,17 +1122,44 @@ void func_8005C8A0(UnkStruct_8005C79C *item) {
     item->unk24 = NULL;
 }
 
+#ifdef TARGET_PC
+/* The forms file's records are the PlayStation's structures, with 4-byte
+   pointers among their fields; the port's structures are its own.  So the
+   port copies each run of fields from its PlayStation offset, and a
+   pointer field keeps the file's word as a value: only whether it is 0 is
+   read before the code sets it (unk48), and it is never followed. */
+static inline void *form_ptr(const u8 *rec, s32 offset) {
+    u32 w;
+
+    memcpy(&w, rec + offset, 4);
+    return (void *) (uintptr_t) w;
+}
+#endif
+
 void func_8005C8D4(UnkStruct_8005C8D4 *pic, UnkStruct_800593A0 *stream) {
+#ifdef TARGET_PC
+    /* 0x14 bytes: the list node (set below), then unk8..unk12 */
+    memcpy(&pic->unk8, stream->unk4 + 0x8, 0xC);
+    stream->unk4 += 0x14;
+#else
     memcpy(pic, stream->unk4, sizeof(UnkStruct_8005C8D4));
     stream->unk4 += sizeof(UnkStruct_8005C8D4);
+#endif
     func_80055930(&pic->unk0);
 }
 
 void func_8005C924(UnkStruct_8005C924 *text, UnkStruct_800593A0 *stream) {
     s32 offset;
 
+#ifdef TARGET_PC
+    /* 0x14 bytes: the list node and unkC (set below), unk8, unkA, unk10..unk13 */
+    memcpy(&text->unk8, stream->unk4 + 0x8, 4);
+    memcpy(&text->unk10, stream->unk4 + 0x10, 4);
+    stream->unk4 += 0x14;
+#else
     memcpy(text, stream->unk4, sizeof(UnkStruct_8005C924));
     stream->unk4 += sizeof(UnkStruct_8005C924);
+#endif
     func_80055930(&text->unk0);
     offset = stream_word(stream);
     if (offset >= 0) {
@@ -1147,8 +1174,20 @@ void func_8005C9B0(UnkStruct_8005C79C *item, UnkStruct_800593A0 *stream) {
     s32 n;
     s32 i;
 
+#ifdef TARGET_PC
+    /* 0x4C bytes: the list node, unk14, unk24 and unk38 (set below), and
+       unk8..unk12, unk18..unk20's bits, unk28, unk3C..unk47, unk48 (whether
+       there is one) */
+    memcpy(&item->unk8, stream->unk4 + 0x8, 0xC);
+    memcpy(&item->unk18, stream->unk4 + 0x18, 0xC);
+    memcpy(item->unk28, stream->unk4 + 0x28, 0x10);
+    memcpy(&item->unk3C, stream->unk4 + 0x3C, 0xC);
+    item->unk48 = form_ptr(stream->unk4, 0x48);
+    stream->unk4 += 0x4C;
+#else
     memcpy(item, stream->unk4, sizeof(UnkStruct_8005C79C));
     stream->unk4 += sizeof(UnkStruct_8005C79C);
+#endif
     func_8005C8A0(item);
     offset = stream_word(stream);
     if (offset >= 0) {
@@ -1171,8 +1210,17 @@ void func_8005C9B0(UnkStruct_8005C79C *item, UnkStruct_800593A0 *stream) {
     }
     if (item->unk48 != NULL) {
         item->unk48 = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_8005C9B0));
+#ifdef TARGET_PC
+        /* 0x58 bytes: unk0, unk8, unk10 (the unit: a value, set when it
+           is shown), the camera unk14 */
+        memcpy(&item->unk48->unk0, stream->unk4, 0x10);
+        item->unk48->unk10 = form_ptr(stream->unk4, 0x10);
+        memcpy(&item->unk48->unk14, stream->unk4 + 0x14, 0x44);
+        stream->unk4 += 0x58;
+#else
         memcpy(item->unk48, stream->unk4, sizeof(UnkStruct_8005C9B0));
         stream->unk4 += sizeof(UnkStruct_8005C9B0);
+#endif
     }
 }
 
@@ -2946,6 +2994,49 @@ s32 func_80060E68(UnkStruct_800609B8 *form, s32 player) {
 }
 
 /* Selects the item after player `player`'s with the same x. */
+#ifdef TARGET_PC
+s32 func_80060F78(UnkStruct_800609B8 *form, s32 player) {
+    /* The port's: where the C falls off the end (nothing selected), the
+       PlayStation returns what $v0 holds there, which its callers test:
+       player * 4 with no item, the item's x << 16 when the walk ends at
+       once, else what the last item's tests left (0 when it can't be
+       selected, its x when that differs, its player when that does). */
+    UnkStruct_8005C79C *cur;
+    UnkStruct_8005C79C *item;
+    s16 x;
+    s32 v0;
+
+    v0 = player * 4;
+    cur = item = form->unkC[player];
+    if (item != NULL) {
+        x = item->unkC.vx;
+        v0 = (s32) ((u32) (u16) x << 16);
+        item = (UnkStruct_8005C79C *) item->unk0.unk0;
+        if (item == NULL) {
+            item = form->unk0;
+        }
+    }
+    while (1) {
+        if (item == NULL || item == cur) {
+            return v0;
+        }
+        if (!item->unk20_8) {
+            v0 = 0;
+        } else if (x != item->unkC.vx) {
+            v0 = item->unkC.vx;
+        } else if (item->unk20_0 == 0 || item->unk20_0 == player - 1) {
+            form->unkC[player] = item;
+            return 1;
+        } else {
+            v0 = item->unk20_0;
+        }
+        item = (UnkStruct_8005C79C *) item->unk0.unk0;
+        if (item == NULL) {
+            item = form->unk0;
+        }
+    }
+}
+#else
 s32 func_80060F78(UnkStruct_800609B8 *form, s32 player) {
     UnkStruct_8005C79C *cur;
     UnkStruct_8005C79C *item;
@@ -2973,6 +3064,7 @@ s32 func_80060F78(UnkStruct_800609B8 *form, s32 player) {
         }
     }
 }
+#endif
 
 /* Steps player `player`'s item's value up, or selects the next item with
    the same y; 0 when it can't. */

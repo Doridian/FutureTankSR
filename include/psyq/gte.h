@@ -287,7 +287,55 @@
                      : "r"(r0)                                                      \
                      : "memory")
 
-#else /* M2CTX or TARGET_PC: no GTE (the port will need its own) */
+#elif defined(TARGET_PC)
+
+/* The port: each macro calls its function in port/include/psx_gte_api.h
+   (port/gte implements them), one to one, the argument cast to what the
+   asm reads or writes; the corners of a primitive by their fields, since
+   the port's primitives have a wider tag (include/psyq/libgpu.h). */
+#include "psx_gte_api.h"
+
+#define gte_SetRotMatrix(r0) port_gte_SetRotMatrix((const MATRIX *) (r0))
+#define gte_SetTransMatrix(r0) port_gte_SetTransMatrix((const MATRIX *) (r0))
+#define gte_SetLightMatrix(r0) port_gte_SetLightMatrix((const MATRIX *) (r0))
+#define gte_ldtr_v(r0) port_gte_ldtr_v((const s32 *) (r0))
+#define gte_ldfc_sv(r0) port_gte_ldfc_sv((const s16 *) (r0))
+#define gte_sttr(r0) port_gte_sttr((s32 *) (r0))
+#define gte_ldv0(r0) port_gte_ldv0((const SVECTOR *) (r0))
+#define gte_ldv3(r0, r1, r2) \
+    port_gte_ldv3((const SVECTOR *) (r0), (const SVECTOR *) (r1), (const SVECTOR *) (r2))
+#define gte_ldlv0(r0) port_gte_ldlv0((const VECTOR *) (r0))
+#define gte_ldclmv(r0) port_gte_ldclmv((const s16 *) (r0))
+#define gte_ldsv_s(r0) port_gte_ldsv_s((const s16 *) (r0))
+#define gte_lddp(r0) port_gte_lddp(r0)
+#define gte_rtps() port_gte_rtps()
+#define gte_rtpt() port_gte_rtpt()
+#define gte_nclip() port_gte_nclip()
+#define gte_avsz3() port_gte_avsz3()
+#define gte_avsz4() port_gte_avsz4()
+#define gte_intpl() port_gte_intpl()
+#define gte_rtv0() port_gte_rtv0()
+#define gte_rtv0tr() port_gte_rtv0tr()
+#define gte_rtir() port_gte_rtir()
+#define gte_llv0() port_gte_llv0()
+#define gte_llv0tr() port_gte_llv0tr()
+#define gte_stclmv(r0) port_gte_stclmv((s16 *) (r0))
+#define gte_stsv(r0) port_gte_stsv((SVECTOR *) (r0))
+#define gte_stlvl(r0) port_gte_stlvl((s32 *) (r0))
+#define gte_stlvnl(r0) port_gte_stlvnl((s32 *) (r0))
+#define gte_stsxy(r0) port_gte_stsxy(r0)
+#define gte_stsz(r0) port_gte_stsz(r0)
+#define gte_stsxy3(r0, r1, r2) port_gte_stsxy3(r0, r1, r2)
+#define gte_stopz(r0) port_gte_stopz(r0)
+#define gte_stotz(r0) port_gte_stotz(r0)
+#define gte_stsxy3_g4(r0) port_gte_stsxy3(&(r0)->x0, &(r0)->x1, &(r0)->x2)
+#define gte_stsxy3_gt4(r0) port_gte_stsxy3(&(r0)->x0, &(r0)->x1, &(r0)->x2)
+#define gte_stsxy3_gt3(r0) gte_stsxy3_gt4(r0)
+#define gte_stsxy3_ft3(r0) gte_stsxy3_g4(r0)
+#define gte_stsxy3_ft4(r0) gte_stsxy3_g4(r0)
+#define gte_stsxy3_f4(r0) port_gte_stsxy3(&(r0)->x0, &(r0)->x1, &(r0)->x2)
+
+#else /* M2CTX: no GTE */
 
 #define gte_SetRotMatrix(r0)
 #define gte_SetTransMatrix(r0)

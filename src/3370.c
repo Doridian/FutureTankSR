@@ -2080,6 +2080,10 @@ void func_80015388(void) {
 }
 
 /* The game: set-up, the movie, the front end (func_80015388), shut-down. */
+#ifdef TARGET_PC
+/* (the host has the program's main, port/host/main.c, which calls this) */
+#define main sr_main
+#endif
 s32 main(void) {
     s32 i;
 #if VERSION_EU
@@ -2264,6 +2268,11 @@ s32 func_800170CC(void) {
         return 0;
     }
     ExitCriticalSection();
+#ifdef TARGET_PC
+    /* the PlayStation returns ExitCriticalSection's $v0 (its caller
+       doesn't look) */
+    return 1;
+#endif
 }
 
 void func_80017204(void) {

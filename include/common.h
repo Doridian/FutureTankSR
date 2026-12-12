@@ -69,9 +69,10 @@ typedef u32 uintptr_t;
 #define ARRAY_COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 /* After every struct of the game's: fails to compile if a field moved.
-   The sizes are the PlayStation's, with 4-byte pointers: a port build on a
-   host with other pointers (TARGET_PC, LP64) doesn't check them. */
-#if defined(TARGET_PC) && defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+   The sizes are the PlayStation's, with 4-byte pointers and 4-byte
+   ordering-table tags: the port (TARGET_PC: other pointers, and OT_TAG a
+   pointer and a length) doesn't check them. */
+#if defined(TARGET_PC)
 #define SIZE_CHECK(type, size) typedef char SIZE_CHECK_##type[1]
 #else
 #define SIZE_CHECK(type, size) \

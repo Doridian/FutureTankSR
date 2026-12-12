@@ -31,6 +31,11 @@ static inline char *D_80011244_unused(void) {
 
 /* Called (8E34) and its result tested, but empty. */
 s32 func_800351C4(s32 a, s32 b, s32 c) {
+#ifdef TARGET_PC
+    /* the PlayStation returns what $v0 held at the call: nonzero at two
+       of 8E34's three calls (a comparison that was true, a pointer) */
+    return 1;
+#endif
 }
 
 void func_800351CC(UnkStruct_800D8DE8 *map, DRAWENV *env) {
