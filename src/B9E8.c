@@ -65,7 +65,8 @@ void func_8001B3C8(UnkStruct_80085CE8 *s) {
     ClearOTagR(s->unk88D8.unk0, 2);
 }
 
-void func_8001B424(void) {
+/* (s unused: 3370 passes the display, as to the others) */
+void func_8001B424(UnkStruct_80085CE8 *s) {
     D_801F85D8 = NTSC_PAL(0xF0, 0x100);
     D_801F85DC = 0x200;
     D_8008EE2C.m[0][0] = 0x6000;
@@ -369,7 +370,7 @@ static inline void *func_8001C3DC_alloc(UnkStruct_8010304C *heap, u32 size) {
     u32 words = size >> 2;
 
     if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
+        heap->unkDB6EC = 1;
         return NULL;
     }
     heap->unk4 += words;
@@ -437,7 +438,7 @@ s32 func_8001C3DC(UnkStruct_80085CE8 *s) {
 done:
     func_8001C088(s);
     if (D_8010304C.unk0 - D_8010304C.unk4 >= 0) {
-        return D_801DE734 == 0xC0C0C0C0;
+        return D_8010304C.unkDB6E8 == 0xC0C0C0C0;
     }
     return 0;
 }

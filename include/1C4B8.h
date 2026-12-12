@@ -8,6 +8,7 @@
 #include "game/globals.h"
 #include "game/hud.h"
 #include "game/tun.h"
+#include "game/unit.h"
 
 /* Read whole from the .TUN file (func_8002BEA0 reads 0x42 bytes into it,
    and as many into D_800D6324 after it).  1C4B8's .data. */
@@ -58,15 +59,20 @@ typedef struct UnkStruct_800D2190_0 {
     /* 0x00 */ s32 unk0;
     /* 0x04 */ s32 unk4; /* the kind it becomes when it goes (2E710's func_8003F64C;
                             itself when it can't, func_8003F61C) */
+    /* D924's func_80021D9C copies unk8..unk10 and unk14 into a unit's
+       unk540 flags, a bit each: unk8[0] bit 4, unk8[1..4] bits 0-3,
+       unk8[5] bit 7, unkE bit 5, unkF bit 6, unk10 bit 8, unk14 bit 9 */
     /* 0x08 */ u8 unk8[6];
     /* 0x0E */ u8 unkE;  /* non-zero: a unit running into it makes it go (2E710's func_80041AA8) */
     /* 0x0F */ u8 unkF;
     /* 0x10 */ u8 unk10; /* non-zero: the wheels bounce off it */
-    /* 0x11 */ u8 unk11;
+    /* 0x11 */ u8 unk11; /* a unit's unk2B6 to start with */
     /* 0x12 */ u8 unk12; /* non-zero: what it runs into gets func_80029944's kind 0x10 (5DD08) */
     /* 0x13 */ u8 unk13; /* which of two units' boxes are tested against the other's wheels (5DD08) */
-    /* 0x14 */ u8 unk14[2];
-    /* 0x16 */ s16 unk16; /* the damage a unit running into it takes (D924's func_80023348) */
+    /* 0x14 */ u8 unk14;
+    /* 0x15 */ u8 unk15;
+    /* 0x16 */ s16 unk16; /* the damage a unit running into it takes (D924's func_80023348);
+                             a unit's unk550 to start with */
 } UnkStruct_800D2190_0;
 SIZE_CHECK(UnkStruct_800D2190_0, 0x18);
 typedef struct UnkStruct_800D2190 {
@@ -87,8 +93,16 @@ typedef struct UnkStruct_800D2D18 {
     /* 0x000 */ UnkStruct_800D2D18_0 unk0[73];
 } UnkStruct_800D2D18;
 SIZE_CHECK(UnkStruct_800D2D18, 0x248);
+/* one of UnkStruct_800D2FA8's, by a unit's kind (D924's func_80021D9C):
+   unk4[0] for the unit's unk3C4, unk4[1..3] for its unk3F0[0..2], each
+   their unk14, unk10, unkC, unk8 in that order */
+typedef struct UnkStruct_800D2FA8_0 {
+    /* 0x00 */ s32 unk0;       /* the kind, 0x7A after the last */
+    /* 0x04 */ s32 unk4[4][4];
+} UnkStruct_800D2FA8_0;
+SIZE_CHECK(UnkStruct_800D2FA8_0, 0x44);
 typedef struct UnkStruct_800D2FA8 {
-    /* 0x000 */ u8 unk0[0x908];
+    /* 0x000 */ UnkStruct_800D2FA8_0 unk0[34];
 } UnkStruct_800D2FA8;
 SIZE_CHECK(UnkStruct_800D2FA8, 0x908);
 /* a vehicle kind's (a unit's unk8) */
@@ -110,15 +124,9 @@ typedef struct UnkStruct_800D38B0_0 {
     /* 0x1E */ s16 unk1E;
     /* 0x20 */ s16 unk20;
     /* 0x22 */ s16 unk22;
-    /* 0x24 */ s16 unk24;
-    /* 0x26 */ s16 unk26;
-    /* 0x28 */ s16 unk28;
-    /* 0x2A */ s16 unk2A;
-    /* 0x2C */ s16 unk2C;
-    /* 0x2E */ s16 unk2E;
-    /* 0x30 */ s16 unk30;
-    /* 0x32 */ s16 unk32;
-    /* 0x34 */ s16 unk34;
+    /* 0x24 */ UnkStruct_80029944 unk24; /* a unit's armour, each side (its unk6BC: D924's func_80021D9C) */
+    /* 0x2C */ UnkStruct_80029944 unk2C; /* its shields (unk6CC) */
+    /* 0x34 */ s16 unk34;     /* -1: none of unk20C's and unk248's unk2C..unk34 (func_80021D9C) */
     /* 0x36 */ s16 unk36;
 } UnkStruct_800D38B0_0;
 SIZE_CHECK(UnkStruct_800D38B0_0, 0x38);
@@ -126,12 +134,23 @@ typedef struct UnkStruct_800D38B0 {
     /* 0x000 */ UnkStruct_800D38B0_0 unk0[45];
 } UnkStruct_800D38B0;
 SIZE_CHECK(UnkStruct_800D38B0, 0x9D8);
+/* one of UnkStruct_800D45DC's and UnkStruct_800D475C's: a value for each
+   of a unit's 18 gauges (D924's func_80021D9C) */
+typedef struct UnkStruct_800D45DC_0 {
+    /* 0x00 */ s32 unk0;     /* the kind (D_800D45DC's; D_800D475C's row is the same one's) */
+    /* 0x04 */ u8 unk4[18];
+    /* 0x16 */ u8 unk16[2];
+} UnkStruct_800D45DC_0;
+SIZE_CHECK(UnkStruct_800D45DC_0, 0x18);
+/* D_800D45DC: by a kind, each gauge's unkC (D924's func_80021D9C) */
 typedef struct UnkStruct_800D45DC {
-    /* 0x000 */ u8 unk0[0x180];
+    /* 0x000 */ UnkStruct_800D45DC_0 unk0[16];
 } UnkStruct_800D45DC;
 SIZE_CHECK(UnkStruct_800D45DC, 0x180);
+/* D_800D475C: each gauge's unkA is multiplied by it; for a player's
+   unit, 0 clears the gauge's unk0 */
 typedef struct UnkStruct_800D475C {
-    /* 0x000 */ u8 unk0[0x180];
+    /* 0x000 */ UnkStruct_800D45DC_0 unk0[16];
 } UnkStruct_800D475C;
 SIZE_CHECK(UnkStruct_800D475C, 0x180);
 /* D924's func_80029944: a player's unit's hits, by its kind (D_800D20E8's are by how) */
@@ -139,12 +158,14 @@ typedef struct UnkStruct_800D48DC {
     /* 0x000 */ UnkStruct_800D20E8_0 unk0[16];
 } UnkStruct_800D48DC;
 SIZE_CHECK(UnkStruct_800D48DC, 0x80);
+/* a unit's 18 gauges to start with (D924's func_80021D9C) */
 typedef struct UnkStruct_800D495C {
-    /* 0x000 */ u8 unk0[0x156];
+    /* 0x000 */ UnkStruct_8001D124 unk0[19];
 } UnkStruct_800D495C;
 SIZE_CHECK(UnkStruct_800D495C, 0x156);
+/* by a unit's kind: a player's unit's eighth gauge (D924's func_80021D9C) */
 typedef struct UnkStruct_800D4AB4 {
-    /* 0x000 */ u8 unk0[0x120];
+    /* 0x000 */ UnkStruct_8001D124 unk0[16];
 } UnkStruct_800D4AB4;
 SIZE_CHECK(UnkStruct_800D4AB4, 0x120);
 typedef struct UnkStruct_800D50E0 {
@@ -194,7 +215,7 @@ s32 func_8002BCB8(UnkStruct_800D62E0 *slots);
 s32 func_8002BCFC(UnkStruct_800D62E0 *slots);
 s32 func_8002BD2C(UnkStruct_800D62E0 *slots);
 s32 func_8002BD74(UnkStruct_800D62E0 *slots, s32 slot);
-s32 func_8002BDC8(void);
+s32 func_8002BDC8(UnkStruct_800D62E0 *slots);
 s32 func_8002BE10(UnkStruct_800D62E0 *slots);
 s32 func_8002BEA0(s32 at, s32 percent);
 void func_8002C31C(void);
