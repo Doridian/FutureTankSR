@@ -354,14 +354,14 @@ void func_800467B8(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
     }
 }
 
-/* A part of a model (UnkStruct_80050BA8) in Gouraud-shaded primitives, all
+/* A part of a model (UnkStruct_8003D178) in Gouraud-shaded primitives, all
    its corners as bright as bright, with images from imgs and their CLUT
    clut. */
-void func_80046B68(UnkStruct_80050BA8 *model, s32 clut, u16 bright, UnkStruct_801F85A4 *imgs) {
+void func_80046B68(UnkStruct_8003D178 *model, s32 clut, u16 bright, UnkStruct_801F85A4 *imgs) {
     s32 flip;
     s32 otz;
-    UnkStruct_80050BA8_1C *q;
-    UnkStruct_80050BA8_20 *t;
+    UnkStruct_8003D178_1C *q;
+    UnkStruct_8003D178_20 *t;
     UnkStruct_801F85A4 *img;
     POLY_GT4 *p;
     POLY_GT3 *p3;
@@ -550,9 +550,9 @@ static inline void func_8004CD4C_z(MATRIX *m, s16 a) {
 void func_8004CD4C(UnkStruct_800D8DE8 *map, UnkStruct_800B8C3C *p, UnkStruct_80043310 *cam, MATRIX *view) {
     MATRIX m;
     VECTOR unused;
-    UnkStruct_80050BA8 *stack[16];
+    UnkStruct_8003D178 *stack[16];
     VECTOR pos;
-    UnkStruct_80050BA8 *node;
+    UnkStruct_8003D178 *node;
     s32 depth;
     s16 dx;
     s16 dz;
@@ -586,7 +586,7 @@ void func_8004CD4C(UnkStruct_800D8DE8 *map, UnkStruct_800B8C3C *p, UnkStruct_800
     func_8004CD4C_z(&m, p->unkA4);
 
     depth = 0;
-    stack[0] = node = (UnkStruct_80050BA8 *) D_80091304[kind].unk8;
+    stack[0] = node = D_80091304[kind].unk8;
     while (node != NULL) {
         func_80046B68(node, clut, bright, D_801F85A4);
         if (node->unk4 != NULL) {
@@ -745,14 +745,14 @@ void func_8004E47C(UnkStruct_800D8DE8 *map) {
    model tree, turned about y, x and z by its angles, as bright as its cell
    and with its cell's CLUT. */
 void func_8004EAAC(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view) {
-    UnkStruct_80050BA8 *stack[16];
+    UnkStruct_8003D178 *stack[16];
     MATRIX m;
     MATRIX unused1; /* not used: the frame has room for it */
     MATRIX m2;
     VECTOR unused2; /* nor this */
     u16 light;
     UnkStruct_800D8DE8_5F8 *cell;
-    UnkStruct_80050BA8 *node;
+    UnkStruct_8003D178 *node;
     UnkStruct_80030C94 *t;
     s32 i;
     s32 x;
@@ -801,7 +801,7 @@ void func_8004EAAC(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
                     func_8004CD4C_z(&m, cell->unk10.unk5000->unk8.vz);
                 }
                 depth = 0;
-                stack[0] = node = (UnkStruct_80050BA8 *) D_80091304[kind].unk8;
+                stack[0] = node = D_80091304[kind].unk8;
                 while (stack[depth] != NULL) {
                     node = stack[depth];
                     func_80046B68(node, clut, light, D_801F85A4);
@@ -1193,12 +1193,12 @@ void func_80050B00(UnkStruct_800D8DE8 *arg0, UnkStruct_80043310 *cam) {
 /* A model's part: its quads and triangles, coloured by D_800D1F5C's
    colour'th; with one, every quad with the one image of that row of
    D_800D8DE8.unkDA. */
-void func_80050BA8(UnkStruct_80050BA8 *model, s32 colour, s32 one) {
+void func_80050BA8(UnkStruct_8003D178 *model, s32 colour, s32 one) {
     s32 flip;
     s32 otz;
     UnkStruct_800D1F5C_0 *col;
-    UnkStruct_80050BA8_1C *q;
-    UnkStruct_80050BA8_20 *t;
+    UnkStruct_8003D178_1C *q;
+    UnkStruct_8003D178_20 *t;
     UnkStruct_801F85A4 *img;
     POLY_FT4 *p;
     POLY_FT3 *p3;
@@ -1323,11 +1323,11 @@ void func_80050BA8(UnkStruct_80050BA8 *model, s32 colour, s32 one) {
    that is on (unk44), and near (unk48) when one plays, turned by its unk40;
    from the first part of kind 9 on, with the one image. */
 void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view) {
-    UnkStruct_80050BA8 *stack[16];
+    UnkStruct_8003D178 *stack[16];
     MATRIX m;
     VECTOR pos;
     UnkStruct_8001DB40 *e;
-    UnkStruct_80050BA8 *node;
+    UnkStruct_8003D178 *node;
     s32 i;
     s32 depth;
     s32 one;
