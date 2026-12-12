@@ -177,8 +177,8 @@ typedef struct UnkStruct_800219C4 {
     /* 0x3C4 */ UnkStruct_80057A54 unk3C4;
     /* 0x3F0 */ UnkStruct_80057A54 unk3F0[3];
     /* 0x474 */ u8 unk474[0x4];
-    /* 0x478 */ u8 unk478[0x4];   /* where each of D_800D2F60's rows is */
-    /* 0x47C */ u8 unk47C[0x10];
+    /* 0x478 */ u8 unk478[18];    /* where each of D_800D2F60's rows is (func_80021D9C clears 18) */
+    /* 0x48A */ u8 unk48A[0x2];
     /* 0x48C */ s32 unk48C;       /* which of unk490 there are, a bit each */
     /* 0x490 */ SVECTOR unk490[16];
     /* 0x510 */ s16 unk510[16];
@@ -213,8 +213,13 @@ typedef struct UnkStruct_800219C4 {
     /* 0x58C */ struct UnkStruct_801DFA34 *unk58C; /* another to unk558 */
     /* 0x590 */ struct UnkStruct_801DFA34 *unk590[4]; /* about its kind's first box, corner to corner */
     /* 0x5A0 */ u32 unk5A0;       /* a frame count (D_801F8538): D924's func_8002411C waits 7 past it */
-    /* 0x5A4 */ s16 unk5A4;
-    /* 0x5A6 */ s16 unk5A6;
+    /* 0x5A4 */ union {
+        struct {
+            s16 unk0;         /* how many of its wheels are on ground of kind 3 (2E710's func_800406AC) */
+            s16 unk2;         /* of kind 4 */
+        } h;
+        s32 w;                /* both at once: none of either (D924's func_8002411C) */
+    } unk5A4;
     /* 0x5A8 */ s16 unk5A8;
     /* 0x5AA */ s16 unk5AA;
     /* 0x5AC */ s16 unk5AC;

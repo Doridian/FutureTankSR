@@ -1737,12 +1737,12 @@ void func_80023388(UnkStruct_800219C4 *unit) {
         } else {
             func_8005A280(&D_8008EBD0, unit->unk6AC, 0);
         }
-        if (unit->unk5A4 != 0) {
+        if (unit->unk5A4.h.unk0 != 0) {
             if (unit->unk5AE != 3) {
                 func_8005A14C(&D_8008EBD0, 0x19, 0x3C);
             }
             func_8005A280(&D_8008EBD0, 0x11, 0x7F);
-        } else if (unit->unk5A6 != 0) {
+        } else if (unit->unk5A4.h.unk2 != 0) {
             func_8005A280(&D_8008EBD0, 0x11, 0x7F);
         } else {
             func_8005A280(&D_8008EBD0, 0x11, 0);
@@ -1781,7 +1781,7 @@ void func_80023388(UnkStruct_800219C4 *unit) {
                         func_8005A280(&D_8008EBD0, 5, 0);
                     }
                 } else {
-                    if (unit->unk5AA != 0 || unit->unk5A4 != 0) {
+                    if (unit->unk5AA != 0 || unit->unk5A4.h.unk0 != 0) {
                         func_80021BA8(unit, unit->unk8, 1);
                     } else {
                         func_80021BA8(unit, unit->unk8, 2);
@@ -1790,13 +1790,13 @@ void func_80023388(UnkStruct_800219C4 *unit) {
                     func_80021380(unit, &pos, &h, 6, NULL);
                     q = func_8002B0F0_free(&D_800C7B64);
                     if (q != NULL) {
-                        func_8001F2C8(q, &pos, unit->unk5A4 != 0 ? 11 : 10);
+                        func_8001F2C8(q, &pos, unit->unk5A4.h.unk0 != 0 ? 11 : 10);
                         func_8002B0F0(&D_800C7B64, q);
                     }
                     func_80021380(unit, &pos, &h, 6, NULL);
                     q = func_8002B0F0_free(&D_800C7B64);
                     if (q != NULL) {
-                        func_8001F2C8(q, &pos, unit->unk5A4 != 0 ? 11 : 10);
+                        func_8001F2C8(q, &pos, unit->unk5A4.h.unk0 != 0 ? 11 : 10);
                         func_8002B0F0(&D_800C7B64, q);
                     }
                 }
@@ -1847,17 +1847,17 @@ void func_80023388(UnkStruct_800219C4 *unit) {
         unit->unk13C.unk60.unk0.unk0.unk24 = 0;
         unit->unk13C.unk60.unk0.unk0.unk20 = 0;
     }
-    if (unit->unk5A4 != 0) {
+    if (unit->unk5A4.h.unk0 != 0) {
         if (unit->unk5AE != 3) {
             unit->unk13C.unkA0 = 0;
             func_8005A14C(&D_8008EBD0, 0x19, 0x3C);
         }
         unit->unk13C.unk60.unk0.unk2C = 0;
-        unit->unk13C.unk8.unkC = unit->unk5A4 << 8;
-        unit->unk13C.unk8.unk18 = unit->unk5A4 << 8;
-        unit->unk6C.unk8.unk8 = unit->unk288 * (unit->unk5A4 + 2) * 2;
-        unit->unk6C.unk34.unk8 = unit->unk288 * (unit->unk5A4 + 2) * 2;
-        unit->unk6C.unk60.unk0.unk0.unk8 = unit->unk28C * unit->unk5A4;
+        unit->unk13C.unk8.unkC = unit->unk5A4.h.unk0 << 8;
+        unit->unk13C.unk8.unk18 = unit->unk5A4.h.unk0 << 8;
+        unit->unk6C.unk8.unk8 = unit->unk288 * (unit->unk5A4.h.unk0 + 2) * 2;
+        unit->unk6C.unk34.unk8 = unit->unk288 * (unit->unk5A4.h.unk0 + 2) * 2;
+        unit->unk6C.unk60.unk0.unk0.unk8 = unit->unk28C * unit->unk5A4.h.unk0;
         if (unit->unk13C.unk8.unk2A == 0) {
             unit->unk13C.unk8.unk20 = unit->unk13C.unk8.unkC;
         }
@@ -1914,7 +1914,7 @@ void func_80023388(UnkStruct_800219C4 *unit) {
             unit->unk13C.unk8.unk24 = 0;
         }
         unit->unk5AE = 2;
-    } else if (unit->unk5A6 != 0) {
+    } else if (unit->unk5A4.h.unk2 != 0) {
         unit->unk5AE = 4;
     } else if (unit->unk5A8 != 0 && !(unit->unk540 & 1)) {
         unit->unk5AE = 5;
@@ -2048,7 +2048,7 @@ void func_8002411C(UnkStruct_800219C4 *unit, s32 weapon, UnkStruct_80043310 *cam
                     unit->unk584 |= 8;
                     unit->unk548 = D_801F8538 + 9;
                     func_8001D124(w);
-                    if (*(s32 *) &unit->unk5A4 == 0) { /* unk5A4 and unk5A6 at once */
+                    if (unit->unk5A4.w == 0) {
                         unit->unk6C.unk8.unk2A = 0;
                         if (unit->unk6C.unk8.unk20 >= 0) {
                             unit->unk6C.unk8.unk20 = unit->unk6C.unk8.unkC;

@@ -1357,9 +1357,9 @@ void func_800406AC(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
         wheel->unk32 = map->unk5F8[cx + 1][cz + 1].unk6 + (map->unk5F8[cx][cz + 1].unk6 - map->unk5F8[cx][cz].unk6) -
                        map->unk5F8[cx + 1][cz].unk6;
     } else if (wheel->unk2E == 4) {
-        unit->unk5A6++;
+        unit->unk5A4.h.unk2++;
     } else if (wheel->unk2E == 3) {
-        unit->unk5A4++;
+        unit->unk5A4.h.unk0++;
     } else if (wheel->unk2E == 5) {
         unit->unk5A8++;
     }
