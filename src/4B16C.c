@@ -3449,8 +3449,6 @@ UnkStruct_800609B8 *func_8006213C(UnkStruct_801DF20C *forms, s32 n) {
 void func_800621D4(void) {
 }
 
-#ifdef NON_MATCHING
-/* 145 differing words (us 145, eu 145): ok and the file's buffer in other registers */
 /* Reads the forms of file `name`; 0 when it can't. */
 s32 func_800621DC(UnkStruct_801DF20C *forms, char *name) {
     UnkStruct_800593A0 stream;
@@ -3478,8 +3476,8 @@ s32 func_800621DC(UnkStruct_801DF20C *forms, char *name) {
                     stream.unk4 += len;
                     n = stream_word(&stream);
                     while (1) {
-                        ok = 1;
                         if (--n == -1) {
+                            ok = 1;
                             break;
                         }
                         form = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_800600A8));
@@ -3507,9 +3505,6 @@ s32 func_800621DC(UnkStruct_801DF20C *forms, char *name) {
     func_800624C4(forms);
     return ok;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800621DC);
-#endif
 
 void func_8006241C(UnkStruct_801DF20C *forms) {
     forms->unk4.unk68 = NULL;
