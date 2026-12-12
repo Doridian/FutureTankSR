@@ -737,7 +737,7 @@ void func_8005BA8C(UnkStruct_801014A4 *save) {
     D_8008EBD0.unk2 = save->unk24;
     D_8008EBD0.unk4 = save->unk26;
     D_8008EBD0.unk6 = save->unk28;
-    D_801F8514 = D_801014A4.unk30;
+    D_801F8514[0] = D_801014A4.unk30;
 }
 
 /* Takes the saved game: the settings (func_8005BA8C) and, unless

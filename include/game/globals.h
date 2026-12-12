@@ -24,13 +24,10 @@ typedef struct UnkStruct_801F85A4 {
 } UnkStruct_801F85A4;
 SIZE_CHECK(UnkStruct_801F85A4, 0x34);
 
-/* the players' vehicles, by number (28D28; D924 reads the first): two
-   words that the game indexes by player as (&D_801F8514)[i], but 3370
-   defines as two variables (func_80015388 reaches the second through $gp
-   as a symbol of its own, where an array's [1] would be its address in a
-   register) */
-extern s32 D_801F8514;
-extern s32 D_801F8518;
+/* the players' vehicles, by number (28D28; D924 reads the first), indexed
+   by player.  Sized: at 8 bytes it is in .sdata, so func_80015388 reaches
+   [1] through $gp as the original does */
+extern s32 D_801F8514[2];
 extern s32 D_801F8534; /* 1: the frame was drawn already (func_800141C8 sets it, 8E34's func_8001B0CC then skips DrawSync) */
 extern u32 D_801F8538; /* the frame count, stepped by 3370's VSync callback (func_800141DC): messages', one-shots', animations' time (49BA0, 33060, D924, 46130, 5DD08) */
 extern u32 D_801F853C; /* a frame counter, stepped with it: the CD track's time (49BA0) */
