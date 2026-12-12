@@ -2569,7 +2569,7 @@ static inline void func_8005120C_move(MATRIX *m, VECTOR *v, UnkStruct_8001DB40 *
     gte_SetTransMatrix(m);
 }
 
-/* The tree of D_800926FC[0]'s parts at each of the level's unk2869C.unk18
+/* The tree of kind 0x74's model's parts at each of the level's unk2869C.unk18
    that is on (unk44), and near (unk48) when one plays, turned by its unk40;
    from the first part of kind 9 on, with the one image. */
 void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view) {
@@ -2601,7 +2601,8 @@ void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
         func_8004CD4C_y(&m, ang);
         depth = 0;
         one = 0;
-        stack[0] = node = D_800926FC[0];
+        /* (the original reads it as D_800926FC, a label of its own) */
+        stack[0] = node = D_80091304[0x74].unk8;
         while (stack[depth] != NULL) {
             node = stack[depth];
             if (node->unk16 == 9) {

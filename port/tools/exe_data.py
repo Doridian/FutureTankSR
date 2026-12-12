@@ -60,9 +60,6 @@ ALIAS_FIELD = {
 # Arrays the C declares without a size whose code reaches further than the
 # data the original gives them: the port defines them with this many.
 HOST_COUNT = {
-    # 28D28's func_8003D178 clears 0x7A of them (and 1F950, 2E710 and
-    # 34B68 count kinds to 0x7A), past the data's end into D_800926FC
-    'D_80091304': 0x7A,
     # D924's func_80021330 reads it by a unit's kind, 0-2: D_801F8594[2]
     # (4B16C) are its 1 and 2, labels of their own
     'D_801F8590': 3,
