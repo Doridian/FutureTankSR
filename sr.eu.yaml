@@ -49,7 +49,6 @@ segments:
     subsegments:
       - [0x800, rodata, 3370]
       - [0x890, .rodata, 3370]
-      - [0x8C8, rodata, 3370_800100C8]
       - [0xA14, rodata, 9FC]
       - [0xA38, .rodata, 8E34]
       - [0x1064, rodata, 8E34_80010864]

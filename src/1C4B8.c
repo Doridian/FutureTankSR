@@ -87,7 +87,8 @@ s32 func_8002BD74(UnkStruct_800D62E0 *slots, s32 slot) {
     return 0;
 }
 
-s32 func_8002BDC8(void) {
+/* (slots unused: func_80015388 passes them, as to the others) */
+s32 func_8002BDC8(UnkStruct_800D62E0 *slots) {
     if (D_801F856C != 0) {
         return 2;
     }
@@ -123,7 +124,7 @@ s32 func_8002BE10(UnkStruct_800D62E0 *slots) {
    allocations are heap_alloc_bottom's. */
 static inline void *heap_alloc_bottom_w(UnkStruct_8010304C *heap, u32 words) {
     if ((u32) (heap->unk0 - heap->unk4) < words) {
-        D_801DE738 = 1;
+        heap->unkDB6EC = 1;
         return NULL;
     }
     heap->unk4 += words;

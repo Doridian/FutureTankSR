@@ -530,8 +530,6 @@ end:
     D_8008EBC8.unk0 = top;
 }
 
-#ifdef NON_MATCHING
-/* 12 differing words (us 12, eu 12): the triangles' primitive pointer loaded after their face, not before */
 /* The sky's dome (the level's unk2868C..unk28694), around the camera: its
    faces textured with the level's image (unk24, loaded into VRAM first)
    or, without one, Gouraud-shaded. */
@@ -605,12 +603,14 @@ void func_80045D74(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
             i = 0;
             if (D_8008E5C0.unkA4.unk0 + map->unk28688 < D_8008E5C0.unkC8.unk0) {
                 while (1) {
+                    UnkStruct_80045D74 *t;
+
                     if (i >= map->unk28688) {
                         break;
                     }
-                    f = &map->unk28694[i];
-                    if (RotAverageNclip3(&map->unk2868C[f->unk0[0]], &map->unk2868C[f->unk0[1]],
-                                         &map->unk2868C[f->unk0[2]], (s32 *) &D_8008E5C0.unkA4.unk0->x0,
+                    t = &map->unk28694[i];
+                    if (RotAverageNclip3(&map->unk2868C[t->unk0[0]], &map->unk2868C[t->unk0[1]],
+                                         &map->unk2868C[t->unk0[2]], (s32 *) &D_8008E5C0.unkA4.unk0->x0,
                                          (s32 *) &D_8008E5C0.unkA4.unk0->x1, (s32 *) &D_8008E5C0.unkA4.unk0->x2, &sxy,
                                          &p, &flag) > 0) {
                         D_8008E5C0.unkA4.unk0->clut = img->unk0[0];
@@ -622,15 +622,15 @@ void func_80045D74(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
                         D_8008E5C0.unkA4.unk0->v1 = img->unk24[1];
                         D_8008E5C0.unkA4.unk0->u2 = img->unk24[2];
                         D_8008E5C0.unkA4.unk0->v2 = img->unk24[3];
-                        D_8008E5C0.unkA4.unk0->r0 = f->unk8[0][0];
-                        D_8008E5C0.unkA4.unk0->g0 = f->unk8[0][1];
-                        D_8008E5C0.unkA4.unk0->b0 = f->unk8[0][2];
-                        D_8008E5C0.unkA4.unk0->r1 = f->unk8[1][0];
-                        D_8008E5C0.unkA4.unk0->g1 = f->unk8[1][1];
-                        D_8008E5C0.unkA4.unk0->b1 = f->unk8[1][2];
-                        D_8008E5C0.unkA4.unk0->r2 = f->unk8[2][0];
-                        D_8008E5C0.unkA4.unk0->g2 = f->unk8[2][1];
-                        D_8008E5C0.unkA4.unk0->b2 = f->unk8[2][2];
+                        D_8008E5C0.unkA4.unk0->r0 = t->unk8[0][0];
+                        D_8008E5C0.unkA4.unk0->g0 = t->unk8[0][1];
+                        D_8008E5C0.unkA4.unk0->b0 = t->unk8[0][2];
+                        D_8008E5C0.unkA4.unk0->r1 = t->unk8[1][0];
+                        D_8008E5C0.unkA4.unk0->g1 = t->unk8[1][1];
+                        D_8008E5C0.unkA4.unk0->b1 = t->unk8[1][2];
+                        D_8008E5C0.unkA4.unk0->r2 = t->unk8[2][0];
+                        D_8008E5C0.unkA4.unk0->g2 = t->unk8[2][1];
+                        D_8008E5C0.unkA4.unk0->b2 = t->unk8[2][2];
                         if (D_8008E5C0.unkA4.unk0 < D_8008E5C0.unkC8.unk0) {
                             AddPrim(D_8008E5C0.unk4, D_8008E5C0.unkA4.unk0++);
                         }
@@ -671,23 +671,25 @@ void func_80045D74(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
         }
         i = 0;
         while (1) {
+            UnkStruct_80045D74 *t;
+
             if (i >= map->unk28688) {
                 break;
             }
-            f = &map->unk28694[i];
-            if (RotAverageNclip3(&map->unk2868C[f->unk0[0]], &map->unk2868C[f->unk0[1]], &map->unk2868C[f->unk0[2]],
+            t = &map->unk28694[i];
+            if (RotAverageNclip3(&map->unk2868C[t->unk0[0]], &map->unk2868C[t->unk0[1]], &map->unk2868C[t->unk0[2]],
                                  (s32 *) &D_8008E5C0.unkA4.unk10->x0, (s32 *) &D_8008E5C0.unkA4.unk10->x1,
                                  (s32 *) &D_8008E5C0.unkA4.unk10->x2, &sxy, &p, &flag) > 0) {
                 SetSemiTrans(D_8008E5C0.unkA4.unk10, 0);
-                D_8008E5C0.unkA4.unk10->r0 = f->unk8[0][0];
-                D_8008E5C0.unkA4.unk10->g0 = f->unk8[0][1];
-                D_8008E5C0.unkA4.unk10->b0 = f->unk8[0][2];
-                D_8008E5C0.unkA4.unk10->r1 = f->unk8[1][0];
-                D_8008E5C0.unkA4.unk10->g1 = f->unk8[1][1];
-                D_8008E5C0.unkA4.unk10->b1 = f->unk8[1][2];
-                D_8008E5C0.unkA4.unk10->r2 = f->unk8[2][0];
-                D_8008E5C0.unkA4.unk10->g2 = f->unk8[2][1];
-                D_8008E5C0.unkA4.unk10->b2 = f->unk8[2][2];
+                D_8008E5C0.unkA4.unk10->r0 = t->unk8[0][0];
+                D_8008E5C0.unkA4.unk10->g0 = t->unk8[0][1];
+                D_8008E5C0.unkA4.unk10->b0 = t->unk8[0][2];
+                D_8008E5C0.unkA4.unk10->r1 = t->unk8[1][0];
+                D_8008E5C0.unkA4.unk10->g1 = t->unk8[1][1];
+                D_8008E5C0.unkA4.unk10->b1 = t->unk8[1][2];
+                D_8008E5C0.unkA4.unk10->r2 = t->unk8[2][0];
+                D_8008E5C0.unkA4.unk10->g2 = t->unk8[2][1];
+                D_8008E5C0.unkA4.unk10->b2 = t->unk8[2][2];
                 if (D_8008E5C0.unkA4.unk10 < D_8008E5C0.unkC8.unk10) {
                     AddPrim(D_8008E5C0.unk4, D_8008E5C0.unkA4.unk10++);
                 }
@@ -696,9 +698,6 @@ void func_80045D74(UnkStruct_800D8DE8 *map, s16 arg1, UnkStruct_80043310 *cam) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/34B68", func_80045D74);
-#endif
 
 /* The sky: a quarter of its ring of columns, around the way the camera
    looks, each a band of plain colour over an image. */
@@ -877,8 +876,16 @@ void func_80046B68(UnkStruct_8003D178 *model, s32 clut, u16 bright, UnkStruct_80
     }
 }
 
-#ifdef NON_MATCHING
-/* 12 differing words (us 12, eu 12): the two angles' copy for the turn is made before their sign extension, not after */
+/* func_800470DC's turns, taking the angle first (its copy for the sine
+   then comes after the cosine's sign extension, as in the original) */
+static inline void func_800470DC_y(s16 a, MATRIX *m) {
+    func_8004CD4C_y(m, a);
+}
+
+static inline void func_800470DC_x(s16 a, MATRIX *m) {
+    func_8004CD4C_x(m, a);
+}
+
 /* D_800C3D5C's objects in use, each within 0xC00 of the camera: its
    kind's model tree (unk60's unk8) at its place, turned about y and x
    (unkAC's and unk70's unk2C, in degrees), darker and with a later CLUT
@@ -903,7 +910,7 @@ void func_800470DC(UnkStruct_800D8DE8 *map, MATRIX *view, UnkStruct_80043310 *ca
     s16 clut;
     s16 fade;
     s32 far;
-    s16 ang;
+    s32 ang;
     s32 part;
 
     saved = D_8008EBC8.unk0;
@@ -933,9 +940,9 @@ void func_800470DC(UnkStruct_800D8DE8 *map, MATRIX *view, UnkStruct_80043310 *ca
         pos.vz = obj->unk8.unk48.vz;
         func_80049128_move(&w->unk260, &pos);
         ang = (obj->unkAC.unk0.unk2C >> 12) * 0xB60B >> 12;
-        func_8004CD4C_y(&w->unk260, ang);
+        func_800470DC_y(ang, &w->unk260);
         ang = (obj->unk70.unk0.unk2C >> 12) * 0xB60B >> 12;
-        func_8004CD4C_x(&w->unk260, ang);
+        func_800470DC_x(ang, &w->unk260);
         all = 1;
         if (obj->unk68 != -1) {
             all = 0;
@@ -1082,9 +1089,6 @@ void func_800470DC(UnkStruct_800D8DE8 *map, MATRIX *view, UnkStruct_80043310 *ca
     gte_SetRotMatrix(view);
     gte_SetTransMatrix(view);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/34B68", func_800470DC);
-#endif
 
 /* the GTE's translation moved up the unit's unk3C4.unk24 (>> 12) in m's
    frame, into m */
@@ -2552,8 +2556,18 @@ void func_80050BA8(UnkStruct_8003D178 *model, s32 colour, s32 one) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 246 differing words (us 246, eu 246): the level's map, the index and the addresses of the locals land in other registers */
+/* func_8005120C's: the GTE's translation and m's moved to v, set from e's
+   place, in m's frame */
+static inline void func_8005120C_move(MATRIX *m, VECTOR *v, UnkStruct_8001DB40 *e) {
+    v->vx = e->unk0.unk4.vx;
+    v->vy = e->unk0.unk4.vy;
+    v->vz = e->unk0.unk4.vz;
+    gte_ldlv0(v);
+    gte_rtv0tr();
+    gte_stlvl(&m->t);
+    gte_SetTransMatrix(m);
+}
+
 /* The tree of D_800926FC[0]'s parts at each of the level's unk2869C.unk18
    that is on (unk44), and near (unk48) when one plays, turned by its unk40;
    from the first part of kind 9 on, with the one image. */
@@ -2566,6 +2580,7 @@ void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
     s32 i;
     s32 depth;
     s32 one;
+    s16 ang;
 
     i = 0;
     while (1) {
@@ -2580,36 +2595,12 @@ void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
             goto next;
         }
         m = *view;
-        pos.vx = e->unk0.unk4.vx;
-        pos.vy = e->unk0.unk4.vy;
-        pos.vz = e->unk0.unk4.vz;
-        gte_ldlv0(&pos);
-        gte_rtv0tr();
-        gte_stlvl(&m.t);
-        gte_SetTransMatrix(&m);
-        m.m[0][0] = m.m[2][2] = trig_cos(e->unk40);
-        m.m[2][0] = trig_sin(e->unk40);
-        m.m[0][2] = -m.m[2][0];
-        m.m[1][0] = m.m[1][2] = m.m[0][1] = m.m[2][1] = 0;
-        m.m[1][1] = 0x1000;
-        m.t[0] = m.t[1] = m.t[2] = 0;
-        gte_ldclmv(&m.m[0][0]);
-        gte_rtir();
-        gte_stclmv(&m.m[0][0]);
-        gte_ldclmv(&m.m[0][1]);
-        gte_rtir();
-        gte_stclmv(&m.m[0][1]);
-        gte_ldclmv(&m.m[0][2]);
-        gte_rtir();
-        gte_stclmv(&m.m[0][2]);
-        gte_SetRotMatrix(&m);
-        gte_ldlv0(&m.t);
-        gte_rtv0tr();
-        gte_stlvl(&m.t);
-        gte_SetTransMatrix(&m);
+        func_8005120C_move(&m, &pos, e);
+        ang = e->unk40;
+        func_8004CD4C_y(&m, ang);
         depth = 0;
         one = 0;
-        stack[0] = D_800926FC[0];
+        stack[0] = node = D_800926FC[0];
         while (stack[depth] != NULL) {
             node = stack[depth];
             if (node->unk16 == 9) {
@@ -2638,9 +2629,6 @@ void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
         i++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/34B68", func_8005120C);
-#endif
 
 void func_800516DC(s16 angle, POLY_FT4 *p, UnkStruct_801F85A4 *img, s32 x, s32 y) {
     s16 r;
@@ -3370,183 +3358,6 @@ void func_80053FF4(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 132 differing words (us 132, eu 132): the debug line keeps " " and "  " in s0 and s1 and its text in s2; here the text is in s0 and the strings are loaded each time */
-/* a message in the middle of the screen */
-static inline void func_800541AC_centre(UnkStruct_80062DA0 *t, char *s) {
-    s16 x;
-    s16 y;
-
-    t->unk28 = &D_80085CC4;
-    t->unk4 = 1;
-    t->unk6 = 1;
-    t->unk8 = 0;
-    t->unk10 = 0xC0;
-    t->unk12 = 0xC0;
-    t->unk14 = 0xC0;
-    x = (D_801F85DC - (s16) func_80062660(t, s)) >> 1;
-    y = (D_801F85D8 - (s16) func_800625D0(t)) >> 1;
-    if (x >= 0) {
-        t->unk0 = x;
-        t->unkC = x;
-    }
-    if (y >= 0) {
-        t->unk2 = y;
-        t->unkE = y;
-    }
-    func_800628CC(t, s, -1, -1);
-}
-
-/* a message at the top of the screen, in the middle */
-static inline void func_800541AC_top(UnkStruct_80062DA0 *t, char *s) {
-    s16 x;
-
-    t->unk28 = &D_80085CC4;
-    t->unk4 = 1;
-    t->unk6 = 1;
-    t->unk8 = 0;
-    t->unk10 = 0xC0;
-    t->unk12 = 0xC0;
-    t->unk14 = 0xC0;
-    x = (D_801F85DC - (s16) func_80062660(t, s)) >> 1;
-    if (x >= 0) {
-        t->unk0 = x;
-        t->unkC = x;
-    }
-    t->unk2 = 0x20;
-    t->unkE = 0x20;
-    func_80062DDC(t);
-    func_800628CC(t, s, -1, -1);
-    func_80062DFC(t);
-}
-
-/* a number, then a string */
-static inline void func_800541AC_numstr(UnkStruct_80062DA0 *t, s32 n, char *s) {
-    func_80062868(t, n, -1, -1);
-    func_800628CC(t, s, -1, -1);
-}
-
-/* the debug line: positions, the frame's primitives and times, the heap */
-static inline void func_800541AC_debug(UnkStruct_80062DA0 *t, UnkStruct_800219C4 *unit) {
-    s16 x;
-    s16 y;
-    s32 n;
-
-    t->unk28 = &D_80085CD0;
-    t->unk4 = 1;
-    t->unk6 = 1;
-    t->unk8 = 0;
-    t->unk10 = 0x80;
-    t->unk12 = 0x80;
-    t->unk14 = 0x80;
-    x = 0x18;
-#if VERSION_EU
-    y = 0x14;
-#else
-    y = 0x10;
-#endif
-    if (x >= 0) {
-        t->unk0 = x;
-        t->unkC = x;
-    }
-    if (y >= 0) {
-        t->unk2 = y;
-        t->unkE = y;
-    }
-    func_80062DDC(t);
-    func_800541AC_numstr(t, D_801F864C.vx >> 8, " ");
-    func_800541AC_numstr(t, D_801F864C.vz >> 8, "  ");
-    func_800541AC_numstr(t, unit->unk6C.unkBC.vx >> 8, " ");
-    func_80062868(t, unit->unk6C.unkBC.vz >> 8, -1, -1);
-    func_800625FC(t);
-    func_800541AC_numstr(t, D_801F8542, ", ");
-    func_8001CE44(&D_80085CE8);
-    func_80062868(t,
-                  D_8008E5C0.unk80.unk0 + D_8008E5C0.unk80.unk4 + D_8008E5C0.unk80.unk8 + D_8008E5C0.unk80.unkC +
-                      D_8008E5C0.unk80.unk10 + D_8008E5C0.unk80.unk14 + D_8008E5C0.unk80.unk18 +
-                      D_8008E5C0.unk80.unk1C,
-                  -1, -1);
-    func_800628CC(t, "  ", -1, -1);
-    func_80062868(t, D_801F8638, -1, -1);
-    func_800625FC(t);
-    func_800541AC_numstr(t, func_80062F38(2), "  ");
-    n = heap_free(&D_8010304C);
-    if (n > 0) {
-        func_80062868(t, n, -1, -1);
-    } else {
-        func_800628CC(t, "MEMORY OVERFLOW", -1, -1);
-    }
-    func_80062DFC(t);
-}
-
-/* The messages in the middle of the screen, and the debug line of numbers
-   (D_801F863C 2). */
-void func_800541AC(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
-    UnkStruct_80062DA0 t1;
-    UnkStruct_80062DA0 t2;
-    UnkStruct_80062DA0 t3;
-    char *s;
-
-    s = NULL;
-    if (D_801F8544 == 14) {
-        switch (D_801F8548) {
-        case 5:
-        case 6:
-            func_8005A644(&D_8008EBD0, 0x22, arg1->unk568, 0);
-            s = func_8005A8AC(&D_8008EBD0, 0);
-            goto draw;
-        case 4:
-            func_8005A644(&D_8008EBD0, 0x1E, arg1->unk568, 0);
-            s = func_8005A8AC(&D_8008EBD0, 0);
-            goto draw;
-        case 2:
-            func_8005A644(&D_8008EBD0, 0x1F, arg1->unk568, 0);
-            s = func_8005A8AC(&D_8008EBD0, 0);
-            goto draw;
-        case 3:
-            func_8005A644(&D_8008EBD0, 8, arg1->unk568, 0);
-            s = func_8005A8AC(&D_8008EBD0, 0);
-            goto draw;
-        case 0:
-            if (arg1->unk568 == 1) {
-                func_8005A644(&D_8008EBD0, 0x1D, 1, 0);
-            } else {
-                func_8005A644(&D_8008EBD0, 0x21, arg1->unk568, 0);
-            }
-            s = func_8005A740(&D_8008EBD0, 0, D_801F8598[arg1->unk568]);
-            goto draw;
-        case 1:
-            if (arg1->unk568 == 2) {
-                func_8005A644(&D_8008EBD0, 0x1D, 2, 0);
-            } else {
-                func_8005A644(&D_8008EBD0, 0x21, arg1->unk568, 0);
-            }
-            s = func_8005A740(&D_8008EBD0, 0, D_801F8598[arg1->unk568]);
-            goto draw;
-        default:
-            goto draw;
-        }
-    }
-    s = func_8005A8AC(&D_8008EBD0, 0);
-draw:
-    if (s != NULL) {
-        func_80062DA0(&t1, 2);
-        func_800541AC_centre(&t1, s);
-    }
-    if (D_801F8570 != 0) {
-        func_8005A644(&D_8008EBD0, 0x2B, arg1->unk568, 3);
-    }
-    s = func_8005A8AC(&D_8008EBD0, 3);
-    if (s != NULL) {
-        func_80062DA0(&t2, 2);
-        func_800541AC_top(&t2, s);
-    }
-    if (D_801F863C == 2) {
-        func_80062DA0(&t3, 0);
-        func_800541AC_debug(&t3, arg1);
-    }
-}
-#else
 /* a message in the middle of the screen */
 static inline void func_800541AC_centre(UnkStruct_80062DA0 *t, char *s) {
     s16 x;
@@ -3718,7 +3529,6 @@ draw:
         }
     }
 }
-#endif
 
 void func_800547B8(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
     if (arg1->unk580 == 0) {
