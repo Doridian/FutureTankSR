@@ -57,6 +57,11 @@ HOST_COUNT = {
     # D924's func_80021330 reads it by a unit's kind, 0-2: D_801F8594[2]
     # (4B16C) are its 1 and 2, labels of their own
     'D_801F8590': 3,
+    # D_80103040's words (B9E8.h): func_8001C3DC takes both frames' POLY_GT4
+    # pools from it, 2 * 0x258 of them, 0xF3C0 bytes of its 0x10000 on the
+    # PlayStation (52 bytes each) but 0x12C00 on the host (64: the tag is a
+    # pointer and a length), which would run over the next variables
+    'D_801E7D08': 2 * 0x258 * 64 // 4,
 }
 
 
@@ -492,6 +497,11 @@ def main():
                 o.write('#include "%s"\n' % os.path.join(args.gen, 'tu', f))
                 o.write('char port_q0[sizeof(%s) + 1];\n' % n)
             psx_sizes[n] = probe_values(args.clang, psx_flags, probe).get(0)
+    # (HOST_COUNT's arrays are longer on the host only: on the PlayStation
+    # they end where their data does)
+    for n in HOST_COUNT:
+        if psx_sizes.get(n):
+            psx_sizes[n] = min(psx_sizes[n], extent(n))
 
     def fields_of(rid):
         res = []
