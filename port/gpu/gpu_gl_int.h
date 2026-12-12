@@ -97,6 +97,7 @@ struct PsxGl {
     PsxGlStats st;
 
     GlWide *wide;                 /* the wide picture (gl_wide.c), NULL when off */
+    int wide_only;                /* primitives drawn into the wide picture alone */
     double aspect;                /* psxgl_set_aspect's (0: off) */
 };
 

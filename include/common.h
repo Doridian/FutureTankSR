@@ -39,6 +39,13 @@ void port_idle(void);
    Neither changes anything of the game's. */
 void port_wide_world(void);
 void port_wide_hud(const void *pools, int side);
+/* The sky's ring past the quarter the game draws: how many more columns on
+   each side of it (0: none), a primitive of the host's for one (copied),
+   and the GTE's registers kept (1) and given back (0) around them. */
+int port_wide_sky_columns(int n);
+void port_wide_sky_first(const void *f4, const void *ft4); /* the pools' next */
+void port_wide_sky_prim(const void *prim);
+void port_wide_gte(int save);
 #else
 typedef u32 uintptr_t;
 #endif

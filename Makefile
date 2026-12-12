@@ -402,9 +402,9 @@ gl-check: $(GL_REPLAY)
 	nice -n 10 $(GL_REPLAY) --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
 	nice -n 10 $(GL_REPLAY) --es --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
 
-$(GL_REPLAY): port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gpu.c port/gpu/gpu_soft.c $(wildcard port/gpu/*.h)
+$(GL_REPLAY): port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gl_wide.c port/gpu/gpu.c port/gpu/gpu_soft.c $(wildcard port/gpu/*.h)
 	@mkdir -p $(dir $@)
-	$(CC) -std=c11 -O2 -g -Wall -o $@ port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gpu.c \
+	$(CC) -std=c11 -O2 -g -Wall -o $@ port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gl_wide.c port/gpu/gpu.c \
 		port/gpu/gpu_soft.c $$(pkg-config --cflags --libs sdl2 epoxy)
 
 # port/gpu's disc-free tests (the rasteriser's rules, libgpu's ordering

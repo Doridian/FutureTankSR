@@ -15,6 +15,18 @@
  * The primitives in those ranges carry a PsxGlWideHint (libgpu's hint
  * hook) when they are drawn, and the renderer moves them to the wide
  * picture's sides.
+ *
+ * The sky's ring of columns (34B68's func_800467B8) is drawn a quarter at a
+ * time, 45 degrees on each side of the way the camera looks: enough for
+ * 4:3 (33.7 degrees), not for wider pictures, nor for their corners once
+ * the camera looks down.  The game's C makes the next port_wide_sky_columns
+ * on each side as it makes its own, but into primitives of its stack that
+ * it hands here (port_wide_sky_prim) with the GTE's registers given back
+ * after (port_wide_gte), and they are drawn into the wide picture alone
+ * (psxgl_wide_only) just before the first of the game's own columns in the
+ * frame's world draw call (the pools' next primitives when it starts making
+ * them, port_wide_sky_first): after the dome, which covers everything,
+ * before the land.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -22,6 +34,9 @@
 
 #include "host.h"
 #include "libgpu_port.h"
+#include "gte.h"
+#include "gte_macros.h"
+#include "psyq/libgpu.h"
 
 #ifdef PORT_HAVE_GL
 #include "gpu_gl.h"
@@ -69,6 +84,41 @@ static uintptr_t all_lo = UINTPTR_MAX, all_hi;
 static int world_pending;          /* port_wide_world() since the last draw call */
 static int drawing_world;          /* in a world draw call */
 static int ranges_used;            /* a draw call has used the ranges */
+static int wide_on;                /* the wide picture is on (host_wide_attach) */
+
+/* the sky's columns past the game's, for the next world draw call: each a
+   POLY_F4 or POLY_FT4, its OTTag first */
+#define SKY_PRIMS 128
+#define SKY_WORDS 16
+static uint64_t sky[SKY_PRIMS][(sizeof(OTTag) + SKY_WORDS * 4 + 7) / 8];
+static int nsky;
+static uintptr_t sky_first[2];     /* the game's first column's POLY_F4, POLY_FT4 */
+static PsxGte gte_saved;
+
+int port_wide_sky_columns(int n) {
+    /* 22.5 degrees more on each side: 67.5 in all, past 21:9's 49.4 with
+       room for the corners, short of the sides where the columns' near
+       corners come close to the eye */
+    return wide_on && n >= 16 ? n / 16 : 0;
+}
+
+void port_wide_sky_first(const void *f4, const void *ft4) {
+    sky_first[0] = (uintptr_t) f4;
+    sky_first[1] = (uintptr_t) ft4;
+}
+
+void port_wide_sky_prim(const void *prim) {
+    const OTTag *t = prim;
+    if (nsky < SKY_PRIMS && t->len <= SKY_WORDS)
+        memcpy(sky[nsky++], prim, sizeof(OTTag) + t->len * 4);
+}
+
+void port_wide_gte(int save) {
+    if (save)
+        gte_saved = *port_gte();
+    else
+        *port_gte() = gte_saved;
+}
 
 static void range_close(void *const *pools) {
     int i;
@@ -109,6 +159,8 @@ void port_wide_world(void) {
         ranges_clear();
     }
     world_pending = 1;
+    nsky = 0;
+    sky_first[0] = sky_first[1] = 0;
 }
 
 void port_wide_hud(const void *pools, int side) {
@@ -132,10 +184,26 @@ static PsxGl *wide_gl;
 static const PsxGlWideHint hint_left = {{PSXGL_WIDE_MAGIC, NULL}, -1};
 static const PsxGlWideHint hint_right = {{PSXGL_WIDE_MAGIC, NULL}, 1};
 
+/* the sky's columns past the game's, drawn now; the texture page a
+   textured one leaves is given back */
+static void sky_draw(void) {
+    PsxGpu *g = libgpu_port_gpu();
+    uint32_t e1 = g->e1;
+    psxgl_wide_only(wide_gl, 1);
+    for (int i = 0; i < nsky; i++)
+        libgpu_port_send_direct(sky[i]);
+    psxgpu_gp0(g, e1);
+    psxgl_wide_only(wide_gl, 0);
+    nsky = 0;
+}
+
 static const void *prim_hint(const void *prim) {
     uintptr_t a = (uintptr_t) prim;
     int i, k;
 
+    if (drawing_world && nsky && (a == sky_first[0] || a == sky_first[1])) {
+        sky_draw();
+    }
     if (!drawing_world || a < all_lo || a >= all_hi) {
         return NULL;
     }
@@ -157,7 +225,11 @@ static void draw_hook(int begin) {
             ranges_used = 1;
         }
         psxgl_wide_begin(wide_gl, drawing_world);
+
     } else {
+        if (drawing_world && nsky) {
+            sky_draw(); /* (none of the game's columns was drawn) */
+        }
         psxgl_wide_end(wide_gl);
         drawing_world = 0;
     }
@@ -167,6 +239,7 @@ static void draw_hook(int begin) {
    renderer): the hooks attached */
 void host_wide_attach(PsxGl *gl) {
     wide_gl = gl;
+    wide_on = 1;
     libgpu_port_set_prim_hint(prim_hint);
     libgpu_port_set_draw_hook(draw_hook);
 }

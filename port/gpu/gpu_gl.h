@@ -79,6 +79,9 @@ double psxgl_aspect(const PsxGl *gl);
 /* a draw call's start (world: the game's 3D view is in it) and end */
 void psxgl_wide_begin(PsxGl *gl, int world);
 void psxgl_wide_end(PsxGl *gl);
+/* the polygons drawn from now on (on: 1) go into the wide picture alone,
+   past the 4:3 screen (the host's sky columns), not the target */
+void psxgl_wide_only(PsxGl *gl, int on);
 /* the columns each side of a picture `w` native pixels wide at the aspect */
 int psxgl_wide_off(const PsxGl *gl, int w);
 

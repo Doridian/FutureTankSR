@@ -74,6 +74,14 @@ PsxSoft *libgpu_port_soft(void) {
 void libgpu_port_set_prim_hint(LibgpuPrimHint hook) { prim_hint = hook; }
 void libgpu_port_set_draw_hook(void (*fn)(int begin)) { draw_hook = fn; }
 
+/* a primitive's words (its OTTag first) straight to the GPU: not recorded,
+   without a hint (wide.c's sky, drawn only in the wide picture) */
+void libgpu_port_send_direct(const void *prim) {
+    const OTTag *p = prim;
+    if (p->len)
+        psxgpu_gp0_words(g(), (const u32 *) ((const char *) p + sizeof(OTTag)), (size_t) p->len);
+}
+
 /* ------------------------------------------------------------------ */
 /* the recorder (libgpu_port_log_open): tools/src/psx_run.c's format */
 

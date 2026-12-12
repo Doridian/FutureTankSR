@@ -82,6 +82,8 @@ static const char *FS_WFILL =
 
 /* ------------------------------------------------------------------ */
 
+void psxgl_wide_only(PsxGl *gl, int on) { gl->wide_only = on && gl->wide; }
+
 int psxgl_wide_off(const PsxGl *gl, int w) {
     if (!gl->wide || gl->aspect <= 4.0 / 3.0)
         return 0;

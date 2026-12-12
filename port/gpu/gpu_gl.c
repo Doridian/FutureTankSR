@@ -873,7 +873,7 @@ static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p, float fdx, float 
         if (s->v < vmin) vmin = s->v;
         if (s->v > vmax) vmax = s->v;
     }
-    if (b->hi && (p->flags & PSXPRIM_TEXTURED))
+    if ((b->hi || gl->wide_only) && (p->flags & PSXPRIM_TEXTURED))
         need_texture(gl, &p->st, umin, umax, vmin, vmax);
     int flags = prim_flags(gl, p, 1);
     tri(gl, b, p, v[0], v[1], v[2], flags, precise);
@@ -888,7 +888,8 @@ void psxgl__poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p, float fdx, float 
 static void gl_polygon(void *ctx, const PsxPrim *p) {
     PsxGl *gl = ctx;
     gl->st.prims++;
-    poly_into(gl, &gl->hb, p, 0, 0);
+    if (!gl->wide_only)
+        poly_into(gl, &gl->hb, p, 0, 0);
     if (gl->wide)
         psxgl__wide_prim(gl, p, 0);
 }
@@ -954,6 +955,8 @@ void psxgl__rect_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) { rect_into(gl, b
 static void gl_rect(void *ctx, const PsxPrim *p) {
     PsxGl *gl = ctx;
     gl->st.prims++;
+    if (gl->wide_only)
+        return; /* (polygons only: wide.c's sky) */
     rect_into(gl, &gl->hb, p);
     if (gl->wide)
         psxgl__wide_prim(gl, p, 2);
@@ -1075,6 +1078,8 @@ void psxgl__line_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) { line_into(gl, b
 static void gl_line(void *ctx, const PsxPrim *p) {
     PsxGl *gl = ctx;
     gl->st.prims++;
+    if (gl->wide_only)
+        return;
     line_into(gl, &gl->hb, p);
     if (gl->wide)
         psxgl__wide_prim(gl, p, 1);

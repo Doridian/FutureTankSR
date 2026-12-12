@@ -38,6 +38,9 @@ void libgpu_port_set_prim_hint(LibgpuPrimHint hook);
    0 at its end (the wide picture: which draw call the primitives are of).
    NULL (the default) turns it off. */
 void libgpu_port_set_draw_hook(void (*fn)(int begin));
+/* A primitive's words (an OTTag and what follows it) straight to the GPU,
+   not recorded, without a hint or the draw hook. */
+void libgpu_port_send_direct(const void *prim);
 
 /* The recorder: what libgpu feeds the GPU, written to a file in the format
    of tools/src/psx_run.c's $PSX_RUN_GPULOG (GP0 words, GP1 words, GPUREAD
