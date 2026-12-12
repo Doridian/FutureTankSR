@@ -207,14 +207,17 @@ static inline UnkStruct_8001D7C4 *lv_spawns(UnkStruct_80101484 *lv) {
     return lv->unk14;
 }
 
-#ifdef NON_MATCHING
-/* 2 differing words (us 2, eu 2): the original builds the controls'
-   address as (i * 0x60 + game) + 0xB4 */
+/* Forgets a player's controls' unit and the unit it aims at.  Inline, so
+   its argument is expanded as an address, (i * 0x60 + game) + 0xB4 */
+static inline void ctl_clear_units(UnkStruct_8002D324 *ctl) {
+    ctl->unk18 = NULL;
+    ctl->unk2C = NULL;
+}
+
 void func_80012D50(UnkStruct_8008527C *game) {
     s32 i;
     UnkStruct_800219C4 *unit;
     UnkStruct_8002F184 *ctx;
-    UnkStruct_8002D324 *ctl;
     s32 j;
     s32 k;
     UnkStruct_8001D7C4 *sp;
@@ -233,10 +236,7 @@ void func_80012D50(UnkStruct_8008527C *game) {
             D_801F8514[i] = 0x76;
         }
         func_80012D48(&D_801F8514[i]);
-        ctl = game->unkB4;
-        ctl += i;
-        ctl->unk18 = NULL;
-        ctl->unk2C = NULL;
+        ctl_clear_units(&game->unkB4[i]);
         i++;
     }
     func_80032E40(&D_800D63D0);
@@ -310,9 +310,6 @@ void func_80012D50(UnkStruct_8008527C *game) {
     game->unk178 = 0;
     game->unk17C = 0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_80012D50);
-#endif
 
 void func_800130C8(UnkStruct_8008527C *game) {
     s32 i;
