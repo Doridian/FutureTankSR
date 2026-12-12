@@ -176,7 +176,7 @@ s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
    stands on the cell, if any (*on: 1 on it, -1 under it, 0 none), less
    at its sides. */
 #ifdef NON_MATCHING
-/* 13 differing words (us 13, eu 13): the cell and `stop` in each other's saved registers */
+/* 11 differing words (us 11, eu 11): the cell and `stop` in each other's saved registers (GCC ranks the cell, 8 uses over 70 insns, just above stop, 3 over 9) */
 s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on) {
     s32 stop;
     s32 cx;
@@ -240,7 +240,8 @@ s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on) {
         fl = cell->unk10.unk3000->unk3;
         idx = cell->unk10.unk3000->unk0;
         if ((fl & 2) && idx >= 0) {
-            stop = D_801F85D4[idx].unkA2 < 0;
+            UnkStruct_801F85D4 *r = &D_801F85D4[idx];
+            stop = r->unkA2 < 0;
         }
         if (!stop && !(cell->unk10.unk3000->unk3 & 4) &&
             func_8003EC44(cell->unk10.unk3000->unk2, x & 0xFF, z & 0xFF, NULL, 0x40)) {
