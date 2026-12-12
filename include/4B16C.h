@@ -46,13 +46,13 @@ typedef struct UnkStruct_801014A4 {
     /* 0x02A */ s16 unk2A;
     /* 0x02C */ s32 unk2C;
     /* 0x030 */ s32 unk30;
-    /* 0x034 */ s32 unk34[14];
-    /* 0x06C */ s16 unk6C[4];  /* unk6C[i] * 100 / unk74[i]: form item 200 + i (func_8005BCE0) */
-    /* 0x074 */ s16 unk74[4];
-    /* 0x07C */ s16 unk7C[4];  /* unk7C[i] * 100 / unk84[i]: form item 100 + i */
-    /* 0x084 */ s16 unk84[4];
-    /* 0x08C */ s32 unk8C;
-    /* 0x090 */ s32 unk90;
+    /* 0x034 */ UnkStruct_800219C4_10 unk34; /* the player's unit's unk10 (func_8005B4AC) */
+    /* 0x06C */ UnkStruct_80029944 unk6C;  /* its armour (unk6B4): unk6C * 100 / unk74, form items 200 + side (func_8005BCE0) */
+    /* 0x074 */ UnkStruct_80029944 unk74;
+    /* 0x07C */ UnkStruct_80029944 unk7C;  /* its shields (unk6C4): unk7C * 100 / unk84, form items 100 + side */
+    /* 0x084 */ UnkStruct_80029944 unk84;
+    /* 0x08C */ s32 unk8C;  /* the unit's unk7A0 */
+    /* 0x090 */ s32 unk90;  /* its unk7A4 */
     /* 0x094 */ UnkStruct_8001D124 unk94[18]; /* the player's unit's gauges (its unk7A8, func_8005B4AC) */
     /* 0x1D8 */ u8 unk1D8[16][6];  /* per player (D_801F8588): items 500..505 held */
     /* 0x238 */ u16 unk238[16];    /* per player: a count (func_8005B98C) */
@@ -260,12 +260,16 @@ void func_8005B388(UnkStruct_801014A4 *save, s32 player);
 void func_8005B3C4(UnkStruct_801014A4 *save);
 void func_8005B434(UnkStruct_801014A4 *save);
 s32 func_8005B47C(UnkStruct_801014A4 *save);
+void func_8005B4AC(UnkStruct_801014A4 *save);
+void func_8005B750(UnkStruct_801014A4 *save, s32 item);
 s32 func_8005B8C4(UnkStruct_801014A4 *save, s32 item);
 void func_8005B98C(UnkStruct_801014A4 *save, s32 item);
 void func_8005B9C0(UnkStruct_801014A4 *save, s32 item);
 s32 func_8005B9FC(UnkStruct_801014A4 *save);
 s32 func_8005BA4C(UnkStruct_801014A4 *save);
 s32 func_8005BA6C(UnkStruct_801014A4 *save);
+void func_8005BA8C(UnkStruct_801014A4 *save);
+s32 func_8005BB38(UnkStruct_801014A4 *save);
 void func_8005BCE0(UnkStruct_801014A4 *save, UnkStruct_800609B8 *form);
 void func_8005C6CC(s32 n, char *dst);
 void func_8005C79C(UnkStruct_8005C79C *item);

@@ -67,8 +67,8 @@ void func_80042860(UnkStruct_800D8DE8 *ground, UnkStruct_800219C4 *vehicle) {
     if (!(vehicle->unk540 & 1)) {
         func_80041A74(vehicle);
     }
-    vehicle->unk5A4 = 0;
-    vehicle->unk5A6 = 0;
+    vehicle->unk5A4.h.unk0 = 0;
+    vehicle->unk5A4.h.unk2 = 0;
     vehicle->unk5A8 = 0;
     vehicle->unk5AA = 0;
     vehicle->unk5AC = 0;
