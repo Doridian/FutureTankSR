@@ -2078,9 +2078,6 @@ void func_80015388(void) {
 }
 
 /* The game: set-up, the movie, the front end (func_80015388), shut-down. */
-#ifdef NON_MATCHING
-/* 13 differing words (us 13, eu 13): at the end the original keeps -1 in $v1 and
-   stores D_801F85B4[0] last; GCC hoists its store */
 s32 main(void) {
     s32 i;
 #if VERSION_EU
@@ -2152,11 +2149,11 @@ s32 main(void) {
     D_801F855C = 1;
     D_801F8558 = 1;
     D_801F8564 = 1;
-    D_801F8560 = 1;
     D_801F853C = 0;
     D_801F8538 = 0;
     D_801F8544 = 0;
     D_801F8580 = -1;
+    D_801F8560 = 1; /* fake: set after the -1, so the 1 stays in $v0 while the -1 is loaded (into $v1, early); the scheduler still stores it fourth */
     D_801F8588 = 0;
     D_801F85B4[0] = 2;
     func_8005B3C4(&D_801014A4);
@@ -2170,9 +2167,6 @@ s32 main(void) {
     DrawSync(0);
     return 0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", main);
-#endif
 
 /* Opens the memory card's events, software (func_800177A0) then hardware
    (func_800178A8), starts the card and enables them: 0 when one fails. */
