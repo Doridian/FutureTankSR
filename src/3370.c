@@ -2369,7 +2369,10 @@ s32 func_80017300(void) {
 /* The memory card's free blocks (of 15), or -1 without a card. */
 #ifdef NON_MATCHING
 /* 35 differing words (us 35, eu 35): the original keeps func_80017300's
-   result in $v1 (a copy GCC's combine removes here) and 1 in $v0 */
+   result in $v1 (a copy GCC's combine removes here) and 1 in $v0.  The
+   copy stays when the variable is still live after the test (tried: one
+   variable for the card's state and firstfile2's result, with the retries'
+   loop not known to run), but nothing found keeps it live without code */
 s32 func_80017500(void) {
     struct DIRENTRY dir;
     struct DIRENTRY *found;
