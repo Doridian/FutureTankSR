@@ -109,12 +109,6 @@ extern SVECTOR D_801F864C;
 extern struct UnkStruct_800219C4 *D_8009344C[3][4];
 extern UnkStruct_801DFA34 *D_8009347C[3][4];
 
-/* 53BF0's (handwritten): the square root of x (0xFFFF from 0xFFFF0000 up) */
-s32 func_800634E4(s32 x);
-
-/* 53BF0's (handwritten): sorts start..end by unk4 */
-void func_80063670(UnkStruct_8006D534_Entry *start, UnkStruct_8006D534_Entry *end);
-
 /* in address order */
 void func_8006D508(UnkStruct_8006D75C *lists);
 void func_8006D534(UnkStruct_8006D75C *lists, UnkStruct_8006D534_Entry *entries, s32 n);

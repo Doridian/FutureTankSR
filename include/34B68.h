@@ -241,8 +241,6 @@ typedef struct UnkStruct_800470DC {
 } UnkStruct_800470DC;
 SIZE_CHECK(UnkStruct_800470DC, 0x2A8);
 
-/* 53BF0's (handwritten, no header): the square root of n */
-s32 func_800634E4(s32 n);
 
 
 

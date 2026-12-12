@@ -2,7 +2,7 @@
    D_8008EBC8 holds its two ends, in .data (the 3370 piece; its owner isn't
    C yet).  A function takes its scratch space off the top
    (&D_8008EBC4[unk0 -= n], growing down) and gives it back by restoring
-   unk0; func_800633F0 (53BF0, handwritten) runs a function with $sp moved
+   unk0; func_800633F0 (53BF0.h, handwritten) runs a function with $sp moved
    onto it.  unk4 is taken from the bottom up.  Used by 34B68 and 5DD08.
 
    D_8008EBC8 must stay a struct of 8 bytes: GCC 2.7.2 -G8 sees it as small
@@ -28,8 +28,5 @@ extern UnkStruct_8008EBC8 D_8008EBC8;
 extern s32 D_80085C48;  /* the top: index into D_80085C50 */
 extern s32 D_80085C4C;  /* the bottom: index into D_80085C50 */
 extern s32 *D_80085C50; /* its words */
-
-/* 53BF0's (handwritten): fn(arg), with $sp at sp + 4 */
-void func_800633F0(s32 *sp, void (*fn)(void *), void *arg);
 
 #endif /* GAME_STACK_H */

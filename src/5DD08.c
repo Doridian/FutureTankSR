@@ -15,6 +15,7 @@
 #include "33060.h"
 #include "49BA0.h"
 #include "5DD08.h"
+#include "53BF0.h"
 
 static s32 D_801F8AAC; /* func_8006D75C's D_8008EBC8.unk4 while its lists stand */
 
