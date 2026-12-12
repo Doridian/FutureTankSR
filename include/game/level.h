@@ -93,22 +93,10 @@ typedef struct UnkStruct_800927FC {
     /* 0x02 */ s16 unk2; /* how many unk28 */
     /* 0x04 */ s32 unk4; /* a sound (func_8003C588's), 0x11 before */
     /* four points of three halfwords each, read first, third, second, fourth */
-    /* 0x08 */ s16 unk8;
-    /* 0x0A */ s16 unkA;
-    /* 0x0C */ s16 unkC;
-    /* 0x0E */ u8 unkE[2];
-    /* 0x10 */ s16 unk10;
-    /* 0x12 */ s16 unk12;
-    /* 0x14 */ s16 unk14;
-    /* 0x16 */ u8 unk16[2];
-    /* 0x18 */ s16 unk18;
-    /* 0x1A */ s16 unk1A;
-    /* 0x1C */ s16 unk1C;
-    /* 0x1E */ u8 unk1E[2];
-    /* 0x20 */ s16 unk20;
-    /* 0x22 */ s16 unk22;
-    /* 0x24 */ s16 unk24;
-    /* 0x26 */ u8 unk26[2];
+    /* 0x08 */ SVECTOR unk8;
+    /* 0x10 */ SVECTOR unk10;
+    /* 0x18 */ SVECTOR unk18;
+    /* 0x20 */ SVECTOR unk20;
     /* 0x28 */ UnkStruct_800927FC_28 *unk28;
 } UnkStruct_800927FC;
 SIZE_CHECK(UnkStruct_800927FC, 0x2C);
