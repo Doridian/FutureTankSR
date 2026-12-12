@@ -218,7 +218,7 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x00098 */ u8 unk98[0xBA - 0x98];
     /* 0x000BA */ s16 unkBA;      /* an image (D_801F85A4), or negative; unk5A4 says where it is in VRAM;
                                      its columns are the memory card's slots, its rows an animation (4B16C) */
-    /* 0x000BC */ u8 unkBC[2];
+    /* 0x000BC */ s16 unkBC;       /* the map's image (D_801F85A4), shown when D_801F8580 is set (4B16C) */
     /* 0x000BE */ s16 unkBE;       /* the radar's images (D_801F85A4), or negative (34B68's
                                       func_80054820): its shields' quad, */
     /* 0x000C0 */ s16 unkC0;       /* its frame, */
