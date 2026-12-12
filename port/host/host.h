@@ -55,6 +55,11 @@ double host_aspect_parse(const char *s);
 struct PsxGl;
 void host_wide_attach(struct PsxGl *gl);
 
+/* state.c: --state-log, the game's variables digested each frame */
+void host_state_open(const char *path);
+void host_state_dump_at(long frame);
+void host_state_frame(uint32_t frame);
+
 /* input.c: the keyboard and game controllers as the two pads */
 void host_input_event(const void *sdl_event);
 void host_input_poll(void);

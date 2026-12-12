@@ -99,6 +99,7 @@ target_compile_definitions(sr_game PRIVATE ${PORT_DEFS} NON_MATCHING PORT_ALIASE
 target_include_directories(sr_game PRIVATE ${ROOT}/include ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/gte)
 target_compile_options(sr_game PRIVATE -std=gnu89 ${PORT_C_FLAGS} -include ${GEN}/port_aliases.h
+    "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/include/game_sections.h"
     -Wall -Wno-unused -Wno-missing-braces -Wno-uninitialized -Wno-sometimes-uninitialized
     -Wno-parentheses -Wno-pointer-sign -Wno-incompatible-pointer-types-discards-qualifiers
     -Wno-deprecated-non-prototype -Wno-visibility -Wno-tautological-compare -Wno-array-bounds
@@ -144,7 +145,7 @@ target_compile_options(sr_psyq PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra 
 # ---- the host ----
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
-    host/cards.c host/wide.c
+    host/cards.c host/wide.c host/state.c
     ${GEN}/exe_fill.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})

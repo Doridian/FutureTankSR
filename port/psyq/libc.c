@@ -9,8 +9,9 @@
 #include "port.h"
 
 /* the seed before the first srand (the game calls srand; this value is
-   not checked against a BIOS) */
-static u32 bios_seed = 0x24040001;
+   not checked against a BIOS).  With the game's variables (sr_data:
+   port/host/state.c digests them) */
+static u32 bios_seed __attribute__((section("sr_data"))) = 0x24040001;
 
 s32 rand(void) {
     s32 r;
