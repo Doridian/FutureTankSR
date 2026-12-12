@@ -4166,14 +4166,16 @@ void func_80029CC0(UnkStruct_80043310 *views) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 28 differing words (us 28, eu 28): the two-player tail; the original loads D_80101484.unk0[0] and [1] before storing through them, as if they were scalars (and doesn't share their address) */
+/* Player i's unit: an inline taking the table's address, so each read
+   loads it afresh (lui/lw), as the original does. */
+static inline UnkStruct_800219C4 *func_80029E2C_player(UnkStruct_80101484 *players, s32 i) {
+    return players->unk0[i];
+}
+
 void func_80029E2C(s16 range) {
     UnkStruct_800219C4 *unit;
     s32 i;
     s16 seen;
-    UnkStruct_800219C4 *a;
-    UnkStruct_800219C4 *b;
     UnkStruct_800219C4 *player;
 
     unit = D_800934AC.unk24300;
@@ -4199,20 +4201,27 @@ void func_80029E2C(s16 range) {
         unit = unit->next;
     }
     if (D_801F8578 == 2) {
-        b = D_80101484.unk0[1];
-        a = D_80101484.unk0[0];
-        b->unk298[1] = 0;
-        a->unk298[0] = 0;
-        seen = func_8003E920(&D_800D8DE8, D_80101484.unk0[0], D_80101484.unk0[1]) == 0;
-        a = D_80101484.unk0[0];
-        b = D_80101484.unk0[1];
-        b->unk298[0] = seen;
-        a->unk298[1] = seen;
+        {
+            UnkStruct_800219C4 *a;
+            UnkStruct_800219C4 *b;
+
+            b = func_80029E2C_player(&D_80101484, 1);
+            a = func_80029E2C_player(&D_80101484, 0);
+            b->unk298[1] = 0;
+            a->unk298[0] = 0;
+        }
+        seen = func_8003E920(&D_800D8DE8, func_80029E2C_player(&D_80101484, 0), func_80029E2C_player(&D_80101484, 1)) == 0;
+        {
+            UnkStruct_800219C4 *a;
+            UnkStruct_800219C4 *b;
+
+            a = func_80029E2C_player(&D_80101484, 0);
+            b = func_80029E2C_player(&D_80101484, 1);
+            b->unk298[0] = seen;
+            a->unk298[1] = seen;
+        }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/D924", func_80029E2C);
-#endif
 
 /* Frees the pools' objects whose time is up (and D_801F8860's).  An object
    without a time goes when its animation is over: the original waits for
