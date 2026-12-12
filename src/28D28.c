@@ -1320,7 +1320,7 @@ s32 func_8003C5EC(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     level->unk1C = (level->unk5F0 - 1) << 8;
     level->unk1E = (level->unk5F4 - 1) << 8;
     /* the pools, as 53F38 clears them */
-    func_80063A18((UnkStruct_80063A18 *) &level->unk285F8);
+    func_80063A18(&level->unk285F8);
     level->unk2863C[0] = NULL;
     level->unk28644[0] = NULL;
     level->unk2864C[0] = NULL;
