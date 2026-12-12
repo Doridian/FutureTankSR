@@ -35,6 +35,9 @@ extern s32 D_801F8550; /* (4B16C, D924; a cheat code toggles it, 8E34) */
 extern s32 D_801F8554; /* (a cheat code toggles it, 8E34) */
 extern s32 D_801F8570; /* non-zero: func_80057C70 sets an axis's value to its target once it is within its limits (46130; D924, 34B68; a cheat code sets it, 8E34) */
 extern s32 D_801F863C; /* 0..2 (a cheat code steps it, 8E34) */
+extern s32 D_801F8640; /* (main clears it; 8E34's debug menu sets it) */
+extern s32 D_801F8644; /* (main clears it; 8E34's debug menu sets it) */
+extern s32 D_801F8648; /* (main sets it; 8E34's debug menu sets it) */
 extern s32 D_801F8578; /* the number of players, 1 or 2 ('%' in 1C4B8's file names' patterns, 33060, D924) */
 extern s32 D_801F857C; /* the player whose messages are shown; the vehicle being loaded (49BA0, 28D28, 34B68) */
 extern s32 D_801F8580; /* selects B9E8's func_8001C3DC's pool sizes ('@' in 1C4B8's file names' patterns) */
