@@ -1,0 +1,157 @@
+--- a/plugins/dfsound/registers.c
++++ b/plugins/dfsound/registers.c
+@@ -24,6 +24,9 @@
+ #include "spu_config.h"
+ #include "spu.h"
+ 
++/* FutureTankSR (tools/get_psx_core.sh): spu.c's recorder hook */
++extern void (*srcheck_spu_log)(int kind, unsigned int cycles, unsigned int a, const void *data, int nbytes);
++
+ static void SoundOn(int start,int end,unsigned short val);
+ static void SoundOff(int start,int end,unsigned short val);
+ static void FModOn(int start,int end,unsigned short val);
+@@ -51,6 +54,8 @@
+ {
+  int r = reg & 0xffe;
+  int rofs = (r - 0xc00) >> 1;
++ if (srcheck_spu_log)
++  srcheck_spu_log(0, cycles, (unsigned)(reg & 0x3fe) << 16 | val, 0, 0);
+  int changed = spu.regArea[rofs] != val;
+  spu.regArea[rofs] = val;
+ 
+--- a/plugins/dfsound/dma.c
++++ b/plugins/dfsound/dma.c
+@@ -22,6 +22,9 @@
+ #include "externals.h"
+ #include "registers.h"
+ 
++/* FutureTankSR (tools/get_psx_core.sh): spu.c's recorder hook */
++extern void (*srcheck_spu_log)(int kind, unsigned int cycles, unsigned int a, const void *data, int nbytes);
++
+ static void set_dma_end(int iSize, unsigned int cycles)
+ {
+  // this must be > psxdma.c dma irq
+@@ -40,6 +43,8 @@
+ {
+  unsigned int addr = spu.spuAddr, irq_addr = regAreaGet(H_SPUirqAddr) << 3;
+  int i, irq_after;
++ if (srcheck_spu_log)
++  srcheck_spu_log(2, cycles, iSize, 0, 0);
+ 
+  do_samples_if_needed(cycles, 1, 2);
+  irq_after = (irq_addr - addr) & 0x7ffff;
+@@ -67,6 +72,8 @@
+ {
+  unsigned int addr = spu.spuAddr, irq_addr = regAreaGet(H_SPUirqAddr) << 3;
+  int i, irq_after;
++ if (srcheck_spu_log)
++  srcheck_spu_log(1, cycles, iSize, pusPSXMem, iSize * 2);
+  
+  do_samples_if_needed(cycles + iSize*2 * 4, 1, 2);
+  irq_after = (irq_addr - addr) & 0x7ffff;
+--- a/plugins/dfsound/spu.c
++++ b/plugins/dfsound/spu.c
+@@ -29,6 +29,17 @@
+ #include "spu_config.h"
+ #include "spu.h"
+ 
++/* FutureTankSR (tools/get_psx_core.sh): a recorder of what the SPU is fed,
++   for port/spu's replay test.  kind 0: a register write (a: reg << 16 | value),
++   1: a DMA write (a: halfwords, data), 2: a DMA read (a: halfwords), 3: CD-DA
++   samples (a: bytes, data), 4: the CD-ROM's volumes (a: ll | lr << 8 | rl << 16
++   | rr << 24), 5: XA samples (a: samples | stereo << 16 | freq/100 << 20, data) */
++void (*srcheck_spu_log)(int kind, unsigned int cycles, unsigned int a, const void *data, int nbytes);
++void srcheck_set_spu_log(void (*fn)(int, unsigned int, unsigned int, const void *, int))
++{
++ srcheck_spu_log = fn;
++}
++
+ #ifdef __arm__
+ #include "arm_features.h"
+ #endif
+@@ -1218,6 +1229,9 @@
+ {
+  if(!xap)       return;
+  if(!xap->freq) return;                // no xa freq ? bye
++ if (srcheck_spu_log)
++  srcheck_spu_log(5, cycle, xap->nsamples | xap->stereo << 16 | (xap->freq / 100) << 20,
++   xap->pcm, xap->nsamples * (xap->stereo ? 4 : 2));
+ 
+  if (is_start)
+   spu.XAPlay = spu.XAFeed = spu.XAStart;
+@@ -1234,6 +1248,8 @@
+ {
+  if (!pcm)      return -1;
+  if (nbytes<=0) return -1;
++ if (srcheck_spu_log)
++  srcheck_spu_log(3, cycle, nbytes, pcm, nbytes);
+ 
+  if (spu.CDDAPlay == spu.CDDAFeed)
+   do_samples(cycle, 1);                // catch up to prevent source underflows later
+@@ -1246,6 +1262,8 @@
+ void CALLBACK SPUsetCDvol(unsigned char ll, unsigned char lr,
+   unsigned char rl, unsigned char rr, unsigned int cycle)
+ {
++ if (srcheck_spu_log)
++  srcheck_spu_log(4, cycle, ll | lr << 8 | rl << 16 | (unsigned)rr << 24, 0, 0);
+  if (spu.XAPlay != spu.XAFeed || spu.CDDAPlay != spu.CDDAFeed)
+   do_samples(cycle, 1);
+  spu.cdv.ll = ll;
+@@ -1582,3 +1600,17 @@
+ }
+ 
+ // vim:shiftwidth=1:expandtab
++
++/* FutureTankSR: the samples' clock (CPU cycles, 768 a sample), and the
++   options a recording runs with: interpolation 2 (Gaussian), volume 1024
++   (the output not scaled) */
++unsigned int srcheck_spu_cycles(void)
++{
++ return spu.cycles_played;
++}
++
++void srcheck_spu_config(int interpolation, int volume)
++{
++ spu_config.iUseInterpolation = interpolation;
++ spu_config.iVolume = volume;
++}
+--- a/frontend/libretro-version-script
++++ b/frontend/libretro-version-script
+@@ -1,5 +1,7 @@
+ {
+    global: retro_*; srcheck_set_gpu_log; srcheck_gpu_sync; srcheck_gpu_state;
++      srcheck_set_spu_log; srcheck_spu_cycles; srcheck_spu_config;
++      srcheck_set_pc_hook;
+    local: *;
+ };
+ 
+--- a/libpcsxcore/psxinterpreter.c
++++ b/libpcsxcore/psxinterpreter.c
+@@ -31,6 +31,18 @@
+ #include <assert.h>
+ #include "../include/compiler_features.h"
+ 
++/* FutureTankSR (tools/get_psx_core.sh): a hook on the instructions fetched
++   in [lo, lo + len), for port/spu's library replay (the interpreter only) */
++static void (*srcheck_pc_hook)(unsigned int pc, unsigned int cycle, const unsigned int *gpr);
++static u32 srcheck_pc_lo, srcheck_pc_len;
++void srcheck_set_pc_hook(void (*fn)(unsigned int, unsigned int, const unsigned int *),
++                         unsigned int lo, unsigned int len)
++{
++	srcheck_pc_hook = fn;
++	srcheck_pc_lo = lo;
++	srcheck_pc_len = len;
++}
++
+ // these may cause issues: because of poor timing we may step
+ // on instructions that real hardware would never reach
+ #define DO_EXCEPTION_RESERVEDI
+@@ -1181,6 +1193,8 @@
+ {
+ 	u32 pc = regs->pc;
+ 
++	if (srcheck_pc_hook && pc - srcheck_pc_lo < srcheck_pc_len)
++		srcheck_pc_hook(pc, regs->cycle, regs->GPR.r);
+ 	addCycle(regs);
+ 	dloadStep(regs);
+ 

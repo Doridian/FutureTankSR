@@ -43,6 +43,35 @@
  *   5  a range's start: its first frame, the last E1-E6 words and the last
  *      GP1(03)-(08) words (13 words); a VRAM record follows
  * Needs the core built by tools/get_psx_core.sh (tools/pcsx_gpulog.patch).
+ *
+ * With $PSX_RUN_SPULOG set to a file, it records what the SPU is fed from
+ * the first frame to the last, for port/spu's replay test
+ * (port/spu/tools/spu_replay.c), the core's SPU set to Gaussian
+ * interpolation and its output not scaled (srcheck_spu_config(2, 1024)),
+ * and without CD audio (CD-DA and XA are the CD-ROM's: the core's options
+ * pcsx_rearmed_nocdaudio and _noxadecoding; $PSX_RUN_SPULOG_CD=1 keeps them):
+ * records of a word (kind << 24 | n) and n words,
+ *   16  a register write: the CPU cycle, reg << 16 | value (reg & 0x3FE)
+ *   17  a DMA write: the cycle, halfwords, the data (padded to a word)
+ *   18  a DMA read: the cycle, halfwords
+ *   19  CD-DA samples: the cycle, bytes, the samples (stereo s16)
+ *   20  the CD-ROM's volumes: the cycle, ll | lr << 8 | rl << 16 | rr << 24
+ *   21  XA samples: the cycle, n | stereo << 16 | freq/100 << 20, the data
+ *   22  the end of a frame: its number, the SPU's sample clock (CPU cycles,
+ *       768 a sample, as the SPU has rendered), the stereo samples output
+ *       during the frame (n), then those n samples
+ *   23  sound RAM: the frame, then 512 KiB; after the frames that are
+ *       multiples of $PSX_RUN_SPULOG_RAM (default 300) and the last
+ *   24  the start: the SPU's sample clock before the first frame
+ * and with $PSX_RUN_SPULOG_CALLS set to LO-HI:PC[*],PC[*],... (a library's
+ * range and its functions' entries; the core's interpreter hook), the
+ * calls into the library from outside it, for port/spu's library replay
+ * (port/spu/tools/snd_replay.c):
+ *   25  a call: the cycle, the entry, a0-a3, ra, the stack's four argument
+ *       words (sp + 0x10)
+ *   26  main RAM: the cycle, then 2 MiB; before the calls of a PC marked *
+ * Cycles are the core's 32-bit counter (it wraps).  Needs the core built by
+ * tools/get_psx_core.sh (tools/pcsx_spulog.patch).
  * The recordings hold the game's data: keep them out of the repository.
  */
 #include <dlfcn.h>
@@ -111,6 +140,12 @@ static FILE *gpulog;
 static int gpulog_on;
 static uint16_t gpulog_vram[VRAM_HALFWORDS];
 
+/* $PSX_RUN_SPULOG */
+static FILE *spulog;
+static uint32_t *spu_audio; /* this frame's output */
+static size_t spu_audio_n, spu_audio_cap;
+static int spu_no_cd; /* the core's CD audio off */
+
 static void die(const char *fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
@@ -156,6 +191,11 @@ static bool environment(unsigned cmd, void *data) {
         return true;
     case RETRO_ENVIRONMENT_GET_VARIABLE: {
         struct retro_variable *v = data;
+        if (spu_no_cd && (!strcmp(v->key, "pcsx_rearmed_nocdaudio") ||
+                          !strcmp(v->key, "pcsx_rearmed_noxadecoding"))) {
+            v->value = "disabled"; /* sic: "disabled" turns them off */
+            return true;
+        }
         for (int i = 0; options[i][0]; i++)
             if (!strcmp(options[i][0], v->key)) {
                 v->value = options[i][1];
@@ -205,13 +245,28 @@ static void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch
     last_w = w, last_h = h, last_pitch = w * bpp;
 }
 
+static void spu_audio_add(const int16_t *data, size_t frames) {
+    if (!spulog)
+        return;
+    if (spu_audio_n + frames > spu_audio_cap) {
+        spu_audio_cap = (spu_audio_n + frames) * 2;
+        spu_audio = realloc(spu_audio, spu_audio_cap * 4);
+        if (!spu_audio)
+            die("out of memory");
+    }
+    memcpy(spu_audio + spu_audio_n, data, frames * 4);
+    spu_audio_n += frames;
+}
+
 static void audio_sample(int16_t l, int16_t r) {
     int16_t s[2] = {l, r};
     audio_hash = fnv(audio_hash, s, sizeof s);
+    spu_audio_add(s, 1);
 }
 
 static size_t audio_batch(const int16_t *data, size_t frames) {
     audio_hash = fnv(audio_hash, data, frames * 4);
+    spu_audio_add(data, frames);
     return frames;
 }
 
@@ -328,6 +383,58 @@ static void gpulog_vram_record(const uint16_t *vram) {
     free(out);
 }
 
+static void spulog_words(int kind, const uint32_t *head, int nhead, const void *data, size_t nbytes) {
+    size_t nw = (nbytes + 3) / 4;
+    uint32_t h = (uint32_t)kind << 24 | (uint32_t)(nhead + nw);
+    fwrite(&h, 4, 1, spulog);
+    fwrite(head, 4, (size_t)nhead, spulog);
+    if (nbytes) {
+        fwrite(data, 1, nbytes, spulog);
+        uint32_t zero = 0;
+        fwrite(&zero, 1, nw * 4 - nbytes, spulog);
+    }
+}
+
+/* the core's recorder (tools/pcsx_spulog.patch) */
+static void spulog_record(int kind, unsigned cycles, unsigned a, const void *data, int nbytes) {
+    uint32_t head[2] = {cycles, a};
+    switch (kind) {
+    case 0: spulog_words(16, head, 2, NULL, 0); break;
+    case 1: spulog_words(17, head, 2, data, (size_t)nbytes); break;
+    case 2: spulog_words(18, head, 2, NULL, 0); break;
+    case 3: spulog_words(19, head, 2, data, (size_t)nbytes); break;
+    case 4: spulog_words(20, head, 2, NULL, 0); break;
+    case 5: spulog_words(21, head, 2, data, (size_t)nbytes); break;
+    }
+}
+
+/* $PSX_RUN_SPULOG_CALLS: the library's range and entries (sorted) */
+static unsigned call_lo, call_hi, *call_pc, call_n;
+static unsigned char *call_ram_flag;
+static uint8_t *call_ram;
+
+static void call_hook(unsigned pc, unsigned cycle, const unsigned *gpr) {
+    unsigned lo = 0, hi = call_n, ra = gpr[31];
+    if (ra - call_lo < call_hi - call_lo)
+        return; /* from the library itself */
+    while (lo < hi) {
+        unsigned mid = (lo + hi) / 2;
+        if (call_pc[mid] < pc)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    if (lo == call_n || call_pc[lo] != pc)
+        return;
+    if (call_ram_flag[lo])
+        spulog_words(26, &cycle, 1, call_ram, 2 * 1024 * 1024);
+    uint32_t w[11] = {cycle, pc, gpr[4], gpr[5], gpr[6], gpr[7], ra};
+    unsigned sp = (gpr[29] + 0x10) & 0x1FFFFF;
+    if (sp <= 2 * 1024 * 1024 - 16)
+        memcpy(w + 7, call_ram + sp, 16);
+    spulog_words(25, w, 11, NULL, 0);
+}
+
 static int cmp_uint(const void *a, const void *b) {
     unsigned x = *(const unsigned *)a, y = *(const unsigned *)b;
     return (x > y) - (x < y);
@@ -338,6 +445,10 @@ int main(int argc, char **argv) {
         die("usage: psx_run CORE.so GAME.cue OUTDIR FRAME[,FRAME...] [SCRIPT]");
     const char *core_path = argv[1], *game = argv[2], *outdir = argv[3];
     verbose = getenv("PSX_RUN_VERBOSE") != NULL;
+    {
+        const char *sl = getenv("PSX_RUN_SPULOG"), *cd = getenv("PSX_RUN_SPULOG_CD");
+        spu_no_cd = sl && *sl && !(cd && !strcmp(cd, "1"));
+    }
 
     unsigned *frames = NULL;
     size_t nframes = 0;
@@ -458,6 +569,70 @@ int main(int argc, char **argv) {
     }
     size_t range = 0;
 
+    /* $PSX_RUN_SPULOG */
+    unsigned (*p_spu_cycles)(void) = NULL;
+    unsigned spulog_ram_every = 300;
+    const char *spulog_path = getenv("PSX_RUN_SPULOG");
+    if (spulog_path && *spulog_path) {
+        const char *every = getenv("PSX_RUN_SPULOG_RAM");
+        if (every && *every)
+            spulog_ram_every = (unsigned)strtoul(every, NULL, 0);
+        void (*p_set_log)(void (*)(int, unsigned, unsigned, const void *, int)) =
+            (void (*)(void (*)(int, unsigned, unsigned, const void *, int)))dlsym(core, "srcheck_set_spu_log");
+        void (*p_config)(int, int) = (void (*)(int, int))dlsym(core, "srcheck_spu_config");
+        p_spu_cycles = (unsigned (*)(void))dlsym(core, "srcheck_spu_cycles");
+        if (!p_set_log || !p_config || !p_spu_cycles)
+            die("%s: no SPU recorder (not built by tools/get_psx_core.sh?)", core_path);
+        spulog = fopen(spulog_path, "wb");
+        if (!spulog)
+            die("%s: %s", spulog_path, strerror(errno));
+        p_config(2, 1024);
+        p_set_log(spulog_record);
+        uint32_t start = p_spu_cycles();
+        spulog_words(24, &start, 1, NULL, 0);
+
+        const char *calls = getenv("PSX_RUN_SPULOG_CALLS");
+        if (calls && *calls) {
+            void (*p_set_hook)(void (*)(unsigned, unsigned, const unsigned *), unsigned, unsigned) =
+                (void (*)(void (*)(unsigned, unsigned, const unsigned *), unsigned, unsigned))dlsym(
+                    core, "srcheck_set_pc_hook");
+            char *end;
+            if (!p_set_hook)
+                die("%s: no PC hook (not built by tools/get_psx_core.sh?)", core_path);
+            call_lo = (unsigned)strtoul(calls, &end, 0);
+            if (*end != '-')
+                die("PSX_RUN_SPULOG_CALLS: LO-HI:PC[*],...");
+            call_hi = (unsigned)strtoul(end + 1, &end, 0);
+            if (*end != ':')
+                die("PSX_RUN_SPULOG_CALLS: LO-HI:PC[*],...");
+            while (*end == ':' || *end == ',') {
+                unsigned pc = (unsigned)strtoul(end + 1, &end, 0);
+                call_pc = realloc(call_pc, (call_n + 1) * sizeof *call_pc);
+                call_ram_flag = realloc(call_ram_flag, call_n + 1);
+                if (!call_pc || !call_ram_flag)
+                    die("out of memory");
+                call_ram_flag[call_n] = *end == '*';
+                if (*end == '*')
+                    end++;
+                call_pc[call_n++] = pc;
+            }
+            if (*end || !call_n)
+                die("PSX_RUN_SPULOG_CALLS: LO-HI:PC[*],...");
+            /* sorted, the flags with them */
+            for (unsigned i = 1; i < call_n; i++)
+                for (unsigned j = i; j && call_pc[j - 1] > call_pc[j]; j--) {
+                    unsigned t = call_pc[j];
+                    unsigned char f = call_ram_flag[j];
+                    call_pc[j] = call_pc[j - 1], call_pc[j - 1] = t;
+                    call_ram_flag[j] = call_ram_flag[j - 1], call_ram_flag[j - 1] = f;
+                }
+            call_ram = p_retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+            if (!call_ram)
+                die("%s: no main RAM", core_path);
+            p_set_hook(call_hook, call_pc[0], call_pc[call_n - 1] + 4 - call_pc[0]);
+        }
+    }
+
     char log_path[PATH_LEN + 16];
     snprintf(log_path, sizeof log_path, "%s/frames.txt", outdir);
     FILE *log = fopen(log_path, "w");
@@ -493,6 +668,13 @@ int main(int argc, char **argv) {
             if (frame == ranges[range][1])
                 gpulog_on = 0, range++;
         }
+        if (spulog) {
+            uint32_t head[3] = {frame, p_spu_cycles(), (uint32_t)spu_audio_n};
+            spulog_words(22, head, 3, spu_audio, spu_audio_n * 4);
+            spu_audio_n = 0;
+            if ((spulog_ram_every && frame % spulog_ram_every == 0) || frame == frames[nframes - 1])
+                spulog_words(23, &frame, 1, p_retro_get_memory_data(SPU_RAM_ID), 512 * 1024);
+        }
         fprintf(log, "%u %u %u %016llx %016llx\n", frame, last_w, last_h,
                 (unsigned long long)video_hash, (unsigned long long)audio_hash);
         while (next < nframes && frames[next] == frame) {
@@ -508,6 +690,8 @@ int main(int argc, char **argv) {
     fclose(log);
     if (gpulog && fclose(gpulog))
         die("%s: write failed", gpulog_path);
+    if (spulog && fclose(spulog))
+        die("%s: write failed", spulog_path);
     p_retro_unload_game();
     p_retro_deinit();
     unlink(bios_link);
