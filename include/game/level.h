@@ -175,7 +175,7 @@ SIZE_CHECK(UnkStruct_80101484, 0x20);
 typedef struct UnkStruct_800D8DE8 {
     /* 0x00000 */ u8 unk0[4];
     /* 0x00004 */ s16 unk4[2];    /* a player's texture page, an index into 28D28's tables (func_8003AF58) */
-    /* 0x00008 */ s16 unk8[2];    /* non-zero: ... (func_8003AF58) */
+    /* 0x00008 */ s16 unk8[2];    /* 0: the player's page loaded 0x80 lower in VRAM (func_8003AF58) */
     /* 0x0000C */ s32 unkC;       /* the heap's bottom when the level started loading (28D28) */
     /* 0x00010 */ s32 unk10;      /* the heap's bottom (D_80103050) while the level is played (259C4) */
     /* 0x00014 */ char unk14[4];  /* the last chunk's tag (28D28's func_80038CA8) */

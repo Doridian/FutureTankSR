@@ -250,7 +250,7 @@ s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
 }
 
 #ifdef NON_MATCHING
-/* 14 differing words (us 14, eu 14): after func_8003D178, the original loads the heap's bottom before testing D_801F8A60 (and keeps the heap's address in another register) */
+/* 14 differing words (us 14, eu 14): after func_8003D178, the original loads the heap's bottom before testing D_801F8A60 (and keeps the heap's address in another register).  Reading heap_bottom() into a local before the test, for an inline that takes it in place of heap->unk4, gets both; what is left then is the words' copy (srl into v0, moved to v1), one word that shifts the rest */
 /* Reads a .LVL file's chunks in turn, each into words off the heap's top
    (given back after it is parsed); 0 if any is missing or bad. */
 s32 func_80038878(char *name) {
@@ -843,10 +843,22 @@ s32 func_80038D54(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     return 1;
 }
 
-#ifdef NON_MATCHING
-/* 54 differing words (us 54, eu 54): the chunk pointer and the bits go in other registers, the early return is a branch over a jump, and the bits and the row are zero-extended where they are used (as if they were halfword registers) */
-s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
+/* A texture page's image loaded into VRAM at x and y (0x80 lower when the
+   player's D_800D8DE8.unk8 is 0), and skipped in the chunk. */
+static inline void page_load(UnkStruct_80038878 *chunk, u16 x, u16 y, u16 bits) {
     RECT rect;
+
+    rect.x = x;
+    rect.y = y + (D_800D8DE8.unk8[D_801F857C] == 0 ? 0x80 : 0);
+    rect.w = 0x100 >> (2 - (bits >> 3));
+    rect.h = 0x80;
+    LoadImage(&rect, (u32 *) chunk->unk4);
+    chunk->unk4 += (bits >> 2) << 15;
+}
+
+/* A kind 2 .LVL file's texture page: one image, loaded at the player's
+   page (D_800D8DE8.unk4) of func_8003B074's tables. */
+s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
     u16 bits;
     s16 page;
 
@@ -859,21 +871,10 @@ s32 func_8003AF58(UnkStruct_80038878 *chunk, s32 *size) {
     bits = chunk_u16(chunk);
     chunk_u16(chunk);
     page = D_800D8DE8.unk4[D_801F857C];
-    rect.x = D_801F8A54[page];
-    rect.y = D_801F8A58[page];
-    if (D_800D8DE8.unk8[D_801F857C] == 0) {
-        rect.y += 0x80;
-    }
-    rect.w = 0x100 >> (2 - (bits >> 3));
-    rect.h = 0x80;
-    LoadImage(&rect, (u32 *) chunk->unk4);
-    chunk->unk4 += (bits >> 2) << 15;
+    page_load(chunk, D_801F8A54[page], D_801F8A58[page], bits);
     *size = chunk_s32(chunk);
     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_8003AF58);
-#endif
 
 /* A .LVL file's texture pages: each loaded into VRAM (LoadTPage), its
    place, its depth and its id kept in D_801F8A54-D_801F8A5C and D_801F8A50. */
@@ -915,8 +916,9 @@ loop:
     return 1;
 }
 
-#ifdef NON_MATCHING
-/* 421 differing words (us 421, eu 421): register allocation from the start (the chunk and the row count swap registers, the original spills more) and the CLUT loops' addressing */
+/* A kind 2 .LVL file's CLUTs, loaded into VRAM, each with 15 more fading
+   it toward D_800D8DE8.unk3C (unless unk40), then the player's images
+   (D_801F85A8), their CLUT indices made CLUTs. */
 s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     RECT rect;
     u16 x0;
@@ -928,7 +930,6 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     s32 r;
     s32 g;
     s32 b;
-    u16 *clut;
     s32 i;
     s32 j;
     s32 k;
@@ -943,7 +944,6 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     s32 cg;
     s32 cb;
     u16 rows;
-    UnkStruct_801F85A4 *img;
     u16 m;
     s32 at;
     u16 rx;
@@ -965,7 +965,6 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     x0 = D_801F8A64;
     buf = heap_alloc_top_words(&D_8010304C, 0x80);
     count = n;
-    clut = cluts;
     i = 0;
     while (1) {
         if (i >= count) {
@@ -984,9 +983,9 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
         rect.h = 1;
         b = D_800D8DE8.unk3C.b;
         LoadImage(&rect, (u32 *) data);
-        *clut = GetClut(rect.x, rect.y);
-        j = 1;
+        cluts[i] = GetClut(rect.x, rect.y);
         if (D_800D8DE8.unk40 == 0) {
+            j = 1;
             do {
                 k = 0;
                 dst = buf;
@@ -1001,7 +1000,10 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
                     cb += (b - cb) * j / 15;
                     src++;
                     k++;
-                    *dst = (c & 0x8000) | ((cb >> 3) << 10) | ((cg >> 3) << 5) | (cr >> 3);
+                    cr >>= 3;
+                    cg >>= 3;
+                    cb >>= 3;
+                    *dst = (c & 0x8000) | (cb << 10) | (cg << 5) | cr;
                     dst++;
                 } while (k < 0x100);
                 if (0x100 - x < w) {
@@ -1022,17 +1024,20 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
                 j++;
             } while (j < 16);
         }
-        clut++;
         chunk->unk4 += 0x200;
         i++;
     }
-    k = 0;
-    while (1) {
-        if (k >= 6) {
-            break;
+    {
+        s32 half;
+
+        half = 0;
+        while (1) {
+            if (half >= 6) {
+                break;
+            }
+            half++;
+            chunk->unk4 += 2;
         }
-        k++;
-        chunk->unk4 += 2;
     }
     D_801F8610 = heap_bottom(&D_8010304C);
     m = chunk_u16(chunk);
@@ -1054,17 +1059,14 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
             D_801F85A8[D_801F857C][t].unk24[7] += 0x80;
         }
         if (D_800D8DE8.unk40 != 0) {
-            u = 1;
-            while (1) {
-                if (u >= 16) {
-                    break;
-                }
+            for (u = 1; u < 16; u++) {
                 D_801F85A8[D_801F857C][t].unk0[u] = D_801F85A8[D_801F857C][t].unk0[0];
-                u++;
             }
         } else {
+            i = D_801F85A8[D_801F857C][t].unk0[0];
             for (u = 1; u < 16; u++) {
-                D_801F85A8[D_801F857C][t].unk0[u] = n + D_801F85A8[D_801F857C][t].unk0[0] * 15 + u - 1;
+                at = n + i * 15 + u - 1;
+                D_801F85A8[D_801F857C][t].unk0[u] = at;
             }
         }
         for (u = 0; u < 16; u++) {
@@ -1075,9 +1077,6 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
     *size = chunk_s32(chunk);
     return 1;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/28D28", func_8003B38C);
-#endif
 
 /* A .LVL file's CLUTs, loaded into VRAM (two of them kept in the level),
    then the images (D_801F85A4), where the level's and the animations' are
