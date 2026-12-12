@@ -13,6 +13,7 @@
 #include "1F950.h"
 #include "game/level.h"
 #include "33060.h"
+#include "game/model.h"
 
 
 /* A chunk of a .LVL file being parsed: where it starts and the next word. */
@@ -21,51 +22,6 @@ typedef struct UnkStruct_80038878 {
     /* 0x4 */ u8 *unk4;  /* the next byte to parse */
 } UnkStruct_80038878;
 SIZE_CHECK(UnkStruct_80038878, 0x8);
-
-/* A part of a model (a vehicle's, 28D28's func_8003D178): its vertices
-   and faces, its next sibling and its first child. */
-typedef struct UnkStruct_8003D178_1C { /* a face of four vertices */
-    /* 0x00 */ u16 unk0;
-    /* 0x02 */ u16 unk2[4]; /* its vertices, indices into unk18 */
-    /* 0x0A */ u8 unkA[4];  /* their u */
-    /* 0x0E */ u8 unkE[4];  /* their v */
-    /* 0x12 */ u8 unk12[2];
-} UnkStruct_8003D178_1C;
-SIZE_CHECK(UnkStruct_8003D178_1C, 0x14);
-
-typedef struct UnkStruct_8003D178_20 { /* a face of three vertices */
-    /* 0x00 */ u16 unk0;
-    /* 0x02 */ u16 unk2[3]; /* its vertices, indices into unk18 */
-    /* 0x08 */ u8 unk8[3];  /* their u */
-    /* 0x0B */ u8 unkB[3];  /* their v */
-    /* 0x0E */ u8 unkE[2];
-} UnkStruct_8003D178_20;
-SIZE_CHECK(UnkStruct_8003D178_20, 0x10);
-
-typedef struct UnkStruct_8003D178_18 { /* a vertex */
-    /* 0x0 */ s16 unk0;
-    /* 0x2 */ s16 unk2;
-    /* 0x4 */ s16 unk4;
-    /* 0x6 */ u8 unk6[2];
-} UnkStruct_8003D178_18;
-SIZE_CHECK(UnkStruct_8003D178_18, 0x8);
-
-typedef struct UnkStruct_8003D178 {
-    /* 0x00 */ struct UnkStruct_8003D178 *unk0; /* the next part at its depth */
-    /* 0x04 */ struct UnkStruct_8003D178 *unk4; /* its first child */
-    /* 0x08 */ s16 unk8;
-    /* 0x0A */ s16 unkA;
-    /* 0x0C */ s16 unkC;
-    /* 0x0E */ u8 unkE[2];
-    /* 0x10 */ s16 unk10; /* how many unk18 */
-    /* 0x12 */ s16 unk12; /* how many unk1C */
-    /* 0x14 */ s16 unk14; /* how many unk20 */
-    /* 0x16 */ s16 unk16;
-    /* 0x18 */ UnkStruct_8003D178_18 *unk18;
-    /* 0x1C */ UnkStruct_8003D178_1C *unk1C;
-    /* 0x20 */ UnkStruct_8003D178_20 *unk20;
-} UnkStruct_8003D178;
-SIZE_CHECK(UnkStruct_8003D178, 0x24);
 
 /* What 28D28 uses of other objects (not C yet). */
 /* The level's use of the heap, in words, by what it holds (.sdata, the

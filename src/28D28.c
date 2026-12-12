@@ -1080,7 +1080,7 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
                 chunk_u16(chunk);
                 node->unk16 = chunk_u16(chunk);
                 node->unk10 = chunk_s16(chunk);
-                node->unk18 = heap_alloc_bottom_bytes(&D_8010304C, node->unk10 * sizeof(UnkStruct_8003D178_18));
+                node->unk18 = heap_alloc_bottom_bytes(&D_8010304C, node->unk10 * sizeof(SVECTOR));
                 if (node->unk18 == NULL) {
                     return 0;
                 }
@@ -1089,9 +1089,9 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
                     if (k >= node->unk10) {
                         break;
                     }
-                    node->unk18[k].unk0 = chunk_u16(chunk);
-                    node->unk18[k].unk2 = chunk_u16(chunk);
-                    node->unk18[k].unk4 = chunk_u16(chunk);
+                    node->unk18[k].vx = chunk_u16(chunk);
+                    node->unk18[k].vy = chunk_u16(chunk);
+                    node->unk18[k].vz = chunk_u16(chunk);
                     chunk_u16(chunk);
                     k++;
                 }
