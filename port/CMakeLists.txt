@@ -136,8 +136,10 @@ add_custom_command(
 
 # for everything: the version, the host's C
 set(PORT_DEFS TARGET_PC ${PORT_VERSION_DEFINE}=1 PORT_VERSION_NAME="${PORT_VERSION}")
+# (locals start zeroed; PORT_AUTO_VAR_INIT=pattern shows whether anything reads one unset)
+set(PORT_AUTO_VAR_INIT zero CACHE STRING "-ftrivial-auto-var-init=: zero, pattern or uninitialized")
 set(PORT_C_FLAGS -fsigned-char -fno-strict-aliasing -fwrapv -ffp-contract=off -fno-common
-    -ftrivial-auto-var-init=zero)
+    -ftrivial-auto-var-init=${PORT_AUTO_VAR_INIT})
 if(PORT_SANITIZE)
     # (not alignment: the game's heap, D_8010304C, hands out 4-byte-aligned words, as
     # on the PlayStation, and x86-64 and WebAssembly read those fine)
