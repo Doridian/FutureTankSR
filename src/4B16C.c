@@ -1238,7 +1238,11 @@ void func_8005CD3C(UnkStruct_8005C79C *item) {
 }
 
 #ifdef NON_MATCHING
-/* 112 differing words (us 112, eu 112): the original keeps &D_8008E5C0.unkA4.unk1C and &D_8008E5C0 in registers through the loop, and lit on the stack */
+/* 124 differing words (us 124, eu 124): loop.c doesn't hoist &D_8008E5C0.unkA4.unk1C, which the
+   original keeps in a register (D_8008E5C0's address derived from it, lit on the stack).  The
+   register lives from its set to the limit's load, too short a life for a loop this long; with
+   the cursor copied through a second variable in between (p = q = ...unk1C) it lives one insn
+   longer and the function matches. */
 /* Draws a bar item: unk44 boxes, the first ones (its value's share) in its
    first colour, the others in its second. */
 void func_8005CD84(UnkStruct_8005C79C *item) {
@@ -1253,28 +1257,20 @@ void func_8005CD84(UnkStruct_8005C79C *item) {
     x = item->unkC.vx;
     y = item->unkC.vy;
     for (i = 0; i < item->unk44; i++) {
-        p = D_8008E5C0.unkA4.unk1C;
-        if (p >= D_8008E5C0.unkC8.unk1C) {
+        if ((p = D_8008E5C0.unkA4.unk1C) >= D_8008E5C0.unkC8.unk1C) {
             return;
         }
         SetSemiTrans(p, item->unk20_10);
-        p->x0 = x;
-        p->y0 = y;
-        p->y1 = y;
-        p->x2 = x;
-        p->x1 = x + item->unk10;
-        p->y2 = y + item->unk12;
-        p->x3 = x + item->unk10;
-        p->y3 = y + item->unk12;
+        setXYWH(p, x, y, item->unk10, item->unk12);
         if (i < lit) {
             setRGB0(p, item->unk28[0].r, item->unk28[0].g, item->unk28[0].b);
         } else {
             setRGB0(p, item->unk28[1].r, item->unk28[1].g, item->unk28[1].b);
         }
+        x += item->unk10 + item->unk45;
         ot = D_8008E5C0.unk0 + 1;
         addPrim(ot, p);
         D_8008E5C0.unkA4.unk1C++;
-        x += item->unk10 + item->unk45;
     }
 }
 #else
@@ -1899,11 +1895,6 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
     }
 }
 
-/* The level's place `i` (game/level.h's D_80101484). */
-static inline UnkStruct_801014A0 *level_place(s32 i) {
-    return &D_80101484.unk1C[i];
-}
-
 /* A POLY_G3's corners. */
 static inline void g3_xy(POLY_G3 *p, s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32 y2) {
     p->x0 = x0;
@@ -1915,7 +1906,9 @@ static inline void g3_xy(POLY_G3 *p, s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32
 }
 
 #ifdef NON_MATCHING
-/* 20 differing words (us 20, eu 20): the arrow's colours: 8 in v1 and the frame count's in v0, the original's the other way round, and its green stored before the centre's y is worked out */
+/* 4 differing words (us 4, eu 4): the arrow's cy >> 8 goes to cy's register (t0), the
+   original's to a temporary (a1); with a temporary, the arrow's green is scheduled before
+   its y again and the 8 lands in v1. */
 /* Draws the map: a frame (D_8008EE84[0] its sides, [1] its top and
    bottom); in a level with a map (D_801F8580), the first player as an
    arrow turned his way, spawn points 500..505 still to take (a blinking
@@ -1993,14 +1986,14 @@ void func_8005E528(UnkStruct_8005C79C *item) {
         s16 a;
 
         p = D_8008E5C0.unkA4.unk10;
-        cx = D_80101484.unk0[0]->unk6C.unkBC.vx;
-        cy = D_80101484.unk0[0]->unk6C.unkBC.vz;
+        cx = D_80101484.unk0[0]->unk6C.unkBC.vx >> 7;
+        cy = D_80101484.unk0[0]->unk6C.unkBC.vz >> 8;
         a = D_80101484.unk0[0]->unk6C.unkB4.vy;
         p->r0 = p->r1 = p->r2 = 8;
         p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
         p->b0 = p->b1 = p->b2 = 8;
-        cx = (cx >> 7) + x;
-        cy = y + h - (cy >> 8);
+        cx += x;
+        cy = y + h - cy;
         p->x0 = cx - ((trig_sin(a) * 5 + 0x400) >> 11);
         p->y0 = cy - ((trig_cos(a) * 5 + 0x800) >> 12);
         p->x1 = cx - ((trig_sin(a + 0x600) * 3 + 0x400) >> 11);
@@ -2072,19 +2065,16 @@ void func_8005E528(UnkStruct_8005C79C *item) {
     }
     j = 0;
     while (1) {
-        UnkStruct_801014A0 *place;
-
         if (j >= D_80101484.unk10) {
             break;
         }
-        place = level_place(j);
-        if (place->unkA != 0) {
+        if (D_80101484.unk1C[j].unkA != 0) {
             POLY_G3 *p;
             s32 cx;
             s32 cy;
 
-            cx = (place->unk0.vx >> 7) + x;
-            cy = y + h - (place->unk0.vz >> 8);
+            cx = (D_80101484.unk1C[j].unk0.vx >> 7) + x;
+            cy = y + h - (D_80101484.unk1C[j].unk0.vz >> 8);
             p = D_8008E5C0.unkA4.unk10;
             p->r0 = p->r1 = p->r2 = (D_801F8538 & 0x3F) * 4;
             p->g0 = p->g1 = p->g2 = (D_801F8538 & 0x3F) * 4;
@@ -2133,8 +2123,6 @@ void func_8005E528(UnkStruct_8005C79C *item) {
 INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005E528);
 #endif
 
-#ifdef NON_MATCHING
-/* 6 differing words (us 6, eu 6): the colour in v1, the original's in v0, and &t's addiu scheduled before its stores */
 /* Draws a memory card file's title in an item (kind 9), up to 3 lines
    broken at spaces, brighter when player 1 has it selected; "(Empty)" for
    none. */
@@ -2146,20 +2134,21 @@ void func_8005F134(UnkStruct_8005C79C *item) {
     char *d;
     s32 n;
     s32 lines;
-    s16 c;
 
     func_80062DA0(&t, 0);
     t.unk4 = 1;
     t.unk6 = 1;
     t.unk8 = 0;
     t.unk28 = &D_80085CC4;
-    c = 0x7F;
     if (D_801F8AA8->unkC[0] == item) {
-        c = 0xC0;
+        t.unk10 = 0xC0;
+        t.unk12 = 0xC0;
+        t.unk14 = 0xC0;
+    } else {
+        t.unk10 = 0x7F;
+        t.unk12 = 0x7F;
+        t.unk14 = 0x7F;
     }
-    t.unk10 = c;
-    t.unk12 = c;
-    t.unk14 = c;
     text_moveto(&t, item->unkC.vx + 16, item->unkC.vy + 18);
     if (item->unk1C >= D_801DED1C.unk8) {
         func_800626F0(&t, D_801F89D8, 0, 2);
@@ -2195,9 +2184,6 @@ void func_8005F134(UnkStruct_8005C79C *item) {
         n++;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_8005F134);
-#endif
 
 /* An item of kind 9, a save file: lists the card's save files (none: the
    card's state 10), steps the item's icon every unk46 frames and draws it
@@ -2670,11 +2656,11 @@ void func_8006032C(UnkStruct_800609B8 *form, UnkStruct_800600A8 *def) {
         if (form->unk94 < D_800D38B0.unk0[i].unk4) {
             form->unk94 = D_800D38B0.unk0[i].unk4;
         }
-        if (form->unk98 < D_800D38B0.unk0[i].unk24) {
-            form->unk98 = D_800D38B0.unk0[i].unk24;
+        if (form->unk98 < D_800D38B0.unk0[i].unk24.unk0[0]) {
+            form->unk98 = D_800D38B0.unk0[i].unk24.unk0[0];
         }
-        if (form->unk9C < D_800D38B0.unk0[i].unk2C) {
-            form->unk9C = D_800D38B0.unk0[i].unk2C;
+        if (form->unk9C < D_800D38B0.unk0[i].unk2C.unk0[0]) {
+            form->unk9C = D_800D38B0.unk0[i].unk2C.unk0[0];
         }
         if (form->unkA0 < D_800D38B0.unk0[i].unk36) {
             form->unkA0 = D_800D38B0.unk0[i].unk36;
@@ -3402,7 +3388,7 @@ void func_80061E70(UnkStruct_800609B8 *form, s32 id) {
         item = func_800606B8(form, id + 2);
         if (item != NULL) {
             if (form->unk98 > 0) {
-                item->unk3C = D_800D38B0.unk0[i].unk24 * item->unk40 / form->unk98;
+                item->unk3C = D_800D38B0.unk0[i].unk24.unk0[0] * item->unk40 / form->unk98;
             } else {
                 item->unk3C = 0;
             }
@@ -3410,7 +3396,7 @@ void func_80061E70(UnkStruct_800609B8 *form, s32 id) {
         item = func_800606B8(form, id + 3);
         if (item != NULL) {
             if (form->unk9C > 0) {
-                item->unk3C = D_800D38B0.unk0[i].unk2C * item->unk40 / form->unk9C;
+                item->unk3C = D_800D38B0.unk0[i].unk2C.unk0[0] * item->unk40 / form->unk9C;
             } else {
                 item->unk3C = 0;
             }
@@ -3449,8 +3435,6 @@ UnkStruct_800609B8 *func_8006213C(UnkStruct_801DF20C *forms, s32 n) {
 void func_800621D4(void) {
 }
 
-#ifdef NON_MATCHING
-/* 145 differing words (us 145, eu 145): ok and the file's buffer in other registers */
 /* Reads the forms of file `name`; 0 when it can't. */
 s32 func_800621DC(UnkStruct_801DF20C *forms, char *name) {
     UnkStruct_800593A0 stream;
@@ -3478,8 +3462,8 @@ s32 func_800621DC(UnkStruct_801DF20C *forms, char *name) {
                     stream.unk4 += len;
                     n = stream_word(&stream);
                     while (1) {
-                        ok = 1;
                         if (--n == -1) {
+                            ok = 1;
                             break;
                         }
                         form = heap_alloc_bottom(&D_8010304C, sizeof(UnkStruct_800600A8));
@@ -3507,9 +3491,6 @@ s32 func_800621DC(UnkStruct_801DF20C *forms, char *name) {
     func_800624C4(forms);
     return ok;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/4B16C", func_800621DC);
-#endif
 
 void func_8006241C(UnkStruct_801DF20C *forms) {
     forms->unk4.unk68 = NULL;
