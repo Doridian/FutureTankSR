@@ -141,6 +141,29 @@ static inline void *heap_alloc_bottom_rounded(UnkStruct_8010304C *heap, s32 size
     return p;
 }
 
+/* Gives the words taken off the heap's top since mark back. */
+static inline void heap_release(UnkStruct_8010304C *heap, s32 mark) {
+    heap->unk0 = mark;
+}
+
+/* Gives the heap's top back to mark, then takes size bytes, in words, off
+   it: NULL (and D_801DE738 set) when there isn't room. */
+static inline void *heap_realloc_top(UnkStruct_8010304C *heap, s32 mark, s32 size) {
+    u32 words;
+    u32 *p;
+
+    heap->unk0 = mark;
+    words = (u32) (size + 3) >> 2;
+    if ((u32) (heap->unk0 - heap->unk4) < words) {
+        D_801DE738 = 1;
+        p = NULL;
+    } else {
+        heap->unk0 -= words;
+        p = &heap->unk8[heap->unk0];
+    }
+    return p;
+}
+
 /* Copies a file name's pattern, its first ~ replaced by n's tens and the
    others by its units. */
 void func_80038528(char *pattern, char *dst, s32 n) {
@@ -221,109 +244,102 @@ s32 func_800385B8(UnkStruct_800D8DE8 *level, s32 at, s32 percent) {
 }
 
 #ifdef NON_MATCHING
-/* 236 differing words (us 236, eu 236): the heap's address goes in other registers, and the top after each release is reloaded rather than known to be the mark */
+/* 14 differing words (us 14, eu 14): after func_8003D178, the original loads the heap's bottom before testing D_801F8A60 (and keeps the heap's address in another register) */
 /* Reads a .LVL file's chunks in turn, each into words off the heap's top
    (given back after it is parsed); 0 if any is missing or bad. */
 s32 func_80038878(char *name) {
-    s32 pos;
-    u8 unused[20]; /* not used: the frame has room for it */
+    s32 pos[6]; /* the file's (unused by func_8005863C and the others) */
     UnkStruct_80038878 chunk;
     s32 size;
     s32 mark = heap_mark(&D_8010304C);
     s32 ok;
     u32 *buf;
 
-    if (func_8005863C(&pos, name) == 0) {
+    if (func_8005863C(pos, name) == 0) {
         goto fail;
     }
     size = 0x800;
-    buf = heap_alloc_top(&D_8010304C, size);
+    buf = heap_alloc_top_words(&D_8010304C, (u32) (size + 3) >> 2);
     if (buf == NULL) {
         goto fail;
     }
     chunk.unk0 = (u32 *) (chunk.unk4 = (u8 *) buf);
-    if (func_80058664(&pos, buf, size >> 11) == 0) {
+    if (func_80058664(pos, buf, size >> 11) == 0) {
         goto fail;
     }
-    ok = 0;
     if (func_80038CA8(&D_800D8DE8, &chunk, &size) == 0) {
+        ok = 0;
         goto done;
     }
-    D_8010304C.unk0 = mark;
-    buf = heap_alloc_top(&D_8010304C, size);
+    buf = heap_realloc_top(&D_8010304C, mark, size);
     if (buf == NULL) {
         goto fail;
     }
     chunk.unk0 = (u32 *) (chunk.unk4 = (u8 *) buf);
-    if (func_80058664(&pos, buf, size >> 11) == 0) {
+    if (func_80058664(pos, buf, size >> 11) == 0) {
         goto fail;
     }
-    ok = 0;
     if (func_80038D54(&D_800D8DE8, &chunk, &size) == 0) {
-        goto done;
-    }
-    D_8010304C.unk0 = mark;
-    buf = heap_alloc_top(&D_8010304C, size);
-    if (buf == NULL) {
-        goto fail;
-    }
-    chunk.unk0 = (u32 *) (chunk.unk4 = (u8 *) buf);
-    if (func_80058664(&pos, buf, size >> 11) == 0) {
-        goto fail;
-    }
-    if (D_801F8A60 == 2 ? func_8003AF58(&chunk, &size) : func_8003B074(&chunk, &size)) {
-    } else {
         ok = 0;
         goto done;
     }
-    D_8010304C.unk0 = mark;
-    buf = heap_alloc_top(&D_8010304C, size);
+    buf = heap_realloc_top(&D_8010304C, mark, size);
     if (buf == NULL) {
         goto fail;
     }
     chunk.unk0 = (u32 *) (chunk.unk4 = (u8 *) buf);
-    if (func_80058664(&pos, buf, size >> 11) == 0) {
+    if (func_80058664(pos, buf, size >> 11) == 0) {
         goto fail;
     }
-    if (D_801F8A60 == 2 ? func_8003B38C(&chunk, &size) : func_8003BB30(&D_800D8DE8, &chunk, &size)) {
-    } else {
+    if (!(D_801F8A60 == 2 ? func_8003AF58(&chunk, &size) : func_8003B074(&chunk, &size))) {
         ok = 0;
         goto done;
     }
-    D_8010304C.unk0 = mark;
-    buf = heap_alloc_top(&D_8010304C, size);
+    buf = heap_realloc_top(&D_8010304C, mark, size);
     if (buf == NULL) {
         goto fail;
     }
     chunk.unk0 = (u32 *) (chunk.unk4 = (u8 *) buf);
-    if (func_80058664(&pos, buf, size >> 11) == 0) {
+    if (func_80058664(pos, buf, size >> 11) == 0) {
         goto fail;
     }
-    ok = 0;
+    if (!(D_801F8A60 == 2 ? func_8003B38C(&chunk, &size) : func_8003BB30(&D_800D8DE8, &chunk, &size))) {
+        ok = 0;
+        goto done;
+    }
+    buf = heap_realloc_top(&D_8010304C, mark, size);
+    if (buf == NULL) {
+        goto fail;
+    }
+    chunk.unk0 = (u32 *) (chunk.unk4 = (u8 *) buf);
+    if (func_80058664(pos, buf, size >> 11) == 0) {
+        goto fail;
+    }
     if (func_8003D178(&D_800D8DE8, &chunk, &size) == 0) {
+        ok = 0;
         goto done;
     }
-    D_8010304C.unk0 = mark;
-    ok = 1;
+    heap_release(&D_8010304C, mark);
     if (D_801F8A60 != 0) {
+        ok = 1;
         goto done;
     }
-    buf = heap_alloc_top(&D_8010304C, size);
+    buf = heap_alloc_top_words(&D_8010304C, (u32) (size + 3) >> 2);
     if (buf == NULL) {
         goto fail;
     }
     chunk.unk0 = (u32 *) (chunk.unk4 = (u8 *) buf);
-    if (func_80058664(&pos, buf, size >> 11) == 0) {
+    if (func_80058664(pos, buf, size >> 11) == 0) {
         goto fail;
     }
-    ok = 1;
     if (func_8003C5EC(&D_800D8DE8, &chunk, &size) != 0) {
+        ok = 1;
         goto done;
     }
 fail:
     ok = 0;
 done:
-    func_8005868C(&pos);
+    func_8005868C(pos);
     D_8010304C.unk0 = mark;
     return ok;
 }
