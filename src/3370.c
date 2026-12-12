@@ -1307,10 +1307,6 @@ s32 func_8001524C(s32 level, s32 show) {
 /* The front end: D_801F8544 is the state (the menus' forms, 4B16C; a
    level loaded and played, func_8001482C, func_80012D50, func_800130C8),
    until it is 0x15. */
-#ifdef NON_MATCHING
-/* 26 differing words (us 26, eu 26): back and choice trade registers
-   (s6 and s7): GCC ranks choice first (29 references over 1180 insns to
-   back's 29 over 1186), the original back */
 void func_80015388(void) {
     s32 level;
     s32 show;
@@ -1646,13 +1642,16 @@ void func_80015388(void) {
                 break;
             }
             func_80060C00(form, 1);
-            do {
+            while (1) {
                 func_80061A38(form);
                 if (func_80061E1C(form, 1) == 1) {
                     func_8005C12C(&D_801014A4, func_80061D68(form, 1));
                 }
-            } while (func_80061DEC(form) != 2);
-            D_801F8544 = back;
+                if (func_80061DEC(form) == 2) {
+                    D_801F8544 = back;
+                    break;
+                }
+            }
             func_80060624(form);
             break;
         case 16:
@@ -2083,9 +2082,6 @@ void func_80015388(void) {
         VSync(0);
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/3370", func_80015388);
-#endif
 
 /* The game: set-up, the movie, the front end (func_80015388), shut-down. */
 #ifdef NON_MATCHING
