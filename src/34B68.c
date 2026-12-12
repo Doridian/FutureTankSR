@@ -741,7 +741,94 @@ void func_8004E47C(UnkStruct_800D8DE8 *map) {
     D_8008EBC8.unk0 = top;
 }
 
-INCLUDE_ASM("asm/nonmatchings/34B68", func_8004EAAC);
+/* The things standing on the cells in view (kind 0x5000): each its kind's
+   model tree, turned about y, x and z by its angles, as bright as its cell
+   and with its cell's CLUT. */
+void func_8004EAAC(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *view) {
+    UnkStruct_80050BA8 *stack[16];
+    MATRIX m;
+    MATRIX unused1; /* not used: the frame has room for it */
+    MATRIX m2;
+    VECTOR unused2; /* nor this */
+    u16 light;
+    UnkStruct_800D8DE8_5F8 *cell;
+    UnkStruct_80050BA8 *node;
+    UnkStruct_80030C94 *t;
+    s32 i;
+    s32 x;
+    s32 z;
+    s32 depth;
+    s32 kind;
+    s32 clut;
+
+    i = 0;
+    while (1) {
+        if (i >= map->unk28698->unk0) {
+            break;
+        }
+        z = map->unk28698->unk4[i][0];
+        while (1) {
+            if (z > map->unk28698->unk4[i][1]) {
+                break;
+            }
+            x = map->unk28698->unk1 + i;
+            cell = &map->unk5F8[x][z];
+            if ((cell->unk0 & 0x7000) == 0x5000) {
+                cell_light(map, &light, x, z);
+                clut = cell->unkE;
+                kind = cell->unk10.unk5000->unk10;
+                m = *view;
+                {
+                    VECTOR pos; /* its own block: its slot comes after light's */
+
+                    t = cell->unk10.unk5000;
+                    pos.vx = t->unk0.pos.vx;
+                    pos.vy = t->unk0.pos.vy;
+                    pos.vz = t->unk0.pos.vz;
+                    gte_ldlv0(&pos);
+                    gte_rtv0tr();
+                    gte_stlvl(&m.t);
+                    gte_SetTransMatrix(&m);
+                }
+                m2 = m;
+                if (cell->unk10.unk5000->unk8.vy != 0) {
+                    func_8004CD4C_y(&m, cell->unk10.unk5000->unk8.vy);
+                }
+                if (cell->unk10.unk5000->unk8.vx != 0) {
+                    func_8004CD4C_x(&m, cell->unk10.unk5000->unk8.vx);
+                }
+                if (cell->unk10.unk5000->unk8.vz != 0) {
+                    func_8004CD4C_z(&m, cell->unk10.unk5000->unk8.vz);
+                }
+                depth = 0;
+                stack[0] = node = (UnkStruct_80050BA8 *) D_80091304[kind].unk8;
+                while (stack[depth] != NULL) {
+                    node = stack[depth];
+                    func_80046B68(node, clut, light, D_801F85A4);
+                    if (node->unk4 != NULL) {
+                        stack[depth] = stack[depth]->unk0;
+                        depth++;
+                        stack[depth] = node->unk4;
+                    } else if (node->unk0 != NULL) {
+                        stack[depth] = stack[depth]->unk0;
+                    } else {
+                        depth--;
+                        if (depth < 0) {
+                            break;
+                        }
+                        while (depth > 0 && stack[depth] == NULL) {
+                            depth--;
+                        }
+                    }
+                }
+                gte_SetRotMatrix(view);
+                gte_SetTransMatrix(view);
+            }
+            z++;
+        }
+        i++;
+    }
+}
 
 /* The things on the cells in view (kinds 0x4000 and 0x5000): their
    sprites, as bright as their cell. */

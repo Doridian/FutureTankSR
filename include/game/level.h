@@ -67,7 +67,7 @@ typedef struct UnkStruct_80030C94 {
         SVECTOR pos;                     /* where (vx, vy, vz) */
     } unk0;
     /* 0x08 */ SVECTOR unk8; /* its angles (1F950's func_800313F8 turns by vx and vy) */
-    /* 0x10 */ s32 unk10;    /* its kind: index into 1C4B8's D_800D2190 */
+    /* 0x10 */ s32 unk10;    /* its kind: index into 1C4B8's D_800D2190, and into D_80091304 (34B68) */
 } UnkStruct_80030C94;
 SIZE_CHECK(UnkStruct_80030C94, 0x14);
 
