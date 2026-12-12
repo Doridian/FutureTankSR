@@ -43,4 +43,5 @@ tar xJf "$B/$MED.tar.xz" -C "$B/mednafen" --strip-components=1 \
     mednafen/src/psx/gte.cpp mednafen/COPYING
 
 test -f "$B/pcsx/libpcsxcore/gte.c" && test -f "$B/mednafen/src/psx/gte.cpp"
+touch "$B/pcsx/libpcsxcore/gte.c" # newer than this script: make fetches once
 echo "$B"
