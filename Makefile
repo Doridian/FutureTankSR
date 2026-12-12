@@ -85,7 +85,8 @@ C_OBJS   := $(sort $(filter %.c.o,$(O_FILES)))
 CDSECTOR_LIB = build/tools/libcdsector.so
 
 .PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check \
-	shift-check shift-build symbols progress nonmatching-check port-equiv-check
+	shift-check shift-build symbols progress nonmatching-check port-equiv-check \
+	gte-check gte-oracle-check
 
 all: disc
 
@@ -253,6 +254,62 @@ $(EQUIV_53BF0): $(TOOLS_DIR)/src/equiv_53BF0.c src/53BF0.c $(wildcard include/*.
 	@mkdir -p $(dir $@)
 	$(CC) $(EQUIV_CFLAGS) -DTARGET_PC $(VERSION_DEFINE) -I include -o $@ $(TOOLS_DIR)/src/equiv_53BF0.c src/53BF0.c
 
+# The port's GTE (port/gte/, port/gte/README.md), make gte-check:
+# - gte-oracle-check (no disc needed, in selftest): the GTE against two
+#   emulators' GTEs, Mednafen's and PCSX-ReARMed's, GTE_CASES random and
+#   edge cases (tools/src/gte_oracle.c; their source fetched by
+#   tools/get_gte_oracles.sh, test-only); and the port_gte_* functions
+#   against include/psyq/gte.h's macros, assembled (tools/gte_macros_asm.py)
+#   and run in an R3000A interpreter (tools/src/gte_macros_check.c).
+# - libgte's functions in the port (port/gte/libgte.c) against Psy-Q's asm
+#   in the version's executable, in the interpreter
+#   (tools/src/equiv_libgte.c; skips without the extracted executable).
+GTE_ORACLES   = build/tools/gte_oracles
+GTE_ORACLE    = build/tools/gte_oracle
+GTE_MACROS    = build/tools/gte_macros
+GTE_MACROS_CHECK = build/tools/gte_macros_check
+EQUIV_LIBGTE  = build/tools/equiv_libgte
+GTE_CASES    ?= 1000000
+GTE_PCSX_INC  = -I $(GTE_ORACLES)/pcsx/libpcsxcore -I $(GTE_ORACLES)/pcsx/include
+GTE_PORT_SRC  = port/gte/gte.c port/gte/gte_macros.c port/gte/libgte.c
+GTE_DEPS      = $(wildcard port/gte/*.c port/gte/*.h) $(TOOLS_DIR)/src/r3000_gte.h include/psyq/libgte.h \
+		include/psyq/libgpu.h include/common.h
+GTE_TOOL_CC   = $(CC) $(EQUIV_CFLAGS) -Wextra -DTARGET_PC $(VERSION_DEFINE) -I include -I port/gte
+
+gte-check: gte-oracle-check $(EQUIV_LIBGTE)
+	$(EQUIV_LIBGTE) assets/disc/files/$(EXE) symbol_addrs.$(VERSION).txt
+
+gte-oracle-check: $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin
+	$(GTE_ORACLE) $(GTE_CASES)
+	$(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(GTE_MACROS).txt
+
+$(GTE_ORACLES)/pcsx/libpcsxcore/gte.c: $(TOOLS_DIR)/get_gte_oracles.sh
+	$(TOOLS_DIR)/get_gte_oracles.sh
+
+$(GTE_ORACLE): $(TOOLS_DIR)/src/gte_oracle.c $(TOOLS_DIR)/src/gte_oracle_pcsx.c \
+		$(TOOLS_DIR)/src/gte_oracle_mednafen.cpp port/gte/gte.c port/gte/gte.h \
+		$(GTE_ORACLES)/pcsx/libpcsxcore/gte.c
+	@mkdir -p $@.o
+	$(CC) -O2 -w -c $(GTE_PCSX_INC) -o $@.o/pcsx_gte.o $(GTE_ORACLES)/pcsx/libpcsxcore/gte.c
+	$(CC) -O2 -w -c $(GTE_PCSX_INC) -o $@.o/pcsx_divider.o $(GTE_ORACLES)/pcsx/libpcsxcore/gte_divider.c
+	$(CC) -O2 -Wall -c $(GTE_PCSX_INC) -o $@.o/pcsx_shim.o $(TOOLS_DIR)/src/gte_oracle_pcsx.c
+	$(CXX) -O2 -w -c -I $(GTE_ORACLES)/mednafen/src/psx -o $@.o/mednafen.o $(TOOLS_DIR)/src/gte_oracle_mednafen.cpp
+	$(CC) $(EQUIV_CFLAGS) -Wextra -c -o $@.o/gte.o port/gte/gte.c
+	$(CC) $(EQUIV_CFLAGS) -c -I port/gte -o $@.o/main.o $(TOOLS_DIR)/src/gte_oracle.c
+	$(CXX) -o $@ $@.o/main.o $@.o/gte.o $@.o/pcsx_gte.o $@.o/pcsx_divider.o $@.o/pcsx_shim.o $@.o/mednafen.o
+
+$(GTE_MACROS).bin: $(TOOLS_DIR)/gte_macros_asm.py include/psyq/gte.h
+	@mkdir -p $(dir $@)
+	$(PYTHON) $(TOOLS_DIR)/gte_macros_asm.py include/psyq/gte.h $(GTE_MACROS) $(AS)
+
+$(GTE_MACROS_CHECK): $(TOOLS_DIR)/src/gte_macros_check.c $(GTE_DEPS)
+	@mkdir -p $(dir $@)
+	$(GTE_TOOL_CC) -o $@ $(TOOLS_DIR)/src/gte_macros_check.c $(GTE_PORT_SRC) -lm
+
+$(EQUIV_LIBGTE): $(TOOLS_DIR)/src/equiv_libgte.c $(GTE_DEPS)
+	@mkdir -p $(dir $@)
+	$(GTE_TOOL_CC) -o $@ $(TOOLS_DIR)/src/equiv_libgte.c $(GTE_PORT_SRC) -lm
+
 # port/gpu's replay test: the original disc run with mission1's input as
 # for the shift check, the GPU's input recorded over GPU_FRAMES (psx_run's
 # $$PSX_RUN_GPULOG, tools/pcsx_gpulog.patch) into build/<v>/gpu.log (about
@@ -285,8 +342,10 @@ $(GPU_TEST): $(GPU_TEST_SRC) $(wildcard port/gpu/*.h) include/psyq/libgpu.h incl
 		-o $@ $(GPU_TEST_SRC)
 
 # what CI checks without a disc
-selftest: $(CDSECTOR_LIB) $(GPU_TEST)
+selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin
 	$(PYTHON) $(TOOLS_DIR)/disc.py selftest
+	$(GTE_ORACLE) $(GTE_CASES)
+	$(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(GTE_MACROS).txt
 	$(PYTHON) -m py_compile $(TOOLS_DIR)/*.py
 	$(GPU_TEST)
 
