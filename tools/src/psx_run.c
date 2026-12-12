@@ -63,6 +63,13 @@
  *   23  sound RAM: the frame, then 512 KiB; after the frames that are
  *       multiples of $PSX_RUN_SPULOG_RAM (default 300) and the last
  *   24  the start: the SPU's sample clock before the first frame
+ * and with $PSX_RUN_SPULOG_CALLS set to LO-HI:PC[*],PC[*],... (a library's
+ * range and its functions' entries; the core's interpreter hook), the
+ * calls into the library from outside it, for port/spu's library replay
+ * (port/spu/tools/snd_replay.c):
+ *   25  a call: the cycle, the entry, a0-a3, ra, the stack's four argument
+ *       words (sp + 0x10)
+ *   26  main RAM: the cycle, then 2 MiB; before the calls of a PC marked *
  * Cycles are the core's 32-bit counter (it wraps).  Needs the core built by
  * tools/get_psx_core.sh (tools/pcsx_spulog.patch).
  * The recordings hold the game's data: keep them out of the repository.
@@ -401,6 +408,33 @@ static void spulog_record(int kind, unsigned cycles, unsigned a, const void *dat
     }
 }
 
+/* $PSX_RUN_SPULOG_CALLS: the library's range and entries (sorted) */
+static unsigned call_lo, call_hi, *call_pc, call_n;
+static unsigned char *call_ram_flag;
+static uint8_t *call_ram;
+
+static void call_hook(unsigned pc, unsigned cycle, const unsigned *gpr) {
+    unsigned lo = 0, hi = call_n, ra = gpr[31];
+    if (ra - call_lo < call_hi - call_lo)
+        return; /* from the library itself */
+    while (lo < hi) {
+        unsigned mid = (lo + hi) / 2;
+        if (call_pc[mid] < pc)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    if (lo == call_n || call_pc[lo] != pc)
+        return;
+    if (call_ram_flag[lo])
+        spulog_words(26, &cycle, 1, call_ram, 2 * 1024 * 1024);
+    uint32_t w[11] = {cycle, pc, gpr[4], gpr[5], gpr[6], gpr[7], ra};
+    unsigned sp = (gpr[29] + 0x10) & 0x1FFFFF;
+    if (sp <= 2 * 1024 * 1024 - 16)
+        memcpy(w + 7, call_ram + sp, 16);
+    spulog_words(25, w, 11, NULL, 0);
+}
+
 static int cmp_uint(const void *a, const void *b) {
     unsigned x = *(const unsigned *)a, y = *(const unsigned *)b;
     return (x > y) - (x < y);
@@ -556,6 +590,47 @@ int main(int argc, char **argv) {
         p_set_log(spulog_record);
         uint32_t start = p_spu_cycles();
         spulog_words(24, &start, 1, NULL, 0);
+
+        const char *calls = getenv("PSX_RUN_SPULOG_CALLS");
+        if (calls && *calls) {
+            void (*p_set_hook)(void (*)(unsigned, unsigned, const unsigned *), unsigned, unsigned) =
+                (void (*)(void (*)(unsigned, unsigned, const unsigned *), unsigned, unsigned))dlsym(
+                    core, "srcheck_set_pc_hook");
+            char *end;
+            if (!p_set_hook)
+                die("%s: no PC hook (not built by tools/get_psx_core.sh?)", core_path);
+            call_lo = (unsigned)strtoul(calls, &end, 0);
+            if (*end != '-')
+                die("PSX_RUN_SPULOG_CALLS: LO-HI:PC[*],...");
+            call_hi = (unsigned)strtoul(end + 1, &end, 0);
+            if (*end != ':')
+                die("PSX_RUN_SPULOG_CALLS: LO-HI:PC[*],...");
+            while (*end == ':' || *end == ',') {
+                unsigned pc = (unsigned)strtoul(end + 1, &end, 0);
+                call_pc = realloc(call_pc, (call_n + 1) * sizeof *call_pc);
+                call_ram_flag = realloc(call_ram_flag, call_n + 1);
+                if (!call_pc || !call_ram_flag)
+                    die("out of memory");
+                call_ram_flag[call_n] = *end == '*';
+                if (*end == '*')
+                    end++;
+                call_pc[call_n++] = pc;
+            }
+            if (*end || !call_n)
+                die("PSX_RUN_SPULOG_CALLS: LO-HI:PC[*],...");
+            /* sorted, the flags with them */
+            for (unsigned i = 1; i < call_n; i++)
+                for (unsigned j = i; j && call_pc[j - 1] > call_pc[j]; j--) {
+                    unsigned t = call_pc[j];
+                    unsigned char f = call_ram_flag[j];
+                    call_pc[j] = call_pc[j - 1], call_pc[j - 1] = t;
+                    call_ram_flag[j] = call_ram_flag[j - 1], call_ram_flag[j - 1] = f;
+                }
+            call_ram = p_retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+            if (!call_ram)
+                die("%s: no main RAM", core_path);
+            p_set_hook(call_hook, call_pc[0], call_pc[call_n - 1] + 4 - call_pc[0]);
+        }
     }
 
     char log_path[PATH_LEN + 16];
