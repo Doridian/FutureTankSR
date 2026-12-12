@@ -159,22 +159,21 @@ void func_800352C0(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, s16 far) {
     }
 }
 
-/* the point d away from (x, z) at angle a, on the ground */
-static inline void func_80035BA8_at(DVECTOR *p, s16 x, s16 z, s16 a, s16 d) {
-    p->vx = x - ((d * trig_sin(a)) >> 12);
-    p->vy = z + ((d * trig_cos(a)) >> 12);
+/* the point d away from (x, z) at angle a, on the ground, into *px and
+   *pz */
+static inline void func_80035BA8_at(s16 *px, s16 *pz, s16 x, s16 z, s16 a, s16 d) {
+    *px = x - ((d * trig_sin(a)) >> 12);
+    *pz = z + ((d * trig_cos(a)) >> 12);
 }
 
-#ifdef NON_MATCHING
-/* 90 differing words (us 90, eu 90): the point behind the camera's registers, the first lowest's copy */
 /* The rows of cells the camera sees: a fan of five points out to f->unk8
-   from a little behind it, in cells of 128 (two to a row). */
+   from a little behind it (r is first how far behind), in cells of 128
+   (two to a row). */
 void func_80035BA8(UnkStruct_80036720 *f) {
     DVECTOR eye;
     DVECTOR fan[5];
     UnkStruct_80043310 *cam;
     s16 a;
-    s16 back;
     s16 r;
     s16 half;
     s16 step;
@@ -183,8 +182,8 @@ void func_80035BA8(UnkStruct_80036720 *f) {
     s32 lo;
     s32 hi;
 
-    back = 0x40;
-    func_80035BA8_at(&eye, f->unk0->unk8.vx, f->unk0->unk8.vz, f->unk0->unk0.vy + 0x800, back);
+    r = 0x40;
+    func_80035BA8_at(&eye.vx, &eye.vy, f->unk0->unk8.vx, f->unk0->unk8.vz, f->unk0->unk0.vy + 0x800, r);
     cam = f->unk0;
     half = 0x200;
     r = f->unk8;
@@ -205,8 +204,9 @@ void func_80035BA8(UnkStruct_80036720 *f) {
         a += step;
         i++;
     }
-    eye.vx = lo = hi = eye.vx >> shift;
+    eye.vx >>= shift;
     eye.vy >>= shift;
+    lo = hi = eye.vx;
     for (i = 0; i < 5; i++) {
         if (fan[i].vx < lo) {
             lo = fan[i].vx;
@@ -234,19 +234,17 @@ void func_80035BA8(UnkStruct_80036720 *f) {
     func_8003643C(f->unkC, f->unk4->unk5F0 - 2, f->unk4->unk5F4 - 2);
     func_80036344(f->unk10, f->unkC);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/259C4", func_80035BA8);
-#endif
 
-#ifdef NON_MATCHING
-/* 215 differing words (us 215, eu 215): registers and the order of the differences' sign extensions */
-/* Widens rows' rows along the line from a to b (Bresenham's). */
+/* Widens rows' rows along the line from a to b (Bresenham's: err
+   starts at the minor axis's step less half the major's, each step's
+   doubled). */
 void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b) {
     DVECTOR t;
     s16 dx;
     s16 dy;
-    s16 adx;
-    s16 step;
+    s16 ady;
+    s16 ax;
+    s16 ay;
     s16 err;
     s16 n;
 
@@ -257,74 +255,76 @@ void func_80035F34(UnkStruct_800363B4 *rows, DVECTOR a, DVECTOR b) {
     }
     dx = b.vx - a.vx;
     dy = b.vy - a.vy;
-    if ((dy < 0 ? -dy : dy) < dx) {
+    ady = dy < 0 ? -dy : dy;
+    if (dx > ady) {
         if (dy >= 0) {
-            step = dy * 2;
-            err = step - dx;
+            ay = dy << 1;
+            err = ay - ((s16) (dx << 1) >> 1);
             func_800362AC(rows, &a);
             n = dx;
+            ax = dx << 1;
             while (--n != -1) {
                 if (err >= 0) {
-                    err += step - dx * 2;
                     a.vy++;
+                    err += ay - ax;
                 } else {
-                    err += step;
+                    err += ay;
                 }
                 a.vx++;
                 func_800362AC(rows, &a);
             }
         } else {
-            step = -dy * 2;
-            err = step - dx;
+            ay = -dy * 2;
+            err = ay - ((s16) (dx << 1) >> 1);
             func_800362AC(rows, &a);
             n = dx;
+            ax = dx << 1;
             while (--n != -1) {
                 if (err >= 0) {
-                    err += step - dx * 2;
                     a.vy--;
+                    err += ay - ax;
                 } else {
-                    err += step;
+                    err += ay;
                 }
                 a.vx++;
                 func_800362AC(rows, &a);
             }
         }
     } else if (dy >= 0) {
-        step = dx * 2;
-        err = step - dy;
+        ax = dx << 1;
+        err = ax - ((s16) (dy << 1) >> 1);
         func_800362AC(rows, &a);
         n = dy;
+        ay = dy << 1;
         while (--n != -1) {
             if (err >= 0) {
-                err += step - dy * 2;
                 a.vx++;
+                err += ax - ay;
             } else {
-                err += step;
+                err += ax;
             }
             a.vy++;
             func_800362AC(rows, &a);
         }
     } else {
-        adx = -dy;
-        step = dx * 2;
-        err = step - adx;
+        ax = dx << 1;
+        dy *= -1;
+        err = ax - ((s16) (dy << 1) >> 1);
         func_800362AC(rows, &a);
-        n = adx;
+        n = dy;
+        ay = dy << 1;
         while (--n != -1) {
             if (err >= 0) {
-                err += step - adx * 2;
                 a.vx++;
+                err += ax - ay;
             } else {
-                err += step;
+                err += ax;
             }
             a.vy--;
             func_800362AC(rows, &a);
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/259C4", func_80035F34);
-#endif
 
 static inline s16 func_800362AC_min(s16 a, s16 b) {
     return (a < b) ? a : b;
@@ -374,8 +374,17 @@ void func_800363B4(UnkStruct_800363B4 *rows) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 180 differing words (us 180, eu 180): the clamps' u16 limits are hoisted out of the loop, the original's aren't */
+/* f, no more than m (the limit taken first, f only if below it) */
+#define func_8003643C_limit(f, m) \
+    {                             \
+        s32 v = (m);              \
+                                  \
+        if ((f) < v) {            \
+            v = (f);              \
+        }                         \
+        (f) = v;                  \
+    }
+
 /* Keeps rows' rows inside the level (up to row maxx, values up to maxz):
    a row past maxx goes into the next, a row the same as the one before
    goes into it. */
@@ -384,9 +393,9 @@ void func_8003643C(UnkStruct_800363B4 *rows, u16 maxx, u16 maxz) {
     s32 j;
 
     for (i = 0; i < rows->unk0; i++) {
-        rows->unk6[i].unk2 = rows->unk6[i].unk2 < maxz ? rows->unk6[i].unk2 : maxz;
-        rows->unk6[i].unk4 = rows->unk6[i].unk4 < maxz ? rows->unk6[i].unk4 : maxz;
-        rows->unk6[i].unk0 = rows->unk6[i].unk0 < maxx ? rows->unk6[i].unk0 : maxx;
+        func_8003643C_limit(rows->unk6[i].unk2, maxz);
+        func_8003643C_limit(rows->unk6[i].unk4, maxz);
+        func_8003643C_limit(rows->unk6[i].unk0, maxx);
         rows->unk6[i].unk2 = rows->unk6[i].unk2 < 0 ? 0 : rows->unk6[i].unk2;
         rows->unk6[i].unk4 = rows->unk6[i].unk4 < 0 ? 0 : rows->unk6[i].unk4;
         rows->unk6[i].unk0 = rows->unk6[i].unk0 < 0 ? 0 : rows->unk6[i].unk0;
@@ -396,7 +405,7 @@ void func_8003643C(UnkStruct_800363B4 *rows, u16 maxx, u16 maxz) {
             if (rows->unk6[i].unk0 <= maxx) {
                 break;
             }
-            rows->unk6[i].unk2 = rows->unk6[i].unk2 < rows->unk6[i + 1].unk2 ? rows->unk6[i].unk2 : rows->unk6[i + 1].unk2;
+            rows->unk6[i].unk2 = rows->unk6[i + 1].unk2 > rows->unk6[i].unk2 ? rows->unk6[i].unk2 : rows->unk6[i + 1].unk2;
             rows->unk6[i].unk4 = rows->unk6[i + 1].unk4 < rows->unk6[i].unk4 ? rows->unk6[i].unk4 : rows->unk6[i + 1].unk4;
             for (j = i; j < rows->unk0 - 1; j++) {
                 rows->unk6[j] = rows->unk6[j + 1];
@@ -411,7 +420,7 @@ void func_8003643C(UnkStruct_800363B4 *rows, u16 maxx, u16 maxz) {
             if (rows->unk6[i].unk0 != rows->unk6[i - 1].unk0) {
                 break;
             }
-            rows->unk6[i - 1].unk2 = rows->unk6[i].unk2 < rows->unk6[i - 1].unk2 ? rows->unk6[i].unk2 : rows->unk6[i - 1].unk2;
+            rows->unk6[i - 1].unk2 = rows->unk6[i - 1].unk2 > rows->unk6[i].unk2 ? rows->unk6[i].unk2 : rows->unk6[i - 1].unk2;
             rows->unk6[i - 1].unk4 = rows->unk6[i - 1].unk4 < rows->unk6[i].unk4 ? rows->unk6[i].unk4 : rows->unk6[i - 1].unk4;
             for (j = i + 1; j < rows->unk0; j++) {
                 rows->unk6[j - 1] = rows->unk6[j];
@@ -422,9 +431,6 @@ void func_8003643C(UnkStruct_800363B4 *rows, u16 maxx, u16 maxz) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/259C4", func_8003643C);
-#endif
 
 /* The rows of cells the camera sees out to r, into the level's unk28698
    (func_80035BA8, on D_8008EBC4's stack). */
@@ -540,20 +546,25 @@ void func_800367C0(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
         map->field[i] = NULL;                       \
     }
 
-#ifdef NON_MATCHING
-/* 142 differing words (us 142, eu 142): D_8008EBC4 isn't reloaded after its store, the bottom's first store is dropped (and the rest shifts) */
 /* Starts a level's frame: D_8008EBC4's stack on the scratchpad, the rows of
-   cells in view at its bottom (none yet), every patch given back. */
+   cells in view at its bottom (none yet), every patch given back.  The
+   stack's top and base are written through volatile pointers: the original
+   stores them in order and reads the base back. */
 void func_80036E20(UnkStruct_800D8DE8 *map) {
+    volatile UnkStruct_8008EBC8 *ends;
+    s32 *volatile *base;
     s32 i;
     UnkStruct_80036344 *rows;
 
+    ends = &D_8008EBC8;
+    base = &D_8008EBC4;
     map->unk10 = D_80103050;
-    D_8008EBC8.unk0 = 0x100;
-    D_8008EBC4 = (s32 *) 0x1F800000;
+    ends->unk0 = 0x100;
+    *base = (s32 *) 0x1F800000;
     D_8008EBC8.unk4 = 0;
-    map->unk28698 = (UnkStruct_80036344 *) &D_8008EBC4[D_8008EBC8.unk4];
+    rows = (UnkStruct_80036344 *) &(*base)[D_8008EBC8.unk4];
     D_8008EBC8.unk4 += 0xE;
+    map->unk28698 = rows;
     map->unk28698->unk0 = 0;
     map->unk28698->unk1 = 0x80;
     map->unk28698->unk2 = 0;
@@ -574,9 +585,6 @@ void func_80036E20(UnkStruct_800D8DE8 *map) {
     }
     func_8006433C(&map->unk285F8);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/259C4", func_80036E20);
-#endif
 
 /* Walks this frame's ordering table: 0 when it ends well, -1 on a
    primitive the GPU wouldn't know or after 20000 of them. */
