@@ -4032,10 +4032,8 @@ void func_800296F0(UnkStruct_800219C4 *unit) {
     item->unk34 = unit->unk310[2].unk0.unk2C >> 12;
 }
 
-static inline void func_80029944_flash(UnkStruct_800219C4 *unit, s32 side) {
-    UnkStruct_80057A54 *a = &unit->unk6EC[side];
-
-    a->unk28 = (s16) D_800D45C8[4] << 12;
+static inline void func_80029944_flash(UnkStruct_800219C4 *unit, u16 side) {
+    (unit->unk6EC + side)->unk28 = (s16) D_800D45C8[4] << 12;
     unit->unk6D4[side] = D_801F8538 + 6;
 }
 
@@ -4054,7 +4052,7 @@ static inline s32 func_80029944_side(s16 *dir, UnkStruct_800219C4 *unit, s16 hea
 }
 
 #ifdef NON_MATCHING
-/* 19 differing words (us 19, eu 19): the side's clamp tests a copy and the angle's store is scheduled after it; the shield flash indexes through a copy of side */
+/* 7 differing words (us 7, eu 7): the side's clamp tests a copy, and the angle's store is scheduled after the copy */
 void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s16 heading) {
     UnkStruct_800D20E8_0 *hit;
     s16 dir;
