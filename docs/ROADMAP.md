@@ -245,11 +245,15 @@ in NOTICES.md.
         browser's upload), by name; streaming, XA and CD-DA on a drive
         with its own clock (done for bin/cue).
       - libpad and memory cards: SDL input (keyboard, gamepads, mouse
-        where the game can use it) and card files.
+        where the game can use it) and card files.  (Card files done: raw
+        128 KiB images, the format emulators use, libcard and the BIOS's
+        "bu" files over them; `make card-check` saves in the port and the
+        emulator and loads each in the other, us and eu.  Left: a real
+        BIOS's check, the card's timing, swapping cards in a window.)
       - libapi/libetc: threads, events, VSync and the root counters on the
         host clock.
-- [ ] **Every version** runs: us and eu (50 Hz).  (Both run
-      mission1's script to its end.)
+- [x] **Every version** runs: us and eu (50 Hz).  (eu to the same point
+      as us: the movie, the menus, mission1's script to its end, saves.)
 - [ ] **Frame for frame the emulator's**: `make port-check` (docs/PORT.md,
       "Checking the port against the emulator") runs the port with the
       emulator's timing (its library calls' answers and frames, traced
@@ -286,7 +290,12 @@ in NOTICES.md.
         which inventories the game's fonts) rendered at the window's
         resolution, with the game's positions, colours and
         semi-transparency kept; text baked into images (TIMs, menu art)
-        stays the image's, or a resource pack's;
+        stays the image's, or a resource pack's.  *Written* (docs/
+        FONTS.md): the three fonts (20, 12 and 9 lines, one squared
+        techno sans) from Rajdhani Bold (OFL), recognized from the port's
+        side by their image's CLUT, page and cells, fitted per glyph to
+        the bitmap's ink box and weight, font 2's baked-in drop shadow
+        kept; the debug menu's text not yet seen;
       - **the PlayStation's artefacts optional**: sub-pixel vertices (no
         wobble, from the precise GTE path), perspective-correct
         texturing, no affine seams or T-junction cracks, optional

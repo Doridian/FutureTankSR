@@ -705,8 +705,10 @@ def main():
                 sys.exit('exe_data.py: no PlayStation size for %s (%s)' % (n, probe))
 
     # each pointer: the symbol its word points into, and the offset there
-    by_addr = sorted((a, s, n) for n, (a, s, fn) in syms.items())
-    addrs = [a for a, s, n in by_addr]
+    # (of the symbols at one address, a name the C knows last, so it is the
+    # one found: eu's link also has its own names, "D_801F8E84_eu", for us's)
+    by_addr = sorted((a, n in all_c, s, n) for n, (a, s, fn) in syms.items())
+    addrs = [a for a, c, s, n in by_addr]
     targets = []
     target_index = {}
     unresolved = 0
@@ -753,7 +755,7 @@ def main():
             i = bisect.bisect_right(addrs, w) - 1
             tgt = None
             while i >= 0:
-                a, s, name = by_addr[i]
+                a, _, s, name = by_addr[i]
                 if a == w or a <= w < a + s:
                     tgt = name
                     break

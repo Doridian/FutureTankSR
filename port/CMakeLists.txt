@@ -113,7 +113,7 @@ add_library(sr_psyq_headers INTERFACE)
 target_compile_definitions(sr_psyq_headers INTERFACE ${PORT_DEFS})
 target_include_directories(sr_psyq_headers INTERFACE ${ROOT}/include ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set(PSYQ_SRCS
-    psyq/libapi.c psyq/libetc.c psyq/libcd.c psyq/libcd_stream.c psyq/libcard.c
+    psyq/libapi.c psyq/libetc.c psyq/libcd.c psyq/libcd_stream.c psyq/libcard.c psyq/bu.c
     psyq/libc.c psyq/unnamed.c)
 set(PSYQ_LIBS)
 # the GTE, its macros' functions and LIBGTE (port/gte/README.md)
@@ -142,14 +142,26 @@ target_link_libraries(sr_psyq PUBLIC sr_psyq_headers psx_mdec_core psx_xa)
 target_compile_options(sr_psyq PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
 
 # ---- the host ----
+# --hd-text's built-in font (host/hdtext.c; SIL OFL 1.1, port/fonts/OFL.txt,
+# docs/FONTS.md)
+set(HDTEXT_FONT ${CMAKE_CURRENT_SOURCE_DIR}/fonts/Rajdhani-Bold.ttf)
+add_custom_command(OUTPUT ${GEN}/hdtext_font.c
+    COMMAND ${CMAKE_COMMAND} -DIN=${HDTEXT_FONT} -DOUT=${GEN}/hdtext_font.c
+            -DNAME=hdtext_builtin_ttf -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/embed.cmake
+    DEPENDS ${HDTEXT_FONT} ${CMAKE_CURRENT_SOURCE_DIR}/tools/embed.cmake
+    COMMENT "port/tools/embed.cmake: --hd-text's font"
+    VERBATIM)
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
+    host/cards.c host/hdtext.c ${GEN}/hdtext_font.c
     ${GEN}/exe_fill.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
 target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/gte ${CMAKE_CURRENT_SOURCE_DIR}/gpu ${CMAKE_CURRENT_SOURCE_DIR}/spu)
 target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
+# hdtext.c reads the game's font tables through the game's headers
+set_source_files_properties(host/hdtext.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include)
 # the game's C and the libraries call each other both ways
 target_link_libraries(futuretanksr PRIVATE -Wl,--start-group sr_psyq ${PSYQ_LIBS} -Wl,--end-group)
 # the port's run against an emulator's, frame by frame (make port-check,

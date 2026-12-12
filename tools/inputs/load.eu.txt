@@ -1,0 +1,21 @@
+# Controller 1 for tools/card_check.py (eu, PAL: 50 frames a second): the
+# first saved game on the memory card in slot 1 loaded, in the emulator
+# (psx_run) and in the port alike (tools/src/psx_run.c has the format).
+#
+# The intro skipped (START), the anti-piracy screen, the main menu by
+# 1100 (the emulator's; the port's sooner): DOWN DOWN to LOAD, CROSS: the
+# card's saved games (eu's and us's), CROSS on the first: the game goes on
+# from the saved level, the prototype selection, then CROSS: the level's
+# briefing (save.eu.txt's game: 2, Occupied City) by 2000.
+200  - every 60 START
+900  -
+1150 DOWN
+1156 -
+1170 DOWN
+1176 -
+1210 CROSS
+1216 -
+1350 CROSS
+1356 -
+1600 - every 90 CROSS
+1900 -

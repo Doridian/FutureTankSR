@@ -59,4 +59,9 @@ void host_input_script(const char *path);
 void port_timing_load(const char *path);
 void port_timing_list(FILE *o);
 
+/* cards.c: the memory cards' files; --card1/--card2 (1 when argv[*i] is
+   one, *i moved past its value) */
+int host_cards_option(int argc, char **argv, int *i);
+void host_cards_init(void);
+
 #endif /* HOST_H */

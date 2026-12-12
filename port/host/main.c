@@ -11,6 +11,7 @@
 
 #include "host.h"
 #include "libgpu_port.h"
+#include "hdtext.h"
 
 #ifdef PORT_HAVE_SDL
 #include <SDL.h>
@@ -145,8 +146,13 @@ static void usage(void) {
             "  --msaa N          gl: N-sample multisampling\n"
             "  --no-dither       gl: no dithering (the default above scale 1)\n"
             "  --dither          gl: the GPU's dithering at any scale\n"
+            "  --hd-text [FONT]  gl above scale 1: the game's text from an outline font (the\n"
+            "                    default; FONT: a TrueType/OpenType file, else Rajdhani Bold)\n"
+            "  --no-hd-text      gl: the game's text as its bitmap fonts draw it\n"
             "  --wav FILE        the sound to a WAV file (44100 Hz stereo)\n"
             "  --no-sound        no audio device\n"
+            "  --card1 FILE      slot 1's memory card: a 128 KiB image (or none, blank)\n"
+            "  --card2 FILE      slot 2's (none by default)\n"
             "  -q                no log\n");
     exit(2);
 }
@@ -203,10 +209,20 @@ int main(int argc, char **argv) {
             host_gl_dither = 0;
         } else if (strcmp(a, "--dither") == 0) {
             host_gl_dither = 1;
+        } else if (strcmp(a, "--hd-text") == 0) {
+            hdtext_on = 1;
+            /* (a font file, not the disc: the cue sheet comes last) */
+            if (i + 2 < argc && argv[i + 1][0] != '-' && !strstr(argv[i + 1], ".cue")) {
+                hdtext_font_path = argv[++i];
+            }
+        } else if (strcmp(a, "--no-hd-text") == 0) {
+            hdtext_on = 0;
         } else if (strcmp(a, "--wav") == 0 && i + 1 < argc) {
             wav = argv[++i];
         } else if (strcmp(a, "--no-sound") == 0) {
             host_no_sound = 1;
+        } else if (host_cards_option(argc, argv, &i)) {
+            /* --card1, --card2 (cards.c) */
         } else if (strcmp(a, "-q") == 0) {
             host_quiet = 1;
         } else if (a[0] == '-') {
@@ -230,7 +246,9 @@ int main(int argc, char **argv) {
     port_log("FutureTankSR: %s, %s's disc (%s)\n", disc, port_disc_version(), port_disc_exe_name());
     host_exe_fill();
     host_video_init(); /* (and the renderer) */
+    hdtext_attach();
     host_audio_init(wav); /* the SPU, before the game's first sound call */
+    host_cards_init();
     if (timing_path) {
         port_timing_load(timing_path);
     }
