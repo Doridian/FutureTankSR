@@ -198,7 +198,7 @@ typedef struct UnkStruct_800219C4 {
     /* 0x544 */ u32 unk544;       /* a frame count (D_801F8538): D924's func_8002411C sets unk55C's 300 ahead */
     /* 0x548 */ s32 unk548;
     /* 0x54C */ u32 unk54C;       /* a frame count (D_801F8538): D924's func_8002411C waits for it */
-    /* 0x550 */ u8 unk550[0x2];
+    /* 0x550 */ s16 unk550;       /* its kind's D_800D2190 unk16 (func_80021D9C) */
     /* 0x552 */ s16 unk552;
     /* 0x554 */ s32 unk554;
     /* 0x558 */ struct UnkStruct_800219C4 *unk558; /* another unit: what it aims at, the nearest (34B68) */
@@ -245,7 +245,7 @@ typedef struct UnkStruct_800219C4 {
     /* 0x6D4 */ u32 unk6D4[4];    /* a side's shield was hit until this time (D924's func_80029944) */
     /* 0x6E4 */ s16 unk6E4[4];
     /* 0x6EC */ UnkStruct_80057A54 unk6EC[4];
-    /* 0x79C */ u8 unk79C[0x4];
+    /* 0x79C */ s32 unk79C;       /* unk6BC and unk6CC are multiplied by it, in quarters (func_80021D9C) */
     /* 0x7A0 */ s32 unk7A0;       /* an index into unk7A8, drawn on the HUD's right */
     /* 0x7A4 */ s32 unk7A4;       /* an index into unk7A8, drawn on the left */
     /* 0x7A8 */ UnkStruct_8001D124 unk7A8[18];

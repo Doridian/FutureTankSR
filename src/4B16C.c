@@ -2670,11 +2670,11 @@ void func_8006032C(UnkStruct_800609B8 *form, UnkStruct_800600A8 *def) {
         if (form->unk94 < D_800D38B0.unk0[i].unk4) {
             form->unk94 = D_800D38B0.unk0[i].unk4;
         }
-        if (form->unk98 < D_800D38B0.unk0[i].unk24) {
-            form->unk98 = D_800D38B0.unk0[i].unk24;
+        if (form->unk98 < D_800D38B0.unk0[i].unk24.unk0[0]) {
+            form->unk98 = D_800D38B0.unk0[i].unk24.unk0[0];
         }
-        if (form->unk9C < D_800D38B0.unk0[i].unk2C) {
-            form->unk9C = D_800D38B0.unk0[i].unk2C;
+        if (form->unk9C < D_800D38B0.unk0[i].unk2C.unk0[0]) {
+            form->unk9C = D_800D38B0.unk0[i].unk2C.unk0[0];
         }
         if (form->unkA0 < D_800D38B0.unk0[i].unk36) {
             form->unkA0 = D_800D38B0.unk0[i].unk36;
@@ -3402,7 +3402,7 @@ void func_80061E70(UnkStruct_800609B8 *form, s32 id) {
         item = func_800606B8(form, id + 2);
         if (item != NULL) {
             if (form->unk98 > 0) {
-                item->unk3C = D_800D38B0.unk0[i].unk24 * item->unk40 / form->unk98;
+                item->unk3C = D_800D38B0.unk0[i].unk24.unk0[0] * item->unk40 / form->unk98;
             } else {
                 item->unk3C = 0;
             }
@@ -3410,7 +3410,7 @@ void func_80061E70(UnkStruct_800609B8 *form, s32 id) {
         item = func_800606B8(form, id + 3);
         if (item != NULL) {
             if (form->unk9C > 0) {
-                item->unk3C = D_800D38B0.unk0[i].unk2C * item->unk40 / form->unk9C;
+                item->unk3C = D_800D38B0.unk0[i].unk2C.unk0[0] * item->unk40 / form->unk9C;
             } else {
                 item->unk3C = 0;
             }
