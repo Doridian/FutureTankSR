@@ -3162,34 +3162,35 @@ static inline void func_80026A58_turn(UnkStruct_800219C4 *unit, s32 n) {
    func_800406AC_turn but unconverted (the callers make it an s16). */
 static inline s32 func_80026A58_diff(s16 *a) {
     s16 d;
+    s32 r;
 
     a[0] &= 0xFFF;
     a[1] &= 0xFFF;
     d = a[1] - a[0];
     if (d > 0x800) {
-        return d - 0x1000;
+        r = d - 0x1000;
+    } else if (d < -0x800) {
+        r = d + 0x1000;
+    } else {
+        r = d;
     }
-    if (d < -0x800) {
-        return d + 0x1000;
-    }
-    return d;
+    return r;
 }
 
 #ifdef NON_MATCHING
-/* 97 differing words (us 97, eu 97): register allocation (h, dir and side
+/* 52 differing words (us 52, eu 52): register allocation (h, dir and side
    get v1, a0 and a2, the original's a0, v1 and s0, which moves the mflo's
-   reload register and the order in the last two branches) and the first
-   branch's turns (the original ties the first's result to d, sign-extends
-   it before the second, and not the second's) */
+   reload register and the order in the last two branches; side conflicts
+   with s0 through the USE combine puts at each branch's label for the
+   sine's parameter) */
 void func_80026A58(UnkStruct_800219C4 *unit) {
     s16 ang[2];
-    s16 d1;
+    s32 d1;
     s16 d2;
     s32 h;
     s32 sp;
     s32 dir;
     s32 side;
-    s32 angle;
     s32 f;
     s16 n;
     s32 t;
@@ -3198,14 +3199,15 @@ void func_80026A58(UnkStruct_800219C4 *unit) {
         if (unit->unk5C0[3].unk2E == 1 && unit->unk5C0[1].unk2E != 1 && unit->unk5C0[2].unk2E != 1) {
             s32 a = unit->unk5C0[0].unk18.unk8;
             s32 b = unit->unk6C.unkB4.vy;
+            s32 lo = a - 0x400;
 
             ang[0] = b;
             ang[1] = a + 0x400;
-            d1 = func_80026A58_diff(ang);
-            ang[1] = a - 0x400;
+            d1 = (s16) func_80026A58_diff(ang);
             ang[0] = b;
+            ang[1] = lo;
             d2 = func_80026A58_diff(ang);
-            func_80026A58_turn(unit, (u16) (d1 < 0 ? -d1 : d1) < (u16) (d2 < 0 ? -d2 : d2) ? d1 >> 2 : d2 >> 2);
+            func_80026A58_turn(unit, (u16) (d1 >= 0 ? d1 : -d1) < (u16) (d2 < 0 ? -d2 : d2) ? d1 >> 2 : d2 >> 2);
             if (unit->unk6C.unk34.unk2A == 0) {
                 unit->unk6C.unk34.unk24 = 0;
                 unit->unk6C.unk34.unk20 = 0;
@@ -3242,23 +3244,21 @@ void func_80026A58(UnkStruct_800219C4 *unit) {
             t = n >> 2;
             f = sp * f;
             f >>= 12;
-            angle = (side + 0x800) & 0xFFF;
-            func_80025370(unit, angle);
+            func_80025370(unit, (side + 0x800) & 0xFFF);
             unit->unk6C.unk8.unk24 = f;
             pos = unit->unk6C.unkBC;
-            func_80026A58_push(unit, &pos, unit->unk5C0[0].unk18.unkA + 5, angle);
+            func_80026A58_push(unit, &pos, unit->unk5C0[0].unk18.unkA + 5, (side + 0x800) & 0xFFF);
             func_80026A58_turn(unit, t);
         } else {
             SVECTOR pos;
 
             n = ((side - h) << 20) >> 21;
-            angle = (side + 0x800) & 0xFFF;
             unit->unk6C.unk60.unk0.unk0.unk24 = 0;
             unit->unk6C.unk60.unk0.unk0.unk20 = 0;
             func_80026A58_turn(unit, n);
-            func_80025370(unit, angle);
+            func_80025370(unit, (side + 0x800) & 0xFFF);
             pos = unit->unk6C.unkBC;
-            func_80026A58_push(unit, &pos, unit->unk5C0[0].unk18.unkA + 5, angle);
+            func_80026A58_push(unit, &pos, unit->unk5C0[0].unk18.unkA + 5, (side + 0x800) & 0xFFF);
             if (unit->unk6C.unk8.unk2A == 0) {
                 unit->unk6C.unk8.unk24 = 0;
                 unit->unk6C.unk8.unk20 = 0;
@@ -3338,16 +3338,15 @@ void func_80027120(UnkStruct_800219C4 *unit) {
 }
 
 #ifdef NON_MATCHING
-/* 100 differing words (us 100, eu 100): as func_80026A58's */
+/* 62 differing words (us 62, eu 62): as func_80026A58's */
 void func_800272DC(UnkStruct_800219C4 *unit) {
     s16 ang[2];
-    s16 d1;
+    s32 d1;
     s16 d2;
     s32 h;
     s32 sp;
     s32 dir;
     s32 side;
-    s32 angle;
     s32 f;
     s16 n;
     s32 t;
@@ -3357,14 +3356,15 @@ void func_800272DC(UnkStruct_800219C4 *unit) {
         if (unit->unk5C0[2].unk2E == 1 && unit->unk5C0[0].unk2E != 1 && unit->unk5C0[3].unk2E != 1) {
             s32 a = unit->unk5C0[1].unk18.unk8;
             s32 b = unit->unk6C.unkB4.vy;
+            s32 lo = a - 0x400;
 
             ang[0] = b;
             ang[1] = a + 0x400;
-            d1 = func_80026A58_diff(ang);
-            ang[1] = a - 0x400;
+            d1 = (s16) func_80026A58_diff(ang);
             ang[0] = b;
+            ang[1] = lo;
             d2 = func_80026A58_diff(ang);
-            func_80026A58_turn(unit, (u16) (d1 < 0 ? -d1 : d1) < (u16) (d2 < 0 ? -d2 : d2) ? d1 >> 2 : d2 >> 2);
+            func_80026A58_turn(unit, (u16) (d1 >= 0 ? d1 : -d1) < (u16) (d2 < 0 ? -d2 : d2) ? d1 >> 2 : d2 >> 2);
             if (unit->unk6C.unk34.unk2A == 0) {
                 unit->unk6C.unk34.unk24 = 0;
                 unit->unk6C.unk34.unk20 = 0;
@@ -3399,23 +3399,21 @@ void func_800272DC(UnkStruct_800219C4 *unit) {
             t = (((side - k) & 0xFFF) >> 2) + 5;
             f = sp * f;
             f >>= 12;
-            angle = (side + 0x800) & 0xFFF;
-            func_80025370(unit, angle);
+            func_80025370(unit, (side + 0x800) & 0xFFF);
             unit->unk6C.unk8.unk24 = f;
             pos = unit->unk6C.unkBC;
-            func_80026A58_push(unit, &pos, unit->unk5C0[1].unk18.unkA + 5, angle);
+            func_80026A58_push(unit, &pos, unit->unk5C0[1].unk18.unkA + 5, (side + 0x800) & 0xFFF);
             func_80026A58_turn(unit, t);
         } else {
             SVECTOR pos;
 
             n = ((side - h) << 20) >> 21;
-            angle = (side + 0x800) & 0xFFF;
             unit->unk6C.unk60.unk0.unk0.unk24 = 0;
             unit->unk6C.unk60.unk0.unk0.unk20 = 0;
             func_80026A58_turn(unit, n);
-            func_80025370(unit, angle);
+            func_80025370(unit, (side + 0x800) & 0xFFF);
             pos = unit->unk6C.unkBC;
-            func_80026A58_push(unit, &pos, unit->unk5C0[1].unk18.unkA + 5, angle);
+            func_80026A58_push(unit, &pos, unit->unk5C0[1].unk18.unkA + 5, (side + 0x800) & 0xFFF);
             if (unit->unk6C.unk8.unk2A == 0) {
                 unit->unk6C.unk8.unk24 = 0;
                 unit->unk6C.unk8.unk20 = 0;
@@ -3449,16 +3447,15 @@ void func_80027968(UnkStruct_800219C4 *unit) {
 }
 
 #ifdef NON_MATCHING
-/* 97 differing words (us 97, eu 97): as func_80026A58's */
+/* 52 differing words (us 52, eu 52): as func_80026A58's */
 void func_80027B24(UnkStruct_800219C4 *unit) {
     s16 ang[2];
-    s16 d1;
+    s32 d1;
     s16 d2;
     s32 h;
     s32 sp;
     s32 dir;
     s32 side;
-    s32 angle;
     s32 f;
     s16 n;
     s32 t;
@@ -3467,14 +3464,15 @@ void func_80027B24(UnkStruct_800219C4 *unit) {
         if (unit->unk5C0[0].unk2E == 1 && unit->unk5C0[1].unk2E != 1 && unit->unk5C0[2].unk2E != 1) {
             s32 a = unit->unk5C0[3].unk18.unk8;
             s32 b = unit->unk6C.unkB4.vy;
+            s32 lo = a - 0x400;
 
             ang[0] = b;
             ang[1] = a + 0x400;
-            d1 = func_80026A58_diff(ang);
-            ang[1] = a - 0x400;
+            d1 = (s16) func_80026A58_diff(ang);
             ang[0] = b;
+            ang[1] = lo;
             d2 = func_80026A58_diff(ang);
-            func_80026A58_turn(unit, (u16) (d1 < 0 ? -d1 : d1) < (u16) (d2 < 0 ? -d2 : d2) ? d1 >> 2 : d2 >> 2);
+            func_80026A58_turn(unit, (u16) (d1 >= 0 ? d1 : -d1) < (u16) (d2 < 0 ? -d2 : d2) ? d1 >> 2 : d2 >> 2);
             unit->unk6C.unk34.unk24 = 0;
             return;
         }
@@ -3505,23 +3503,21 @@ void func_80027B24(UnkStruct_800219C4 *unit) {
             t = n >> 2;
             f = sp * f;
             f >>= 12;
-            angle = (side + 0x800) & 0xFFF;
-            func_80025370(unit, angle);
+            func_80025370(unit, (side + 0x800) & 0xFFF);
             unit->unk6C.unk8.unk24 = f;
             pos = unit->unk6C.unkBC;
-            func_80026A58_push(unit, &pos, unit->unk5C0[3].unk18.unkA + 5, angle);
+            func_80026A58_push(unit, &pos, unit->unk5C0[3].unk18.unkA + 5, (side + 0x800) & 0xFFF);
             func_80026A58_turn(unit, t);
         } else {
             SVECTOR pos;
 
             n = ((side - h) << 20) >> 21;
-            angle = (side + 0x800) & 0xFFF;
             unit->unk6C.unk60.unk0.unk0.unk24 = 0;
             unit->unk6C.unk60.unk0.unk0.unk20 = 0;
             func_80026A58_turn(unit, n);
-            func_80025370(unit, angle);
+            func_80025370(unit, (side + 0x800) & 0xFFF);
             pos = unit->unk6C.unkBC;
-            func_80026A58_push(unit, &pos, unit->unk5C0[3].unk18.unkA + 5, angle);
+            func_80026A58_push(unit, &pos, unit->unk5C0[3].unk18.unkA + 5, (side + 0x800) & 0xFFF);
             if (unit->unk6C.unk8.unk2A == 0) {
                 unit->unk6C.unk8.unk24 = 0;
                 unit->unk6C.unk8.unk20 = 0;
@@ -3555,16 +3551,15 @@ void func_800281C0(UnkStruct_800219C4 *unit) {
 }
 
 #ifdef NON_MATCHING
-/* 97 differing words (us 97, eu 97): as func_80026A58's */
+/* 52 differing words (us 52, eu 52): as func_80026A58's */
 void func_8002837C(UnkStruct_800219C4 *unit) {
     s16 ang[2];
-    s16 d1;
+    s32 d1;
     s16 d2;
     s32 h;
     s32 sp;
     s32 dir;
     s32 side;
-    s32 angle;
     s32 f;
     s16 n;
     s32 t;
@@ -3573,14 +3568,15 @@ void func_8002837C(UnkStruct_800219C4 *unit) {
         if (unit->unk5C0[1].unk2E == 1 && unit->unk5C0[0].unk2E != 1 && unit->unk5C0[3].unk2E != 1) {
             s32 a = unit->unk5C0[2].unk18.unk8;
             s32 b = unit->unk6C.unkB4.vy;
+            s32 lo = a - 0x400;
 
             ang[0] = b;
             ang[1] = a + 0x400;
-            d1 = func_80026A58_diff(ang);
-            ang[1] = a - 0x400;
+            d1 = (s16) func_80026A58_diff(ang);
             ang[0] = b;
+            ang[1] = lo;
             d2 = func_80026A58_diff(ang);
-            func_80026A58_turn(unit, (u16) (d1 < 0 ? -d1 : d1) < (u16) (d2 < 0 ? -d2 : d2) ? d1 >> 2 : d2 >> 2);
+            func_80026A58_turn(unit, (u16) (d1 >= 0 ? d1 : -d1) < (u16) (d2 < 0 ? -d2 : d2) ? d1 >> 2 : d2 >> 2);
             unit->unk6C.unk34.unk24 = 0;
             return;
         }
@@ -3611,23 +3607,21 @@ void func_8002837C(UnkStruct_800219C4 *unit) {
             t = n >> 2;
             f = sp * f;
             f >>= 12;
-            angle = (side + 0x800) & 0xFFF;
-            func_80025370(unit, angle);
+            func_80025370(unit, (side + 0x800) & 0xFFF);
             unit->unk6C.unk8.unk24 = f;
             pos = unit->unk6C.unkBC;
-            func_80026A58_push(unit, &pos, unit->unk5C0[2].unk18.unkA + 5, angle);
+            func_80026A58_push(unit, &pos, unit->unk5C0[2].unk18.unkA + 5, (side + 0x800) & 0xFFF);
             func_80026A58_turn(unit, t);
         } else {
             SVECTOR pos;
 
             n = ((side - h) << 20) >> 21;
-            angle = (side + 0x800) & 0xFFF;
             unit->unk6C.unk60.unk0.unk0.unk24 = 0;
             unit->unk6C.unk60.unk0.unk0.unk20 = 0;
             func_80026A58_turn(unit, n);
-            func_80025370(unit, angle);
+            func_80025370(unit, (side + 0x800) & 0xFFF);
             pos = unit->unk6C.unkBC;
-            func_80026A58_push(unit, &pos, unit->unk5C0[2].unk18.unkA + 5, angle);
+            func_80026A58_push(unit, &pos, unit->unk5C0[2].unk18.unkA + 5, (side + 0x800) & 0xFFF);
             if (unit->unk6C.unk8.unk2A == 0) {
                 unit->unk6C.unk8.unk24 = 0;
                 unit->unk6C.unk8.unk20 = 0;
