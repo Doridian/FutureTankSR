@@ -232,11 +232,6 @@ extern u8 D_8010171C[];     /* by a vehicle's number: it may be chosen (func_800
 s32 func_80016ED0(void);   /* 0 when the card's events can't be opened */
 void func_80017204(void);
 s32 func_80017300(void);   /* the card's state: 1 when it is there */
-void func_800175A8(char *name);
-/* lists the card's files (name: a pattern after "bu00:", or NULL) into
-   dirs, 15 at most: how many, or -1 without a card */
-s32 func_800175F0(struct DIRENTRY *dirs, char *name);
-s8 func_800179AC(char *name, void *buf, s32 size);
 s32 func_80017D6C(UnkStruct_8008E6AC *pads, s32 i);
 /* 3370's .sdata, by player (3370's main sets them up; the saved game
    keeps them, func_8005BA8C) */
