@@ -329,10 +329,10 @@ void func_8001DC80(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit) {
             less6CC = 0;
             less6BC = 0;
             for (i = 0; i < 4; i++) {
-                if (unit->unk6B4[i] < unit->unk6BC[i]) {
+                if (unit->unk6B4.unk0[i] < unit->unk6BC.unk0[i]) {
                     less6BC = 1;
                 }
-                if (unit->unk6C4[i] < unit->unk6CC[i]) {
+                if (unit->unk6C4.unk0[i] < unit->unk6CC.unk0[i]) {
                     less6CC = 1;
                 }
             }
@@ -1264,7 +1264,92 @@ void func_8001FBBC(UnkStruct_8001FADC *p) {
     }
 }
 
+/* Whether p is inside the box of half sizes *half about c moved by *off
+   (a vehicle kind's box: D_80091304's unkC and unk14, or unk1C and unk24,
+   about the unit's position; 5DD08's in_box). */
+static inline s32 func_8002092C_in_box(SVECTOR *half, SVECTOR c, SVECTOR *off, SVECTOR *p) {
+    c.vx += off->vx;
+    c.vy += off->vy;
+    c.vz += off->vz;
+    return p->vx > c.vx - half->vx && p->vx < c.vx + half->vx
+        && p->vz > c.vz - half->vz && p->vz < c.vz + half->vz
+        && p->vy > c.vy - half->vy && p->vy < c.vy + half->vy;
+}
+
+#ifdef NON_MATCHING
+/* 22 differing words (us 22, eu 22): register allocation, a delay slot,
+   where unkB4 is loaded */
+/* Whether p hits the unit: its position, or halfway between it and unk50,
+   inside one of the unit's kind's two boxes. */
+static inline s32 func_8002092C_hits(UnkStruct_8001FADC *p, UnkStruct_800219C4 *unit, UnkStruct_80091304 *kind) {
+    s32 hit;
+
+    hit = func_8002092C_in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &p->unk10.unk48)
+       || func_8002092C_in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &p->unk10.unk48);
+    if (!hit) {
+        SVECTOR mid;
+
+        mid.vx = (p->unk10.unk48.vx + p->unk10.unk50.vx) >> 1;
+        mid.vy = (p->unk10.unk48.vy + p->unk10.unk50.vy) >> 1;
+        mid.vz = (p->unk10.unk48.vz + p->unk10.unk50.vz) >> 1;
+        hit = func_8002092C_in_box(&kind->unkC, unit->unk6C.unkBC, &kind->unk14, &mid)
+           || func_8002092C_in_box(&kind->unk1C, unit->unk6C.unkBC, &kind->unk24, &mid);
+    }
+    return hit;
+}
+
+/* The unit the thing p (D_800B803C's) runs into, which is told where
+   (its unk574): of kind 5 or 7, any unit but the one in it (unkB0);
+   otherwise only unkB4.  NULL for none. */
+UnkStruct_800219C4 *func_8002092C(UnkStruct_8001FADC *p) {
+    UnkStruct_800219C4 *unit;
+    UnkStruct_80091304 *kind;
+    UnkStruct_800219C4 *other;
+    s32 hit;
+
+    if (p->unkC == 5 || p->unkC == 7) {
+        unit = D_800B77AC;
+        while (1) {
+            if (unit == NULL) {
+                return NULL;
+            }
+            if (unit != p->unkB0) {
+                kind = &D_80091304[unit->unk8];
+                if (func_8002092C_hits(p, unit, kind)) {
+                    unit->unk574 = p->unk10.unk48;
+                    return unit;
+                }
+            }
+            unit = unit->next;
+        }
+    }
+    if (p->unkB0 == NULL) {
+        return NULL;
+    }
+    other = p->unkB4;
+    if (other != NULL && other != p->unkB0) {
+        kind = &D_80091304[other->unk8];
+        hit = func_8002092C_in_box(&kind->unkC, other->unk6C.unkBC, &kind->unk14, &p->unk10.unk48)
+           || func_8002092C_in_box(&kind->unk1C, other->unk6C.unkBC, &kind->unk24, &p->unk10.unk48);
+        if (!hit) {
+            SVECTOR mid;
+
+            mid.vx = (p->unk10.unk48.vx + p->unk10.unk50.vx) >> 1;
+            mid.vy = (p->unk10.unk48.vy + p->unk10.unk50.vy) >> 1;
+            mid.vz = (p->unk10.unk48.vz + p->unk10.unk50.vz) >> 1;
+            hit = func_8002092C_in_box(&kind->unkC, other->unk6C.unkBC, &kind->unk14, &mid)
+               || func_8002092C_in_box(&kind->unk1C, other->unk6C.unkBC, &kind->unk24, &mid);
+        }
+        if (hit) {
+            other->unk574 = p->unk10.unk48;
+            return other;
+        }
+    }
+    return NULL;
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002092C);
+#endif
 
 void func_8002119C(UnkStruct_800219C4 *unit, s16 *pitch, s16 *yaw, SVECTOR *from, s16 h) {
     SVECTOR d;
@@ -1589,8 +1674,8 @@ void func_800231A8(UnkStruct_800219C4 *unit) {
     s32 i;
 
     for (i = 0; i < 4; i++) {
-        unit->unk6B4[i] = unit->unk6BC[i];
-        unit->unk6C4[i] = unit->unk6CC[i];
+        unit->unk6B4.unk0[i] = unit->unk6BC.unk0[i];
+        unit->unk6C4.unk0[i] = unit->unk6CC.unk0[i];
         if (unit->unk568 != 0) {
             unit->unk6E4[i] = (D_801F85A4[D_800D8EA6].unk2C * 181) >> 8;
             func_80057A54(&unit->unk6EC[i], &unit->unk6E4[i]);
@@ -1737,12 +1822,12 @@ void func_80023388(UnkStruct_800219C4 *unit) {
         } else {
             func_8005A280(&D_8008EBD0, unit->unk6AC, 0);
         }
-        if (unit->unk5A4 != 0) {
+        if (unit->unk5A4.h.unk0 != 0) {
             if (unit->unk5AE != 3) {
                 func_8005A14C(&D_8008EBD0, 0x19, 0x3C);
             }
             func_8005A280(&D_8008EBD0, 0x11, 0x7F);
-        } else if (unit->unk5A6 != 0) {
+        } else if (unit->unk5A4.h.unk2 != 0) {
             func_8005A280(&D_8008EBD0, 0x11, 0x7F);
         } else {
             func_8005A280(&D_8008EBD0, 0x11, 0);
@@ -1781,7 +1866,7 @@ void func_80023388(UnkStruct_800219C4 *unit) {
                         func_8005A280(&D_8008EBD0, 5, 0);
                     }
                 } else {
-                    if (unit->unk5AA != 0 || unit->unk5A4 != 0) {
+                    if (unit->unk5AA != 0 || unit->unk5A4.h.unk0 != 0) {
                         func_80021BA8(unit, unit->unk8, 1);
                     } else {
                         func_80021BA8(unit, unit->unk8, 2);
@@ -1790,13 +1875,13 @@ void func_80023388(UnkStruct_800219C4 *unit) {
                     func_80021380(unit, &pos, &h, 6, NULL);
                     q = func_8002B0F0_free(&D_800C7B64);
                     if (q != NULL) {
-                        func_8001F2C8(q, &pos, unit->unk5A4 != 0 ? 11 : 10);
+                        func_8001F2C8(q, &pos, unit->unk5A4.h.unk0 != 0 ? 11 : 10);
                         func_8002B0F0(&D_800C7B64, q);
                     }
                     func_80021380(unit, &pos, &h, 6, NULL);
                     q = func_8002B0F0_free(&D_800C7B64);
                     if (q != NULL) {
-                        func_8001F2C8(q, &pos, unit->unk5A4 != 0 ? 11 : 10);
+                        func_8001F2C8(q, &pos, unit->unk5A4.h.unk0 != 0 ? 11 : 10);
                         func_8002B0F0(&D_800C7B64, q);
                     }
                 }
@@ -1847,17 +1932,17 @@ void func_80023388(UnkStruct_800219C4 *unit) {
         unit->unk13C.unk60.unk0.unk0.unk24 = 0;
         unit->unk13C.unk60.unk0.unk0.unk20 = 0;
     }
-    if (unit->unk5A4 != 0) {
+    if (unit->unk5A4.h.unk0 != 0) {
         if (unit->unk5AE != 3) {
             unit->unk13C.unkA0 = 0;
             func_8005A14C(&D_8008EBD0, 0x19, 0x3C);
         }
         unit->unk13C.unk60.unk0.unk2C = 0;
-        unit->unk13C.unk8.unkC = unit->unk5A4 << 8;
-        unit->unk13C.unk8.unk18 = unit->unk5A4 << 8;
-        unit->unk6C.unk8.unk8 = unit->unk288 * (unit->unk5A4 + 2) * 2;
-        unit->unk6C.unk34.unk8 = unit->unk288 * (unit->unk5A4 + 2) * 2;
-        unit->unk6C.unk60.unk0.unk0.unk8 = unit->unk28C * unit->unk5A4;
+        unit->unk13C.unk8.unkC = unit->unk5A4.h.unk0 << 8;
+        unit->unk13C.unk8.unk18 = unit->unk5A4.h.unk0 << 8;
+        unit->unk6C.unk8.unk8 = unit->unk288 * (unit->unk5A4.h.unk0 + 2) * 2;
+        unit->unk6C.unk34.unk8 = unit->unk288 * (unit->unk5A4.h.unk0 + 2) * 2;
+        unit->unk6C.unk60.unk0.unk0.unk8 = unit->unk28C * unit->unk5A4.h.unk0;
         if (unit->unk13C.unk8.unk2A == 0) {
             unit->unk13C.unk8.unk20 = unit->unk13C.unk8.unkC;
         }
@@ -1914,7 +1999,7 @@ void func_80023388(UnkStruct_800219C4 *unit) {
             unit->unk13C.unk8.unk24 = 0;
         }
         unit->unk5AE = 2;
-    } else if (unit->unk5A6 != 0) {
+    } else if (unit->unk5A4.h.unk2 != 0) {
         unit->unk5AE = 4;
     } else if (unit->unk5A8 != 0 && !(unit->unk540 & 1)) {
         unit->unk5AE = 5;
@@ -2048,7 +2133,7 @@ void func_8002411C(UnkStruct_800219C4 *unit, s32 weapon, UnkStruct_80043310 *cam
                     unit->unk584 |= 8;
                     unit->unk548 = D_801F8538 + 9;
                     func_8001D124(w);
-                    if (*(s32 *) &unit->unk5A4 == 0) { /* unk5A4 and unk5A6 at once */
+                    if (unit->unk5A4.w == 0) {
                         unit->unk6C.unk8.unk2A = 0;
                         if (unit->unk6C.unk8.unk20 >= 0) {
                             unit->unk6C.unk8.unk20 = unit->unk6C.unk8.unkC;
@@ -2731,7 +2816,138 @@ void func_800266DC(UnkStruct_800219C4 *unit) {
     func_80025A70_move(&unit->unk6C);
 }
 
+/* Pushes pos k along angle and moves the unit there (the four
+   unk5C0 functions: func_80026A58, func_800272DC, func_80027B24,
+   func_8002837C). */
+static inline void func_80026A58_push(UnkStruct_800219C4 *unit, SVECTOR *pos, s16 k, s32 angle) {
+    pos->vx -= (k * trig_sin(angle)) >> 12;
+    pos->vz += (k * trig_cos(angle)) >> 12;
+    func_80058104(&unit->unk6C, *pos);
+}
+
+/* Turns the unit's heading by n. */
+static inline void func_80026A58_turn(UnkStruct_800219C4 *unit, s32 n) {
+    unit->unk6C.unk60.unk0.unk2C = (((unit->unk6C.unk60.unk0.unk2C >> 12) + n) & 0xFFF) << 12;
+}
+
+/* How far *to is past *cur, within half a turn either way. */
+static inline s16 func_80026A58_diff(s16 *cur, s16 *to) {
+    s32 d = func_8001FBBC_wrap(to, cur);
+
+    if (d > 0x800) {
+        d -= 0x1000;
+    } else if (d < -0x800) {
+        d += 0x1000;
+    }
+    return d;
+}
+
+#ifdef NON_MATCHING
+/* 389 differing words (us 389, eu 389): register allocation (unit in s0,
+   the original's s2) and scheduling throughout */
+void func_80026A58(UnkStruct_800219C4 *unit) {
+    s16 cur;
+    s16 to;
+    s16 d1;
+    s16 d2;
+    s32 h;
+    s32 sp;
+    s32 dir;
+    s32 side;
+    s32 f;
+    s16 n;
+    s32 t;
+
+    if (unit->unk5C0[0].unk24 != 0) {
+        if (unit->unk5C0[3].unk2E == 1 && unit->unk5C0[1].unk2E != 1 && unit->unk5C0[2].unk2E != 1) {
+            s32 a = unit->unk5C0[0].unk18.unk8;
+            s32 b = unit->unk6C.unkB4.vy;
+
+            to = a + 0x400;
+            cur = b;
+            d1 = func_80026A58_diff(&cur, &to);
+            cur = b;
+            to = a - 0x400;
+            d2 = func_80026A58_diff(&cur, &to);
+            func_80026A58_turn(unit, (u16) (d1 < 0 ? -d1 : d1) < (u16) (d2 < 0 ? -d2 : d2) ? d1 >> 2 : d2 >> 2);
+            if (unit->unk6C.unk34.unk2A == 0) {
+                unit->unk6C.unk34.unk24 = 0;
+                unit->unk6C.unk34.unk20 = 0;
+            }
+            return;
+        }
+        h = unit->unk6C.unkB4.vy;
+        sp = unit->unk6C.unk8.unk24;
+        dir = (h + unit->unk5C0[0].unk28) & 0xFFF;
+        if (sp < 0) {
+            h = (h + 0x800) & 0xFFF;
+        }
+        side = unit->unk5C0[0].unk18.unk8;
+        if (((side - h) & 0xFFF) > 0x400 || sp == 0) {
+            SVECTOR pos;
+
+            pos = unit->unk6C.unkBC;
+            func_80026A58_push(unit, &pos, unit->unk5C0[0].unk18.unkA + 5, (side + 0x800) & 0xFFF);
+            if (unit->unk6C.unk34.unk2A == 0) {
+                unit->unk6C.unk34.unk24 = 0;
+                unit->unk6C.unk34.unk20 = 0;
+            }
+        } else if (((dir - h) & 0xFFF) < 0x800 && ((side - dir) & 0xFFF) < 0x800) {
+            SVECTOR pos;
+
+            f = (((side - dir) & 0xFFF) << 12) / (0x400 - unit->unk5C0[0].unk28);
+            if (f > 0x1000) {
+                f = 0x1000;
+            }
+            cur = h;
+            to = side - 0x414;
+            n = func_80026A58_diff(&cur, &to);
+            t = n >> 2;
+            f = (sp * f) >> 12;
+            side = (side + 0x800) & 0xFFF;
+            func_80025370(unit, side);
+            unit->unk6C.unk8.unk24 = f;
+            pos = unit->unk6C.unkBC;
+            func_80026A58_push(unit, &pos, unit->unk5C0[0].unk18.unkA + 5, side);
+            func_80026A58_turn(unit, t);
+        } else {
+            SVECTOR pos;
+
+            n = ((side - h) << 20) >> 21;
+            side = (side + 0x800) & 0xFFF;
+            unit->unk6C.unk60.unk0.unk0.unk24 = 0;
+            unit->unk6C.unk60.unk0.unk0.unk20 = 0;
+            func_80026A58_turn(unit, n);
+            func_80025370(unit, side);
+            pos = unit->unk6C.unkBC;
+            func_80026A58_push(unit, &pos, unit->unk5C0[0].unk18.unkA + 5, side);
+            if (unit->unk6C.unk8.unk2A == 0) {
+                unit->unk6C.unk8.unk24 = 0;
+                unit->unk6C.unk8.unk20 = 0;
+            }
+            if (unit->unk6C.unk34.unk2A == 0) {
+                unit->unk6C.unk34.unk24 = 0;
+                unit->unk6C.unk34.unk20 = 0;
+            }
+            if (unit->unk6C.unk60.unk0.unk0.unk2A == 0) {
+                unit->unk6C.unk60.unk0.unk0.unk24 = 0;
+                unit->unk6C.unk60.unk0.unk0.unk20 = 0;
+            }
+            unit->unk6C.unk8.unk2A = 15;
+            unit->unk6C.unk34.unk2A = 15;
+            unit->unk6C.unk60.unk0.unk0.unk2A = 15;
+        }
+    } else if (unit->unk5AC == 0) {
+        unit->unk6EC[0].unk28 = (s16) (D_800D45C8[4] >> 1) << 12;
+        unit->unk6EC[3].unk28 = (s16) (D_800D45C8[4] >> 1) << 12;
+        func_80027120(unit);
+        func_800266DC(unit);
+        func_80025A70(unit);
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_80026A58);
+#endif
 
 static inline void func_80027120_turn(UnkStruct_80057DE8 *a) {
     a->unk0.unk2C += D_801F8540 * a->unk0.unk0.unk24;
@@ -2783,19 +2999,320 @@ void func_80027120(UnkStruct_800219C4 *unit) {
     func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk1C);
 }
 
+#ifdef NON_MATCHING
+/* 354 differing words (us 354, eu 354): register allocation and scheduling */
+void func_800272DC(UnkStruct_800219C4 *unit) {
+    s16 cur;
+    s16 to;
+    s16 d1;
+    s16 d2;
+    s32 h;
+    s32 sp;
+    s32 dir;
+    s32 side;
+    s32 f;
+    s16 n;
+    s32 t;
+    s32 k;
+
+    if (unit->unk5C0[1].unk24 != 0) {
+        if (unit->unk5C0[2].unk2E == 1 && unit->unk5C0[0].unk2E != 1 && unit->unk5C0[3].unk2E != 1) {
+            s32 a = unit->unk5C0[1].unk18.unk8;
+            s32 b = unit->unk6C.unkB4.vy;
+
+            to = a + 0x400;
+            cur = b;
+            d1 = func_80026A58_diff(&cur, &to);
+            cur = b;
+            to = a - 0x400;
+            d2 = func_80026A58_diff(&cur, &to);
+            func_80026A58_turn(unit, (u16) (d1 < 0 ? -d1 : d1) < (u16) (d2 < 0 ? -d2 : d2) ? d1 >> 2 : d2 >> 2);
+            if (unit->unk6C.unk34.unk2A == 0) {
+                unit->unk6C.unk34.unk24 = 0;
+                unit->unk6C.unk34.unk20 = 0;
+            }
+            return;
+        }
+        h = unit->unk6C.unkB4.vy;
+        sp = unit->unk6C.unk8.unk24;
+        dir = (h + unit->unk5C0[1].unk28) & 0xFFF;
+        if (sp < 0) {
+            h = (h + 0x800) & 0xFFF;
+        }
+        side = unit->unk5C0[1].unk18.unk8;
+        if (((h - side) & 0xFFF) > 0x400 || sp == 0) {
+            SVECTOR pos;
+
+            pos = unit->unk6C.unkBC;
+            func_80026A58_push(unit, &pos, unit->unk5C0[1].unk18.unkA + 5, (side + 0x800) & 0xFFF);
+            if (unit->unk6C.unk34.unk2A == 0) {
+                unit->unk6C.unk34.unk24 = 0;
+                unit->unk6C.unk34.unk20 = 0;
+            }
+        } else if (((h - dir) & 0xFFF) < 0x800 && ((dir - side) & 0xFFF) < 0x800) {
+            SVECTOR pos;
+
+            f = (((dir - side) & 0xFFF) << 12) / (unit->unk5C0[1].unk28 - 0xC00);
+            if (f > 0x1000) {
+                f = 0x1000;
+            }
+            k = h - 0x410;
+            t = (((side - k) & 0xFFF) >> 2) + 5;
+            f = (sp * f) >> 12;
+            side = (side + 0x800) & 0xFFF;
+            func_80025370(unit, side);
+            unit->unk6C.unk8.unk24 = f;
+            pos = unit->unk6C.unkBC;
+            func_80026A58_push(unit, &pos, unit->unk5C0[1].unk18.unkA + 5, side);
+            func_80026A58_turn(unit, t);
+        } else {
+            SVECTOR pos;
+
+            n = ((side - h) << 20) >> 21;
+            side = (side + 0x800) & 0xFFF;
+            unit->unk6C.unk60.unk0.unk0.unk24 = 0;
+            unit->unk6C.unk60.unk0.unk0.unk20 = 0;
+            func_80026A58_turn(unit, n);
+            func_80025370(unit, side);
+            pos = unit->unk6C.unkBC;
+            func_80026A58_push(unit, &pos, unit->unk5C0[1].unk18.unkA + 5, side);
+            if (unit->unk6C.unk8.unk2A == 0) {
+                unit->unk6C.unk8.unk24 = 0;
+                unit->unk6C.unk8.unk20 = 0;
+            }
+            if (unit->unk6C.unk34.unk2A == 0) {
+                unit->unk6C.unk34.unk24 = 0;
+                unit->unk6C.unk34.unk20 = 0;
+            }
+            if (unit->unk6C.unk60.unk0.unk0.unk2A == 0) {
+                unit->unk6C.unk60.unk0.unk0.unk24 = 0;
+                unit->unk6C.unk60.unk0.unk0.unk20 = 0;
+            }
+            unit->unk6C.unk8.unk2A = 15;
+            unit->unk6C.unk34.unk2A = 15;
+            unit->unk6C.unk60.unk0.unk0.unk2A = 15;
+        }
+    } else if (unit->unk5AC == 0) {
+        unit->unk6EC[0].unk28 = (s16) (D_800D45C8[4] >> 1) << 12;
+        unit->unk6EC[1].unk28 = (s16) (D_800D45C8[4] >> 1) << 12;
+        func_80027968(unit);
+        func_800262B8(unit);
+        func_80025A70(unit);
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_800272DC);
+#endif
 
 void func_80027968(UnkStruct_800219C4 *unit) {
     func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk18);
 }
 
+#ifdef NON_MATCHING
+/* 341 differing words (us 341, eu 341): register allocation (unit in s0,
+   the original's s2) and scheduling */
+void func_80027B24(UnkStruct_800219C4 *unit) {
+    s16 cur;
+    s16 to;
+    s16 d1;
+    s16 d2;
+    s32 h;
+    s32 sp;
+    s32 dir;
+    s32 side;
+    s32 f;
+    s16 n;
+    s32 t;
+
+    if (unit->unk5C0[3].unk24 != 0) {
+        if (unit->unk5C0[0].unk2E == 1 && unit->unk5C0[1].unk2E != 1 && unit->unk5C0[2].unk2E != 1) {
+            s32 a = unit->unk5C0[3].unk18.unk8;
+            s32 b = unit->unk6C.unkB4.vy;
+
+            to = a + 0x400;
+            cur = b;
+            d1 = func_80026A58_diff(&cur, &to);
+            cur = b;
+            to = a - 0x400;
+            d2 = func_80026A58_diff(&cur, &to);
+            unit->unk6C.unk34.unk24 = 0;
+            func_80026A58_turn(unit, (u16) (d1 < 0 ? -d1 : d1) < (u16) (d2 < 0 ? -d2 : d2) ? d1 >> 2 : d2 >> 2);
+            return;
+        }
+        h = unit->unk6C.unkB4.vy;
+        sp = unit->unk6C.unk8.unk24;
+        dir = (h + unit->unk5C0[3].unk28) & 0xFFF;
+        if (sp < 0) {
+            h = (h + 0x800) & 0xFFF;
+        }
+        side = unit->unk5C0[3].unk18.unk8;
+        if (((side - h) & 0xFFF) > 0x400 || sp == 0) {
+            SVECTOR pos;
+
+            pos = unit->unk6C.unkBC;
+            func_80026A58_push(unit, &pos, unit->unk5C0[3].unk18.unkA + 5, (side + 0x800) & 0xFFF);
+            unit->unk6C.unk34.unk24 = 0;
+        } else if (((dir - h) & 0xFFF) < 0x800 && ((side - dir) & 0xFFF) < 0x800) {
+            SVECTOR pos;
+
+            f = (((side - dir) & 0xFFF) << 12) / (0xC00 - unit->unk5C0[3].unk28);
+            if (f > 0x1000) {
+                f = 0x1000;
+            }
+            cur = h;
+            to = side - 0x414;
+            n = func_80026A58_diff(&cur, &to);
+            t = n >> 2;
+            f = (sp * f) >> 12;
+            side = (side + 0x800) & 0xFFF;
+            func_80025370(unit, side);
+            unit->unk6C.unk8.unk24 = f;
+            pos = unit->unk6C.unkBC;
+            func_80026A58_push(unit, &pos, unit->unk5C0[3].unk18.unkA + 5, side);
+            func_80026A58_turn(unit, t);
+        } else {
+            SVECTOR pos;
+
+            n = ((side - h) << 20) >> 21;
+            side = (side + 0x800) & 0xFFF;
+            unit->unk6C.unk60.unk0.unk0.unk24 = 0;
+            unit->unk6C.unk60.unk0.unk0.unk20 = 0;
+            func_80026A58_turn(unit, n);
+            func_80025370(unit, side);
+            pos = unit->unk6C.unkBC;
+            func_80026A58_push(unit, &pos, unit->unk5C0[3].unk18.unkA + 5, side);
+            if (unit->unk6C.unk8.unk2A == 0) {
+                unit->unk6C.unk8.unk24 = 0;
+                unit->unk6C.unk8.unk20 = 0;
+            }
+            if (unit->unk6C.unk34.unk2A == 0) {
+                unit->unk6C.unk34.unk24 = 0;
+                unit->unk6C.unk34.unk20 = 0;
+            }
+            if (unit->unk6C.unk60.unk0.unk0.unk2A == 0) {
+                unit->unk6C.unk60.unk0.unk0.unk24 = 0;
+                unit->unk6C.unk60.unk0.unk0.unk20 = 0;
+            }
+            unit->unk6C.unk8.unk2A = 15;
+            unit->unk6C.unk34.unk2A = 15;
+            unit->unk6C.unk60.unk0.unk0.unk2A = 15;
+        }
+    } else if (unit->unk5AC == 0) {
+        unit->unk6EC[2].unk28 = (s16) (D_800D45C8[4] >> 1) << 12;
+        unit->unk6EC[1].unk28 = (s16) (D_800D45C8[4] >> 1) << 12;
+        func_800281C0(unit);
+        func_800262B8(unit);
+        func_80025E94(unit);
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_80027B24);
+#endif
 
 void func_800281C0(UnkStruct_800219C4 *unit) {
     func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk1C);
 }
 
+#ifdef NON_MATCHING
+/* 341 differing words (us 341, eu 341): register allocation (unit in s0,
+   the original's s2) and scheduling */
+void func_8002837C(UnkStruct_800219C4 *unit) {
+    s16 cur;
+    s16 to;
+    s16 d1;
+    s16 d2;
+    s32 h;
+    s32 sp;
+    s32 dir;
+    s32 side;
+    s32 f;
+    s16 n;
+    s32 t;
+
+    if (unit->unk5C0[2].unk24 != 0) {
+        if (unit->unk5C0[1].unk2E == 1 && unit->unk5C0[0].unk2E != 1 && unit->unk5C0[3].unk2E != 1) {
+            s32 a = unit->unk5C0[2].unk18.unk8;
+            s32 b = unit->unk6C.unkB4.vy;
+
+            to = a + 0x400;
+            cur = b;
+            d1 = func_80026A58_diff(&cur, &to);
+            cur = b;
+            to = a - 0x400;
+            d2 = func_80026A58_diff(&cur, &to);
+            unit->unk6C.unk34.unk24 = 0;
+            func_80026A58_turn(unit, (u16) (d1 < 0 ? -d1 : d1) < (u16) (d2 < 0 ? -d2 : d2) ? d1 >> 2 : d2 >> 2);
+            return;
+        }
+        h = unit->unk6C.unkB4.vy;
+        sp = unit->unk6C.unk8.unk24;
+        dir = (h + unit->unk5C0[2].unk28) & 0xFFF;
+        if (sp < 0) {
+            h = (h + 0x800) & 0xFFF;
+        }
+        side = unit->unk5C0[2].unk18.unk8;
+        if (((h - side) & 0xFFF) > 0x400 || sp == 0) {
+            SVECTOR pos;
+
+            pos = unit->unk6C.unkBC;
+            func_80026A58_push(unit, &pos, unit->unk5C0[2].unk18.unkA + 5, (side + 0x800) & 0xFFF);
+            unit->unk6C.unk34.unk24 = 0;
+        } else if (((h - dir) & 0xFFF) < 0x800 && ((dir - side) & 0xFFF) < 0x800) {
+            SVECTOR pos;
+
+            f = (((dir - side) & 0xFFF) << 12) / (unit->unk5C0[2].unk28 - 0x400);
+            if (f > 0x1000) {
+                f = 0x1000;
+            }
+            cur = h;
+            to = side + 0x414;
+            n = func_80026A58_diff(&cur, &to);
+            t = n >> 2;
+            f = (sp * f) >> 12;
+            side = (side + 0x800) & 0xFFF;
+            func_80025370(unit, side);
+            unit->unk6C.unk8.unk24 = f;
+            pos = unit->unk6C.unkBC;
+            func_80026A58_push(unit, &pos, unit->unk5C0[2].unk18.unkA + 5, side);
+            func_80026A58_turn(unit, t);
+        } else {
+            SVECTOR pos;
+
+            n = ((side - h) << 20) >> 21;
+            side = (side + 0x800) & 0xFFF;
+            unit->unk6C.unk60.unk0.unk0.unk24 = 0;
+            unit->unk6C.unk60.unk0.unk0.unk20 = 0;
+            func_80026A58_turn(unit, n);
+            func_80025370(unit, side);
+            pos = unit->unk6C.unkBC;
+            func_80026A58_push(unit, &pos, unit->unk5C0[2].unk18.unkA + 5, side);
+            if (unit->unk6C.unk8.unk2A == 0) {
+                unit->unk6C.unk8.unk24 = 0;
+                unit->unk6C.unk8.unk20 = 0;
+            }
+            if (unit->unk6C.unk34.unk2A == 0) {
+                unit->unk6C.unk34.unk24 = 0;
+                unit->unk6C.unk34.unk20 = 0;
+            }
+            if (unit->unk6C.unk60.unk0.unk0.unk2A == 0) {
+                unit->unk6C.unk60.unk0.unk0.unk24 = 0;
+                unit->unk6C.unk60.unk0.unk0.unk20 = 0;
+            }
+            unit->unk6C.unk8.unk2A = 15;
+            unit->unk6C.unk34.unk2A = 15;
+            unit->unk6C.unk60.unk0.unk0.unk2A = 15;
+        }
+    } else if (unit->unk5AC == 0) {
+        unit->unk6EC[2].unk28 = (s16) (D_800D45C8[4] >> 1) << 12;
+        unit->unk6EC[3].unk28 = (s16) (D_800D45C8[4] >> 1) << 12;
+        func_80028A14(unit);
+        func_800266DC(unit);
+        func_80025E94(unit);
+    }
+}
+#else
 INCLUDE_ASM("asm/nonmatchings/D924", func_8002837C);
+#endif
 
 void func_80028A14(UnkStruct_800219C4 *unit) {
     func_80027120_spin(unit, unit->unk6C.unk60.unk0.unk0.unk18);
@@ -3230,12 +3747,12 @@ void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s
     } else {
         hit = &D_800D20E8.unk0[kind];
     }
-    if (unit->unk6C4[side] > 0 && hit->unk0 == 0) {
+    if (unit->unk6C4.unk0[side] > 0 && hit->unk0 == 0) {
         unit->unk584 |= 0x40;
-        left = unit->unk6C4[side] -= hit->unk4;
+        left = unit->unk6C4.unk0[side] -= hit->unk4;
         if (left <= 0) {
-            unit->unk6C4[side] = 0;
-            unit->unk6B4[side] += left;
+            unit->unk6C4.unk0[side] = 0;
+            unit->unk6B4.unk0[side] += left;
             if (unit->unk568 != 0) {
                 func_8005A644(&D_8008EBD0, 1, unit->unk568, 0);
             }
@@ -3249,15 +3766,15 @@ void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s
         }
         if (unit->unk540 & 2) {
             for (i = 0; i < 4; i++) {
-                unit->unk6C4[i] = unit->unk6C4[side];
+                unit->unk6C4.unk0[i] = unit->unk6C4.unk0[side];
             }
         }
         func_80029944_flash(unit, side);
     } else {
-        unit->unk6B4[side] -= hit->unk6;
+        unit->unk6B4.unk0[side] -= hit->unk6;
     }
-    if (unit->unk6B4[side] <= 0) {
-        unit->unk6B4[side] = 0;
+    if (unit->unk6B4.unk0[side] <= 0) {
+        unit->unk6B4.unk0[side] = 0;
         if (unit->unk568 != 0) {
             func_8005A644(&D_8008EBD0, 8, unit->unk568, 0);
         }

@@ -2262,7 +2262,7 @@ void func_80054820(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
 
     if (arg0->unk2869C.unk0[0] == arg1) {
         for (i = 0; i < 4; i++) {
-            k = arg1->unk6B4[i] * D_801F8874 / (arg1->unk6BC[i] + 1);
+            k = arg1->unk6B4.unk0[i] * D_801F8874 / (arg1->unk6BC.unk0[i] + 1);
             for (j = 0; j < D_801F8878; j++) {
                 arg0->unk158[0].unk0[D_800D2180[i][j]] = D_801F887C[k][j];
             }
@@ -2275,7 +2275,7 @@ void func_80054820(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
         n = 1;
     } else {
         for (i = 0; i < 4; i++) {
-            k = arg1->unk6B4[i] * D_801F8874 / (arg1->unk6BC[i] + 1);
+            k = arg1->unk6B4.unk0[i] * D_801F8874 / (arg1->unk6BC.unk0[i] + 1);
             for (j = 0; j < D_801F8878; j++) {
                 arg0->unk158[1].unk0[D_800D2180[i][j]] = D_801F887C[k][j];
             }
@@ -2295,7 +2295,7 @@ void func_80054820(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
         if (D_801F8538 <= arg1->unk6D4[i]) {
             col[i].b = col[i].g = col[i].r = 0xFF;
         } else {
-            func_80054820_colour(&col[i], arg1->unk6C4[i] * D_801F886C / (arg1->unk6CC[i] + 1));
+            func_80054820_colour(&col[i], arg1->unk6C4.unk0[i] * D_801F886C / (arg1->unk6CC.unk0[i] + 1));
         }
     }
     {
