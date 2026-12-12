@@ -51,7 +51,7 @@ typedef struct UnkStruct_8001DB40 {
     /* 0x34 */ u8 unk34[0x8];
     /* 0x3C */ s32 unk3C;
     /* 0x40 */ u16 unk40; /* an angle, turning */
-    /* 0x42 */ u8 unk42[0x2];
+    /* 0x42 */ s16 unk42; /* 0x7F when the level starts (3370's func_80012D50) */
     /* 0x44 */ s32 unk44; /* set once it went off; set and cleared by the scripts */
     /* 0x48 */ s32 unk48; /* how far from the view */
 } UnkStruct_8001DB40;
