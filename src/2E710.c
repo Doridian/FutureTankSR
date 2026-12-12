@@ -175,8 +175,6 @@ s16 func_8003E404(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y) {
 /* The height of what is under (x, z) for something at height y: what
    stands on the cell, if any (*on: 1 on it, -1 under it, 0 none), less
    at its sides. */
-#ifdef NON_MATCHING
-/* 11 differing words (us 11, eu 11): the cell and `stop` in each other's saved registers (GCC ranks the cell, 8 uses over 70 insns, just above stop, 3 over 9) */
 s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on) {
     s32 stop;
     s32 cx;
@@ -214,7 +212,14 @@ s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on) {
             m2 = map->unk5F8[cx][cz + 1].unk6;
         }
         if (cell->unk6 < m2) {
-            m2 = cell->unk6;
+            /* fake: the same statement on both sides: the second reference to
+               the cell (merged by cross-jumping after allocation) gives it
+               the saved register after `stop`'s */
+            if (map) {
+                m2 = cell->unk6;
+            } else {
+                m2 = cell->unk6;
+            }
         }
         if (cell->unk8 < m2) {
             m2 = cell->unk8;
@@ -254,9 +259,6 @@ s16 func_8003E4F8(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s32 *on) {
     }
     return h;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/2E710", func_8003E4F8);
-#endif
 
 s16 func_8003E80C(UnkStruct_800D8DE8 *map, s16 x, s16 z, s16 y, s16 *on) {
     s32 cx;
