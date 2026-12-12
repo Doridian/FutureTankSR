@@ -233,8 +233,8 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x005A4 */ s16 unk5A4[2];  /* where unkBA's image is in VRAM (x, y) */
     /* 0x005A8 */ s16 unk5A8[2];  /* a place in VRAM (x, y), when unk90[0] isn't negative */
     /* 0x005AC */ s16 unk5AC[3][2]; /* where unk90's images are in VRAM (x, y) */
-    /* 0x005B8 */ s16 unk5B8[2];  /* (the level header) */
-    /* 0x005BC */ s16 unk5BC[2];
+    /* 0x005B8 */ s16 unk5B8[2];  /* (the level header) where each player starts: x (3370's func_80012D50) */
+    /* 0x005BC */ s16 unk5BC[2];  /* z */
     /* 0x005C0 */ s16 unk5C0[2];
     /* 0x005C4 */ s32 unk5C4;     /* how many unk5C8 */
     /* 0x005C8 */ s32 *unk5C8;    /* counts the cells of kind 0x1000 with each id (their unkA);
