@@ -728,6 +728,9 @@ void func_80037164(UnkStruct_800D8DE8 *map, s32 player, UnkStruct_80043310 *cam)
     gte_rtv0();
     gte_stlvnl(cam->unk18.t);
     gte_SetTransMatrix(&cam->unk18);
+#ifdef TARGET_PC
+    port_view(&cam->unk18);
+#endif
 
     r = 0xC00;
     x = cam->unk8.vx >> 8;
