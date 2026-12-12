@@ -1281,8 +1281,9 @@ static inline s32 func_8002092C_in_box(SVECTOR *half, SVECTOR c, SVECTOR *off, S
 }
 
 #ifdef NON_MATCHING
-/* 22 differing words (us 22, eu 22): register allocation, a delay slot,
-   where unkB4 is loaded */
+/* 15 differing words (us 15, eu 15): register allocation in the second
+   pair of boxes, and the first branch's delay slot (the original clears hit
+   there) */
 /* Whether p hits the unit: its position, or halfway between it and unk50,
    inside one of the unit's kind's two boxes. */
 static inline s32 func_8002092C_hits(UnkStruct_8001FADC *p, UnkStruct_800219C4 *unit, UnkStruct_80091304 *kind) {
@@ -1327,11 +1328,11 @@ UnkStruct_800219C4 *func_8002092C(UnkStruct_8001FADC *p) {
             unit = unit->next;
         }
     }
-    if (p->unkB0 == NULL) {
+    if (p->unkB0 == NULL || p->unkB4 == NULL) {
         return NULL;
     }
     other = p->unkB4;
-    if (other != NULL && other != p->unkB0) {
+    if (other != p->unkB0) {
         kind = &D_80091304[other->unk8];
         hit = func_8002092C_in_box(&kind->unkC, other->unk6C.unkBC, &kind->unk14, &p->unk10.unk48)
            || func_8002092C_in_box(&kind->unk1C, other->unk6C.unkBC, &kind->unk24, &p->unk10.unk48);
