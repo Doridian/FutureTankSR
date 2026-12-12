@@ -78,11 +78,12 @@ static const char *FS_WCOPY =
 static const char *FS_WDISP =
     "uniform highp sampler2D u_img;\n"
     "uniform ivec2 u_size;\n"
+    "uniform int u_true;\n"
     "layout(location = 0) out vec4 o_col;\n"
     "void main() {\n"
     "    vec4 h = texelFetch(u_img, ivec2(int(gl_FragCoord.x), u_size.y - 1 - int(gl_FragCoord.y)), 0);\n"
     "    uvec3 c5 = uvec3(h.rgb * 1023.0 + 0.5) >> 5;\n"
-    "    o_col = vec4(vec3((c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
+    "    o_col = vec4(u_true != 0 ? min(h.rgb * (1023.0 * 33.0 / 32640.0), 1.0) : vec3((c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
     "}\n";
 
 static const char *FS_WFILL =
@@ -406,7 +407,7 @@ void psxgl__wide_prim(PsxGl *gl, const PsxPrim *p, int kind) {
     q.st.clip_y0 = (int16_t)(st->clip_y0 + dy);
     q.st.clip_y1 = (int16_t)(st->clip_y1 + dy);
     if (kind == 0)
-        psxgl__poly_into(gl, &s->b, &q, (float)(dx + shift), (float)dy);
+        psxgl__poly_into(gl, &s->b, &q);
     else if (kind == 1)
         psxgl__line_into(gl, &s->b, &q);
     else
@@ -563,6 +564,7 @@ int psxgl__wide_display(PsxGl *gl, int *wp, int *hp) {
     glUseProgram(wd->prog_disp);
     psxgl__set_vsize(wd->prog_disp, (float)w, (float)h);
     glUniform2i(wd->u_disp_size, w, h);
+    glUniform1i(glGetUniformLocation(wd->prog_disp, "u_true"), psxgl__true_color(gl));
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, s->tex);
     static Quads q;

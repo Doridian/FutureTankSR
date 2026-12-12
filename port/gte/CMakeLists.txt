@@ -5,6 +5,8 @@
 #                 the port's one GTE (gte_macros.h)
 #   libgte.c      Psy-Q's LIBGTE functions the game calls (psyq/libgte.h,
 #                 libgte_port.h)
+#   gte_precise.c the precise path beside it, for rendering: the projections
+#                 in floating point, the screen FIFO followed (gte_precise.h)
 # Its checks are tools-side (make gte-check: tools/src/gte_oracle.c,
 # tools/src/equiv_libgte.c, tools/src/gte_macros_check.c), not built here.
 cmake_minimum_required(VERSION 3.16)
@@ -14,6 +16,7 @@ add_library(psx_gte STATIC
     gte.c
     gte_macros.c
     libgte.c
+    gte_precise.c
 )
 target_include_directories(psx_gte
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}

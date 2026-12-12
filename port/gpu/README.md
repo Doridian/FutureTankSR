@@ -174,9 +174,17 @@ E6 bit 1 is blending by the target's alpha in pass 1 and a discard in
 pass 2.
 
 **Sub-pixel vertices**: a polygon whose `hint` is a `PsxGlPrecise`
-(`PSXGL_PRECISE_MAGIC`, then its vertices in floating point) is covered
-and planed from those.  Nothing produces them yet (the GTE's precise path
-is to come).  `PsxPrim.hint` is a chain: each hint starts with a
+(`PSXGL_PRECISE_MAGIC`, then each corner's offset from its integer
+vertex and its 1/depth) is covered and planed from the moved vertices.
+port/host/precise.c makes them from the GTE's precise path (`world`
+set), `--interpolate` moves them (`moved`).  Above scale 1, for `world`
+hints, `gl_precise.c` adds what `psxgl_set_enhance` asks: sub-pixel
+vertices, perspective-correct texturing (planes of u/z, v/z, 1/z in
+`GlVtx.pu/pv/pw`, the triangle's u/v range in `uvb`), bilinear filtering
+after the CLUT (four texels, each through the window and the CLUT,
+transparency and bit 15 by weight), true colour (gouraud and blending
+unrounded; the target's 10 bits keep 4 times the 8-bit colour, so the
+copy back to VRAM is still 5 bits).  At scale 1 none of it applies.  `PsxPrim.hint` is a chain: each hint starts with a
 `PsxHint` (its magic, the next one), `psxhint_find()` walks it, so a
 primitive can carry more than one kind (the wide picture's side, precise
 vertices, a glyph).

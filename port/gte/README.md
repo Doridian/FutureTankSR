@@ -253,8 +253,18 @@ it; it only looks, so the results are what they were (`make gte-check`
 unchanged).  `--interpolate` (port/host/interp.c) uses it to know each
 vertex's camera-space position, name and primitive.
 
-## Later
+`port_gtewatch_set` installs one watcher; `port_gtewatch_add` adds
+another beside it (up to 4, called in the order added), so `--interpolate`
+and the precise path watch at once.
 
-The roadmap's precise path for rendering (sub-pixel screen coordinates
-without the wobble, a wider projection for widescreen) goes beside this
-one: the bit-exact path stays what the simulation sees.
+## The precise path
+
+`gte_precise.c` projects a vertex again in floating point
+(`psx_gte_project`: the rotation, translation, H and offsets, divided by
+the depth itself rather than through the UNR table), with `ok` 0 where
+the GTE saturates, clamps or overflows its divide, and keeps the screen
+FIFO's three (`psx_gte_precise_rtp` before each RTPS/RTPT).
+`psx_gte_precise_sxy` gives the projection an SXY register holds, if it
+agrees with the integer.  It never touches the GTE: the bit-exact path
+stays what the simulation sees.  port/host/precise.c (docs/PORT.md, "The
+precise GTE path") is its user.

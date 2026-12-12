@@ -167,6 +167,9 @@ typedef struct {
     int8_t side;
     uint8_t world, wide_only; /* the wide picture's draw call (psxgl_wide_state) */
     const PsxGlGlyph *glyph;
+    /* the precise path's hint (port/host/precise.c), kept: its offsets are
+       added to the move, its depths kept (pre.world 0: none) */
+    PsxGlPrecise pre;
 } RPrim;
 
 /* a frame: what is drawn into one buffer (a drawing area) between flips */
@@ -431,6 +434,11 @@ static void note_hints(RPrim *r, const PsxPrim *p) {
     int world = 0, only = 0;
     r->side = (int8_t) (w ? w->side : 0);
     r->glyph = psxhint_find(p->hint, PSXGL_GLYPH_MAGIC);
+    const PsxGlPrecise *pre = psxhint_find(p->hint, PSXGL_PRECISE_MAGIC);
+    if (pre && pre->world && !pre->moved)
+        r->pre = *pre;
+    else
+        r->pre.world = 0;
     if (glr)
         psxgl_wide_state(glr, &world, &only);
     r->world = (uint8_t) world;
@@ -524,7 +532,7 @@ static void r_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
     Frame *f = g ? frame_for(g->x0, g->y0, g->x1, g->y1) : frame_for(x, y, x + w - 1, y + h - 1);
     RPrim *r = add(f);
     r->kind = R_FILL;
-    r->side = 0, r->glyph = NULL, r->world = r->wide_only = 0;
+    r->side = 0, r->glyph = NULL, r->world = r->wide_only = 0, r->pre.world = 0;
     r->fx = x, r->fy = y, r->fw = w, r->fh = h, r->fcolor = color;
     cur_prim = NULL;
     inner.fill(inner.ctx, x, y, w, h, color);
@@ -568,7 +576,7 @@ PsxRenderer host_interp_wrap(PsxRenderer r, void *gl) {
     map_clear(&b_addr);
     map_clear(&b_value);
     map_clear(&b_count);
-    port_gtewatch_set(&watch);
+    port_gtewatch_add(&watch);
     libgpu_port_set_prim_watch(w_prim);
     if (getenv("PORT_INTERP_DEBUG"))
         interp_debug = 1;
@@ -739,6 +747,17 @@ static PsxGlPrecise *prec;
 static PsxGlWideHint *whint;
 static int preccap;
 
+/* q made a moved hint: the precise path's offsets and depths, if r had
+   them, the move to be added */
+static PsxGlPrecise *moved_hint(PsxGlPrecise *q, const RPrim *r) {
+    if (r->pre.world)
+        *q = r->pre;
+    else
+        memset(q, 0, sizeof *q);
+    q->moved = 1;
+    return q;
+}
+
 /* r's hints again, after `first` (a precise one, or NULL) */
 static const void *hints(int i, const RPrim *r, PsxGlPrecise *first) {
     const void *chain = r->glyph;
@@ -826,11 +845,11 @@ static void replay(Frame *n) {
             if (found >= 0 && mv[found].ok) {
                 const Move *m = &mv[found];
                 float cxf = cx2 / 4.0f, cyf = cy2 / 4.0f;
-                PsxGlPrecise *q = pq = &prec[i];
+                PsxGlPrecise *q = pq = moved_hint(&prec[i], r);
                 for (int k = 0; k < 4; k++) {
                     float ox = p.v[k].x - p.st.ofs_x - cxf, oy = p.v[k].y - p.st.ofs_y - cyf;
-                    q->x[k] = cxf + p.st.ofs_x + m->dx + ox * m->scale;
-                    q->y[k] = cyf + p.st.ofs_y + m->dy + oy * m->scale;
+                    q->dx[k] += cxf + p.st.ofs_x + m->dx + ox * m->scale - p.v[k].x;
+                    q->dy[k] += cyf + p.st.ofs_y + m->dy + oy * m->scale - p.v[k].y;
                 }
                 st.billboards++;
                 st.prims_moved++;
@@ -838,10 +857,10 @@ static void replay(Frame *n) {
         } else if (nok) {
             st.prims_moved++;
             if (r->kind == R_POLY && !r->glyph) {
-                PsxGlPrecise *q = pq = &prec[i];
-                for (int k = 0; k < 4; k++) {
-                    q->x[k] = k < p.nverts ? p.v[k].x + dx[k] : 0;
-                    q->y[k] = k < p.nverts ? p.v[k].y + dy[k] : 0;
+                PsxGlPrecise *q = pq = moved_hint(&prec[i], r);
+                for (int k = 0; k < p.nverts; k++) {
+                    q->dx[k] += dx[k];
+                    q->dy[k] += dy[k];
                 }
             } else {
                 for (int k = 0; k < p.nverts; k++) {
@@ -849,6 +868,10 @@ static void replay(Frame *n) {
                     p.v[k].y += (int32_t) lrintf(dy[k]);
                 }
             }
+        }
+        if (!pq && r->pre.world) { /* not moved: the precise path's as it was */
+            pq = &prec[i];
+            *pq = r->pre;
         }
         p.hint = hints(i, r, pq);
         if (r->kind == R_POLY)

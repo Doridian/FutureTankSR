@@ -12,6 +12,7 @@
 #include "host.h"
 #include "libgpu_port.h"
 #include "hdtext.h"
+#include "precise.h"
 #include "interp.h"
 
 #ifdef PORT_HAVE_SDL
@@ -233,6 +234,15 @@ static void usage(void) {
             "  --hd-text [FONT]  gl above scale 1: the game's text from an outline font (the\n"
             "                    default; FONT: a TrueType/OpenType file, else Rajdhani Bold)\n"
             "  --no-hd-text      gl: the game's text as its bitmap fonts draw it\n"
+            "  --no-subpixel     gl above scale 1: the 3D world's vertices on whole pixels, as the\n"
+            "                    GPU draws them (the default: sub-pixel, from the GTE's precise path)\n"
+            "  --no-perspective  gl above scale 1: the GPU's affine texturing (the default:\n"
+            "                    perspective-correct, the 3D world's)\n"
+            "  --filter F        gl above scale 1: the 3D world's texels nearest (the default) or\n"
+            "                    bilinear (after the CLUT)\n"
+            "  --no-true-color   gl above scale 1: shading cut to 5 bits a component, as the GPU\n"
+            "                    does (the default: in full precision, no banding)\n"
+            "  --precise-stats   the precise path's counts at the end\n"
             "  --interpolate     gl: in-between images between the game's frames, up to the\n"
             "                    display's refresh (the default with a window)\n"
             "  --no-interpolate  gl: only the game's frames\n"
@@ -320,6 +330,25 @@ int main(int argc, char **argv) {
             }
         } else if (strcmp(a, "--no-hd-text") == 0) {
             hdtext_on = 0;
+        } else if (strcmp(a, "--subpixel") == 0 || strcmp(a, "--no-subpixel") == 0) {
+            precise_subpixel = a[2] != 'n';
+        } else if (strcmp(a, "--perspective") == 0 || strcmp(a, "--no-perspective") == 0) {
+            precise_perspective = a[2] != 'n';
+        } else if (strcmp(a, "--true-color") == 0 || strcmp(a, "--no-true-color") == 0) {
+            precise_true_color = a[2] != 'n';
+        } else if (strcmp(a, "--precise-stats") == 0) {
+            precise_stats = 1;
+        } else if (strcmp(a, "--filter") == 0 && i + 1 < argc) {
+            i++;
+            if (strcmp(argv[i], "nearest") == 0) {
+                precise_filter = 0;
+            } else if (strcmp(argv[i], "bilinear") == 0) {
+                precise_filter = 1;
+            } else {
+                port_fatal("--filter %s: nearest or bilinear\n", argv[i]);
+            }
+        } else if (strcmp(a, "--no-filter") == 0) {
+            precise_filter = 0;
         } else if (strcmp(a, "--aspect") == 0 && i + 1 < argc) {
             host_aspect = argv[++i];
             (void) host_aspect_parse(host_aspect);

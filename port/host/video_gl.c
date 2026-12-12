@@ -10,6 +10,7 @@
 
 #include "host.h"
 #include "hdtext.h"
+#include "precise.h"
 #include "interp.h"
 #include "libgpu_port.h"
 
@@ -134,6 +135,9 @@ int host_gl_init(void) {
     if (interp_on)
         r = host_interp_wrap(r, gl);
     libgpu_port_init(&r);
+    /* the precise GTE path's options, its watcher and hints (precise.c) */
+    host_precise_attach(gl);
+    host_hints_attach();
     aspect_opt = host_aspect_parse(host_aspect ? host_aspect : host_headless ? "4:3" : "window");
     if (aspect_opt < 0 && host_headless)
         aspect_opt = 0; /* (no window to follow) */

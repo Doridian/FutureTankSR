@@ -26,8 +26,12 @@ typedef struct PortGteWatch {
     void (*store)(void *dst, unsigned reg);
 } PortGteWatch;
 
-/* NULL: none */
+/* NULL: none (the only watcher, the others dropped) */
 void port_gtewatch_set(const PortGteWatch *w);
+/* another watcher beside the others (up to 4, called in the order added:
+   --interpolate's and the precise path's, port/host/precise.c); 0 when
+   there is no room */
+int port_gtewatch_add(const PortGteWatch *w);
 extern const PortGteWatch *port_gtewatch;
 
 #ifdef __cplusplus

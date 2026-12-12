@@ -34,6 +34,7 @@
 
 #include "host.h"
 #include "hdtext.h"
+#include "precise.h"
 #include "libgpu_port.h"
 #include "gte.h"
 #include "gte_macros.h"
@@ -224,7 +225,7 @@ static int prim_side(const void *prim) {
     return 0;
 }
 
-static const void *prim_hint(const void *prim) {
+static const void *hint_chain(const void *prim) {
     const void *glyph = hdtext_on == 1 ? hdtext_hint(prim) : NULL;
     int side = wide_gl ? prim_side(prim) : 0;
     PsxGlWideHint *h;
@@ -242,8 +243,13 @@ static const void *prim_hint(const void *prim) {
     return h;
 }
 
+/* the chain, with the precise path's hint (precise.c) first */
+static const void *prim_hint(const void *prim) {
+    return host_precise_hint(prim, hint_chain(prim));
+}
+
 void host_hints_attach(void) {
-    libgpu_port_set_prim_hint(wide_gl || hdtext_on == 1 ? prim_hint : NULL);
+    libgpu_port_set_prim_hint(wide_gl || hdtext_on == 1 || host_precise_active() ? prim_hint : NULL);
 }
 
 static void draw_hook(int begin) {
