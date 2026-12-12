@@ -202,11 +202,14 @@ void func_80012C48(s32 movie) {
 void func_80012D48(s32 *arg0) {
 }
 
+/* the level's spawn points (D_80101484.unk14) */
+static inline UnkStruct_8001D7C4 *lv_spawns(UnkStruct_80101484 *lv) {
+    return lv->unk14;
+}
+
 #ifdef NON_MATCHING
-/* 17 differing words (us 17, eu 17): the loop over D_80101484's spawn
-   points: the original keeps the count's address in a register, not the
-   array's (a do-while(0) keeps the objects' loop's apart); and it builds
-   the controls' address as (i * 0x60 + game) + 0xB4 */
+/* 2 differing words (us 2, eu 2): the original builds the controls'
+   address as (i * 0x60 + game) + 0xB4 */
 void func_80012D50(UnkStruct_8008527C *game) {
     s32 i;
     UnkStruct_800219C4 *unit;
@@ -246,13 +249,13 @@ void func_80012D50(UnkStruct_8008527C *game) {
             break;
             do { } while (0);
         }
-        sp = &D_80101484.unk14[k];
+        sp = lv_spawns(&D_80101484);
+        sp[k].unk0.unk2C = 0;
+        sp[k].unk0.unk28 = D_801F8538;
+        sp[k].unk0.unk32 = 0;
+        sp[k].unk0.unk30 = 0;
+        sp[k].unk58 = 0;
         k++;
-        sp->unk0.unk2C = 0;
-        sp->unk0.unk28 = D_801F8538;
-        sp->unk0.unk32 = 0;
-        sp->unk0.unk30 = 0;
-        sp->unk58 = 0;
     }
     k = 0;
     while (1) {
@@ -260,14 +263,14 @@ void func_80012D50(UnkStruct_8008527C *game) {
             break;
             do { } while (0);
         }
-        ob = &D_80101484.unk18[k];
-        ob->unk0.unk28 = D_801F8538;
-        ob->unk0.unk2C = 0;
-        ob->unk0.unk32 = 0;
-        ob->unk0.unk30 = 0;
-        ob->unk44 = 0;
-        ob->unk40 = 0;
-        ob->unk42 = 0x7F;
+        ob = D_80101484.unk18;
+        ob[k].unk0.unk28 = D_801F8538;
+        ob[k].unk0.unk2C = 0;
+        ob[k].unk0.unk32 = 0;
+        ob[k].unk0.unk30 = 0;
+        ob[k].unk44 = 0;
+        ob[k].unk40 = 0;
+        ob[k].unk42 = 0x7F;
         D_80101484.unk18[k].unk0.unk4.vy = func_8003DF10(&D_800D8DE8, D_80101484.unk18[k].unk0.unk4.vx, D_80101484.unk18[k].unk0.unk4.vz) - 0x5C;
         k++;
     }
