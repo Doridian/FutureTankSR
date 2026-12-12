@@ -143,24 +143,24 @@ void func_800639DC(UnkStruct_800639DC *p) {
     SetPolyG4(&p->unk28[1]);
 }
 
-void func_80063A18(UnkStruct_80063A18 *p) {
-    p->unk0[0] = 0;
-    p->unk0[1] = 0;
-    p->unk0[2] = 0;
-    p->unk0[3] = 0;
-    p->unk0[4] = 0;
-    p->unk0[5] = 0;
-    p->unk0[6] = 0;
-    p->unk0[7] = 0;
-    p->unk0[8] = 0;
-    p->unk0[14] = 0;
-    p->unk0[15] = 0;
-    p->unk0[16] = 0;
-    p->unk0[9] = 0;
-    p->unk0[10] = 0;
-    p->unk0[11] = 0;
-    p->unk0[12] = 0;
-    p->unk0[13] = 0;
+void func_80063A18(UnkStruct_80063C64 *pools) {
+    pools->unk0 = NULL;
+    pools->unk4 = NULL;
+    pools->unk8 = NULL;
+    pools->unkC = NULL;
+    pools->unk10 = NULL;
+    pools->unk14 = NULL;
+    pools->unk18 = NULL;
+    pools->unk1C = NULL;
+    pools->unk20 = NULL;
+    pools->unk38 = NULL;
+    pools->unk3C = NULL;
+    pools->unk40 = NULL;
+    pools->unk24 = NULL;
+    pools->unk28 = NULL;
+    pools->unk2C = NULL;
+    pools->unk30 = NULL;
+    pools->unk34 = NULL;
 }
 
 UnkStruct_80063738 *func_80063A60(UnkStruct_80063C64 *pools) {
@@ -1065,11 +1065,8 @@ void func_800657E4(UnkStruct_80063C64 *pools, UnkStruct_80063880 *p) {
     }
 }
 
-#ifdef NON_MATCHING
-/* 12 differing words (us 12, eu 12): the original keeps &p->unk21C[i] less 0x21C in a register (p + 20i, the row and its end 0x21C and 0x230 from it) where this keeps 0x21C + 20i, and compares the pointers signed (an index GCC turned into a pointer); the pools in $s2, not $s1 */
 void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p) {
-    UnkStruct_80065804 **q;
-    s32 i;
+    s32 i, j;
 
     if (p != NULL) {
         i = 0;
@@ -1077,21 +1074,20 @@ void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p) {
             if (i >= 2) {
                 break;
             }
-            q = p->unk21C[i];
+            j = 0;
             while (1) {
-                if (q >= &p->unk21C[i][5]) {
+                if (j >= 5) {
                     break;
                 }
-                if (*q != NULL) {
-                    if ((*q)->unk4 == 1) {
-                        func_800657E4(pools, (UnkStruct_80063880 *) *q);
-                        *q = NULL;
+                if (p->unk21C[i][j] != NULL) {
+                    if (p->unk21C[i][j]->unk4 == 1) {
+                        func_800657E4(pools, (UnkStruct_80063880 *) p->unk21C[i][j]);
                     } else {
-                        func_80065980(pools, (UnkStruct_800638DC *) *q);
-                        *q = NULL;
+                        func_80065980(pools, (UnkStruct_800638DC *) p->unk21C[i][j]);
                     }
+                    p->unk21C[i][j] = NULL;
                 }
-                q++;
+                j++;
             }
             i++;
         }
@@ -1099,9 +1095,6 @@ void func_80065804(UnkStruct_80063C64 *pools, UnkStruct_80063938 *p) {
         pools->unk40 = p;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/53F38", func_80065804);
-#endif
 
 void func_800658DC(UnkStruct_800D8DE8 *map, UnkStruct_80064D30 *cmds) {
     UnkStruct_80064D30_4 *c = cmds->unk4;

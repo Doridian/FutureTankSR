@@ -839,7 +839,7 @@ void func_80037F38(UnkStruct_800D8DE8 *map) {
     s32 i;
 
     D_80103050 = map->unk10;
-    func_80063A18((UnkStruct_80063A18 *) &map->unk285F8);
+    func_80063A18(&map->unk285F8);
     for (i = 0; i < 2; i++) {
         map->unk2863C[i] = NULL;
         map->unk28644[i] = NULL;
