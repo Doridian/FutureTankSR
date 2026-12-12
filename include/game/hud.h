@@ -26,7 +26,9 @@ typedef struct UnkStruct_8008EE4C {
     /* 0x6C */ CVECTOR unk6C;
     /* 0x70 */ u8 unk70[4];
     /* 0x74 */ CVECTOR unk74;
-    /* 0x78 */ u8 unk78[0xC];
+    /* 0x78 */ CVECTOR unk78; /* the radar's colours (34B68's func_80054820) */
+    /* 0x7C */ CVECTOR unk7C;
+    /* 0x80 */ CVECTOR unk80;
 } UnkStruct_8008EE4C;
 SIZE_CHECK(UnkStruct_8008EE4C, 0x84);
 
