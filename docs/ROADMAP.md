@@ -281,6 +281,19 @@ in NOTICES.md.
         filtering never mixes palette indices), 24-bit colour;
       - the 2D art scaled cleanly (an integer or sharp-bilinear scale,
         or a resource pack's replacement).
+      - **a longer draw distance** (`--draw-distance`): the fog and the
+        far plane pushed out, where the game's culling is only visual (to
+        be checked in the C first: whatever culls the simulation, AI or
+        collisions stays the game's, so the digest doesn't change);
+      - **better sound**: the SPU's voices resampled at a higher quality
+        than its Gaussian interpolation (`--no-hq-audio` for the
+        original's), the music and XA at the host's rate.
+- [ ] **Skipping the logos and the introductions** (`--skip-intro`, as
+      DozerEncore's "Skipping the logos and the introductions"): straight
+      to the title, the simulation's state the same as after them.
+- [ ] **Performance**: a measured optimization pass, native and above all
+      in the browser (DozerEncore's docs/PORT.md, "Performance", took five
+      rounds), with the gameplay digest unchanged.
 - [ ] **Resource packs** (replacement textures, as DozerEncore's) and
       later mod support.
 - [ ] **Multiplayer: every player sees their own full view.**  The
