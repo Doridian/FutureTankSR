@@ -4,6 +4,7 @@
 #define HOST_H
 
 #include <stdint.h>
+#include <stdio.h>
 
 #include "port.h"
 
@@ -36,5 +37,11 @@ void host_input_event(const void *sdl_event);
 void host_input_poll(void);
 /* --input: controller 1 from a script (tools/src/psx_run.c's format) */
 void host_input_script(const char *path);
+
+/* timing.c: --timing, the emulator's timing (psx_run's $PSX_RUN_TRACE);
+   --timing-hooks lists the hooks for psx_run (the PlayStation's symbol,
+   the name, the flags) */
+void port_timing_load(const char *path);
+void port_timing_list(FILE *o);
 
 #endif /* HOST_H */

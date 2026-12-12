@@ -26,6 +26,8 @@ const char *host_renderer = "soft";
 uint32_t port_vblanks;
 
 static int hash_frames;      /* --hash: each frame's picture hash on stdout */
+static const char *gpulog_path; /* --gpulog: what the GPU is fed (libgpu_port_log_open) */
+static const char *timing_path; /* --timing: the emulator's timing (timing.c) */
 
 /* the game's main (src/3370.c, as sr_main on the port) */
 int sr_main(void);
@@ -86,6 +88,7 @@ void port_host_vblank(void) {
 #endif
 
     port_vblanks++;
+    libgpu_port_log_frame(port_vblanks);
     host_video_frame();
     host_input_poll();
     if (hash_frames) {
@@ -128,6 +131,9 @@ static void usage(void) {
             "  --shots DIR       a BMP of the picture every --shot-every frames (60)\n"
             "  --shot-every N\n"
             "  --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)\n"
+            "  --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)\n"
+            "  --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE: docs/PORT.md)\n"
+            "  --timing-hooks    list the calls --timing follows, for psx_run, and exit\n"
             "  --renderer soft   the renderer (soft: port/gpu's; gl: planned)\n"
             "  -q                no log\n");
     exit(2);
@@ -160,6 +166,13 @@ int main(int argc, char **argv) {
             host_input_script(argv[++i]);
         } else if (strcmp(a, "--shot-every") == 0 && i + 1 < argc) {
             host_shot_every = atol(argv[++i]);
+        } else if (strcmp(a, "--timing") == 0 && i + 1 < argc) {
+            timing_path = argv[++i];
+        } else if (strcmp(a, "--timing-hooks") == 0) {
+            port_timing_list(stdout);
+            return 0;
+        } else if (strcmp(a, "--gpulog") == 0 && i + 1 < argc) {
+            gpulog_path = argv[++i];
         } else if (strcmp(a, "--renderer") == 0 && i + 1 < argc) {
             host_renderer = argv[++i];
             if (strcmp(host_renderer, "soft") != 0) {
@@ -189,6 +202,15 @@ int main(int argc, char **argv) {
     host_exe_fill();
     libgpu_port_init(NULL); /* the software renderer (--renderer soft) */
     host_video_init();
+    if (timing_path) {
+        port_timing_load(timing_path);
+    }
+    if (gpulog_path) {
+        if (!libgpu_port_log_open(gpulog_path)) {
+            port_fatal("%s: can't write it\n", gpulog_path);
+        }
+        atexit(libgpu_port_log_close);
+    }
     /* crt0: InitHeap (the game's own arena is its .data: port/psyq/libapi.c
        does nothing), then main; main's return is the end */
     sr_main();

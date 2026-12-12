@@ -46,4 +46,53 @@ extern uint32_t port_vblanks;
    its buttons: active low, bit 0 SELECT ... bit 15 SQUARE */
 uint16_t port_pad_buttons(int port);
 
+/* one vertical blank, as VSync() runs it (port/psyq/libetc.c): the
+   picture, the input, the pace, then what the interrupt does */
+void port_vblank(void);
+
+/* ---- the emulator's timing (port/host/timing.c, --timing) ---- */
+enum {
+    PORT_T_VSYNC,
+    PORT_T_DRAWSYNC,
+    PORT_T_CDREADSYNC,
+    PORT_T_CDSYNC,
+    PORT_T_CDREADY,
+    PORT_T_CDREAD,
+    PORT_T_CDCONTROL,
+    PORT_T_CDCONTROLF,
+    PORT_T_CDCONTROLB,
+    PORT_T_CDGETSECTOR,
+    PORT_T_GETRCNT,
+    PORT_T_TESTEVENT,
+    PORT_T_DRAWSYNC_CB,
+    PORT_T_CDREADY_CB,
+    PORT_T_MOVIE,
+    PORT_TIMING_HOOKS
+};
+/* whether --timing is on */
+int port_timing_active(void);
+/* A call of a hooked library function, its entry ('E', key its first
+   argument, or -1 for any) or its return ('R'): the emulator's next such
+   call is found, the port's frame brought to its frame, and 1 returned
+   with *value what the emulator's call gave ($a0 for 'E', $v0 for 'R');
+   0 if --timing is off or there is no such call (the port's own value
+   then). */
+int port_timing_call(int hook, char kind, long key, uint32_t *value);
+/* what the last call of hook followed wrote, by the emulator's (flag M:
+   CdGetSector's words), or NULL */
+const uint32_t *port_timing_words(int hook, uint32_t *n);
+/* the function that makes callback hook's call (an I hook), with the
+   emulator's $a0 and $a1 */
+void port_timing_set_callback(int hook, void (*fn)(uint32_t a0, uint32_t a1));
+/* the vertical blank that ends frame `frame`: the callbacks due by then */
+void port_timing_vblank(uint32_t frame);
+/* A movie the port doesn't play (port/psyq/libcd.c: no streaming yet): from
+   port_timing_suspend() (the movie not found) the port's calls aren't
+   followed, until port_timing_resume_movie() (48EB4's func_80058784, which
+   stops the movie: its CdDataCallback(NULL)) takes the emulator's run to
+   the end of its movie (48EB4's func_80058ECC returning), before the
+   CdControlB(CdlPause) that comes after. */
+void port_timing_suspend(void);
+void port_timing_resume_movie(void);
+
 #endif /* PORT_H */

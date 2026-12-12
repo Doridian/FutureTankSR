@@ -11,6 +11,16 @@
 #include "psyq/libcd.h"
 #include "port.h"
 
+/* --timing: the result bytes the emulator's call gave */
+static void timing_result(int hook, u8 *result) {
+    uint32_t n;
+    const uint32_t *w = port_timing_words(hook, &n);
+
+    if (w != NULL && result != NULL) {
+        memcpy(result, w, n * 4 < 8 ? n * 4 : 8);
+    }
+}
+
 static s32 cd_pos;    /* the sector the next read starts at (Setloc's, SeekL's) */
 static u8 cd_mode;    /* CdlSetmode's */
 static u8 cd_status = CdlStatStandby;
@@ -53,9 +63,15 @@ s32 CdLastCom(void) {
 }
 
 s32 CdSync(s32 mode, u8 *result) {
+    uint32_t v;
+
     (void) mode;
     if (result != NULL) {
         result[0] = cd_status;
+    }
+    if (port_timing_call(PORT_T_CDSYNC, 'R', -1, &v)) {
+        timing_result(PORT_T_CDSYNC, result);
+        return (s32) v;
     }
     return CdlComplete;
 }
@@ -63,9 +79,15 @@ s32 CdSync(s32 mode, u8 *result) {
 /* no sector is ever ready: the port reads at once (CdRead) and has no
    streaming or XA yet */
 s32 CdReady(s32 mode, u8 *result) {
+    uint32_t v;
+
     (void) mode;
     if (result != NULL) {
         result[0] = cd_status;
+    }
+    if (port_timing_call(PORT_T_CDREADY, 'R', -1, &v)) {
+        timing_result(PORT_T_CDREADY, result);
+        return (s32) v;
     }
     return CdlNoIntr;
 }
@@ -77,9 +99,20 @@ CdlCB CdSyncCallback(CdlCB func) {
     return old;
 }
 
+/* --timing: the emulator's CdReadyCallback calls (its interrupts) */
+static void timing_ready_cb(uint32_t intr, uint32_t result) {
+    static u8 res[8];
+
+    (void) result;
+    if (ready_cb != NULL) {
+        ready_cb((u8) intr, res);
+    }
+}
+
 CdlCB CdReadyCallback(CdlCB func) {
     CdlCB old = ready_cb;
 
+    port_timing_set_callback(PORT_T_CDREADY_CB, timing_ready_cb);
     ready_cb = func;
     return old;
 }
@@ -95,6 +128,9 @@ void (*CdDataCallback(void (*func)(void)))(void) {
     void (*old)(void) = data_cb;
 
     data_cb = func;
+    if (func == NULL) {
+        port_timing_resume_movie(); /* (48EB4's func_80058784: a movie's end) */
+    }
     return old;
 }
 
@@ -110,7 +146,7 @@ s32 CdPosToInt(CdlLOC *p) {
     return (btoi(p->minute) * 60 + btoi(p->second)) * 75 + btoi(p->sector) - 150;
 }
 
-s32 CdControl(u8 com, u8 *param, u8 *result) {
+static s32 control_now(u8 com, u8 *param, u8 *result) {
     last_com = com;
     switch (com) {
         case CdlSetloc:
@@ -152,12 +188,33 @@ s32 CdControl(u8 com, u8 *param, u8 *result) {
     return 1;
 }
 
+/* the command; with --timing, what the emulator's gave (0: the drive
+   didn't take it, and the game sends it again) */
+static s32 control(int hook, u8 com, u8 *param, u8 *result) {
+    uint32_t v;
+    s32 r;
+
+    if (!port_timing_call(hook, 'R', -1, &v)) {
+        return control_now(com, param, result);
+    }
+    if (v == 0) {
+        return 0;
+    }
+    r = control_now(com, param, result);
+    timing_result(hook, result);
+    return r;
+}
+
+s32 CdControl(u8 com, u8 *param, u8 *result) {
+    return control(PORT_T_CDCONTROL, com, param, result);
+}
+
 s32 CdControlF(u8 com, u8 *param) {
-    return CdControl(com, param, NULL);
+    return control(PORT_T_CDCONTROLF, com, param, NULL);
 }
 
 s32 CdControlB(u8 com, u8 *param, u8 *result) {
-    return CdControl(com, param, result);
+    return control(PORT_T_CDCONTROLB, com, param, result);
 }
 
 s32 CdMix(void *vol) {
@@ -166,6 +223,17 @@ s32 CdMix(void *vol) {
 }
 
 s32 CdGetSector(void *madr, s32 size) {
+    uint32_t v, n;
+    const uint32_t *w;
+
+    /* --timing: the words the emulator's call got */
+    if (port_timing_call(PORT_T_CDGETSECTOR, 'R', -1, &v)) {
+        w = port_timing_words(PORT_T_CDGETSECTOR, &n);
+        if (w != NULL) {
+            memcpy(madr, w, (size_t) (n < (uint32_t) size ? n : (uint32_t) size) * 4);
+        }
+        return (s32) v;
+    }
     (void) madr;
     (void) size;
     PORT_STUB();
@@ -211,6 +279,7 @@ CdlFILE *CdSearchFile(CdlFILE *fp, char *name) {
 
         if (n >= 6 && strncasecmp(name + n - 6, ".STR;1", 6) == 0) {
             port_log("libcd: %s: a movie, skipped (no streaming yet)\n", name);
+            port_timing_suspend();
             return NULL;
         }
     }
@@ -236,6 +305,11 @@ CdlFILE *CdSearchFile(CdlFILE *fp, char *name) {
 /* sectors of 2048 bytes (or 2340 with CdlModeSize1: the sector after its
    sync and header), read at once */
 s32 CdRead(s32 sectors, u32 *buf, s32 mode) {
+    uint32_t v;
+
+    if (port_timing_call(PORT_T_CDREAD, 'R', -1, &v) && v == 0) {
+        return 0;
+    }
     if (mode & CdlModeSize1) {
         static u8 raw[2352];
         u8 *dst = (u8 *) buf;
@@ -258,9 +332,17 @@ s32 CdRead(s32 sectors, u32 *buf, s32 mode) {
 }
 
 s32 CdReadSync(s32 mode, u8 *result) {
+    uint32_t v;
+
     (void) mode;
     if (result != NULL) {
         result[0] = cd_status;
+    }
+    /* --timing: the sectors still to come when the emulator's call was
+       made (each poll of 48A24's loop draws and flips the screen) */
+    if (port_timing_call(PORT_T_CDREADSYNC, 'R', -1, &v)) {
+        timing_result(PORT_T_CDREADSYNC, result);
+        return (s32) v;
     }
     return 0;
 }
