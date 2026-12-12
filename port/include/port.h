@@ -32,6 +32,10 @@ int port_disc_read_raw(uint32_t lba, void *buf, uint32_t n);
 /* the tracks: how many, and where each starts (absolute sectors) */
 int port_disc_tracks(void);
 uint32_t port_disc_track_start(int track);
+/* the sector after the track's last (its .bin's end: the next track's
+   pregap isn't in the image's sectors), and whether it is an audio track */
+uint32_t port_disc_track_end(int track);
+int port_disc_track_audio(int track);
 
 /* ---- the frame (port/host/main.c) ---- */
 /* the end of a vertical blank: the window shows the picture, the input is
@@ -40,6 +44,24 @@ uint32_t port_disc_track_start(int track);
 void port_host_vblank(void);
 /* vertical blanks since the start */
 extern uint32_t port_vblanks;
+
+/* ---- the CD drive's clock and its audio (port/psyq/libcd.c), for the
+   host's sound (port/host/audio.c) ---- */
+/* the SPU's samples (1/44100 s) until the drive's next sector, at least 1;
+   UINT32_MAX while it is neither reading nor playing */
+uint32_t port_cdrom_until(void);
+/* the drive moves on `samples` (at most port_cdrom_until()'s): the sector
+   due then is read (to the CD audio, the ring, or the CPU's callback) */
+void port_cdrom_advance(uint32_t samples);
+/* the SPU's CD input (psxspu_set_cd_input's PsxSpuCdInput): one 44100 Hz
+   stereo frame of the CD's audio, through CdMix's volumes */
+void port_cdrom_audio(void *ctx, int16_t out[2]);
+
+/* ---- what the VSync interrupt does besides libetc's and libapi's
+   (port/host/audio.c): libsnd's tick, then the frame's sound rendered,
+   with the CD drive's sectors in their time; libetc's vertical blank
+   calls it last ---- */
+void port_vsync_hooks(void);
 
 /* ---- the controllers (port/host/input.c) ---- */
 /* the pad in port `port` (0, 1) as the PlayStation's digital pad sends

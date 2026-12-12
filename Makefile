@@ -84,7 +84,7 @@ C_OBJS   := $(sort $(filter %.c.o,$(O_FILES)))
 # sector framing in C (tools/cdsector.py falls back to Python)
 CDSECTOR_LIB = build/tools/libcdsector.so
 
-.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check \
+.PHONY: all setup check extract exe disc clean distclean selftest layout-check find-abs gpu-check spu-check snd-check \
 	shift-check shift-build symbols progress nonmatching-check port-equiv-check \
 	gte-check gte-oracle-check
 
@@ -230,7 +230,7 @@ shift-build:
 	$(MAKE) VERSION=$(VERSION) SHIFT=0
 	$(MAKE) VERSION=$(VERSION) SHIFT=1
 
-$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh $(TOOLS_DIR)/pcsx_gpulog.patch
+$(PSX_CORE): $(TOOLS_DIR)/get_psx_core.sh $(TOOLS_DIR)/pcsx_gpulog.patch $(TOOLS_DIR)/pcsx_spulog.patch
 	$(TOOLS_DIR)/get_psx_core.sh
 
 $(PSX_RUN): $(TOOLS_DIR)/src/psx_run.c $(PSX_CORE)
@@ -331,6 +331,48 @@ $(GPU_REPLAY): port/gpu/tools/gpu_replay.c port/gpu/gpu.c port/gpu/gpu_soft.c $(
 	@mkdir -p $(dir $@)
 	$(CC) -std=c11 -O2 -g -Wall -o $@ port/gpu/tools/gpu_replay.c port/gpu/gpu.c port/gpu/gpu_soft.c
 
+# port/spu's replay test: the original disc run with mission1's input, what
+# the SPU is fed recorded over SPU_FRAMES frames from the first (psx_run's
+# $$PSX_RUN_SPULOG, tools/pcsx_spulog.patch; CD audio off, it's the CD-ROM's)
+# into build/<v>/spu.log (about 7 KB a frame: the game's data, never
+# committed), replayed into port/spu's SPU: sound RAM compared at
+# checkpoints, the output sample by sample (port/spu/README.md).
+SPU_FRAMES ?= 7800
+SPU_REPLAY  = build/tools/spu_replay
+SPU_LOG     = $(BUILD_DIR)/spu.log
+
+spu-check: $(PSX_RUN) $(SPU_REPLAY)
+	PSX_RUN_SPULOG=$(SPU_LOG) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) $(BUILD_DIR)/spu-run $(SPU_FRAMES) \
+		$(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+	$(SPU_REPLAY) $(SPU_REPLAY_FLAGS) $(SPU_LOG)
+
+$(SPU_REPLAY): port/spu/tools/spu_replay.c port/spu/spu.c port/spu/spu.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O2 -g -Wall -I port/spu -o $@ port/spu/tools/spu_replay.c port/spu/spu.c -lm
+
+# port/spu's library replay test (us): the same run, with the game's calls
+# into libsnd and libspu recorded (their entries, arguments, main RAM before
+# the VAB calls: $$PSX_RUN_SPULOG_CALLS), made again through port/spu's
+# libsnd.c and libspu.c, their register writes and transfers compared with
+# what the emulator's SPU saw (port/spu/README.md).  The entries are us's:
+# libsnd's range, func_80071CC8 (SsInit), func_80072BB4 (SpuQuit), the Ss*
+# functions the game calls, _SsTrapIntrVSync (the tick); * marks RAM.
+SND_REPLAY = build/tools/snd_replay
+SND_LOG    = $(BUILD_DIR)/snd.log
+SND_CALLS  = 0x80071CC8-0x80078E88:0x80071CC8,0x80072BB4,0x80073178,0x80072D50,0x80074768,0x80074864,0x80074A44,0x8007342C,0x800784A0*,0x80078C0C*,0x80078DB4,0x800780A0,0x800753BC,0x80074EE8,0x80075580,0x80074C70,0x80072B44,0x80074714,0x80074BEC,0x80074BB0,0x8007346C
+SND_SRC    = port/spu/tools/snd_replay.c port/spu/libsnd.c port/spu/libspu.c port/spu/spu.c
+
+snd-check: $(PSX_RUN) $(SND_REPLAY)
+	@test "$(VERSION)" = us || { echo "snd-check: us only (its entry points are us's)"; exit 1; }
+	PSX_RUN_SPULOG=$(SND_LOG) PSX_RUN_SPULOG_CALLS=$(SND_CALLS) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
+		$(BUILD_DIR)/snd-run $(SPU_FRAMES) $(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+	$(SND_REPLAY) $(SND_REPLAY_FLAGS) $(SND_LOG)
+
+$(SND_REPLAY): $(SND_SRC) $(wildcard port/spu/*.h) include/psyq/libsnd.h include/common.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O2 -g -Wall -fno-strict-aliasing -DTARGET_PC -DVERSION_US=1 -I include -I port/spu \
+		-o $@ $(SND_SRC) -lm
+
 # port/gpu's disc-free tests (the rasteriser's rules, libgpu's ordering
 # tables), built straight from their sources (port/gpu/README.md)
 GPU_TEST     = build/tools/test_gpu
@@ -425,8 +467,17 @@ mdec-check: $(MDEC_CHECK) $(PSX_RUN)
 xa-check: $(XA_ORACLE)
 	$(XA_ORACLE) assets/disc/files/STEEL/XA/LEVELS.XA $(MOVIES)
 
+# port/spu's disc-free tests (the Gaussian table, decoding, key-on, libspu's
+# initialisation), likewise (port/spu/README.md)
+SPU_TEST     = build/tools/test_spu
+SPU_TEST_SRC = port/spu/tests/test_spu.c port/spu/libspu.c port/spu/spu.c
+
+$(SPU_TEST): $(SPU_TEST_SRC) $(wildcard port/spu/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O1 -g -Wall -DTARGET_PC -DVERSION_US=1 -I port/spu -o $@ $(SPU_TEST_SRC) -lm
+
 # what CI checks without a disc
-selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(MDEC_TEST) $(XA_TEST) \
+selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(SPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(MDEC_TEST) $(XA_TEST) \
 		av-oracle-check
 	$(PYTHON) $(TOOLS_DIR)/disc.py selftest
 	$(GTE_ORACLE) $(GTE_CASES)
@@ -435,6 +486,7 @@ selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MA
 	$(GPU_TEST)
 	$(MDEC_TEST)
 	$(XA_TEST)
+	$(SPU_TEST)
 
 clean:
 	rm -rf asm assets build/us build/eu $(BASENAME).*.ld undefined_*_auto.*.txt .version

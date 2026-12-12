@@ -27,6 +27,7 @@ int host_gl_scale;
 int host_gl_msaa;
 int host_gl_dither = -1;
 uint32_t port_vblanks;
+int host_no_sound;
 
 static int hash_frames;      /* --hash: each frame's picture hash on stdout */
 
@@ -138,12 +139,15 @@ static void usage(void) {
             "  --msaa N          gl: N-sample multisampling\n"
             "  --no-dither       gl: no dithering (the default above scale 1)\n"
             "  --dither          gl: the GPU's dithering at any scale\n"
+            "  --wav FILE        the sound to a WAV file (44100 Hz stereo)\n"
+            "  --no-sound        no audio device\n"
             "  -q                no log\n");
     exit(2);
 }
 
 int main(int argc, char **argv) {
     const char *disc = NULL;
+    const char *wav = NULL;
     int pace = -1;
     int i;
 
@@ -186,6 +190,10 @@ int main(int argc, char **argv) {
             host_gl_dither = 0;
         } else if (strcmp(a, "--dither") == 0) {
             host_gl_dither = 1;
+        } else if (strcmp(a, "--wav") == 0 && i + 1 < argc) {
+            wav = argv[++i];
+        } else if (strcmp(a, "--no-sound") == 0) {
+            host_no_sound = 1;
         } else if (strcmp(a, "-q") == 0) {
             host_quiet = 1;
         } else if (a[0] == '-') {
@@ -209,6 +217,7 @@ int main(int argc, char **argv) {
     port_log("FutureTankSR: %s, %s's disc (%s)\n", disc, port_disc_version(), port_disc_exe_name());
     host_exe_fill();
     host_video_init(); /* (and the renderer) */
+    host_audio_init(wav); /* the SPU, before the game's first sound call */
     /* crt0: InitHeap (the game's own arena is its .data: port/psyq/libapi.c
        does nothing), then main; main's return is the end */
     sr_main();

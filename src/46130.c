@@ -454,12 +454,24 @@ void func_80056238(UnkStruct_80055C70 *a, UnkStruct_80055C70 *b) {
     b->unkC = a->unkC;
 }
 
+#ifdef TARGET_PC
+/* the callback through CdlCB's own type: a host calls a function only
+   through its type */
+static void port_func_8005666C(u8 intr, u8 *result) {
+    func_8005666C(intr, result);
+}
+#endif
+
 /* Starts the ADPCM player: its CdReadyCallback, double speed, real-time
    ADPCM. */
 void func_80056278(void) {
     u8 mode;
 
+#ifdef TARGET_PC
+    D_801F88C0 = CdReadyCallback(port_func_8005666C);
+#else
     D_801F88C0 = CdReadyCallback((CdlCB) func_8005666C);
+#endif
     mode = CdlModeSpeed | CdlModeRT | CdlModeSF;
     CdControlB(CdlSetmode, &mode, NULL);
     VSync(0);

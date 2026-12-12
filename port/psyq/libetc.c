@@ -19,6 +19,7 @@ static void vblank(void) {
     if (vsync_cb != NULL) {
         vsync_cb();
     }
+    port_vsync_hooks(); /* the sound and the CD drive (port/host/audio.c) */
 }
 
 /* mode 0: the next vertical blank; n > 1: the n-th since the last call

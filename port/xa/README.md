@@ -96,32 +96,16 @@ a second. That is exactly 37,800 mono samples a second, which is right
 for the 37800 Hz sectors. It is twice what the 18900 Hz sectors play
 through. The console's CD controller holds one decoded sector: Mednafen
 skips a sector that comes before the last one has finished playing.
-How the hardware handles the 18900 Hz channels at double speed needs a
-look when the drive is wired up.
+The port's drive follows Mednafen, so every second sector of an 18900 Hz
+channel is dropped; how the hardware handles them is not checked yet.
 
-## What the port's libcd (P1) and SPU (P4) wire up
+## In the port
 
-- **libcd (P1)**: give every XA-ADPCM sector the drive plays to
-  `psx_cdaudio_xa`:
-  - only with `CdlModeRT` set;
-  - with `CdlModeSF`, only the sectors whose file and channel match
-    `CdlSetfilter`'s;
-  - Form 2 with the subheader's audio bit (0x04); the data sectors still
-    go to the CPU.
-
-  In `CdlModeDA` (`CdlPlay` of an audio track), give every sector to
-  `psx_cdaudio_cdda`. Call `psx_cdaudio_reset` on a seek, a stop or a
-  pause. Sectors come at the drive's rate (75 or 150 a second), timed on
-  the port's emulated clock, so the queue stays about a sector deep. When
-  a sector arrives while the last one's output is still waiting, the
-  hardware's rule above applies: drop it, as Mednafen does, rather than
-  let the queue grow.
-- **SPU (P4)**: at each 44100 Hz sample, take one frame with
-  `psx_cdaudio_read(&a, lr, 1)`, or a block at a time (0, 0 when the
-  queue is empty). Then apply the CD volume (`CdMix`'s four volumes, then
-  `SpuSetCommonAttr`'s CD volume and its enable bit) and mix, as the SPU
-  does for its CD input. `SsSetSerialVol` (the movies' fade) is that CD
-  volume.
+The port's libcd gives this library the sectors the drive plays, by
+Mednafen's rules (`CdlModeRT`, `CdlModeSF`'s filter, CD-DA in `CdlPlay`, a
+sector dropped while the last one's sound waits), at the drive's rate on
+the port's emulated clock, and the SPU takes its frames through the CD
+controller's volumes: docs/PORT.md, "Sound and movies".
 
 ## The checks
 

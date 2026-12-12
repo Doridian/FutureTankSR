@@ -19,6 +19,11 @@ extern int host_gl_scale;      /* --scale N (0: --scale window, the default) */
 extern int host_gl_msaa;       /* --msaa N */
 extern int host_gl_dither;     /* --dither (1), --no-dither (0); -1: the GPU's at scale 1, none above */
 
+extern int host_no_sound;      /* --no-sound: no audio device (the sound is still made: --wav) */
+
+/* audio.c: the SPU's output to SDL and --wav's file; the CD drive's clock */
+void host_audio_init(const char *wav_path);
+
 /* disc.c */
 void host_disc_open(const char *path);
 uint8_t *host_disc_load(const char *name, uint32_t *size);
