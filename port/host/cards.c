@@ -111,7 +111,9 @@ void host_make_dirs(const char *path) {
 char *host_data_dir(void) {
     const char *base = NULL;
     const char *sub = "futuretanksr";
+#ifndef _WIN32
     char buf[1024];
+#endif
 
 #ifdef _WIN32
     base = getenv("APPDATA");
