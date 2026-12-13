@@ -589,6 +589,9 @@ void func_8005A108(UnkStruct_8008EBD0 *snd, s16 prog, s16 note) {
 
 /* Plays one-shot `sfx` unless it played less than `delay` ago. */
 void func_8005A14C(UnkStruct_8008EBD0 *snd, s32 sfx, s32 delay) {
+#ifdef TARGET_PC
+    port_timing_mark("func_8005A14C"); /* (the time below: the frame's work took time the port's doesn't) */
+#endif
     if (D_801F8538 > D_801DE8CC[sfx].unk8) {
         func_8005A1CC(snd, sfx, 0xFF, 0xFF);
         D_801DE8CC[sfx].unk8 = D_801F8538 + delay;
@@ -657,9 +660,6 @@ void func_8005A458(UnkStruct_8008EBD0 *snd, s32 skippable, s32 time) {
 
     end = D_801F8538 + time;
     while (func_800564C8() && D_801F8538 < end) {
-#ifdef TARGET_PC
-        port_idle(); /* (D_801F8538: the vertical blank's count) */
-#endif
         if (skippable) {
             func_80017EEC(&D_8008E6AC);
             if (func_80018F6C(&D_8008E6AC, 0)) {
@@ -667,6 +667,12 @@ void func_8005A458(UnkStruct_8008EBD0 *snd, s32 skippable, s32 time) {
                 return;
             }
         }
+#ifdef TARGET_PC
+        /* (D_801F8538: the vertical blank's count; after the pad's poll,
+           which the PlayStation's loop makes at once, in the frame it
+           comes in: a press's edge needs a poll that saw it up) */
+        port_idle();
+#endif
     }
 }
 

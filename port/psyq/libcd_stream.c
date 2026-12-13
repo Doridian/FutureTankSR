@@ -148,7 +148,7 @@ void libcd_stream_sector(const uint8_t *raw) {
 }
 
 /* 0 and the oldest frame not handed out yet, or 1: none */
-u32 StGetNext(u32 **addr, u32 **header) {
+static Slot *oldest(void) {
     Slot *best = NULL;
     int i;
 
@@ -156,6 +156,18 @@ u32 StGetNext(u32 **addr, u32 **header) {
         if (slots[i].state == 1 && (best == NULL || slots[i].seq - best->seq >= 0x80000000u)) {
             best = &slots[i];
         }
+    }
+    return best;
+}
+
+u32 StGetNext(u32 **addr, u32 **header) {
+    Slot *best = oldest();
+
+    if (best == NULL && port_timing_following()) {
+        /* --timing: the emulator's interrupts of this frame first (its
+           sectors, libcd.c), which come while the game polls */
+        port_timing_vblank(port_vblanks + 1);
+        best = oldest();
     }
     if (best == NULL) {
         if (libcd_drive_reading()) {

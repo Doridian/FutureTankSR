@@ -1,0 +1,35 @@
+# Controllers 1 and 2 for make VERSION=eu port-check PORT_SCRIPT=twoplayer
+# (eu, PAL: 50 frames a second), from power-on: twoplayer.us.txt (which has
+# the run's story) on eu's frames.  The main menu is up 100 frames later
+# than us's (by 1100): DOWN, NEW GAME TWO PLAYER; the two prototype
+# selections by 1300, CROSS on each; the arena selection by 1550: DOWN to
+# HOT TREADS, CROSS; the arena loaded and the match in play by 2200, both
+# players driving, turning and firing every weapon to the end.
+#
+# length: 5400
+# frames: 1300,1550,1700,2200,2600,3000,3400,3800,4200,4600,5000,5400
+200  - every 60 START
+900  -
+1100 DOWN
+1106 -
+1160 CROSS
+1166 -
+1400 CROSS
+1406 -
+1500 2:CROSS
+1506 -
+1600 DOWN
+1606 -
+1650 CROSS
+1656 -
+1700 - every 90 CROSS 2:CROSS
+2500 -
+2600 UP 2:UP
+2800 UP LEFT 2:UP RIGHT every 40 CROSS 2:CROSS
+3100 UP RIGHT 2:DOWN every 50 SQUARE 2:SQUARE
+3400 UP 2:UP LEFT every 60 TRIANGLE 2:CROSS
+3700 DOWN 2:UP every 30 CROSS 2:CIRCLE
+4000 LEFT 2:RIGHT every 40 CROSS 2:CROSS
+4300 UP R1 2:UP L1 every 50 L2 2:R2
+4600 UP 2:UP every 30 CROSS 2:CROSS
+5000 -

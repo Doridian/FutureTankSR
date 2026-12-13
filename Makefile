@@ -461,6 +461,10 @@ $(TEXT_FIT_TEST): port/gpu/tests/test_text_fit.c port/gpu/text_fit.c port/gpu/te
 # the file from the emulator's recording with tools/src/gpu_oracle.c,
 # port-exceptions-check says it is still that and that Mednafen draws no
 # pixel the port draws differently from the emulator as the emulator does.
+# port/tools/emu_exceptions/<script>.timing.txt (written by hand, with
+# port_check --emit-exceptions, and its reason) are the pixels where the
+# game's own commands differ by a race of the emulator's CPU time with the
+# vertical blank inside a function, which the port's timing can't follow.
 # PORT_SCRIPT names another script of tools/inputs
 # (PORT_SCRIPT=missions checks tools/inputs/missions.<v>.txt in
 # build/<v>/port-check-missions/), for as many frames as its "# length: N"
@@ -478,7 +482,9 @@ PORT_TRACE      = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).trace
 PORT_HOOKS      = $(PORT_CHECK_DIR)/hooks.txt
 PORT_TIMING    ?= --timing $(PORT_TRACE)
 PORT_EXC_FILE   = port/tools/emu_exceptions/$(basename $(notdir $(PORT_INPUT))).txt
-PORT_EXCEPTIONS = $(if $(wildcard $(PORT_EXC_FILE)),--exceptions $(PORT_EXC_FILE))
+PORT_EXC_TIMING = $(PORT_EXC_FILE:.txt=.timing.txt)
+PORT_EXCEPTIONS = $(if $(wildcard $(PORT_EXC_FILE)),--exceptions $(PORT_EXC_FILE)) \
+		  $(if $(wildcard $(PORT_EXC_TIMING)),--exceptions $(PORT_EXC_TIMING))
 GPU_ORACLE      = build/tools/gpu_oracle
 GPU_ORACLE_MED  = $(AV_ORACLES)/mednafen/src/psx
 
@@ -512,13 +518,13 @@ port-check: port $(PORT_EMU_LOG)
 	$(PORT_CHECK) --frames 8-$(PORT_FRAMES) $(PORT_EXCEPTIONS) $(PORT_CHECK_FLAGS) $(PORT_EMU_LOG) $(PORT_CHECK_DIR)/port.log
 
 $(GPU_ORACLE): $(TOOLS_DIR)/src/gpu_oracle.c $(TOOLS_DIR)/src/gpu_oracle_mednafen.cpp \
-		$(wildcard $(TOOLS_DIR)/src/mednafen_shim/*.h) port/gpu/gpu.c port/gpu/gpu_soft.c $(wildcard port/gpu/*.h) \
+		$(wildcard $(TOOLS_DIR)/src/mednafen_shim/*.h) port/gpu/gpu.c port/gpu/gpu_soft.c port/gpu/prof.c $(wildcard port/gpu/*.h) \
 		$(AV_ORACLE_SRC)
 	@mkdir -p $@.o
 	for f in gpu_core gpu_polygon gpu_line gpu_sprite; do \
 		$(CXX) -O2 -w -c $(MED_SHIM) -I $(GPU_ORACLE_MED) -o $@.o/$$f.o $(GPU_ORACLE_MED)/$$f.cpp || exit 1; done
 	$(CXX) -O2 -w -c $(MED_SHIM) -I $(GPU_ORACLE_MED) -o $@.o/driver.o $(TOOLS_DIR)/src/gpu_oracle_mednafen.cpp
-	$(CC) -std=c11 -O2 -g -Wall -o $@ $(TOOLS_DIR)/src/gpu_oracle.c port/gpu/gpu.c port/gpu/gpu_soft.c \
+	$(CC) -std=c11 -O2 -g -Wall -o $@ $(TOOLS_DIR)/src/gpu_oracle.c port/gpu/gpu.c port/gpu/gpu_soft.c port/gpu/prof.c \
 		$@.o/gpu_core.o $@.o/gpu_polygon.o $@.o/gpu_line.o $@.o/gpu_sprite.o $@.o/driver.o -lstdc++ -lm
 
 port-exceptions: $(GPU_ORACLE) $(PORT_EMU_LOG)
@@ -587,14 +593,18 @@ port-ref-check: port
 		       ($$2 != $$5 ? "the picture" : "the game'"'"'s variables") ")"; exit }'; exit 1; }
 	@echo "$(PORT_REF): $(PORT_FRAMES) frames, every picture and the game's variables the same"
 
-port-ram-check: port $(PORT_EMU_LOG)
+port-ram-check: port $(PORT_HOOKS) | $(PSX_RUN)
 	@mkdir -p $(PORT_CHECK_DIR)/ram
-	nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) $(PORT_CHECK_DIR)/ram $(PORT_RAM_FRAMES) $(PORT_INPUT) >/dev/null
-	nice -n 10 $(PORT_EXE) --headless -q --no-sound --frames $(lastword $(subst $(comma), ,$(PORT_RAM_FRAMES))) \
-		--input $(PORT_INPUT) $(PORT_TIMING) --digest-log $(PORT_CHECK_DIR)/ram/port \
+	PSX_RUN_TRACE=$(PORT_CHECK_DIR)/ram/emu.trace PSX_RUN_HOOKS=$(PORT_HOOKS) PSX_RUN_RAM_AT=VSync \
+		PSX_RUN_POKE="$$($(PYTHON) $(TOOLS_DIR)/script_pokes.py $(PORT_INPUT) $(BUILD_DIR)/$(BASENAME).$(VERSION).map)" \
+		nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) $(PORT_CHECK_DIR)/ram $(PORT_RAM_FRAMES) $(PORT_INPUT) >/dev/null
+	nice -n 10 $(PORT_EXE) --headless -q --no-sound --frames $$(tail -n 1 $(PORT_CHECK_DIR)/ram/emu.trace | cut -d' ' -f1) \
+		--input $(PORT_INPUT) --timing $(PORT_CHECK_DIR)/ram/emu.trace --digest-log $(PORT_CHECK_DIR)/ram/port \
 		--digest-at $(PORT_RAM_FRAMES) disc/$(VERSION)/*.cue
 	status=0; for f in $(subst $(comma), ,$(PORT_RAM_FRAMES)); do \
 		printf 'frame %s: ' $$f; \
+		test $(PORT_CHECK_DIR)/ram/port.$$f.ram -nt $(PORT_CHECK_DIR)/ram/$$f.ram \
+			|| { echo "the port wrote no RAM image"; status=1; continue; }; \
 		$(PYTHON) port/tools/ram_compare.py --gen $(PORT_BUILD)/gen --mask $(PORT_CHECK_DIR)/ram/port.mask \
 			$(if $(wildcard $(PORT_RAM_KNOWN)),--allow $(PORT_RAM_KNOWN)) $(PORT_RAM_FLAGS) \
 			$(PORT_CHECK_DIR)/ram/$$f.ram $(PORT_CHECK_DIR)/ram/port.$$f.ram || status=1; \
@@ -645,8 +655,7 @@ port-mod-check: port
 # through port/tools/signal_server.py; their --net-logs must be the same,
 # and a PORT_STATE_SECTIONS build's (PORT_NET_STATE_BUILD) two players'
 # --state-logs and the split screen's replaying the match's pads too
-# (port/tools/net_check.py, into build/<v>/port-net-check/).  us only: eu
-# has no versus scripts yet.
+# (port/tools/net_check.py, into build/<v>/port-net-check/).
 PORT_NET_BUILD       ?= build/port-net
 PORT_NET_STATE_BUILD ?= build/port-net-state
 PORT_NET_FRAMES      ?= 3000

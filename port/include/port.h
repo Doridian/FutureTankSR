@@ -100,6 +100,12 @@ void port_card_wait(void);
 /* the pad in port `port` (0, 1) as the PlayStation's digital pad sends
    its buttons: active low, bit 0 SELECT ... bit 15 SQUARE */
 uint16_t port_pad_buttons(int port);
+/* whether a pad is plugged in port `port`: 1 always; 2 when something can
+   drive it (a script's 2: buttons or --input2, --pads, an online match, a
+   second game controller), else the BIOS reads no pad there, as the
+   emulator's run without one */
+int port_pad_present(int port);
+
 /* the kind that pad answers when analog (0x73 a DualShock in its analog
    mode, 0x53 the analog joystick; 0: the digital pad), its sticks in
    sticks[] as it sends them: RX RY LX LY, 0x80 centred */
@@ -133,6 +139,12 @@ enum {
     PORT_T_LOADIMAGE,
     PORT_T_DRAWOTAG,
     PORT_T_RADAR,
+    PORT_T_POOLS,
+    PORT_T_SHOTS,
+    PORT_T_HIT,
+    PORT_T_UNIT,
+    PORT_T_SFX,
+    PORT_T_STREAM,
     PORT_T_RAND,
     PORT_T_SRAND,
     PORT_TIMING_HOOKS

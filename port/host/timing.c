@@ -65,6 +65,9 @@ static const struct {
        keep the GPU's DMA interrupt busy; the port runs it after the blanks
        the emulator did, port_timing_vsync_callback) */
     [PORT_T_VSYNC_CB] = {"VSyncCallback", "func_800141DC", "I"},
+    /* libcd's StCdInterrupt: a movie's sector into the ring (the port's
+       drive delivers a stream's sectors no sooner, libcd.c) */
+    [PORT_T_STREAM] = {"StCdInterrupt", "StCdInterrupt", "I"},
     [PORT_T_CDSEARCHFILE] = {"CdSearchFile", "CdSearchFile", "R"},
     [PORT_T_CDINIT] = {"CdInit", "CdInit", "R"},
     /* the frame only: when the game's CPU time shows (the screen changing
@@ -75,8 +78,20 @@ static const struct {
     [PORT_T_DRAWOTAG] = {"DrawOTag", "DrawOTag", "RS"},
     /* game functions whose entry is where the game reads its counter of
        vertical blanks mid-frame (port_timing_mark): 34B68's radar, which
-       blinks by it */
+       blinks by it; D924's func_8002A4A8, which empties the pools at a
+       level's start and stamps every object in them with it (the load's
+       work before it takes the emulator's CPU vertical blanks); 2E710's
+       func_800426F0, which stamps the shots that hit with it; D924's
+       func_80029944, a unit hit (when, and its shields' times); D924's
+       func_800219C4, each unit the pools' reset makes ready (a blank can
+       come inside that loop: eu's saveload, at 6800); 49BA0's
+       func_8005A14C, a sound effect not played again before a time */
     [PORT_T_RADAR] = {"func_80055514", "func_80055514", "ES"},
+    [PORT_T_POOLS] = {"func_8002A4A8", "func_8002A4A8", "ES"},
+    [PORT_T_SHOTS] = {"func_800426F0", "func_800426F0", "ES"},
+    [PORT_T_HIT] = {"func_80029944", "func_80029944", "ES"},
+    [PORT_T_UNIT] = {"func_800219C4", "func_800219C4", "ES"},
+    [PORT_T_SFX] = {"func_8005A14C", "func_8005A14C", "ES"},
     /* checked, not replayed (port_timing_check) */
     [PORT_T_RAND] = {"rand", "rand", "R"},
     [PORT_T_SRAND] = {"srand", "srand", "E"},
@@ -402,6 +417,9 @@ int port_timing_call(int hook, char kind, long key, uint32_t *value) {
     cur = i + 1;
     sync_to(ev[i].frame);
     matched++;
+    if (hook == PORT_T_VSYNC && kind == 'E') {
+        host_digest_point(ev[i].frame); /* (--digest-at's dumps: psx_run's $PSX_RUN_RAM_AT) */
+    }
     if (value) {
         *value = ev[i].a;
     }

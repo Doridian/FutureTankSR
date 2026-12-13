@@ -271,7 +271,7 @@ nothing beyond them.
 
 ## The checks
 
-`make VERSION=us port-net-check` runs `port/tools/net_check.py`.  It
+`make VERSION=us port-net-check` (or `VERSION=eu`) runs `port/tools/net_check.py`.  It
 builds the port with the transport (`build/port-net`, plus
 `build/port-net-state` with `PORT_STATE_SECTIONS`). `PORT_NET_CMAKE_FLAGS`
 tells CMake where libdatachannel is, e.g. `-DCMAKE_PREFIX_PATH=...` or
@@ -280,7 +280,7 @@ signal_server.py:
 
 | Check | What must hold |
 | --- | --- |
-| match | the host plays `tools/inputs/versus.us.txt` and the joiner `versus2.us.txt`, 3000 frames, headless and unpaced, each showing its own view: both exit 0 without a desync, and the two `--net-log`s are the same file |
+| match | the host plays `tools/inputs/versus.<v>.txt` and the joiner `versus2.<v>.txt`, 3000 frames, headless and unpaced, each showing its own view: both exit 0 without a desync, and the two `--net-log`s are the same file |
 | match, state | the same match with the state build under `setarch -R`: both players' `--state-log`s and the split screen's (a third run replaying the match's pads with `--pads`) are the same, line for line |
 | desync | `PORT_NET_TEST_DESYNC=400` on the host makes its digest of frame 400 wrong: both peers report frame 400 and stop (exit status 4) |
 | refusal | a joiner with another `--net-delay`: both refuse the match (exit status 1, the reason in their logs); a joiner with `--drive-timing`; and a joiner with a mod (the disc's own BG.TIM, from the extract): both refuse it too |
@@ -292,6 +292,9 @@ Run on 2026-12-12 (us, x86-64, libdatachannel 0.25.0 with libnice):
 - The 3000-frame match took 4 s, with each peer waiting 0.2 s in all.
 - 2999 digests were compared on each side.
 - A 6000-frame match with screenshots had identical logs.
+- eu (`make VERSION=eu port-net-check`, versus.eu.txt and versus2.eu.txt):
+  every check passed, 2999 digests compared on each side, each peer
+  waiting 0.1-0.2 s.
 
 Pictures of each player's own view are in the main checkout's
 `scratch/mp/` (not in git).
@@ -321,7 +324,7 @@ other in headless Chromium:
   down for the other (GGPO's time sync): a peer that runs ahead predicts
   until the window is full, then waits.  A player who leaves leaves a
   blank pad: their tank stands still, and the match goes on.
-- **Not tested**: eu (it has no versus scripts yet), a match between two
+- **Not tested**: a match between two
   networks across the internet, Safari ("Internet play"), Windows and
   macOS builds with the transport on their own systems (CI runs their
   `--net-selftest`).

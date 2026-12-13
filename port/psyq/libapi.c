@@ -174,7 +174,8 @@ void UnDeliverEvent(u32 ev1, u32 ev2) {
    vertical blank (port_libapi_vblank) as the pad answers: a status byte (0:
    there), the pad's kind (0x41, the digital pad; 0x73, a DualShock in its
    analog mode, 0x53 the analog joystick: port_pad_analog), its two bytes of buttons, active low, and
-   the DualShock's four sticks ---- */
+   the DualShock's four sticks; for a port with no pad (port_pad_present),
+   0xFF 0xFF ---- */
 static u8 *pad_buf[2];
 static s32 pad_len[2];
 static s32 pad_started;
@@ -213,6 +214,14 @@ void port_libapi_vblank(void) {
         u16 b;
 
         if (pad_buf[i] == NULL || pad_len[i] < 4) {
+            continue;
+        }
+        if (!port_pad_present(i)) {
+            /* no pad: the poll's answer is the bus's 0xFF, the status 0xFF
+               (no more data), the rest left as it was (the BIOS's
+               PADpoll; the emulator's HLE BIOS's, psxbios.c) */
+            pad_buf[i][0] = 0xFF;
+            pad_buf[i][1] = 0xFF;
             continue;
         }
         b = port_pad_buttons(i);

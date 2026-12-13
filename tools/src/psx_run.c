@@ -56,7 +56,13 @@
  * a call wrote) after its R, FRAME M NAME N W... (the A1 words at A0;
  * flag @RxW: the W words at register R's address).
  * `callers LO HI` restricts E, R and M to the calls from [LO, HI).  The
- * port's --timing follows it (docs/PORT.md).  The core's interpreter hook
+ * port's --timing follows it (docs/PORT.md).  With $PSX_RUN_RAM_AT set to
+ * one of those functions' names (E), each FRAME's <frame>.ram is instead
+ * main RAM at the first entry of that function (from the callers' range)
+ * after the frame's end (in a later frame), the run going on past the
+ * last FRAME for it: the same point of the game's frame as the port's
+ * --digest-at under --timing, for port-ram-check (docs/PORT.md,
+ * "References").  The core's interpreter hook
  * (tools/pcsx_spulog.patch) is $PSX_RUN_SPULOG_CALLS's too: one or the other.
  * Needs the core built by tools/get_psx_core.sh (tools/pcsx_gpulog.patch).
  *
@@ -435,6 +441,13 @@ static int npending;
 static FILE *trace;
 static unsigned trace_frame;
 static uint32_t callers_lo = 0, callers_hi = 0xFFFFFFFFu; /* the calls hooked: from code here */
+/* $PSX_RUN_RAM_AT: the hook, the frames whose RAM is written at its entry */
+static int ram_at_hook = -1;
+static const unsigned *ram_at_frames;
+static size_t ram_at_n, ram_at_next;
+static const char *ram_at_dir;
+static void write_file(const char *dir, unsigned frame, const char *ext, const void *data, size_t size,
+                       const char *header);
 
 static int map_test(uint32_t a) {
     uint32_t i = (a & 0x1FFFFF) >> 2;
@@ -482,6 +495,9 @@ static void trace_hook(unsigned int pc, unsigned int cycle, const unsigned int *
             continue;
         if (hooks[h].entry)
             fprintf(trace, "%u E %s %u %u\n", trace_frame, hooks[h].name, gpr[4], gpr[5]);
+        if (h == ram_at_hook)
+            while (ram_at_next < ram_at_n && ram_at_frames[ram_at_next] < trace_frame)
+                write_file(ram_at_dir, ram_at_frames[ram_at_next++], "ram", trace_ram, 0x200000, NULL);
         if (hooks[h].ret) {
             if (npending == MAX_PENDING)
                 die("$PSX_RUN_TRACE: too many calls pending");
@@ -738,6 +754,19 @@ int main(int argc, char **argv) {
             die("%s: %s", trace_path, strerror(errno));
         trace_ram = p_retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
         p_set_pc_hook(trace_hook, 0x80000000u, 0x200000u);
+        const char *at = getenv("PSX_RUN_RAM_AT");
+        if (at && *at) {
+            for (int h = 0; h < nhooks; h++)
+                if (!strcmp(hooks[h].name, at) && hooks[h].entry)
+                    ram_at_hook = h;
+            if (ram_at_hook < 0)
+                die("$PSX_RUN_RAM_AT %s: no such hook with E in $PSX_RUN_HOOKS", at);
+            unsigned *copy = malloc(nframes * sizeof *copy);
+            memcpy(copy, frames, nframes * sizeof *copy);
+            ram_at_frames = copy, ram_at_n = nframes, ram_at_dir = outdir;
+        }
+    } else if (getenv("PSX_RUN_RAM_AT") && *getenv("PSX_RUN_RAM_AT")) {
+        die("$PSX_RUN_RAM_AT needs $PSX_RUN_TRACE and $PSX_RUN_HOOKS");
     }
 
     /* $PSX_RUN_SPULOG */
@@ -849,7 +878,10 @@ int main(int argc, char **argv) {
         die("%s: %s", log_path, strerror(errno));
 
     size_t step = 0, next = 0;
-    for (unsigned frame = 1; next < nframes; frame++) {
+    unsigned frame;
+    for (frame = 1; next < nframes || (ram_at_hook >= 0 && ram_at_next < ram_at_n); frame++) {
+        if (next == nframes && frame > frames[nframes - 1] + 3000)
+            die("$PSX_RUN_RAM_AT: no entry of %s in 3000 frames past the last", hooks[ram_at_hook].name);
         trace_frame = frame;
         while (step < nsteps && steps[step].frame <= frame)
             step++;
@@ -895,7 +927,8 @@ int main(int argc, char **argv) {
                 (unsigned long long)video_hash, (unsigned long long)audio_hash);
         while (next < nframes && frames[next] == frame) {
             for (size_t i = 0; i < sizeof mems / sizeof mems[0]; i++)
-                write_file(outdir, frame, mems[i].ext, p_retro_get_memory_data(mems[i].id),
+                if (ram_at_hook < 0 || mems[i].id != RETRO_MEMORY_SYSTEM_RAM)
+                    write_file(outdir, frame, mems[i].ext, p_retro_get_memory_data(mems[i].id),
                            p_retro_get_memory_size(mems[i].id), NULL);
             char header[64];
             snprintf(header, sizeof header, "%u %u %zu %d\n", last_w, last_h, last_pitch, (int)pixfmt);

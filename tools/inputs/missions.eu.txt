@@ -1,0 +1,87 @@
+# Controller 1 for make VERSION=eu port-check PORT_SCRIPT=missions (eu,
+# PAL: 50 frames a second), from power-on with no memory card: missions.us.txt
+# (which has how the pokes win a mission) on eu's frames, 300 earlier from
+# the first mission on (100 in the menus).
+#
+# Where the game is (frames of this run, in the emulator): the first
+# mission (Hidden Desert Base) in play by 1900, won at 2200, its results by
+# 3000; the second (Occupied City) in play by 4300, driven, every weapon
+# fired, won at 5300; the third (Enemy Air Base) in play by 7400, won at
+# 8400; the fourth (Canyon Run) in play by 10500, "GAME OVER" on the screen
+# by 10800 and won there; the fifth (Wastelands) in play by 12900, won at
+# 13900; the sixth's briefing (Fortified City) by 15300, the mission (at
+# dusk) in play by 16000 to the end.
+#
+# length: 17100
+# frames: 1900,3000,4300,5300,7400,8400,10500,10800,12900,13900,15300,16000,17100
+#poke 2200 D_801F8548 5
+#poke 2200 D_801F8544 14
+#poke 5300 D_801F8548 5
+#poke 5300 D_801F8544 14
+#poke 8400 D_801F8548 5
+#poke 8400 D_801F8544 14
+#poke 10800 D_801F8548 5
+#poke 10800 D_801F8544 14
+#poke 13900 D_801F8548 5
+#poke 13900 D_801F8544 14
+200  - every 60 START
+900  -
+1000 - every 90 CROSS
+1900 -
+2000 UP
+2100 UP LEFT every 40 CROSS
+2200 -
+2400 CROSS
+2550 -
+3200 CROSS
+3206 -
+3400 - every 90 CROSS
+4300 -
+4500 UP
+4650 UP LEFT every 40 CROSS
+4800 UP RIGHT every 50 SQUARE
+4950 UP every 60 TRIANGLE
+5100 DOWN every 30 CROSS
+5300 -
+5500 CROSS
+5650 -
+6300 CROSS
+6306 -
+6500 - every 90 CROSS
+7400 -
+7600 UP
+7750 UP LEFT every 40 CROSS
+7900 UP RIGHT every 50 SQUARE
+8050 UP every 60 TRIANGLE
+8200 DOWN every 30 CROSS
+8400 -
+8600 CROSS
+8750 -
+9400 CROSS
+9406 -
+9600 - every 90 CROSS
+10500 -
+10800 -
+11000 CROSS
+11150 -
+11800 CROSS
+11806 -
+12000 - every 90 CROSS
+12900 -
+13100 UP
+13250 UP LEFT every 40 CROSS
+13400 UP RIGHT every 50 SQUARE
+13550 UP every 60 TRIANGLE
+13700 DOWN every 30 CROSS
+13900 -
+14100 CROSS
+14250 -
+14900 CROSS
+14906 -
+15100 - every 90 CROSS
+16000 -
+16200 UP
+16350 UP LEFT every 40 CROSS
+16500 UP RIGHT every 50 SQUARE
+16650 UP every 60 TRIANGLE
+16800 DOWN every 30 CROSS

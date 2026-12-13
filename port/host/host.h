@@ -106,6 +106,7 @@ void host_digest_open(const char *path); /* --digest-log (digest.c) */
 void host_digest_at(const char *list);
 int host_digest_on(void);
 void host_digest_frame(uint32_t frame, uint32_t picture);
+void host_digest_point(uint32_t frame); /* (timing.c: the emulator's VSync call in frame) */
 
 /* input.c: the keyboard and game controllers as the two pads */
 void host_input_event(const void *sdl_event);

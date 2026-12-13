@@ -1,0 +1,35 @@
+# Controller 2 of the two-player game (eu), beside tools/inputs/versus.eu.txt
+# on controller 1 (which has the run's story): versus2.us.txt 100 frames
+# later, as versus.eu.txt.
+1200 - every 90 CROSS
+1800 -
+1900 UP every 25 CROSS
+1980 - every 25 CROSS
+2100 RIGHT every 25 CROSS
+2150 - every 25 CROSS
+2400 UP every 45 SQUARE
+2460 - every 20 CROSS
+2700 LEFT every 30 CROSS
+2780 - every 20 CROSS
+3000 - every 70 TRIANGLE
+3100 - every 20 CROSS
+3300 UP RIGHT every 30 CROSS
+3360 - every 20 CROSS
+3600 DOWN LEFT every 50 CIRCLE
+3660 - every 20 CROSS
+3900 UP every 30 CROSS
+3980 - every 20 CROSS
+4200 LEFT every 40 SQUARE
+4240 - every 20 CROSS
+4500 UP R1 every 30 CROSS
+4560 - every 20 CROSS
+4800 RIGHT every 60 L1
+4860 - every 20 CROSS
+5100 UP every 30 CROSS
+5160 - every 20 CROSS
+5400 UP RIGHT every 40 CROSS
+5460 - every 20 CROSS
+5700 DOWN every 50 SQUARE
+5760 - every 20 CROSS
+6000 UP LEFT every 30 CROSS
+6060 - every 20 CROSS

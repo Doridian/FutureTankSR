@@ -280,9 +280,12 @@ in NOTICES.md.
       of the game's variables, the same on every host, the big-endian
       (s390x) and 32-bit (i386, and wasm32) hosts giving x86-64's
       pictures, digests and sound (`make port-hosts-check`), the
-      sanitizers.  Left: the variables against the emulator's RAM
-      (`make port-ram-check`) agree but for the differences docs/PORT.md
-      "References" lists.
+      sanitizers, the variables against the emulator's RAM (`make
+      port-ram-check`, us's and eu's scripts: every difference explained
+      and fixed or listed with its reason in port/ref/ram_known.<v>.txt).
+      Left: eu's missions.eu.txt from 16989 (3 frames' pictures with
+      the same commands, three objects' stamps), docs/PORT.md "Left to
+      do".
 - [ ] **Enhancements**, each on by default in a window, each with a
       `--no-` option, none of them changing the simulation (the gameplay
       digest is the same with every one on or off), all of them in the

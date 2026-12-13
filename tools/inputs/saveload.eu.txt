@@ -1,0 +1,70 @@
+# Controller 1 for make VERSION=eu port-check PORT_SCRIPT=saveload (eu, PAL:
+# 50 frames a second), from power-on with a blank memory card in slot 1:
+# saveload.us.txt (which has the run's story) on eu's frames, 300 earlier
+# from the first mission on (100 in the menus).
+#
+# The first mission won by the pokes at 2200; its results by 3100: SAVE
+# GAME, the first slot (a new file, BESCES-01023A, "SAVE SUCCESSFUL" by
+# 3500), CONTINUE; the second mission (Occupied City) in play by 4850; the
+# pause menu at 5150, OPTIONS by 5300, MAP's "PROTOTYPE CONDITION" by 5650;
+# LOAD: the card's saved games by 6100, "LOADING" by 6300, the saved
+# game's level (2) from its briefing by 6800, in play by 7600, driven to
+# the end.
+#
+# length: 8700
+# frames: 2200,3100,3500,4850,5150,5300,5650,6100,6300,6800,7600,8700
+#poke 2200 D_801F8548 5
+#poke 2200 D_801F8544 14
+200  - every 60 START
+900  -
+1000 - every 90 CROSS
+1900 -
+2000 UP
+2100 UP LEFT every 40 CROSS
+2200 -
+2400 CROSS
+2550 -
+3200 TRIANGLE
+3206 -
+3400 CROSS
+3406 -
+3600 TRIANGLE
+3606 -
+3750 CROSS
+3756 -
+3950 - every 90 CROSS
+4850 -
+5000 UP
+5100 START
+5106 -
+5150 DOWN
+5156 -
+5200 CROSS
+5206 -
+5400 TRIANGLE
+5406 -
+5500 UP
+5506 -
+5550 CROSS
+5556 -
+5750 CROSS
+5756 -
+5850 START
+5856 -
+5900 DOWN
+5906 -
+5940 DOWN
+5946 -
+5980 DOWN
+5986 -
+6050 CROSS
+6056 -
+6250 CROSS
+6256 -
+6500 - every 90 CROSS
+7500 -
+7700 UP
+7900 UP LEFT every 40 CROSS
+8100 UP RIGHT every 50 SQUARE
+8300 DOWN every 60 TRIANGLE
+8500 -

@@ -153,12 +153,15 @@ static u8 status(void) {
     return st;
 }
 
-/* the track sector `lba` (absolute) is in, 0 if none */
+/* the track sector `lba` (absolute) is in, 0 if none: its pregap (INDEX
+   00, before its start) included, as the drive's subchannel says (CdGetToc's
+   starts are whole seconds: a track is played from its pregap) */
 static int track_of(uint32_t lba) {
     int t;
 
     for (t = 1; t <= port_disc_tracks(); t++) {
-        if (lba >= port_disc_track_start(t) && lba < port_disc_track_end(t)) {
+        if (lba >= (t > 1 ? port_disc_track_end(t - 1) : port_disc_track_start(t)) &&
+            lba < port_disc_track_end(t)) {
             return t;
         }
     }
@@ -331,6 +334,30 @@ static void xa_sector(const u8 *raw) {
     psx_cdaudio_xa(a, raw[19], raw + 24);
 }
 
+/* --timing: a stream's sectors (CdRead2's, to the ring) come no sooner
+   than the emulator's (libcd's StCdInterrupt, one a sector): no call of the
+   game's waits for them, so the port's drive would fill the ring while the
+   game is still busy, and lose frames the emulator doesn't.  The drive
+   stops at a stream sector until the emulator's has come. */
+static unsigned stream_allowed; /* the emulator's stream sectors not yet read */
+static int stream_held;         /* the drive waits at one */
+
+static void read_sector(void);
+
+static void timing_stream_cb(uint32_t a0, uint32_t a1) {
+    (void) a0;
+    (void) a1;
+    int n = 0;
+
+    stream_allowed++;
+    /* to the sector the emulator's libcd took: the real-time audio before
+       it too, as the emulator's drive read them before it */
+    while (stream_allowed > 0 && drive == DRIVE_READING && streaming && n++ < 16) {
+        stream_held = 0;
+        read_sector();
+    }
+}
+
 static void read_sector(void) {
     u8 raw[2352];
     u8 result[8];
@@ -343,6 +370,14 @@ static void read_sector(void) {
             ready_cb(CdlDiskError, result);
         }
         return;
+    }
+    if (streaming && cdread_left == 0 && port_timing_following()
+        && !((cd_mode & CdlModeRT) && raw[15] == 2 && (raw[18] & 0x64) == 0x64)) {
+        if (stream_allowed == 0) {
+            stream_held = 1;
+            return;
+        }
+        stream_allowed--;
     }
     cd_pos++;
     head = cd_pos;
@@ -737,16 +772,26 @@ s32 CdDataSync(s32 mode) {
 }
 
 /* the tracks: loc[0] the disc's end, loc[1..] each track's start; the
-   number of tracks */
+   number of tracks.  As libcd's, from the drive's GetTD: its minute and
+   second only (the drive gives no sector), the sector and track bytes
+   left as they were (the game's are zero, so a track plays from the start
+   of its second, as on the PlayStation: port-ram-check) */
+static void toc_entry(s32 lba, CdlLOC *loc) {
+    CdlLOC p;
+
+    CdIntToPos(lba, &p);
+    loc->minute = p.minute;
+    loc->second = p.second;
+}
+
 s32 CdGetToc(CdlLOC *loc) {
     s32 n = port_disc_tracks();
     s32 i;
 
     for (i = 1; i <= n; i++) {
-        CdIntToPos((s32) port_disc_track_start(i) - 150, &loc[i]);
-        loc[i].track = (u8) i;
+        toc_entry((s32) port_disc_track_start(i) - 150, &loc[i]);
     }
-    CdIntToPos((s32) port_disc_track_end(n) - 150, &loc[0]);
+    toc_entry((s32) port_disc_track_end(n) - 150, &loc[0]);
     return n;
 }
 
@@ -919,5 +964,8 @@ s32 CdRead2(s32 mode) {
     set_speed((cd_mode & CdlModeSpeed) != 0);
     start(DRIVE_READING);
     streaming = (mode & CdlModeStream) != 0;
+    stream_allowed = 0;
+    stream_held = 0;
+    port_timing_set_callback(PORT_T_STREAM, timing_stream_cb);
     return 1;
 }

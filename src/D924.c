@@ -1563,6 +1563,9 @@ void func_800219C4(UnkStruct_800219C4 *unit) {
     SVECTOR v;
     s32 i;
 
+#ifdef TARGET_PC
+    port_timing_mark("func_800219C4"); /* (the stamps below: the pools' reset is long enough for a blank to come inside it) */
+#endif
     func_80055930((UnkStruct_80055930 *) unit);
     func_8001F670(&unit->unk8EC);
     unit->unk6C.unkBC.vx = 0;
@@ -4054,6 +4057,9 @@ void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s
     s16 left;
     s32 s;
 
+#ifdef TARGET_PC
+    port_timing_mark("func_80029944"); /* (the hit's stamps below: the frame's work took time the port's doesn't) */
+#endif
     unit->unk584 &= ~0x40;
     if (unit->unk2B6 != 0) {
         func_80025410(unit);
@@ -4461,6 +4467,9 @@ void func_8002A398(void) {
 }
 
 void func_8002A4A8(void) {
+#ifdef TARGET_PC
+    port_timing_mark("func_8002A4A8"); /* (the stamps below: the load's work took time the port's doesn't) */
+#endif
     func_800568E8();
     func_8002A594(&D_800934AC);
     func_8002A7FC(&D_800B77B4);

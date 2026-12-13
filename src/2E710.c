@@ -1776,6 +1776,9 @@ void func_800426F0(UnkStruct_800D8DE8 *map) {
     UnkStruct_800219C4 *hit;
     s32 r;
 
+#ifdef TARGET_PC
+    port_timing_mark("func_800426F0"); /* (the stamps below: the frame's work took time the port's doesn't) */
+#endif
     p = D_800B803C.unkC00;
     while (1) {
         if (p == NULL) {
