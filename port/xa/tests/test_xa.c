@@ -2,6 +2,7 @@
    the resampler's tables and rates, CD-DA's passthrough.  Mednafen's
    decoder is the independent check (tools/src/xa_oracle.c, make
    xa-oracle-check); these hold the rules themselves. */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -171,10 +172,92 @@ static void test_resample(void) {
     psx_cdaudio_free(&a);
 }
 
+/* ---- the high-quality resampler ---- */
+
+#define HQ_N 16384
+
+/* a tone's amplitude at f Hz in 44100 Hz samples, Blackman-Harris windowed */
+static double level(const double *x, double f) {
+    const double pi = 3.14159265358979323846;
+    double re = 0, im = 0, ws = 0;
+    for (int i = 0; i < HQ_N; i++) {
+        double a = 2 * pi * i / (HQ_N - 1);
+        double w = 0.35875 - 0.48829 * cos(a) + 0.14128 * cos(2 * a) - 0.01168 * cos(3 * a);
+        re += w * x[i] * cos(2 * pi * f * i / 44100);
+        im += w * x[i] * sin(2 * pi * f * i / 44100);
+        ws += w;
+    }
+    return 2 * sqrt(re * re + im * im) / ws;
+}
+
+/* 8-bit mono sectors (filter 0, shift 0: the bytes are the samples) of a
+   sine at f Hz, 37800 Hz or 18900 Hz, through both resamplers; the image's
+   level against the tone's, for each (dB) */
+static void hq_tone(int rate18900, double f, double fimg, double *zig, double *hq, double *zlev, double *hlev) {
+    const double pi = 3.14159265358979323846, rate = rate18900 ? 18900 : 37800;
+    PsxCdAudio a, b;
+    static int16_t lr[2 * 65536], lr2[2 * 65536];
+    static float h[2 * 65536];
+    static double xz[HQ_N], xh[HQ_N];
+    size_t got = 0, got2 = 0;
+    long n = 0;
+    psx_cdaudio_init(&a);
+    psx_cdaudio_init(&b);
+    psx_cdaudio_set_hq(&b, 1);
+    for (int s = 0; s < (rate18900 ? 5 : 10); s++) {
+        memset(data, 0, sizeof data);
+        for (int g = 0; g < PSX_XA_GROUPS; g++)
+            for (int u = 0; u < 4; u++)
+                for (int j = 0; j < 28; j++, n++)
+                    data[g * 128 + 16 + j * 4 + u] = (uint8_t)(int8_t)lrint(100 * sin(2 * pi * f * (double)n / rate));
+        /* (n counts in the decoder's order: group, unit, sample) */
+        CHECK(psx_cdaudio_xa(&a, PSX_XA_8BIT | (rate18900 ? PSX_XA_18900 : 0), data) ==
+                  psx_cdaudio_xa(&b, PSX_XA_8BIT | (rate18900 ? PSX_XA_18900 : 0), data),
+              "HQ: as many frames as the hardware's");
+    }
+    got = psx_cdaudio_read(&a, lr, 65536);
+    got2 = psx_cdaudio_read_hq(&b, lr2, h, 65536);
+    CHECK(got == got2 && got >= 4096 + HQ_N, "HQ: %zu frames, %zu", got, got2);
+    CHECK(memcmp(lr, lr2, got * 4) == 0, "HQ: the hardware's frames unchanged");
+    for (int i = 0; i < HQ_N; i++) {
+        xz[i] = lr[2 * (4096 + i)];
+        xh[i] = h[2 * (4096 + i)];
+    }
+    *zig = 20 * log10(level(xz, fimg) / level(xz, f));
+    *hq = 20 * log10(level(xh, fimg) / level(xh, f));
+    /* the tone's level against the samples' (100 * 256) */
+    *zlev = 20 * log10(level(xz, f) / 25600);
+    *hlev = 20 * log10(level(xh, f) / 25600);
+    psx_cdaudio_free(&a);
+    psx_cdaudio_free(&b);
+}
+
+static void test_hq(void) {
+    double z, h, zl, hl, z1, h1;
+    /* the level of 1 kHz: the tables' gain (about -0.85 dB: README.md), and
+       the HQ resampler's, the same */
+    hq_tone(0, 1000, 5000, &z, &h, &z1, &h1);
+    printf("test_xa: 37800 Hz, 1 kHz: zigzag %.2f dB, HQ %.2f dB\n", z1, h1);
+    CHECK(h1 - z1 > -0.05 && h1 - z1 < 0.05, "HQ's gain at 1 kHz: %.2f dB", h1);
+    /* 12 kHz at 37800 Hz: its image at 37800 - 12000 = 25800 Hz, which 44100
+       Hz folds to 18300; and its level against 1 kHz's */
+    hq_tone(0, 12000, 18300, &z, &h, &zl, &hl);
+    printf("test_xa: 37800 Hz, 12 kHz: zigzag %.2f dB against 1 kHz, its image %.1f dB; HQ %.2f dB, %.1f dB\n",
+           zl - z1, z, hl - h1, h);
+    CHECK(h < -90 && h < z - 10, "37800 Hz image: %.1f dB", h);
+    CHECK(hl - h1 > -0.2 && hl - h1 < 0.2, "HQ's 12 kHz: %.2f dB", hl - h1);
+    /* 7 kHz at 18900 Hz: its image at 11900 Hz */
+    hq_tone(1, 7000, 11900, &z, &h, &zl, &hl);
+    printf("test_xa: 18900 Hz, 7 kHz: zigzag %.2f dB, its image %.1f dB; HQ %.2f dB, %.1f dB\n", zl - z1, z,
+           hl - h1, h);
+    CHECK(h < -90 && h < z - 30, "18900 Hz image: %.1f dB", h);
+}
+
 int main(void) {
     test_decode();
     test_tables();
     test_resample();
+    test_hq();
     if (failures) {
         fprintf(stderr, "test_xa: %d failures\n", failures);
         return 1;

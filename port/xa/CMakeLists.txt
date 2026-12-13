@@ -21,6 +21,10 @@ endif()
 # the hardware alone, nothing of the game or of libcd
 add_library(psx_xa STATIC xa.c)
 target_include_directories(psx_xa PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+find_library(MATH_LIBRARY m)
+if(MATH_LIBRARY)
+    target_link_libraries(psx_xa PUBLIC ${MATH_LIBRARY}) # (the high-quality resampler's tables)
+endif()
 
 # disc-free tests: the decoder, the resampler, CD-DA
 add_executable(test_xa tests/test_xa.c)
