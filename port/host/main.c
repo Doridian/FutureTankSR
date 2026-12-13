@@ -414,6 +414,11 @@ int main(int argc, char **argv) {
             /* --card1, --card2 (cards.c) */
         } else if (strcmp(a, "-q") == 0) {
             host_quiet = 1;
+#ifdef __APPLE__
+        } else if (strncmp(a, "-psn_", 5) == 0) {
+            /* (Finder's process serial number, given to an app the first
+               time it is opened after a download) */
+#endif
         } else if (a[0] == '-') {
             usage();
         } else if (!disc) {

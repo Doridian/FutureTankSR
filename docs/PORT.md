@@ -1572,7 +1572,8 @@ dylib to bundle. What macOS changes in the port:
   AppImage). CMake gives exe_data.py's clang the SDK (`SDKROOT`) when
   `CMAKE_OSX_SYSROOT` names one.
 - The data directory is `~/Library/Application Support/FutureTankSR`, the
-  dialog osascript's `choose file`.
+  dialog osascript's `choose file`; Finder's `-psn_...` argument (an app
+  opened the first time after a download) is ignored.
 
 **Not run on a Mac yet.** Checked from Linux (2026-12-12) with zig 0.17
 (`port/tools/cross-macos.cmake`: zig carries macOS's libc headers and
