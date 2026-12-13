@@ -415,7 +415,7 @@ gl-check: $(GL_REPLAY)
 	nice -n 10 $(GL_REPLAY) --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
 	nice -n 10 $(GL_REPLAY) --es --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
 
-GL_REPLAY_SRC  = port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gl_wide.c port/gpu/gl_precise.c port/gpu/gl_text.c port/gpu/text_fit.c port/gpu/gl_pack.c \
+GL_REPLAY_SRC  = port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gl_wide.c port/gpu/gl_precise.c port/gpu/gl_text.c port/gpu/text_fit.c port/gpu/gl_pack.c port/gpu/gl_hud.c port/gpu/hud_trace.c \
 		port/gpu/gpu.c port/gpu/gpu_soft.c port/gpu/prof.c
 
 $(GL_REPLAY): $(GL_REPLAY_SRC) $(wildcard port/gpu/*.h)
@@ -440,6 +440,14 @@ $(TEXT_FIT_TEST): port/gpu/tests/test_text_fit.c port/gpu/text_fit.c port/gpu/te
 	@mkdir -p $(dir $@)
 	$(CC) -std=c11 -O1 -g -Wall -ffp-contract=off -I port/gpu -o $@ port/gpu/tests/test_text_fit.c \
 		port/gpu/text_fit.c -lm
+
+# --hd-hud's tracing (port/gpu/hud_trace.c)
+HUD_TRACE_TEST = build/tools/test_hud_trace
+
+$(HUD_TRACE_TEST): port/gpu/tests/test_hud_trace.c port/gpu/hud_trace.c port/gpu/hud_trace.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=c11 -O1 -g -Wall -ffp-contract=off -I port/gpu -o $@ port/gpu/tests/test_hud_trace.c \
+		port/gpu/hud_trace.c -lm
 
 # The port against the emulator (docs/PORT.md, "Checking the port against
 # the emulator"): the original disc in PCSX-ReARMed and the port
@@ -801,7 +809,7 @@ $(SPU_TEST): $(SPU_TEST_SRC) $(wildcard port/spu/*.h)
 	$(CC) -std=c11 -O1 -g -Wall -DTARGET_PC -DVERSION_US=1 -I port/spu -o $@ $(SPU_TEST_SRC) -lm
 
 # what CI checks without a disc
-selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(TEXT_FIT_TEST) $(SPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(MDEC_TEST) $(XA_TEST) \
+selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(TEXT_FIT_TEST) $(HUD_TRACE_TEST) $(SPU_TEST) $(GTE_ORACLE) $(GTE_MACROS_CHECK) $(GTE_MACROS).bin $(MDEC_TEST) $(XA_TEST) \
 		av-oracle-check
 	$(PYTHON) $(TOOLS_DIR)/disc.py selftest
 	$(GTE_ORACLE) $(GTE_CASES)
@@ -809,6 +817,7 @@ selftest: $(CDSECTOR_LIB) $(GPU_TEST) $(TEXT_FIT_TEST) $(SPU_TEST) $(GTE_ORACLE)
 	$(PYTHON) -m py_compile $(TOOLS_DIR)/*.py
 	$(GPU_TEST)
 	$(TEXT_FIT_TEST) $(HDTEXT_FONT)
+	$(HUD_TRACE_TEST)
 	$(MDEC_TEST)
 	$(XA_TEST)
 	$(SPU_TEST)

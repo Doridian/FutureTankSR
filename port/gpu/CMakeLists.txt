@@ -51,7 +51,7 @@ target_link_libraries(gpu_replay PRIVATE psx_gpu_core)
 # macOS OpenGL.framework's own (4.1 core, no libepoxy); in WebAssembly
 # WebGL 2's through emscripten's GLES3 headers.  None with PORT_GL off (the
 # cross builds: port/tools/cross-zig.cmake)
-set(GL_SRCS gpu_gl.c gl_wide.c gl_precise.c gl_text.c text_fit.c gl_pack.c)
+set(GL_SRCS gpu_gl.c gl_wide.c gl_precise.c gl_text.c text_fit.c gl_pack.c gl_hud.c hud_trace.c)
 if(DEFINED PORT_GL AND NOT PORT_GL)
     # (no GL renderer)
 elseif(EMSCRIPTEN)

@@ -140,6 +140,33 @@ typedef struct PsxGlTextShadow {
    off.  Returns 0 if the font can't be read. */
 int psxgl_text_set(PsxGl *gl, int font, const unsigned char *ttf, const PsxGlTextShadow *shadow);
 
+/* ---- the HUD's line art (--hd-hud: gl_hud.c, hud_trace.c; docs/PORT.md
+   "The HUD's line art") ----
+
+   A primitive of the HUD, passed in PsxPrim.hint.  With the HUD on
+   (psxgl_set_hud) and above scale 1:
+   - PSXGL_HUD_IMAGE: a textured polygon that shows one image whole, its
+     texels (u0, v0) to (u0 + tw - 1, v0 + th - 1) of its texture page (4- or
+     8-bit), drawn from the image traced into vector outlines (each colour's
+     shape, the staircases straightened and the curves rounded) at the
+     pixels its texels become on the screen, each pixel's colour its CLUT
+     entry's as the polygon is drawn, the outline's edge anti-aliased; the
+     primitive's colour, shading and semi-transparency as ever.  The hint
+     must stay valid while the renderer may keep it (a static table's);
+   - PSXGL_HUD_SHAPE: a flat polygon (a convex one, of one colour) or a
+     line, its edges anti-aliased at the target's resolution (a line one
+     native pixel wide, as the GPU draws it), the rest as ever. */
+#define PSXGL_HUD_MAGIC 0x44554850u /* "PHUD" */
+enum { PSXGL_HUD_IMAGE = 1, PSXGL_HUD_SHAPE = 2 };
+typedef struct PsxGlHud {
+    PsxHint h;                   /* PSXGL_HUD_MAGIC */
+    uint8_t kind;                /* PSXGL_HUD_* */
+    uint8_t u0, v0;              /* PSXGL_HUD_IMAGE: its texels, tw x th from u0, v0 */
+    uint16_t tw, th;
+} PsxGlHud;
+/* on (1) or off (0, the default) */
+void psxgl_set_hud(PsxGl *gl, int on);
+
 /* ---- resource packs and the 2D art's filter (gl_pack.c, port/gpu/README.md
    "Resource packs"; docs/PORT.md "Resource packs") ----
 
@@ -208,6 +235,9 @@ typedef struct PsxGlStats {
                                     across two or more uploads, under an upload under 4x4, inside an upload
                                     changed since otherwise, outside every upload */
     uint64_t tris_2d;            /* triangles of the 2D art filtered (--2d-filter sharp, xbr) */
+    uint64_t hud_traced;         /* --hd-hud: images traced */
+    uint64_t hud_tris;           /* triangles drawn from a traced image */
+    uint64_t hud_shapes;         /* flat polygons and lines anti-aliased */
 } PsxGlStats;
 
 /* Creates the renderer in the current context (GL 3.3 core or ES 3.0:

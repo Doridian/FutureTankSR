@@ -283,7 +283,7 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
     VERBATIM)
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
-    host/cards.c host/discfind.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c
+    host/cards.c host/discfind.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c host/hdhud.c
     host/interp.c host/precise.c host/byteorder.c host/digest.c host/views.c host/netplay.c host/rollback.c
     ${GEN}/hdtext_font.c
     net/session.c net/json.c net/rtc.c net/nice_detach.c
@@ -297,8 +297,8 @@ endif()
 target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/gte ${CMAKE_CURRENT_SOURCE_DIR}/gpu ${CMAKE_CURRENT_SOURCE_DIR}/spu)
 target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
-# hdtext.c reads the game's font tables through the game's headers
-set_source_files_properties(host/hdtext.c host/interp.c host/precise.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include)
+# hdtext.c and hdhud.c read the game's fonts and images through the game's headers
+set_source_files_properties(host/hdtext.c host/hdhud.c host/interp.c host/precise.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include)
 # distance.c calls the game's drawing functions, with its names for parts of others
 set_source_files_properties(host/distance.c host/views.c host/netplay.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include
     COMPILE_OPTIONS "-include;${GEN}/port_aliases.h" OBJECT_DEPENDS ${GEN}/port_aliases.h)

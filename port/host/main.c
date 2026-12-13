@@ -11,6 +11,7 @@
 
 #include "host.h"
 #include "libgpu_port.h"
+#include "hdhud.h"
 #include "hdtext.h"
 #include "precise.h"
 #include "interp.h"
@@ -331,6 +332,9 @@ static void usage(void) {
             "  --hd-text [FONT]  gl above scale 1: the game's text from an outline font (the\n"
             "                    default; FONT: a TrueType/OpenType file, else Rajdhani Bold)\n"
             "  --no-hd-text      gl: the game's text as its bitmap fonts draw it\n"
+            "  --hd-hud          gl above scale 1: the HUD's line art as vectors (the default:\n"
+            "                    its images traced, its lines and shapes anti-aliased)\n"
+            "  --no-hd-hud       gl: the HUD as the GPU draws it, its pixels scaled up\n"
             "  --no-subpixel     gl above scale 1: the 3D world's vertices on whole pixels, as the\n"
             "                    GPU draws them (the default: sub-pixel, from the GTE's precise path)\n"
             "  --no-perspective  gl above scale 1: the GPU's affine texturing (the default:\n"
@@ -499,6 +503,8 @@ int main(int argc, char **argv) {
             }
         } else if (strcmp(a, "--no-hd-text") == 0) {
             hdtext_on = 0;
+        } else if (strcmp(a, "--hd-hud") == 0 || strcmp(a, "--no-hd-hud") == 0) {
+            hdhud_on = a[2] != 'n';
         } else if (strcmp(a, "--subpixel") == 0 || strcmp(a, "--no-subpixel") == 0) {
             precise_subpixel = a[2] != 'n';
         } else if (strcmp(a, "--perspective") == 0 || strcmp(a, "--no-perspective") == 0) {

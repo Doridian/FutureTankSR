@@ -254,6 +254,25 @@ glyph's brightest texel as the GPU would, and blends part-covered pixels
 in pass 2 (so a glyph quad is batched as a semi-transparent one).  At
 scale 1, and in the software renderer, hints are ignored.
 
+**The HUD's line art** (`--hd-hud`, `psxgl_set_hud()`, docs/PORT.md
+"The HUD's line art"): a primitive whose `hint` chain holds a
+`PsxGlHud` (`PSXGL_HUD_MAGIC`; the host's hdhud.c recognizes the HUD's)
+is drawn as vectors above scale 1.  `PSXGL_HUD_SHAPE` on a flat or
+Gouraud polygon or a line: the convex outline (a line's quad) is drawn
+grown by a pixel, each pixel's coverage at its centre from its distance
+to the edges (`aa_shape`: the edges in GlVtx's `pu`, `pv`, `pw`, `rb`,
+`rbox`, `VF_AA`), blended in pass 2.  `PSXGL_HUD_IMAGE` on a textured
+quad (its texels' rectangle): `gl_hud.c` traces the image once at k
+pixels a texel (k from the quad's texture map and the scale) with
+`hud_trace.c` into an RG8 atlas (unit 6: the CLUT entry each pixel
+shows, the outline's coverage) and the quad samples it (`EF_VEC`), the
+colour from the live CLUT, so a palette change (the shields' colours, a
+blink) needs no tracing again; a trace is redone when `vram`'s CPU
+shadow (kept by every upload, fill and copy, a serial per 16x16 block)
+says its texels or CLUT changed.  A pack's replacement wins over a
+traced image; at scale 1 and in the software renderer the hint is
+ignored.
+
 **Resource packs and the 2D art** (`gl_pack.c`, docs/PORT.md "Resource
 packs" and "The 2D art"): `psxgl_pack_set()` gives the renderer a host
 (`PsxGlPackHost`: `find(name, w, h, &k)` a replacement's premultiplied

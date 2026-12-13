@@ -45,6 +45,7 @@
 #include "gpu_gl_int.h"
 #include "gl_text.h"
 
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,6 +60,7 @@ enum {
     VF_MASKSET = 1 << 4,
     VF_SNAP = 1 << 5,             /* the plane at the native pixel (rectangles, exact lines) */
     VF_GLYPH = 1 << 6,            /* --hd-text: coverage from the atlas (gl_text.c), the ink texel tw[0..1], shadow tw[2..3] */
+    VF_AA = 1 << 7,               /* --hd-hud: coverage from the shape's edges (aa_shape: pu, pv, pw and rb, rbox) */
 };
 
 /* ------------------------------------------------------------------ */
@@ -106,6 +108,7 @@ static const char *FS_DRAW_HEAD =
     "uniform highp usampler2D u_vram;\n"
     "uniform highp sampler2D u_dst;\n"   /* pass 2: the target as pass 1 left it */
     "uniform highp sampler2D u_glyphs;\n" /* --hd-text's atlas */
+    "uniform highp sampler2D u_hud;\n"   /* --hd-hud's atlas: the CLUT entry, the coverage (gl_hud.c) */
     "uniform int u_scale;\n"
     "uniform int u_pass;\n"     /* 1: the opaque pixels, 2: the semi-transparent ones */
     "uniform int u_abr;\n"
@@ -193,7 +196,7 @@ static const char *FS_DRAW =
     "                u = iu.x; v = iu.y;\n"
     "            }\n"
     "        }\n"
-    "        if ((ef & 28u) != 0u) {\n"
+    "        if ((ef & 60u) != 0u) {\n"
     "            vec2 pc = p + bu;\n"
     "            if ((ef & 1u) != 0u) {\n"
     "                float w = v_pw.x + v_pw.y * pc.x + v_pw.z * pc.y;\n"
@@ -217,6 +220,7 @@ static const char *FS_DRAW =
     "        bool repl = (ef & 16u) != 0u && !glyph;\n"
     "        bool filt = (ef & 6u) != 0u && !glyph && !repl;\n"
     "        bool xb = (ef & 8u) != 0u && !glyph && !repl;\n"
+    "        bool vec = (ef & 32u) != 0u && !glyph;\n"
     /* --hd-text: the glyph's coverage at the pixel's centre (its atlas
        image is kf texels a native pixel from the quad's corner: red the
        ink's, green its shadow's), the ink texel's colour */
@@ -239,6 +243,15 @@ static const char *FS_DRAW =
     "            tf = (v_rk.w >> 1u) != 0u ? rc.rgb : rc.rgb / cov * 31.0;\n"
     "            uint sb = v_rk.z == 1u ? 1u : v_rk.z == 2u ? 0u : texel(u, v) >> 15;\n"
     "            t = (sb << 15) | 1u;\n"
+    /* --hd-hud: a traced image (gl_hud.c): the outline's coverage filtered,
+       the colour the CLUT's entry the nearest pixel names, as the CLUT is now */
+    "        } else if (vec) {\n"
+    "            vec2 ap = vec2(v_rb) + uvc * float(v_rk.x);\n"
+    "            ap = clamp(ap, vec2(v_rbox.xy) + 0.5, vec2(v_rbox.zw) + 0.5);\n"
+    "            cov = texture(u_hud, ap / vec2(textureSize(u_hud, 0))).g;\n"
+    "            if (cov < 0.5 / 255.0) discard;\n"
+    "            uint ix = uint(texelFetch(u_hud, ivec2(ap), 0).r * 255.0 + 0.5);\n"
+    "            t = vr(int(v_tex.z) + int(ix), int(v_tex.w));\n"
     /* xBR (the 2D art): the texel, or the edge's across its corner, by weight */
     "        } else if (xb) {\n"
     "            uint te, tn; float wn;\n"
@@ -300,11 +313,21 @@ static const char *FS_DRAW =
     "        c5r = to5(int(r), d); c5g = to5(int(g), d); c5b = to5(int(b), d);\n"
     "        cf = fc / 8.0;\n"
     "    }\n"
+    /* --hd-hud: a shape's coverage at the pixel's centre, from its edges
+       (aa_shape: each a plane, the distance inside in native pixels) */
+    "    if ((fl & 128u) != 0u) {\n"
+    "        vec3 pc = vec3((vec2(hp) + 0.5) / float(u_scale), 1.0);\n"
+    "        vec3 e3 = vec3(intBitsToFloat(v_rb.x), intBitsToFloat(v_rb.y), uintBitsToFloat(v_rbox.x | (v_rbox.y << 16u)));\n"
+    "        float dm = min(min(dot(v_pu, pc), dot(v_pv, pc)), min(dot(v_pw, pc), dot(e3, pc)));\n"
+    "        cov = clamp(dm * float(u_scale) + 0.5, 0.0, 1.0);\n"
+    "        if (cov < 0.5 / 255.0) discard;\n"
+    "    }\n"
     "    tc = tc && !glyph;\n"
     /* a glyph's edge (part coverage) is blended in pass 2 like a semi-
        transparent pixel: the GPU's colour (blended, if semi-transparent),
-       then that much of it over what is there */
-    "    bool edge = (glyph || (ef & 16u) != 0u) && cov < 0.998;\n"
+       then that much of it over what is there (and a replacement's, a
+       traced image's, an anti-aliased shape's) */
+    "    bool edge = (glyph || (ef & 48u) != 0u || (fl & 128u) != 0u) && cov < 0.998;\n"
     "    if ((semi || edge) != (u_pass == 2)) discard;\n"
     "    if (semi || edge) {\n"
     "        vec4 dc = texelFetch(u_dst, hp, 0);\n"
@@ -899,6 +922,7 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
         glBindTexture(GL_TEXTURE_2D, gltext_texture(gl->text));
     }
     psxgl__pack_bind(gl);
+    psxgl__hud_bind(gl);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, gl->vram_tex);
     glBindVertexArray(gl->vao);
@@ -1267,7 +1291,7 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
     }
     if (!clip_box(&p->st, &box))
         return;
-    int semi = (p->flags & PSXPRIM_SEMI) != 0 || (ex && ex->semi && (ex->ef & EF_REPL));
+    int semi = (p->flags & PSXPRIM_SEMI) != 0 || (ex && ex->semi && (ex->ef & (EF_REPL | EF_VEC)));
     float tx[3] = {A->x, B->x, C->x}, ty[3] = {A->y, B->y, C->y};
     GlVtx *out = batch_room_tri(gl, b, p, box, semi, 3, tx, ty);
     GlVtx t;
@@ -1309,6 +1333,8 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
         memcpy(t.rk, ex->rk, sizeof t.rk);
         if (ex->ef & EF_REPL)
             gl->st.pack_tris++;
+        if (ex->ef & EF_VEC)
+            gl->st.hud_tris++;
     }
     for (int i = 0; i < 3; i++) {
         out[i] = t;
@@ -1387,6 +1413,154 @@ int psxgl_text_set(PsxGl *gl, int font, const unsigned char *ttf, const PsxGlTex
     return gltext_set_font(gl->text, font, ttf, shadow);
 }
 
+/* --hd-hud: a convex polygon of the HUD, (x, y)[0..n-1] round it (n up to
+   4, native positions), drawn with its edges anti-aliased at the target's
+   resolution: grown by a pixel of the target and cut into triangles, each
+   carrying the polygon's edges as planes (a x + b y + c, the distance
+   inside in native pixels: pu, pv, pw, the fourth's bits in rb and rbox),
+   from which the shader takes each pixel's coverage at its centre (the
+   nearest edge's).  t: the triangles' fields (fill_common's, VF_AA added
+   here, and the colours' plane).  0 if it isn't convex (or has no area):
+   drawn as the GPU would */
+static int aa_shape(PsxGl *gl, GlBatch *b, const PsxPrim *p, GlVtx *t, const float *x, const float *y, int n) {
+    double px[4], py[4];
+    int m = 0;
+    /* (the corners, without repeats or corners on a straight edge) */
+    for (int i = 0; i < n; i++) {
+        if (m && fabs(x[i] - px[m - 1]) < 1e-4 && fabs(y[i] - py[m - 1]) < 1e-4)
+            continue;
+        px[m] = x[i], py[m] = y[i], m++;
+    }
+    if (m > 1 && fabs(px[0] - px[m - 1]) < 1e-4 && fabs(py[0] - py[m - 1]) < 1e-4)
+        m--;
+    for (int pass = 0; pass < 2 && m >= 3; pass++)
+        for (int i = 0; i < m && m >= 3; i++) {
+            int h = (i + m - 1) % m, j = (i + 1) % m;
+            double c = (px[i] - px[h]) * (py[j] - py[i]) - (py[i] - py[h]) * (px[j] - px[i]);
+            if (fabs(c) < 1e-6) {
+                for (int k = i; k < m - 1; k++)
+                    px[k] = px[k + 1], py[k] = py[k + 1];
+                m--, i--;
+            }
+        }
+    if (m < 3)
+        return 0;
+    double area = 0, cx = 0, cy = 0;
+    for (int i = 0; i < m; i++) {
+        int j = (i + 1) % m;
+        area += px[i] * py[j] - px[j] * py[i];
+        cx += px[i] / m, cy += py[i] / m;
+    }
+    for (int i = 0; i < m; i++) {
+        int j = (i + 1) % m, k = (i + 2) % m;
+        double c = (px[j] - px[i]) * (py[k] - py[j]) - (py[j] - py[i]) * (px[k] - px[j]);
+        if (c * area <= 0)
+            return 0;
+    }
+    /* the edges, inwards; the corners of the polygon grown by g */
+    double e[4][3], g = 1.0 / gl->scale, gx[4], gy[4];
+    for (int i = 0; i < m; i++) {
+        int j = (i + 1) % m;
+        double ex = px[j] - px[i], ey = py[j] - py[i], len = sqrt(ex * ex + ey * ey);
+        double a = -ey / len, bb = ex / len;
+        if (a * (cx - px[i]) + bb * (cy - py[i]) < 0)
+            a = -a, bb = -bb;
+        e[i][0] = a, e[i][1] = bb, e[i][2] = -(a * px[i] + bb * py[i]);
+    }
+    Box box = {1 << 30, 1 << 30, -(1 << 30), -(1 << 30)};
+    for (int i = 0; i < m; i++) {
+        const double *e0 = e[(i + m - 1) % m], *e1 = e[i];
+        double det = e0[0] * e1[1] - e1[0] * e0[1];
+        double r0 = -g - e0[2], r1 = -g - e1[2];
+        gx[i] = (r0 * e1[1] - r1 * e0[1]) / det;
+        gy[i] = (e0[0] * r1 - e1[0] * r0) / det;
+        int x0 = (int)floor(gx[i]), y0 = (int)floor(gy[i]), x1 = (int)ceil(gx[i]), y1 = (int)ceil(gy[i]);
+        if (x0 < box.x0) box.x0 = x0;
+        if (y0 < box.y0) box.y0 = y0;
+        if (x1 > box.x1) box.x1 = x1;
+        if (y1 > box.y1) box.y1 = y1;
+    }
+    if (box.x1 - box.x0 >= 1024 || box.y1 - box.y0 >= 512)
+        return 0;
+    if (!clip_box(&p->st, &box))
+        return 1;
+    GlVtx *out = batch_room(gl, b, p, box, 1, (m - 2) * 3);
+    t->c1[1] |= VF_AA;
+    for (int k = 0; k < 3; k++) {
+        t->pu[k] = (float)e[0][k];
+        t->pv[k] = (float)e[1][k];
+        t->pw[k] = (float)e[2][k];
+    }
+    float e3[3] = {0, 0, 1e6f};
+    if (m == 4)
+        e3[0] = (float)e[3][0], e3[1] = (float)e[3][1], e3[2] = (float)e[3][2];
+    uint32_t bits[3];
+    memcpy(bits, e3, sizeof bits);
+    t->rb[0] = (int32_t)bits[0], t->rb[1] = (int32_t)bits[1];
+    t->rbox[0] = (uint16_t)(bits[2] & 0xFFFF), t->rbox[1] = (uint16_t)(bits[2] >> 16);
+    for (int i = 1; i + 1 < m; i++) {
+        int c[3] = {0, i, i + 1};
+        for (int k = 0; k < 3; k++) {
+            *out = *t;
+            out->x = (float)gx[c[k]];
+            out->y = (float)gy[c[k]];
+            out++;
+        }
+    }
+    if (b->hi)
+        mark_dirty(gl, box);
+    gl->st.tris += m - 2;
+    gl->st.hud_shapes++;
+    return 1;
+}
+
+/* --hd-hud: a flat polygon of the HUD (one colour, or a triangle's
+   shading) anti-aliased (aa_shape); 0: drawn as the GPU would */
+static int aa_poly(PsxGl *gl, GlBatch *b, const PsxPrim *p, const TV *v, int n) {
+    int shaded = (p->flags & PSXPRIM_SHADED) != 0;
+    for (int i = 1; i < n && shaded && n == 4; i++)
+        if (v[i].r != v[0].r || v[i].g != v[0].g || v[i].b != v[0].b)
+            return 0; /* (a quad's two planes) */
+    GlVtx t;
+    fill_common(gl, &t, p, prim_flags(gl, p, 1));
+    t.cx = v[0].x, t.cy = v[0].y;
+    t.c0[2] = (uint8_t)v[0].r, t.c0[3] = (uint8_t)v[0].g, t.c1[0] = (uint8_t)v[0].b;
+    if (shaded && n == 3) {
+        double x1 = v[1].x - v[0].x, y1 = v[1].y - v[0].y, x2 = v[2].x - v[0].x, y2 = v[2].y - v[0].y;
+        double den = x1 * y2 - x2 * y1;
+        if (den == 0)
+            return 0;
+#define PDX(f) (int32_t)(((double)(v[1].f - v[0].f) * y2 - (double)(v[2].f - v[0].f) * y1) * 4096 / den)
+#define PDY(f) (int32_t)((x1 * (double)(v[2].f - v[0].f) - x2 * (double)(v[1].f - v[0].f)) * 4096 / den)
+        t.dx[2] = PDX(r), t.dx[3] = PDX(g), t.db[0] = PDX(b);
+        t.dy[2] = PDY(r), t.dy[3] = PDY(g), t.db[1] = PDY(b);
+#undef PDX
+#undef PDY
+    }
+    /* (a quad's corners round it: 0, 1, 3, 2) */
+    float x[4] = {v[0].x, v[1].x, n == 4 ? v[3].x : v[2].x, v[2].x};
+    float y[4] = {v[0].y, v[1].y, n == 4 ? v[3].y : v[2].y, v[2].y};
+    return aa_shape(gl, b, p, &t, x, y, n);
+}
+
+/* --hd-hud: the pixels of the target a texel of an image becomes (the
+   texture map's largest stretch, from the polygon's first three corners) */
+static int hud_k(const PsxGl *gl, const TV *v) {
+    double du1 = v[1].u - v[0].u, dv1 = v[1].v - v[0].v, du2 = v[2].u - v[0].u, dv2 = v[2].v - v[0].v;
+    double det = du1 * dv2 - du2 * dv1;
+    if (det == 0)
+        return gl->scale;
+    /* J = X U^-1: d(x, y)/d(u, v) */
+    double x1 = v[1].x - v[0].x, y1 = v[1].y - v[0].y, x2 = v[2].x - v[0].x, y2 = v[2].y - v[0].y;
+    double a = (x1 * dv2 - x2 * dv1) / det, bb = (x2 * du1 - x1 * du2) / det;
+    double c = (y1 * dv2 - y2 * dv1) / det, d = (y2 * du1 - y1 * du2) / det;
+    double s2 = a * a + bb * bb + c * c + d * d, q = sqrt((a * a + bb * bb - c * c - d * d) * (a * a + bb * bb - c * c - d * d) +
+                                                         4 * (a * c + bb * d) * (a * c + bb * d));
+    double sig = sqrt((s2 + q) / 2);
+    int k = (int)floor(sig * gl->scale + 0.5);
+    return k < 1 ? 1 : k > 16 ? 16 : k;
+}
+
 /* the polygon's triangles into b (the precise hint's offsets are from the
    primitive's vertices, so gl_wide.c's moved ones keep them) */
 static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) {
@@ -1394,6 +1568,7 @@ static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) {
     const PsxGlGlyph *gh = psxhint_find(p->hint, PSXGL_GLYPH_MAGIC);
     if (gh && gl->text && glyph_quad(gl, b, p, gh))
         return;
+    const PsxGlHud *hh = gl->scale > 1 && psxgl__hud_on(gl) ? psxhint_find(p->hint, PSXGL_HUD_MAGIC) : NULL;
     const PsxGlPrecise *pr = psxgl__precise(gl, p);
     int precise = pr && (pr->moved || gl->enh.subpixel);
     TV v[4];
@@ -1413,11 +1588,20 @@ static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) {
         if (s->v < vmin) vmin = s->v;
         if (s->v > vmax) vmax = s->v;
     }
+    if (hh && hh->kind == PSXGL_HUD_SHAPE && !(p->flags & PSXPRIM_TEXTURED) && aa_poly(gl, b, p, v, n))
+        return;
     if ((b->hi || gl->wide_only) && (p->flags & PSXPRIM_TEXTURED))
         need_texture(gl, &p->st, umin, umax, vmin, vmax);
     int flags = prim_flags(gl, p, 1);
     GlExtra ex;
-    int has_ex = (p->flags & PSXPRIM_TEXTURED) && psxgl__pack_prim(gl, p, umin, umax, vmin, vmax, &ex);
+    int has_ex = 0;
+    if (p->flags & PSXPRIM_TEXTURED) {
+        /* a pack's replacement before the traced image: the pack's art is
+           the player's choice */
+        has_ex = psxgl__pack_prim(gl, p, umin, umax, vmin, vmax, &ex);
+        if (!has_ex && hh && hh->kind == PSXGL_HUD_IMAGE)
+            has_ex = psxgl__hud_image(gl, p, hh, hud_k(gl, v), &ex);
+    }
     tri(gl, b, p, v[0], v[1], v[2], flags, precise, pr, has_ex ? &ex : NULL);
     if (n == 4)
         tri(gl, b, p, v[1], v[2], v[3], flags, precise, pr, has_ex ? &ex : NULL);
@@ -1540,7 +1724,6 @@ static void line_into(PsxGl *gl, GlBatch *bt, const PsxPrim *p) {
                    (p0.x > p1.x ? p0.x : p1.x) + 1, (p0.y > p1.y ? p0.y : p1.y) + 1};
         if (!clip_box(st, &box))
             return;
-        GlVtx *out = batch_room(gl, bt, p, box, semi, 6);
         GlVtx t;
         fill_common(gl, &t, p, flags);
         t.cx = p0.x + 0.5f, t.cy = p0.y + 0.5f;
@@ -1552,6 +1735,14 @@ static void line_into(PsxGl *gl, GlBatch *bt, const PsxPrim *p) {
             t.dx[3] = (int32_t)((p1.g - p0.g) * fx), t.dy[3] = (int32_t)((p1.g - p0.g) * fy);
             t.db[0] = (int32_t)((p1.b - p0.b) * fx), t.db[1] = (int32_t)((p1.b - p0.b) * fy);
         }
+        const PsxGlHud *hh = psxgl__hud_on(gl) ? psxhint_find(p->hint, PSXGL_HUD_MAGIC) : NULL;
+        if (hh && hh->kind == PSXGL_HUD_SHAPE) {
+            /* --hd-hud: the quad's edges anti-aliased */
+            float qx[4] = {ax + nx, bx + nx, bx - nx, ax - nx}, qy[4] = {ay + ny, by + ny, by - ny, ay - ny};
+            if (aa_shape(gl, bt, p, &t, qx, qy, 4))
+                return;
+        }
+        GlVtx *out = batch_room(gl, bt, p, box, semi, 6);
         float xy[6][2] = {{ax + nx, ay + ny}, {bx + nx, by + ny}, {ax - nx, ay - ny},
                           {bx + nx, by + ny}, {bx - nx, by - ny}, {ax - nx, ay - ny}};
         for (int i = 0; i < 6; i++) {
@@ -1680,6 +1871,7 @@ static void gl_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
     psxgl__quads_draw(gl, &q2);
     if (gl->ms_fbo)
         gl->ms_dirty = 1;
+    psxgl__hud_fill(gl, x, y, w, h, color);
     if (gl->wide)
         psxgl__wide_fill(gl, x, y, w, h, color);
 }
@@ -1764,6 +1956,7 @@ static void gl_vram_write(void *ctx, int x, int y, int w, int h, const uint16_t 
         if (gl->wide)
             psxgl__wide_mirror(gl, px, py, pw, ph, 1);
     });
+    psxgl__hud_upload(gl, x, y, w, h, data);
     free(merged);
 }
 
@@ -1827,8 +2020,10 @@ static void gl_vram_copy(void *ctx, int sx, int sy, int dx, int dy, int w, int h
         gl->ms_dirty = 1;
     /* the destination's blocks: what was dirty in the source is now in both */
     psxgl__pack_vram(gl, dx, dy, w, h);
+    psxgl__hud_copy(gl, sx, sy, dx, dy, w, h, 0);
     clean_covered(gl, dx, dy, w, h);
     touch(gl, dx, dy, w, h);
+    psxgl__hud_copy(gl, sx, sy, dx, dy, w, h, 1);
     if (gl->wide)
         psxgl__wide_mirror(gl, dx, dy, w, h, 0);
 }
@@ -1975,13 +2170,15 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
         free(gl);
         return NULL;
     }
-    /* the samplers' units: 0 vram, 1 hi, 2 copies' source, 3 glyphs, 4 replacements, 5 CLUT relations */
+    /* the samplers' units: 0 vram, 1 hi, 2 copies' source, 3 glyphs, 4 replacements, 5 CLUT relations,
+       6 the HUD's traced images */
     glUseProgram(gl->prog_draw);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_vram"), 0);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_dst"), 2);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_glyphs"), 3);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_repl"), 4);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_rel"), 5);
+    glUniform1i(glGetUniformLocation(gl->prog_draw, "u_hud"), 6);
     gl->u_draw_mask_check = glGetUniformLocation(gl->prog_draw, "u_mask_check");
     gl->u_draw_scale = glGetUniformLocation(gl->prog_draw, "u_scale");
     gl->u_draw_vscale = glGetUniformLocation(gl->prog_draw, "u_vscale");
@@ -2077,6 +2274,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     }
     gl->disp = (PsxDisplay){0, 0, 0x200, 0xC00, 0x10, 0x100, 0, 1};
     psxgl__pack_create(gl);
+    psxgl__hud_create(gl);
     GLenum e = glGetError();
     if (e != GL_NO_ERROR)
         fprintf(stderr, "gpu_gl: GL error 0x%x while setting up\n", e);
@@ -2088,6 +2286,7 @@ void psxgl_destroy(PsxGl *gl) {
         return;
     gltext_free(gl->text);
     psxgl__pack_free(gl);
+    psxgl__hud_free(gl);
     free_twin(gl);
     if (gl->prog_twin)
         glDeleteProgram(gl->prog_twin);
