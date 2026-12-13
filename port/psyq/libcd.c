@@ -27,7 +27,9 @@
    CdlMute; the SPU's CD volume and enable (SpuSetCommonAttr,
    SsSetSerialVol, SsSetSerialAttr) are port/spu's.
 
-   The drive's mechanics take time as on the console (DuckStation's model,
+   With --drive-timing (off by default: the port loads as fast as it can,
+   only the streams keep the console's pace) the drive's mechanics take
+   time as on the console (DuckStation's model,
    from its hardware tests: seek_samples() below): a seek by its distance,
    a change of speed, the motor's spin-up; a read or a play's first sector
    comes a sector's time after its seek.  CdRead() reads on the drive's
@@ -175,10 +177,15 @@ static void halt(void) {
     psx_cdaudio_reset(audio());
 }
 
-/* Whether the drive's mechanics take time: not with --timing, where the
-   emulator's answers stand for them (its trace has the emulator's own). */
+/* Whether the drive's mechanics take time: only with --drive-timing (the
+   port loads as fast as it can: a read is there at once, a seek takes
+   none; what keeps its pace is the streams', a sector's time each), and
+   not with --timing, where the emulator's answers stand for them (its
+   trace has the emulator's own). */
+int port_drive_timing;
+
 static int mechanics(void) {
-    return !port_timing_following();
+    return port_drive_timing && !port_timing_following();
 }
 
 /* the sectors a track holds at absolute sector lba (DuckStation's table,

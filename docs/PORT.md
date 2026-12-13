@@ -134,6 +134,9 @@ futuretanksr [options] [DISC.cue]
   --wav FILE        the sound to a WAV file (44100 Hz stereo, 16 bits; --hq-audio's
                     if on)
   --no-sound        no audio device (the sound is still made, for --wav)
+  --drive-timing    the CD drive's seeks, spin-up and reads take the console's time
+                    (the default: loads as fast as they can; movies and music keep
+                    their pace either way)
   --card1 FILE      slot 1's memory card: a 128 KiB card image (or none, blank)
   --card2 FILE      slot 2's (none by default)
   --card-timing     the cards' own time: a frame a vertical blank (the default:
@@ -204,10 +207,25 @@ played (the HUD, the radar, the sky, the terrain, the units and the
 messages drawn by port/gpu's software renderer; the briefing's voice from
 LEVELS.XA, the CD's music track, the sound effects), the mission lost and
 started again.  The run is the port's own: without the precise
-interrupts it diverges from the emulator's (the drive's seeks and reads
-take their time, so it reaches the intro movie about 12 frames later
-than the emulator, 290 frames sooner before they did), so the
-emulator's frame numbers (the script's comments) are only a guide.
+interrupts it diverges from the emulator's (the port loads as fast as
+it can: it reaches the intro movie about 290 frames sooner than the
+emulator, 12 frames later with `--drive-timing`), so the emulator's
+frame numbers (the script's comments) are only a guide.
+
+**Timing** (the siblings' policy, DozerEncore's "Lag frames" and
+Fuse64's "Timing"): the port emulates time only so far as the game runs
+at its right speed in play.  The game's own work takes no time, so there
+are no lag frames: where the PlayStation's mission draws every two or
+three vertical blanks with a step of 2 or 3, the port's draws every one
+with a step of 1 ("Frame rate"), the same speed and smoother.  Loads are
+as fast as the host: a read is there at once, a seek, the motor's
+spin-up and a change of speed take no time, the cards answer at once.
+What keeps the console's pace is what plays in real time: the vertical
+blank (59.94 Hz, 50 in eu), and the drive's streams, a sector's time
+each (the movies at their 15 frames a second, LEVELS.XA's voices, the
+CD's music).  `--drive-timing` and `--card-timing` bring the console's
+load times back, for comparison only; `make port-check` follows the
+emulator's own timing (`--timing`).
 
 With the emulator's timing (`make port-check`, below) it is frame for
 frame the emulator's: all of us's 7793 frames compared (8 to 7800) are
@@ -897,7 +915,9 @@ next sector (the whole CD's sound is 5.8 ms later than before for it).
 Not modelled: `CdlModeRept`'s reports, the sector buffer's overruns, a
 pause's own time.
 
-**The drive's mechanics** (without `--timing`): a seek takes the time
+**The drive's mechanics** (with `--drive-timing`, off by default: the
+port loads as fast as it can, "Timing" above; never with `--timing`): a
+seek takes the time
 DuckStation's hardware-tested model gives it (its `GetTicksForSeek`, in
 SPU samples: reading on from where the head is, or a jump back of a few
 sectors, a sector's time; within the track's reach 50 or 100 ms without
@@ -1134,7 +1154,7 @@ has is put in the disc's place: `port_disc_find` gives the mod's sector
 and size, `port_disc_read` and `port_disc_read_raw` its sectors.  A file
 no larger in sectors than the disc's stays where the disc's starts (the
 drive's seeks as the disc's); a larger one goes past the disc's end (its
-seeks are longer, and so its loads). Its sectors are built as the disc's:
+seeks longer with `--drive-timing`). Its sectors are built as the disc's:
 each one's header with its address, the subheader the disc file's (its
 last sector's for the last: end of record, end of file), the data after.
 The game takes a file's size from `CdSearchFile` (48A24's loads allocate
@@ -1166,8 +1186,7 @@ included); a directory with BG.TIM's picture inverted (110 pictures
 change, the title's, and nothing else: shot `mod-bgtim-inverted-000480`
 against `mod-none-000480`); that mod then the disc's own (the later's
 file taken: the same as without); and BG.TIM inverted and 5000 bytes
-longer (read past the disc's end, the run to its end: its seeks longer,
-the game's frames after the title later). `make port-net-check` has a
+longer (read past the disc's end, the run to its end). `make port-net-check` has a
 peer with a mod refused. Without `--mod` nothing in the port changes
 (port-ref-check: every frame of mission1 the reference's).
 
@@ -2752,7 +2771,7 @@ picture hashes, every frame, on Linux x86-64 (clang 21), Windows x86-64
 under qemu-aarch64, and CI's AppImage build: clang 18 on Ubuntu 22.04
 arm64, run in its container under qemu) and the x86-64 AppImage (clang
 18, Ubuntu 22.04): us's hash file sha1 `85e914c8...`; eu's `a622d6fb...`
-(native, wine and zig's aarch64).  (Those were before the drive's seek times; the hashes now are port/ref/mission1.<v>.txt's, `make port-ref-check`.)
+(native, wine and zig's aarch64).  (The hashes now are port/ref/mission1.<v>.txt's, `make port-ref-check`, made with the port's default timing: loads at once.)
 CI has no disc, so there its packages only start (`--help`,
 `--version`).
 
@@ -2863,9 +2882,10 @@ them in full):
 
 ## Left to do
 
-- **Sound and movies**: the drive's mechanics are DuckStation's model,
-  not measured on a console (the boot is still about 12 frames off the
-  emulator's, whose BIOS and timing are its own); LEVELS.XA's 18900 Hz
+- **Sound and movies**: `--drive-timing`'s mechanics are DuckStation's
+  model, not measured on a console (with it the boot is about 12 frames
+  off the emulator's, whose BIOS and timing are its own; by default the
+  port loads at once, as decided); LEVELS.XA's 18900 Hz
   channels follow Mednafen's drop rule, which the disc can't tell from
   the others (every such sector is silence: port/xa/README.md); a
   pause's own time and the sector buffer's overruns.
