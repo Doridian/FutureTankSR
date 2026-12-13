@@ -7,8 +7,17 @@
  * register writes and DMA transfers they make with those the emulator's SPU
  * saw.
  *
- *   snd_replay [-v] [--dump PREFIX] LOG
+ *   snd_replay [-v] [--dump PREFIX] [--emu-timing N] LOG
  *
+ * --emu-timing N replays the tick (libsnd's SpuVmFlush reads every voice's
+ * ENVX, then keys voices on and off) on the emulator's timing rather than
+ * the console's: the ENVX it reads is the one at the end of the frame
+ * before (dfsound renders at the vertical blank and at writes, not at a
+ * read of ENVX, so what a read gives is as old as its last rendering), and
+ * the tick's writes come N samples after the call (the CPU's time to them,
+ * and dfsound starting a voice later than the hardware).  Off, the tick's
+ * reads and writes are at the call's sample (port/spu/README.md, "The
+ * libraries against the emulator").
  * --dump writes PREFIX.emu.txt and PREFIX.ours.txt: each call and the writes
  * after it, one a line, for diff(1).  The writes are compared as one stream
  * each (a register's writes, a transfer's length and data's hash), the
@@ -160,6 +169,16 @@ static void call(uint32_t pc, const uint32_t *a) {
 
 /* ---- time: the port's SPU run to the emulator's sample */
 static uint64_t ours_n;
+
+/* --emu-timing: the voices' ENVX at the end of the frame before the tick */
+static uint16_t envx_then[24];
+static int envx_then_on;
+static uint16_t read_then(void *ctx, unsigned reg, uint16_t value) {
+    (void)ctx;
+    if (envx_then_on && reg < 0x180 && (reg & 0xF) == 0xC)
+        return envx_then[reg >> 4];
+    return value;
+}
 static void render_to(uint64_t k) {
     int16_t buf[2 * 256];
     while (ours_n < k) {
@@ -208,19 +227,21 @@ static size_t compare(int verbose) {
 
 int main(int argc, char **argv) {
     const char *path = NULL, *prefix = NULL;
-    int verbose = 0;
+    int verbose = 0, emu_timing = -1;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-v"))
             verbose = 1;
         else if (!strcmp(argv[i], "--dump") && i + 1 < argc)
             prefix = argv[++i];
+        else if (!strcmp(argv[i], "--emu-timing") && i + 1 < argc)
+            emu_timing = atoi(argv[++i]);
         else if (argv[i][0] != '-' && !path)
             path = argv[i];
         else
-            die("usage: snd_replay [-v] [--dump PREFIX] LOG");
+            die("usage: snd_replay [-v] [--dump PREFIX] [--emu-timing N] LOG");
     }
     if (!path)
-        die("usage: snd_replay [-v] [--dump PREFIX] LOG");
+        die("usage: snd_replay [-v] [--dump PREFIX] [--emu-timing N] LOG");
     FILE *f = fopen(path, "rb");
     if (!f)
         die("can't open the recording");
@@ -228,11 +249,12 @@ int main(int argc, char **argv) {
     PsxSpu *spu = psxspu_create();
     libspu_port_init(spu);
     libspu_port_set_trace(trace, NULL);
+    libspu_port_set_read_hook(read_then, NULL);
 
     uint32_t *buf = NULL;
     size_t buf_cap = 0, calls = 0, seen_calls = 0;
-    uint64_t base = 0, last_cycle = 0;
-    uint32_t last32 = 0;
+    uint64_t base = 0, last_cycle = 0, frame_clock = 0;
+    uint32_t last32 = 0, frame32 = 0;
     int started = 0, have_ram = 0;
     for (;;) {
         uint32_t h;
@@ -262,6 +284,7 @@ int main(int argc, char **argv) {
             }
             fseek(f, here, SEEK_SET);
             last_cycle = last32 = (uint32_t)base;
+            frame_clock = frame32 = (uint32_t)base;
             started = 1;
             continue;
         }
@@ -273,6 +296,11 @@ int main(int argc, char **argv) {
             last32 = c32;
         }
         switch (kind) {
+        case 22:
+            /* the SPU's sample clock as it has rendered, at the frame's end */
+            frame_clock += (uint32_t)(buf[1] - frame32);
+            frame32 = buf[1];
+            break;
         case 16:
             if (seen_calls)
                 add(&emu, 1, "%03x=%04x", buf[1] >> 16, buf[1] & 0xFFFF);
@@ -302,12 +330,19 @@ int main(int argc, char **argv) {
                 die("a call to an entry it doesn't know");
             if ((pc == 0x800784A0 || pc == 0x80078C0C) && !have_ram)
                 die("a VAB call without main RAM before it");
-            if (last_cycle > base)
+            if (emu_timing >= 0 && pc == 0x8007346C && frame_clock > base) {
+                render_to((frame_clock - base) / CYCLES_PER_SAMPLE);
+                for (int v = 0; v < 24; v++)
+                    envx_then[v] = psxspu_read(spu, (unsigned)v * 16 + 0xC);
+                envx_then_on = 1;
+                render_to((last_cycle - base) / CYCLES_PER_SAMPLE + (uint64_t)emu_timing);
+            } else if (last_cycle > base)
                 render_to((last_cycle - base) / CYCLES_PER_SAMPLE);
             add(&emu, 0, "# %s %x %x %x %x", name, buf[2], buf[3], buf[4], buf[5]);
             add(&ours, 0, "# %s %x %x %x %x", name, buf[2], buf[3], buf[4], buf[5]);
             seen_calls = 1;
             call(pc, buf + 2);
+            envx_then_on = 0;
             calls++;
             break;
         }

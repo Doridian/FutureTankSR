@@ -272,20 +272,29 @@ in NOTICES.md.
       (`tools/src/gpu_oracle.c`); port-check lists them by frame, pixel
       and hash, and fails on any other difference.  Other scripts:
       below, "Deterministic from the start".
-- [ ] **Deterministic from the start**: headless runs against committed
+- [x] **Deterministic from the start**: headless runs against committed
       references, the gameplay state's digest equal to an emulator's
       (the shift check's harness, phase 2), sanitizers, a big-endian and
-      a 32-bit host, as in DozerEncore.  Done: the committed references
+      a 32-bit host, as in DozerEncore.  (Done: the committed references
       (`port/ref/mission1.<v>.txt`, `make port-ref-check`), the digest
       of the game's variables, the same on every host, the big-endian
       (s390x) and 32-bit (i386, and wasm32) hosts giving x86-64's
       pictures, digests and sound (`make port-hosts-check`), the
-      sanitizers, the variables against the emulator's RAM (`make
-      port-ram-check`, us's and eu's scripts: every difference explained
-      and fixed or listed with its reason in port/ref/ram_known.<v>.txt).
-      Left: eu's missions.eu.txt from 16989 (3 frames' pictures with
-      the same commands, three objects' stamps), docs/PORT.md "Left to
-      do".
+      sanitizers, ASLR'd runs of both renderers (`make
+      port-determinism`), and every script of us's and eu's (mission1,
+      missions, saveload, twoplayer, versus) the emulator's frame for
+      frame (`make port-check`, but for the emulator's GPU plugin's
+      wrong pixels, which Mednafen's GPU draws as the port) and its
+      variables the emulator's RAM at every checkpoint (`make
+      port-ram-check`).  What differs there is one field for a reason
+      that is the emulator's, not the port's: the looping sounds' voices
+      (port/ref/ram_known.<v>.txt), which libsnd chooses by the voices'
+      ENVX, which dfsound gives as it was at its last rendering and with
+      its voices starting later than the hardware's (`snd_replay
+      --emu-timing`: on that timing the port's libraries make every one
+      of the emulator's writes).  Left: the GL renderer's own
+      nondeterminism on radeonsi, the driver's (docs/PORT.md,
+      "Determinism").)
 - [ ] **Enhancements**, each on by default in a window, each with a
       `--no-` option, none of them changing the simulation (the gameplay
       digest is the same with every one on or off), all of them in the

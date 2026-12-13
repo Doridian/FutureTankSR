@@ -45,6 +45,9 @@ void port_timing_now(void);
    the entries of (port/host/timing.c's hooks, by its symbol): the frame of
    the emulator's entry into it. */
 void port_timing_mark(const char *fn);
+/* And where it follows a call of such a function: the frame of the
+   emulator's return from it. */
+void port_timing_return(const char *fn);
 /* Widescreen (port/host/wide.c; docs/PORT.md, "Widescreen"): the frame
    being built has the 3D view, and the HUD's primitives taken from the
    pools (the cursors at pools, game/display.h's UnkStruct_8001C088) from

@@ -356,7 +356,10 @@ it, the port's frame can still be one behind the emulator's: the mission
 loop's step calls `port_timing_now()` (common.h: the frame of the
 emulator's next hooked call), and 34B68's radar, whose blink is the
 counter's bit 4, `port_timing_mark("func_80055514")` (the frame of the
-emulator's entry into the function, an S hook of its own).  `rand()` and
+emulator's entry into the function, an S hook of its own); where the
+read follows a call of a game function, `port_timing_return(name)` (the
+frame of the emulator's return from it, an R hook of its own: 2E710's
+`func_800426F0` after `func_8003FCDC` and `func_80029944`).  `rand()` and
 `srand()` aren't
 replayed but checked: the first number that differs from the emulator's
 is reported, the first sign that the game's state has left the
@@ -403,7 +406,23 @@ before its first poll of the pad, so a press that came the frame after
 it started had no poll that saw the button up, and was lost (now it
 polls first, as the PlayStation's loop does at once); a vertical blank
 coming inside the pools' reset (`func_800219C4`'s mark); the emulator's
-movie sectors, which the port's drive took sooner (below).
+movie sectors, which the port's drive took sooner (below); and in the
+last mission (missions.eu.txt, Fortified City) two blanks coming inside
+a frame's work between calls the trace has, where the game stamps
+objects with `D_801F8538`: the 16933rd between two of D924's
+`func_8001F2C8`s (the smoke a hit sets up: on eu the fifth blank steps
+the counter by 2, so the smoke's and its `D_800D1074` object's times
+were 2 early, and that object went a frame before the emulator's: the
+one polygon the emulator drew more at 16986, shown from 16989, its
+commands otherwise the same word for word), and the 17014th between
+2E710's `func_8003FCDC` (a shot against the map, whose hit makes the
+smoke) and `func_800426F0`'s stamp of that shot (`D_800B803C`'s
+`unkAC`, 1 early).  Now `func_8001F2C8` and its callers
+`func_8001F8B0`/`func_8001F978` take `port_timing_now()` before the
+stamps (the emulator's next hooked call is their own `rand()`), and
+`func_800426F0` takes the frame of the emulator's return from
+`func_8003FCDC` and from `func_80029944` (`port_timing_return`: R hooks
+of their own) before it stamps the shot.
 
 What they found: the second player's setting that D924's
 `func_80021330` returns (34B68 draws the sight in the middle of each
@@ -622,12 +641,27 @@ port-check), writes its variables at the same call of the same frame
 port/tools/ram_compare.py compares them variable by variable, scalar by
 scalar.  What may differ is port/ref/ram_known.<v>.txt (`--allow`: a
 variable's field, by name, offset and stride, each with its reason above
-it; the check fails on anything else).  us, 2026-12-12: mission1's 16
-checkpoints, missions', saveload's, twoplayer's and versus's all equal
-but for the allow list's one entry, the voices of the looping sound
-effects (`D_801DE73C[].unk8`: libsnd chooses a voice by the voices'
-envelopes, dfsound's in the emulator, the hardware's in the port,
-port/spu/README.md).  What differed before, and why:
+it; the check fails on anything else).  us and eu, 2026-12-13:
+mission1's checkpoints, missions', saveload's, twoplayer's and versus's
+all equal but for the allow list's one entry, the voices of the looping
+sound effects (`D_801DE73C[].unk8`).  That one is the emulator's:
+libsnd's tick (`SpuVmFlush`) reads every voice's ENVX and gives a key on
+a free silent voice, else the quietest; dfsound renders at the vertical
+blank and at register writes, not at a read of ENVX, so what the tick
+reads is the envelope at the blank before it, and it starts a voice
+later than the hardware does.  `snd_replay --emu-timing N`
+(port/spu/README.md) replays the game's calls through the port's libsnd
+and SPU on that timing: with the ENVX of the frame's end and the tick's
+writes 11 samples or more after the call, all of mission1's 51,040
+writes are the emulator's (107 apart without: a voice whose sample ends
+a few samples before the tick, silent on the port, still sounding in
+the emulator); with ENVX read when the tick reads it, as on the
+console, the writes would have to come 16 samples late, where the
+console's CPU takes about 5 to them (the emulator's cycles) and its
+voices start 4 samples after a key on (Mednafen's model, checked on
+hardware).  Choosing the emulator's voices would mean the port's ENVX
+following dfsound's rendering, not the SPU's, so the entry stays.  What
+differed before, and why:
 
 - the second controller: the emulator's run has none plugged in (the
   BIOS's buffer 0xFF 0xFF); the port gave a digital pad with nothing
@@ -3100,16 +3134,12 @@ them in full):
   port-check`): none of us's or eu's over mission1, but for the 599
   pixels of eu's tracers the emulator's GPU plugin draws wrong (Mednafen's
   GPU draws them as the port: `port/tools/emu_exceptions/mission1.eu.txt`).
-  The other scripts (above, "Other scripts"): us's saveload, twoplayer
-  and missions and eu's saveload, twoplayer and missions pass, with
-  their exception files (port/tools/emu_exceptions/: the emulator's GPU
-  plugin's wrong pixels, which Mednafen's GPU draws as the port, and
-  twoplayer's `.timing.txt`, the second player's terrain light that the
-  vertical blank's interrupt changes inside 53F38's loop in the
-  emulator), but for eu's missions from 16989: 3 frames of 85 pixels
-  (155,111-180,115) with the game's commands the same word for word, and
-  at 17100 three objects' stamps one apart (`D_800B803C`, `D_800D1074`)
-  and one of `D_800C7B64`'s at another place: not looked into yet.
+  The other scripts (above, "Other scripts"): us's and eu's saveload,
+  twoplayer, missions and versus pass, with their exception files
+  (port/tools/emu_exceptions/: the emulator's GPU plugin's wrong pixels,
+  which Mednafen's GPU draws as the port, and twoplayer's `.timing.txt`,
+  the second player's terrain light that the vertical blank's interrupt
+  changes inside 53F38's loop in the emulator).
 - **The debug menus' string tables** (8E34's lists' `unkC`: `D_8008FF04`,
   `D_8008FF28`, `D_8009025C`, `D_80090270`, `D_800902F4`, `D_8009030C`,
   `D_801F8668`, `D_801F8694`): arrays of `char *` no C declares, which
@@ -3137,7 +3167,8 @@ them in full):
 - **Determinism**: the game's variables against the emulator's RAM
   (`make port-ram-check`) agree in every script of us's and eu's but for
   the allow list's one entry (the looping sounds' voices, libsnd's choice
-  by the SPU's envelopes) and eu's missions at 17100 (above); the GL
+  by the SPU's envelopes: the emulator's ENVX is dfsound's late one,
+  "References" above, so it stays); the GL
   renderer's pictures on radeonsi with delta colour compression and its
   background shader variants (a frame now and then, "Determinism" above); the two
   unset reads MemorySanitizer finds (harmless with locals zeroed).

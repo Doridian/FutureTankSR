@@ -1,5 +1,5 @@
 # port/ref/ram_known.eu.txt: the game's variables that differ from the
-# emulator's RAM at mission1.eu.txt's checkpoints for a known reason
+# emulator's RAM at its scripts' checkpoints for a known reason
 # (make VERSION=eu port-ram-check; port/tools/ram_compare.py's --allow:
 # NAME [+OFF[:SIZE]][%STRIDE], each with its reason above it).  Names and
 # reasons only.
@@ -7,11 +7,14 @@
 # D_801DE73C[].unk8, the voice each looping sound effect plays on (49BA0's
 # func_8005A280 takes the lowest bit of SsVoKeyOn's mask): from 2000, a
 # loop keyed on again gets another voice than in the emulator (5 for 6,
-# 22 for 12...).  libsnd's SpuVmFlush chooses voices by every voice's ENVX,
-# which in the emulator follows dfsound's simplified envelope and in the
-# port spu.c's, the hardware's: port/spu/README.md, snd_replay, finds the
-# same choices apart with both SPUs fed the same calls at the same
-# samples.  Only the voice differs: the game reads it back only to key
-# that loop off and set its volume, and the pictures are the emulator's
-# (port-check).
+# 22 for 12...).  libsnd's SpuVmFlush reads every voice's ENVX
+# to choose (a free silent voice, else the quietest), and the emulator's
+# ENVX is dfsound's as of its last rendering (the vertical blank, a
+# write), its voices starting later than the hardware's: snd_replay
+# --emu-timing (port/spu/README.md) makes every one of the emulator's
+# writes with the port's libsnd and SPU on that timing, while the port's
+# ENVX is the SPU's at the read, as the console's register.  Matching
+# would mean following dfsound's rendering, so it stays.  Only the voice
+# differs: the game reads it back only to key that loop off and set its
+# volume, and the pictures are the emulator's (port-check).
 D_801DE73C +0x8:2%0x14

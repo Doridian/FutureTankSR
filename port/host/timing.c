@@ -85,13 +85,19 @@ static const struct {
        func_80029944, a unit hit (when, and its shields' times); D924's
        func_800219C4, each unit the pools' reset makes ready (a blank can
        come inside that loop: eu's saveload, at 6800); 49BA0's
-       func_8005A14C, a sound effect not played again before a time */
+       func_8005A14C, a sound effect not played again before a time.
+       And returns (port_timing_return), where the read follows a game
+       function's work: 2E710's func_8003FCDC, a shot against the map,
+       whose hit sets up the smoke (rand()s) before func_800426F0 stamps
+       the shot (a blank can come between: eu's missions at 17014); and
+       D924's func_80029944's, the same for a shot that hit a unit */
     [PORT_T_RADAR] = {"func_80055514", "func_80055514", "ES"},
     [PORT_T_POOLS] = {"func_8002A4A8", "func_8002A4A8", "ES"},
     [PORT_T_SHOTS] = {"func_800426F0", "func_800426F0", "ES"},
-    [PORT_T_HIT] = {"func_80029944", "func_80029944", "ES"},
+    [PORT_T_HIT] = {"func_80029944", "func_80029944", "ERS"},
     [PORT_T_UNIT] = {"func_800219C4", "func_800219C4", "ES"},
     [PORT_T_SFX] = {"func_8005A14C", "func_8005A14C", "ES"},
+    [PORT_T_SHOT_GROUND] = {"func_8003FCDC", "func_8003FCDC", "RS"},
     /* checked, not replayed (port_timing_check) */
     [PORT_T_RAND] = {"rand", "rand", "R"},
     [PORT_T_SRAND] = {"srand", "srand", "E"},
@@ -333,6 +339,22 @@ void port_timing_mark(const char *fn) {
         }
     }
     port_fatal("port_timing_mark: no hook for %s\n", fn);
+}
+
+/* (common.h) the frame of the emulator's return from fn, a hook's symbol */
+void port_timing_return(const char *fn) {
+    int h;
+
+    if (!active) {
+        return;
+    }
+    for (h = 0; h < PORT_TIMING_HOOKS; h++) {
+        if (strcmp(hooks[h].psx, fn) == 0 && strchr(hooks[h].flags, 'R')) {
+            port_timing_call(h, 'R', -1, NULL);
+            return;
+        }
+    }
+    port_fatal("port_timing_return: no hook for %s\n", fn);
 }
 
 void port_timing_now(void) {

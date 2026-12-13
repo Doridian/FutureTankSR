@@ -873,6 +873,9 @@ void func_8001F2C8(UnkStruct_8001F240 *p, SVECTOR *pos, s32 kind) {
 
     func_8005779C(&p->unk60);
     p->unk60.unk8 = sound;
+#ifdef TARGET_PC
+    port_timing_now(); /* (the stamps below: a blank can come between two of these in a frame's work, eu's missions at 16932) */
+#endif
     p->unk60.unk10 = D_801F8538;
     if (def->unk4 <= 0) {
         if (p->unk60.unk8 != NULL) {
@@ -993,6 +996,9 @@ void func_8001F8B0(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102C9C *a, U
     p->unk68 = 8;
     p->unk60 = a;
     p->unk64 = b;
+#ifdef TARGET_PC
+    port_timing_now(); /* (as func_8001F2C8's stamps, which follow) */
+#endif
     p->unk6C = D_801F8538 + 120;
     if (p->unk60 != NULL) {
         q = D_800C7B64.unk9004;
@@ -1010,6 +1016,9 @@ void func_8001F978(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102C9C *a, U
     p->unk68 = 6;
     p->unk60 = a;
     p->unk64 = b;
+#ifdef TARGET_PC
+    port_timing_now(); /* (as func_8001F2C8's stamps, which follow) */
+#endif
     p->unk6C = D_801F8538 + 120;
     if (p->unk60 != NULL) {
         q = D_800C7B64.unk9004;

@@ -276,14 +276,35 @@ and transfers on each side:
 - after that, 106 writes in 27 places differ, all the same kind: libsnd
   gives a note to a different voice (the same writes, to another voice's
   registers; key-on masks with other bits). `SpuVmFlush` reads every
-  voice's ENVX (0x0C) to choose voices, and ENVX follows dfsound's
-  simplified envelope in the emulator, `spu.c`'s here;
+  voice's ENVX (0x0C) to choose voices, and ENVX is dfsound's, as of its
+  last rendering, in the emulator, `spu.c`'s at the call here (below);
 - the DMA interrupt's writes (`_spu_FiDMA`) come inside
   `SsVabTransBody` in the port, before `SsVabTransCompleted` on the
   PlayStation: the one place the order of calls and writes differs by
   design.
 
-The test exits 1 while anything differs; with the emulator's envelope not
+Those voices are the emulator's timing, not its envelope's arithmetic
+(dfsound's ADSR steps as psx-spx's counters do): `SpuVmFlush` runs in
+the vertical blank's interrupt, and dfsound renders at the blank and at
+register writes (16 samples pending; key on and off, 2), never at a read
+of ENVX, so the tick reads the envelopes as they were at the blank; and
+a key on starts its voice later than the hardware's.  `snd_replay
+--emu-timing N` replays the tick on that timing (its ENVX at the end of
+the frame before, from the recording's frame records; its writes N
+samples after the call): with N from 11 up, every one of the 51,040
+writes is the emulator's (with 10 or less, the 107 again).  The first of
+them: voice 9's sample (pitch 0x800) ends at sample 5,569,020 on the
+port, 15 before the tick that reads it, but dfsound had rendered only
+to 5,569,030 and started the voice later, so it still sounded there and
+the next key on took voice 8.  With ENVX read when the tick reads it, as
+the hardware's register is, it takes writes 16 samples late, where the
+console's CPU takes about 5 to them and its voices start 4 samples after
+a key on (Mednafen's model): the port's choice is the console's, and
+the emulator's would mean an ENVX that follows dfsound's rendering.  So
+port/ref/ram_known.<v>.txt keeps that field (docs/PORT.md,
+"References").
+
+The test exits 1 while anything differs; with the emulator's timing not
 the hardware's, it is a report to read, not a pass/fail gate.
 
 ## Building
