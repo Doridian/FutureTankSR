@@ -287,7 +287,7 @@ add_executable(futuretanksr
     host/interp.c host/precise.c host/byteorder.c host/digest.c host/views.c host/netplay.c host/rollback.c
     ${GEN}/hdtext_font.c
     net/session.c net/json.c net/rtc.c net/nice_detach.c
-    host/pack.c host/pack_zip.c host/pack_yaml.c host/pack_stb.c
+    host/pack.c host/pack_zip.c host/pack_yaml.c host/pack_stb.c host/mods.c
     ${GEN}/exe_fill.c ${GEN}/byteorder.c ${GEN}/digest.c ${GEN}/game_vars.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})

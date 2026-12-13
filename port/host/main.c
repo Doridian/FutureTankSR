@@ -314,6 +314,10 @@ static void usage(void) {
             "  --pads FILE       both controllers as an online match played them (its --net-log)\n"
             "  --key BUTTON=KEY  a key for a button of pad 1 (CROSS=Space, L1=Left Shift: SDL's\n"
             "                    key names, none); the first for a button replaces its keys\n"
+            "  --analog MODE     auto (the default: a game controller's pad is a DualShock in\n"
+            "                    its analog mode, its guide button the ANALOG button), joystick\n"
+            "                    (the same as the analog joystick, its own control schemes), on\n"
+            "                    (always analog), off (the digital pad's)\n"
             "  --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)\n"
             "  --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE: docs/PORT.md)\n"
             "  --timing-hooks    list the calls --timing follows, for psx_run, and exit\n"
@@ -337,6 +341,9 @@ static void usage(void) {
             "                    sharp (the default: sharp bilinear), nearest or xbr\n"
             "  --pack PATH       gl above scale 1: a resource pack's textures (a .zip or a directory\n"
             "                    with a pack.yaml); again for more, the later ones first\n"
+            "  --mod PATH        a mod: the disc's files replaced by those in PATH (a .zip or a\n"
+            "                    directory with a mod.yaml, by their paths on the disc); again\n"
+            "                    for more, the later ones first\n"
             "  --no-user-packs   not the packs in the user's data directory's packs/ (a window's\n"
             "                    run takes them; a headless one never does)\n"
             "  --dump-textures DIR  gl: every texture the game is seen to use, as DIR/NAME.png at exit\n"
@@ -391,6 +398,12 @@ static void usage(void) {
             "  --no-sound        no audio device\n"
             "  --card1 FILE      slot 1's memory card: a 128 KiB image (or none, blank)\n"
             "  --card2 FILE      slot 2's (none by default)\n"
+            "  --card-timing     the cards' own time: a frame a vertical blank (the default:\n"
+            "                    the host file's speed; the game shows nothing while it waits)\n"
+            "  --card-event N,SLOT,SPEC  at frame N, slot 1's or 2's card taken out (out, none),\n"
+            "                    put back (in) or replaced (blank, FILE); N,swap: the two swapped\n"
+            "                    (with a window: F9, F10 a slot's card out and in, F11 swap,\n"
+            "                    a card file dropped on the window to slot 1, Shift: slot 2)\n"
             "  --bench           each frame's CPU time by part, the GPU's, draw calls, at the end\n"
             "  --bench-from N    the report from frame N on (--bench)\n"
             "  --bench-csv FILE  and every frame's to FILE\n"
@@ -439,6 +452,8 @@ int main(int argc, char **argv) {
             scripted = 1;
         } else if (strcmp(a, "--key") == 0 && i + 1 < argc) {
             host_input_key(argv[++i]);
+        } else if (strcmp(a, "--analog") == 0 && i + 1 < argc) {
+            host_input_analog(argv[++i]);
         } else if (strcmp(a, "--shot-from") == 0 && i + 1 < argc) {
             host_shot_from = atol(argv[++i]);
         } else if (strcmp(a, "--interpolate") == 0) {
@@ -573,6 +588,8 @@ int main(int argc, char **argv) {
         } else if (strcmp(a, "--bench-csv") == 0 && i + 1 < argc) {
             prof_on = 1;
             bench_csv = argv[++i];
+        } else if (host_mods_option(argc, argv, &i)) {
+            /* --mod (mods.c) */
         } else if (host_pack_option(argc, argv, &i)) {
             /* --pack, --no-user-packs, --dump-textures, --2d-filter (pack.c) */
         } else if (strcmp(a, "-q") == 0) {
@@ -630,6 +647,7 @@ int main(int argc, char **argv) {
                    PORT_VERSION_NAME);
     }
     port_log("FutureTankSR: %s, %s's disc (%s)\n", disc, port_disc_version(), port_disc_exe_name());
+    host_mods_open();
     host_exe_fill();
     host_video_init(); /* (and the renderer) */
     hdtext_attach();

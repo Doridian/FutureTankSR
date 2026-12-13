@@ -266,6 +266,13 @@ from an RGBA8 2D-array atlas (unit 4; GlVtx's `rb`, `rbox`, `rk`: the
 atlas origin of the polygon's (0, 0), the box of its texels, the scale,
 layer, semi-transparency bit and whether it blends part-covered pixels).
 An upload with a `t15` replacement is drawn from it into the target.
+An any-CLUT replacement with a reference image (`find_ref`) is drawn
+relative to the colours the polygon's CLUT gives its texels: each of the
+four replacement pixels around the sample is the GPU's texel plus a gain
+times its difference from the reference, the gain (one, fitted over the
+polygon's texels) and both images' atlas places a row of an RGBA32F
+texture (unit 5) that GlVtx's `rk.w` names.  A record outlives a write
+over part of it (its changed boxes are left out).
 `psxgl_set_2d_filter()`: the 2D art (textured quads square to the screen,
 u along x and v along y, no precise hint, no texture window) sampled
 nearest, sharp-bilinearly (the default) or by xBR level 1, within the

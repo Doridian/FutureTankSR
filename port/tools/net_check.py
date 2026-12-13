@@ -24,7 +24,9 @@ pads, and what each played compared.
   its digest of frame 400 wrong): both must report it and stop (exit
   status 4).
 - Then a peer with another --net-delay: both must refuse the match (exit
-  status 1, the reason in their logs), the transport closed first.
+  status 1, the reason in their logs), the transport closed first; and one
+  with a mod (--mod, the disc's own BG.TIM from the extract, if there is
+  one): both must refuse it too.
 - --shots N: a picture of each one's view every N frames from the match's
   start (OUTDIR/host, OUTDIR/join).
 Exit status 0 when everything is the same.
@@ -33,6 +35,7 @@ import argparse
 import filecmp
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -187,6 +190,23 @@ def main():
         print('another input delay: %s (exits %s, %s)' % ('both refuse' if refused else 'NOT REFUSED',
                                                           res['host'], res['join']))
         ok = ok and refused
+        # a peer with a mod (mods.c; the disc's own BG.TIM, from the
+        # extract, as port_mod_check.py makes it): both refuse
+        tim = os.path.join(ROOT, 'assets', 'disc', 'files', 'STEEL', 'TIM', 'BG.TIM')
+        if os.path.exists(tim):
+            mod = os.path.join(a.outdir, 'mod')
+            os.makedirs(os.path.join(mod, 'STEEL', 'TIM'), exist_ok=True)
+            with open(os.path.join(mod, 'mod.yaml'), 'w') as f:
+                f.write('format: 1\nname: net_check\n')
+            shutil.copy(tim, os.path.join(mod, 'STEEL', 'TIM', 'BG.TIM'))
+            m = argparse.Namespace(**vars(a))
+            m.frames, m.shots, m.join_args = 300, 0, a.join_args + ' --mod ' + shlex.quote(mod)
+            res = match(a.exe, a.disc, a.outdir, '.m', m, port, False)
+            outs = [open(os.path.join(a.outdir, '%s.m.out' % k)).read() for k in ('host', 'join')]
+            refused = all(res[k] == 1 for k in ('host', 'join')) and all('other mods' in o for o in outs)
+            print('a peer with a mod: %s (exits %s, %s)' % ('both refuse' if refused else 'NOT REFUSED',
+                                                           res['host'], res['join']))
+            ok = ok and refused
     finally:
         srv.kill()
     print('net_check: %s' % ('ok' if ok else 'FAILED'))

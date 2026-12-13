@@ -251,8 +251,10 @@ in NOTICES.md.
         where the game can use it) and card files.  (Card files done: raw
         128 KiB images, the format emulators use, libcard and the BIOS's
         "bu" files over them; `make card-check` saves in the port and the
-        emulator and loads each in the other, us and eu.  Left: a real
-        BIOS's check, the card's timing, swapping cards in a window.)
+        emulator and loads each in the other, us and eu; cards put in,
+        taken out and swapped while running (keys, a dropped file, the
+        page's import and export), `--card-timing`, a frame a vertical
+        blank.  Left: a real BIOS's check.)
       - libapi/libetc: threads, events, VSync and the root counters on the
         host clock.
 - [x] **Every version** runs: us and eu (50 Hz).  (eu to the same point
@@ -340,6 +342,19 @@ in NOTICES.md.
         bilinear by default, for the quads square to the screen with no
         GTE hint and for pictures uploaded where they are shown; the
         HUD's line art at a native pixel a texel stays the GPU's;
+      - [ ] **the HUD's green line art as vectors**: the radar, the
+        compass ring, the sights and lock-on boxes, the weapon and tank
+        outlines and the other green wireframe and line graphics drawn
+        at the window's resolution, not as the 320x240 picture's pixels
+        scaled up.  Where the game draws them as lines and flat
+        primitives, draw them as smooth (anti-aliased, sub-pixel) lines
+        and polygons at full resolution from the precise path's
+        coordinates; where they are textures (the HUD's icons and
+        outlines on a TIM page), trace each one once into vector paths
+        (recognized as `--hd-text` recognizes the font's glyphs, by
+        page, CLUT and cells) and draw those, with the game's colours,
+        positions, blinking and semi-transparency kept, `--no-hd-hud`
+        for the original's; the simulation untouched (`--state-log`);
       - [x] **a longer draw distance** (`--draw-distance N|max`): the
         world drawn N times as far, the fog with it.  *Written* (docs/
         PORT.md, "Draw distance"): the view's drawing run again by the
@@ -384,16 +399,24 @@ in NOTICES.md.
       thread can't give the browser two pictures a frame.  docs/PORT.md,
       "Performance", has the ceiling's numbers and what would pass it.  A
       laptop's GPU not measured.
-- [ ] **Resource packs** (replacement textures, as DozerEncore's) and
-      later mod support.  *Written* (docs/PORT.md, "Resource packs"):
-      the textures named by their content (a hash of the uploaded
-      texels, and of the CLUT), `--pack` (zips or directories with a
-      `pack.yaml`, any whole multiple of the size), the user's `packs/`,
-      the page's "Load resource pack", `--dump-textures` and
-      `port/tools/make_pack.py`; `--state-log` the same with and without
-      a pack (`make port-pack-check`).  Left: replacements that keep the
-      fog's and the lighting's CLUT shades, textures the game draws into
-      VRAM, eu's names, mod support.
+- [x] **Resource packs** (replacement textures, as DozerEncore's) and
+      later mod support.  *Done* (docs/PORT.md, "Resource packs",
+      "Mods"): the textures named by their content (a hash of the
+      uploaded texels, and of the CLUT), `--pack` (zips or directories
+      with a `pack.yaml`, any whole multiple of the size), the user's
+      `packs/`, the page's "Load resource pack", `--dump-textures` and
+      `port/tools/make_pack.py`; one replacement for each texture drawn
+      under any CLUT relative to its reference image, so the fog, the
+      lighting and animated CLUTs are kept; records that outlive a write
+      over part of them; no texture drawn into VRAM, none across two
+      uploads, none under 4x4 (all measured); eu's names compared (17 of
+      its 21 textures us's; one pack of both dumps serves both);
+      `--state-log` the same with and without a pack (`make
+      port-pack-check`).  Mods: `--mod` (directories or zips with a
+      `mod.yaml`), the disc's files replaced by ISO path, XA and movies
+      as raw sectors, the page's "Add a mod", netplay's hello comparing
+      their digest (`make port-mod-check`).  Left: scale 1 and the
+      software renderer draw no replacement.
 - [x] **Multiplayer: every player sees their own full view.**  The
       game's two-player mode is split-screen on one PlayStation.  In the
       port, each player gets a view of their own, the same as

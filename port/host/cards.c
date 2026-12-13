@@ -21,7 +21,22 @@
    ~/Library/Application Support/FutureTankSR on macOS) and slot 2
    to none; headless runs default to a blank card in slot 1 and none in
    slot 2, as tools/src/psx_run.c runs the emulator, so that a test run
-   never depends on the user's saves. */
+   never depends on the user's saves.
+
+   While running, a card can be taken out, put back, swapped with the other
+   slot's or replaced (host_card_change): with a window, F9 and F10 take
+   slot 1's and slot 2's card out and put it back, F11 swaps the two, and a
+   card file dropped on the window goes in slot 1 (slot 2 with Shift);
+   the page's settings import a card (web.c); --card-event FRAME,SLOT,SPEC
+   does the same at a frame, for tests (SLOT 1 or 2, SPEC out, in, none,
+   blank or a file; or FRAME,swap).  A change is made at the start of a
+   frame, between the game's card operations, which each finish within a
+   frame (libcard.c), and a card put in has its new-card flag set, as the
+   hardware sets it on insertion, so the game sees a new card.  A card
+   taken out keeps its image (a blank one too) for when it is put back; a
+   file's is read again then.  Not in an online match (its cards must be
+   the same on both sides).  --card-timing: the card's own time
+   (libcard.c). */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,11 +61,53 @@ static struct {
     size_t header_len;
 } cards[2];
 
+/* the changes asked for (host_card_change), made at the next frame */
+#define MAX_CHANGES 64
+static struct change {
+    uint32_t frame;      /* 0: the next */
+    int slot;            /* 0, 1; -1: swap */
+    char *spec;          /* out, in, none, blank, a file */
+} changes[MAX_CHANGES];
+static int nchanges;
+
+static void queue(uint32_t frame, int slot, const char *spec) {
+    if (nchanges == MAX_CHANGES) {
+        port_log("cards: too many changes at once: one left out\n");
+        return;
+    }
+    changes[nchanges].frame = frame;
+    changes[nchanges].slot = slot;
+    changes[nchanges].spec = spec ? strdup(spec) : NULL;
+    nchanges++;
+}
+
 int host_cards_option(int argc, char **argv, int *i) {
     const char *a = argv[*i];
 
     if ((strcmp(a, "--card1") == 0 || strcmp(a, "--card2") == 0) && *i + 1 < argc) {
         cards[a[6] - '1'].spec = argv[++*i];
+        return 1;
+    }
+    if (strcmp(a, "--card-timing") == 0) {
+        port_card_timing = 1;
+        return 1;
+    }
+    if (strcmp(a, "--card-event") == 0 && *i + 1 < argc) {
+        const char *v = argv[++*i];
+        char slot[8] = "";
+        unsigned frame;
+        int n = 0;
+
+        if (sscanf(v, "%u,%7[^,]%n", &frame, slot, &n) < 2 || frame == 0) {
+            port_fatal("--card-event %s: FRAME,SLOT,SPEC or FRAME,swap\n", v);
+        }
+        if (strcmp(slot, "swap") == 0) {
+            queue(frame, -1, NULL);
+        } else if ((strcmp(slot, "1") == 0 || strcmp(slot, "2") == 0) && v[n] == ',' && v[n + 1]) {
+            queue(frame, slot[0] - '1', v + n + 1);
+        } else {
+            port_fatal("--card-event %s: FRAME,SLOT,SPEC or FRAME,swap\n", v);
+        }
         return 1;
     }
     return 0;
@@ -200,8 +257,12 @@ static void load(int slot, const char *path) {
     FILE *f = fopen(path, "rb");
     long size;
 
-    cards[slot].path = strdup(path);
+    if (cards[slot].path != path) {
+        free(cards[slot].path);
+        cards[slot].path = strdup(path);
+    }
     cards[slot].present = 1;
+    cards[slot].header_len = 0;
     if (!f) {
         if (errno != ENOENT) {
             port_fatal("card %d: %s: %s\n", slot + 1, path, strerror(errno));
@@ -257,6 +318,88 @@ void host_cards_init(void) {
         }
         free(def);
     }
+}
+
+/* ---- while running ---------------------------------------------------- */
+
+void host_card_change(int slot, const char *spec) {
+    if (host_net_on) {
+        port_log("cards: not in an online match (both sides' cards must be the same)\n");
+        return;
+    }
+    queue(0, slot, spec);
+}
+
+static void apply(const struct change *c) {
+    int slot = c->slot;
+
+    if (slot < 0) {
+        static uint8_t tmp[sizeof(cards[0])];
+
+        memcpy(tmp, &cards[0], sizeof(cards[0]));
+        memcpy(&cards[0], &cards[1], sizeof(cards[0]));
+        memcpy(&cards[1], tmp, sizeof(cards[0]));
+        port_log("frame %u: the cards swapped (slot 1: %s, slot 2: %s)\n", port_vblanks + 1,
+                 cards[0].present ? (cards[0].path ? cards[0].path : "blank") : "none",
+                 cards[1].present ? (cards[1].path ? cards[1].path : "blank") : "none");
+        port_card_changed(0);
+        port_card_changed(1);
+        return;
+    }
+    if (strcmp(c->spec, "out") == 0 || strcmp(c->spec, "none") == 0) {
+        if (strcmp(c->spec, "none") == 0) {
+            free(cards[slot].path);
+            cards[slot].path = NULL;
+            format_blank(cards[slot].image);
+        }
+        if (cards[slot].present) {
+            cards[slot].present = 0;
+            port_log("frame %u: card %d taken out\n", port_vblanks + 1, slot + 1);
+            port_card_changed(slot);
+        }
+        return;
+    }
+    if (strcmp(c->spec, "in") == 0) {
+        if (cards[slot].present) {
+            return;
+        }
+        if (cards[slot].path) {
+            load(slot, cards[slot].path);
+        } else {
+            cards[slot].present = 1;
+        }
+        port_log("frame %u: card %d put in (%s)\n", port_vblanks + 1, slot + 1,
+                 cards[slot].path ? cards[slot].path : "blank");
+    } else if (strcmp(c->spec, "blank") == 0) {
+        free(cards[slot].path);
+        cards[slot].path = NULL;
+        cards[slot].header_len = 0;
+        format_blank(cards[slot].image);
+        cards[slot].present = 1;
+        port_log("frame %u: card %d: a blank card put in\n", port_vblanks + 1, slot + 1);
+    } else {
+        load(slot, c->spec);
+        port_log("frame %u: card %d put in\n", port_vblanks + 1, slot + 1);
+    }
+    port_card_changed(slot);
+}
+
+void host_cards_frame(void) {
+    int i, n = 0;
+
+    for (i = 0; i < nchanges; i++) {
+        if (changes[i].frame == 0 || changes[i].frame <= port_vblanks + 1) {
+            apply(&changes[i]);
+            free(changes[i].spec);
+        } else {
+            changes[n++] = changes[i];
+        }
+    }
+    nchanges = n;
+}
+
+int host_card_present(int slot) {
+    return slot >= 0 && slot < 2 && cards[slot].present;
 }
 
 uint8_t *port_card_image(int slot) {

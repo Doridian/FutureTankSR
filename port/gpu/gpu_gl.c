@@ -230,11 +230,13 @@ static const char *FS_DRAW =
     /* a resource pack's replacement (gl_pack.c): its alpha the coverage,
        the semi-transparency bit the original texel's or the texture's */
     "        } else if (repl) {\n"
-    "            vec4 rc = pk_repl(uvc);\n"
+    /* (under another CLUT than its reference: mapped through the CLUTs'
+       relation, gl_pack.c) */
+    "            vec4 rc = (v_rk.w >> 1u) != 0u ? pk_repl_rel(uvc) : pk_repl(uvc);\n"
     "            cov = rc.a;\n"
-    "            if (v_rk.w == 0u) { if (cov < 0.5) discard; cov = 1.0; }\n" /* (alpha 0 or 1: an edge at half) */
+    "            if ((v_rk.w & 1u) == 0u) { if (cov < 0.5) discard; cov = 1.0; }\n" /* (alpha 0 or 1: an edge at half) */
     "            if (cov < 0.5 / 255.0) discard;\n"
-    "            tf = rc.rgb / cov * 31.0;\n"
+    "            tf = (v_rk.w >> 1u) != 0u ? rc.rgb : rc.rgb / cov * 31.0;\n"
     "            uint sb = v_rk.z == 1u ? 1u : v_rk.z == 2u ? 0u : texel(u, v) >> 15;\n"
     "            t = (sb << 15) | 1u;\n"
     /* xBR (the 2D art): the texel, or the edge's across its corner, by weight */
@@ -1973,12 +1975,13 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
         free(gl);
         return NULL;
     }
-    /* the samplers' units: 0 vram, 1 hi, 2 copies' source */
+    /* the samplers' units: 0 vram, 1 hi, 2 copies' source, 3 glyphs, 4 replacements, 5 CLUT relations */
     glUseProgram(gl->prog_draw);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_vram"), 0);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_dst"), 2);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_glyphs"), 3);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_repl"), 4);
+    glUniform1i(glGetUniformLocation(gl->prog_draw, "u_rel"), 5);
     gl->u_draw_mask_check = glGetUniformLocation(gl->prog_draw, "u_mask_check");
     gl->u_draw_scale = glGetUniformLocation(gl->prog_draw, "u_scale");
     gl->u_draw_vscale = glGetUniformLocation(gl->prog_draw, "u_vscale");
@@ -2044,7 +2047,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     glEnableVertexAttribArray(14);
     glVertexAttribIPointer(14, 4, GL_UNSIGNED_SHORT, sz, (void *)offsetof(GlVtx, rbox));
     glEnableVertexAttribArray(15);
-    glVertexAttribIPointer(15, 4, GL_UNSIGNED_BYTE, sz, (void *)offsetof(GlVtx, rk));
+    glVertexAttribIPointer(15, 4, GL_UNSIGNED_SHORT, sz, (void *)offsetof(GlVtx, rk));
     glGenVertexArrays(1, &gl->qvao);
     glGenBuffers(1, &gl->qvbo);
     glBindVertexArray(gl->qvao);

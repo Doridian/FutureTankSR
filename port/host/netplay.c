@@ -18,8 +18,9 @@
  * ws://SERVER/futuretanksr-<version>-<code>.
  *
  * The handshake (hello): the version, the protocol, a digest of the disc's
- * executable, of both memory cards and of the options that change the
- * game (--skip-intro), the input delay and the player; any difference
+ * executable, of both memory cards, of the mods (--mod: mods.c, 0 without)
+ * and of the options that change the game (--skip-intro), the input delay
+ * and the player; any difference
  * refuses the match, as does a second host.  Each frame's digest (state.c's
  * host_state_net_digest: the frame's rand() calls, the GTE's registers and
  * both tanks: pointer-free, the same on every host) goes into the session,
@@ -257,6 +258,9 @@ static void hello_make(void) {
     }
     put32(hello + 20, (uint32_t) d);
     put32(hello + 24, (uint32_t) (d >> 32));
+    d = host_mods_digest(); /* (0 without mods: an older release's zeros) */
+    put32(hello + 28, (uint32_t) d);
+    put32(hello + 32, (uint32_t) (d >> 32));
 }
 
 /* the peer's hello: NULL if it may play with this one, else why not */
@@ -272,6 +276,9 @@ static const char *hello_check(const uint8_t *h) {
     }
     if (memcmp(h + 20, hello + 20, 8) != 0) {
         return "other memory cards (--card1, --card2)";
+    }
+    if (memcmp(h + 28, hello + 28, 8) != 0) {
+        return "other mods (--mod)";
     }
     if (h[6] != hello[6]) {
         return "another input delay (--net-delay)";

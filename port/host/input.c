@@ -5,7 +5,27 @@
    as tools/inputs/ has them: controller 1; --input2's, controller 2).
    An online match (netplay.c) then puts in the pads every peer agrees on.  The keys after
    Fuse64's port/host/input.c (the same author: NOTICES.md); --key
-   BUTTON=KEY binds others (the page's settings write them). */
+   BUTTON=KEY binds others (the page's settings write them).
+
+   Analog: a DualShock in its analog mode (the red light) answers 0x73,
+   not the digital pad's 0x41, and sends its sticks after the buttons
+   (RX RY LX LY, 0x00 left or up, 0x80 centred, 0xFF right or down) and
+   L3 R3 in the buttons' bits 1 and 2.  The game asks the pad's kind each
+   frame (3370's func_80017D0C: 0x41 digital, 0x53 the analog joystick,
+   0x73 the DualShock) and offers its control schemes with sticks only to
+   the analog kinds (form 300-301 for the DualShock's two schemes, 200-202
+   for the analog joystick's three: func_80014C30).  --analog auto (the
+   default): a pad is a DualShock in its analog mode while a game
+   controller is attached to it, in a window; its guide button (the
+   PlayStation's ANALOG button) switches it, as the DualShock's does.
+   joystick: the same, but answering as the analog joystick (0x53, as the
+   Dual Analog's green light also does), for its schemes.  on: both pads
+   always the DualShock's analog mode (sticks centred without a
+   controller); off: the digital pad always, as the PlayStation's
+   emulator in the checks has it.  A script makes a pad analog from a line with LX=N, LY=N, RX=N,
+   RY=N (2:LX=N for controller 2's) or ANALOG on it; headless runs are
+   digital otherwise.  An online match carries only buttons, so its pads
+   stay digital (netplay.c). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +39,8 @@
 
 enum {
     PAD_SELECT = 1 << 0,
+    PAD_L3 = 1 << 1, /* (the DualShock's, in its analog mode) */
+    PAD_R3 = 1 << 2,
     PAD_START = 1 << 3,
     PAD_UP = 1 << 4,
     PAD_RIGHT = 1 << 5,
@@ -36,6 +58,17 @@ enum {
 
 static uint16_t down[2]; /* the buttons held, active high */
 
+/* the sticks (RX RY LX LY, as the pad sends them) and whether each pad
+   answers as the DualShock's analog mode; --analog */
+enum { ANALOG_AUTO, ANALOG_JOYSTICK, ANALOG_ON, ANALOG_OFF };
+static int analog_mode = ANALOG_AUTO;
+static uint8_t axes[2][4];
+static int analog[2];
+#ifdef PORT_HAVE_SDL
+static int analog_switched[2]; /* the guide button's switch, auto's */
+static int guide_was[2];
+#endif
+
 #ifdef PORT_HAVE_SDL
 static SDL_GameController *pads[2];
 #endif
@@ -46,6 +79,8 @@ static SDL_GameController *pads[2];
 #define TAP_FRAMES 4
 static struct step {
     unsigned frame, held, tap, every;
+    int analog;      /* ANALOG or a stick on the line */
+    uint8_t axes[4]; /* RX RY LX LY (0x80 when not given) */
 } *steps[2];
 static int nsteps[2];
 
@@ -134,7 +169,8 @@ void host_input_script_pad(const char *path, int pad) {
     }
     while (fgets(line, sizeof(line), f)) {
         char *tok, *hash = strchr(line, '#');
-        struct step st = { 0, 0, 0, 0 }, st2 = { 0, 0, 0, 0 };
+        struct step st = { 0, 0, 0, 0, 0, { 0x80, 0x80, 0x80, 0x80 } };
+        struct step st2 = { 0, 0, 0, 0, 0, { 0x80, 0x80, 0x80, 0x80 } };
         unsigned *b = &st.held, *b2 = &st2.held;
 
         lineno++;
@@ -171,6 +207,31 @@ void host_input_script_pad(const char *path, int pad) {
                 tok += 2;
                 into = b2;
                 uses_other = 1;
+            }
+            {
+                static const char *const stick[4] = { "RX=", "RY=", "LX=", "LY=" };
+                struct step *s = into == b2 ? &st2 : &st;
+                int a;
+
+                if (strcmp(tok, "ANALOG") == 0) {
+                    s->analog = 1;
+                    continue;
+                }
+                for (a = 0; a < 4; a++) {
+                    if (strncmp(tok, stick[a], 3) == 0) {
+                        unsigned long v = strtoul(tok + 3, NULL, 0);
+
+                        if (v > 255) {
+                            port_fatal("%s:%d: %s: a stick from 0 to 255\n", path, lineno, tok);
+                        }
+                        s->axes[a] = (uint8_t) v;
+                        s->analog = 1;
+                        break;
+                    }
+                }
+                if (a < 4) {
+                    continue;
+                }
             }
             for (k = 0; k < sizeof(button_names) / sizeof(button_names[0]); k++) {
                 if (strcmp(tok, button_names[k].name) == 0) {
@@ -214,6 +275,10 @@ static uint16_t script_buttons(int pad) {
     }
     if (!s) {
         return 0;
+    }
+    if (s->analog) {
+        analog[pad] = 1;
+        memcpy(axes[pad], s->axes, 4);
     }
     b = (uint16_t) s->held;
     if (s->every && (frame - s->frame) % s->every >= s->every - TAP_FRAMES) {
@@ -296,16 +361,56 @@ void host_input_key(const char *spec) {
 #endif
 }
 
+/* --analog auto|on|off (the comment at the top) */
+void host_input_analog(const char *mode) {
+    if (strcmp(mode, "auto") == 0) {
+        analog_mode = ANALOG_AUTO;
+    } else if (strcmp(mode, "joystick") == 0) {
+        analog_mode = ANALOG_JOYSTICK;
+    } else if (strcmp(mode, "on") == 0) {
+        analog_mode = ANALOG_ON;
+    } else if (strcmp(mode, "off") == 0) {
+        analog_mode = ANALOG_OFF;
+    } else {
+        port_fatal("--analog %s: auto, joystick, on or off\n", mode);
+    }
+}
+
 void host_input_event(const void *sdl_event) {
 #ifdef PORT_HAVE_SDL
     const SDL_Event *ev = sdl_event;
     int i;
 
+    if (ev->type == SDL_KEYDOWN && !ev->key.repeat) {
+        /* the memory cards (cards.c): F9, F10 slot 1's, slot 2's out and
+           back in; F11 the two swapped */
+        if (ev->key.keysym.scancode == SDL_SCANCODE_F9 || ev->key.keysym.scancode == SDL_SCANCODE_F10) {
+            int slot = ev->key.keysym.scancode == SDL_SCANCODE_F10;
+
+            host_card_change(slot, host_card_present(slot) ? "out" : "in");
+        } else if (ev->key.keysym.scancode == SDL_SCANCODE_F11) {
+            host_card_change(-1, NULL);
+        }
+    }
+    if (ev->type == SDL_DROPFILE) {
+        /* a card file dropped on the window: slot 1's (Shift: slot 2's) */
+        host_card_change((SDL_GetModState() & KMOD_SHIFT) ? 1 : 0, ev->drop.file);
+        SDL_free(ev->drop.file);
+    }
     if (ev->type == SDL_CONTROLLERDEVICEADDED) {
         for (i = 0; i < 2; i++) {
             if (!pads[i]) {
                 pads[i] = SDL_GameControllerOpen(ev->cdevice.which);
+                analog_switched[i] = 0;
+                guide_was[i] = 0;
                 break;
+            }
+        }
+    } else if (ev->type == SDL_CONTROLLERDEVICEREMOVED) {
+        for (i = 0; i < 2; i++) {
+            if (pads[i] && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pads[i])) == ev->cdevice.which) {
+                SDL_GameControllerClose(pads[i]);
+                pads[i] = NULL;
             }
         }
     }
@@ -356,6 +461,9 @@ void host_input_poll(void) {
     if (npokes) {
         apply_pokes();
     }
+    host_cards_frame(); /* (cards put in or taken out: cards.c) */
+    analog[0] = analog[1] = analog_mode == ANALOG_ON;
+    memset(axes, 0x80, sizeof(axes));
     if (pads_log) {
         unsigned fr = port_vblanks - 1;
 
@@ -409,6 +517,28 @@ void host_input_poll(void) {
         if (SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 16384) p |= PAD_R2;
         if (SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_START)) p |= PAD_START;
         if (SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_BACK)) p |= PAD_SELECT;
+        {
+            static const SDL_GameControllerAxis stick[4] = { SDL_CONTROLLER_AXIS_RIGHTX, SDL_CONTROLLER_AXIS_RIGHTY,
+                                                             SDL_CONTROLLER_AXIS_LEFTX, SDL_CONTROLLER_AXIS_LEFTY };
+            int guide = SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_GUIDE);
+            int a, on;
+
+            /* the guide button: the DualShock's ANALOG button */
+            if (guide && !guide_was[i]) {
+                analog_switched[i] ^= 1;
+            }
+            guide_was[i] = guide;
+            on = analog_mode == ANALOG_ON ||
+                 ((analog_mode == ANALOG_AUTO || analog_mode == ANALOG_JOYSTICK) && !analog_switched[i]);
+            if (on) {
+                analog[i] = 1;
+                for (a = 0; a < 4; a++) {
+                    axes[i][a] = (uint8_t) ((SDL_GameControllerGetAxis(c, stick[a]) + 32768) >> 8);
+                }
+                if (SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_LEFTSTICK)) p |= PAD_L3;
+                if (SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_RIGHTSTICK)) p |= PAD_R3;
+            }
+        }
         down[i] |= p;
     }
 #endif
@@ -417,4 +547,14 @@ void host_input_poll(void) {
 
 uint16_t port_pad_buttons(int port) {
     return (uint16_t) ~down[port & 1];
+}
+
+int port_pad_analog(int port, uint8_t sticks[4]) {
+    port &= 1;
+    /* (an online match's pads are only buttons: digital, every peer's) */
+    if (analog_mode == ANALOG_OFF || host_net_on || pads_log || !analog[port]) {
+        return 0;
+    }
+    memcpy(sticks, axes[port], 4);
+    return analog_mode == ANALOG_JOYSTICK ? 0x53 : 0x73;
 }

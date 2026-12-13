@@ -11,7 +11,8 @@ script for FRAMES frames, three times at once:
   dump    --dump-textures DIR/dump (every texture the game uses, as PNGs);
   pack    --pack DIR/tint.zip, a pack port/tools/make_pack.py makes of that
           dump: every texture twice as wide and high, each opaque pixel
-          5/8 of the way to magenta.
+          5/8 of the way to magenta, one replacement for each texture under
+          every CLUT (its reference image beside it), but for the 15-bit ones.
 
 and checks: the dump run's pictures (each frame's hash) are the plain
 run's, and so is the sound of all three (--wav); the pack's replacements
@@ -22,7 +23,19 @@ the filtering), from the plain run's pixel or one within a native pixel
 of it (where the replacement's texel edges fall a little apart from the
 GPU's nearest texels'), so what changed is the pack's textures and
 nothing else (but for one changed pixel in 10000 at most: a texel edge
-further off, a replacement drawn under an animated CLUT).  With --state-exe (a PORT_STATE_SECTIONS build: docs/PORT.md,
+further off, a replacement drawn under an animated CLUT).
+
+That the CLUTs' shades are kept (the land's fog and lighting, animated
+CLUTs): three packs of the dump as it is (the identity, twice as wide and
+high), run at once with shots: `per` one replacement for each CLUT (drawn
+as it is), `ref` one for each texture under any CLUT with its reference
+image (drawn relative to the colours the polygon's CLUT gives its texels),
+`plain` the same without the reference images (drawn the same under every
+CLUT).  `ref` must be as
+near to `per` as `plain` is far from it: its mean difference under a fifth
+of `plain`'s.
+
+With --state-exe (a PORT_STATE_SECTIONS build: docs/PORT.md,
 "Widescreen"), the game's state is compared too: --state-log with and
 without the pack (and with xBR as the 2D filter), without ASLR, must be
 the same, line for line.
@@ -78,7 +91,7 @@ def main():
 
     d = a.dir
     d.mkdir(parents=True, exist_ok=True)
-    for sub in ("dump", "shots-plain", "shots-pack"):
+    for sub in ("dump", "shots-plain", "shots-pack", "shots-id-per", "shots-id-ref", "shots-id-plain"):
         (d / sub).mkdir(exist_ok=True)
         for f in (d / sub).iterdir():
             f.unlink()
@@ -99,15 +112,20 @@ def main():
         sys.exit("port-pack-check: no textures dumped (has the port its GL renderer here?)")
 
     # 2. the pack
-    subprocess.run([sys.executable, str(ROOT / "port/tools/make_pack.py"), str(d / "dump"), str(d / "tint.zip"),
-                    "--scale", "2", "--filter", "nearest", "--tint", "255,0,255,160", "--name", "port-pack-check"],
-                   check=True, stdout=subprocess.DEVNULL)
+    mk = [sys.executable, str(ROOT / "port/tools/make_pack.py"), str(d / "dump")]
+    common = ["--scale", "2", "--filter", "nearest", "--name", "port-pack-check"]
+    for out, extra in (("tint", ["--tint", "255,0,255,160"]), ("id-ref", []), ("id-plain", ["--any-clut-plain"]),
+                       ("id-per", ["--per-clut", "--any-clut-plain"])):
+        subprocess.run(mk + [str(d / f"{out}.zip")] + common + extra, check=True, stdout=subprocess.DEVNULL)
 
-    # 3. with it
-    p = run(base + ["--wav", str(d / "pack.wav"), "--pack", str(d / "tint.zip"), "--shots", str(d / "shots-pack")]
-            + shots + [a.cue], d / "pack.hash", d / "pack.log", env)
-    if p.wait():
-        sys.exit("port-pack-check: the pack's run failed (pack.log)")
+    # 3. with it, and the identity packs
+    procs = [run(base + ["--wav", str(d / "pack.wav"), "--pack", str(d / "tint.zip"), "--shots",
+                         str(d / "shots-pack")] + shots + [a.cue], d / "pack.hash", d / "pack.log", env)]
+    for n in ("id-per", "id-ref", "id-plain"):
+        procs.append(run(base + ["--pack", str(d / f"{n}.zip"), "--shots", str(d / f"shots-{n}")] + shots + [a.cue],
+                         d / f"{n}.hash", d / f"{n}.log", env))
+    if any(p.wait() for p in procs):
+        sys.exit("port-pack-check: a pack's run failed (pack.log, id-*.log)")
 
     fails = []
     plain = (d / "plain.hash").read_text().split("\n")
@@ -159,6 +177,24 @@ def main():
     if bad * 10000 > npix:
         fails.append(f"{bad} of {npix} changed pixels didn't move toward magenta")
 
+    # 4b. the CLUTs' shades: the identity packs against the per-CLUT one
+    def mean_diff(x, y):
+        tot = n = 0
+        for s in sorted((d / f"shots-{x}").glob("*.bmp")):
+            w, h, pa = read_bmp(s)
+            _, _, pb = read_bmp(d / f"shots-{y}" / s.name)
+            n += w * h
+            for ca, cb in zip(pa, pb):
+                if ca == cb:
+                    continue
+                for c in range(3):
+                    tot += sum(abs(p - q) for p, q in zip(ca[c], cb[c]))
+        return tot / n if n else 0.0
+    d_ref, d_plain = mean_diff("id-per", "id-ref"), mean_diff("id-per", "id-plain")
+    if d_plain == 0 or d_ref * 5 > d_plain:
+        fails.append(f"the reference images don't keep the shades: the any-CLUT identity pack is {d_ref:.2f} "
+                     f"off the per-CLUT one (mean |r|+|g|+|b|), {d_plain:.2f} without them")
+
     # 5. the game's state
     state = ""
     if a.state_exe:
@@ -182,7 +218,8 @@ def main():
     r = (m.group(1), m.group(2), m.group(3)) if m else (0, 0, 0)
     print(f"port-pack-check: {ndump} textures dumped; the pack's {r[0]} replacements drew {r[1]} triangles "
           f"and {r[2]} uploads; {changed} of {a.frames} frames changed, {npix} pixels in {nshots} shots, "
-          f"{npix - bad} toward magenta; the sound and the dump run's pictures "
+          f"{npix - bad} toward magenta; the CLUTs' shades kept (identity packs: under any CLUT {d_ref:.2f} off "
+          f"one for each CLUT, {d_plain:.2f} without reference images); the sound and the dump run's pictures "
           f"{'unchanged' if not fails else 'checked'}{state}")
     if fails:
         for f in fails:

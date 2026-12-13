@@ -88,11 +88,22 @@ void port_vsync_hooks(void);
    operation that changed it) ---- */
 uint8_t *port_card_image(int slot);
 void port_card_flush(int slot);
+/* port/psyq/libcard.c: a card put in or taken out (the new card's flag
+   set, as the hardware sets it on insertion); --card-timing's switch; the
+   card events on their way delivered once due (TestEvent waits for them,
+   the frames between run) */
+void port_card_changed(int slot);
+extern int port_card_timing;
+void port_card_wait(void);
 
 /* ---- the controllers (port/host/input.c) ---- */
 /* the pad in port `port` (0, 1) as the PlayStation's digital pad sends
    its buttons: active low, bit 0 SELECT ... bit 15 SQUARE */
 uint16_t port_pad_buttons(int port);
+/* the kind that pad answers when analog (0x73 a DualShock in its analog
+   mode, 0x53 the analog joystick; 0: the digital pad), its sticks in
+   sticks[] as it sends them: RX RY LX LY, 0x80 centred */
+int port_pad_analog(int port, uint8_t sticks[4]);
 
 /* one vertical blank, as VSync() runs it (port/psyq/libetc.c): the
    picture, the input, the pace, then what the interrupt does */
