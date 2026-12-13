@@ -103,14 +103,15 @@ futuretanksr [options] [DISC.cue]
                     or bilinear (after the CLUT lookup)
   --2d-filter F     gl above scale 1: the 2D art (HUD, menus, pictures, movies) scaled
                     sharp (the default: sharp bilinear), nearest or xbr ("The 2D art")
-  --pack PATH       gl above scale 1: a resource pack's textures (a .zip or a directory
-                    with a pack.yaml); again for more, the later ones first
+  --pack PATH       a resource pack's textures (a .zip or a directory with a pack.yaml);
+                    again for more, the later ones first (at scale 1 and in the soft
+                    renderer each texel the average of its replacement's pixels)
   --no-user-packs   not the packs in the user's data directory's packs/ (a window's
                     run takes them; a headless one never does)
   --mod PATH        a mod: the disc's files replaced by those in PATH (a .zip or a
                     directory with a mod.yaml, by their paths on the disc); again
                     for more, the later ones first ("Mods")
-  --dump-textures DIR  gl: every texture the game is seen to use, as DIR/NAME.png at exit
+  --dump-textures DIR  every texture the game is seen to use, as DIR/NAME.png at exit
   --no-true-color   gl above scale 1: shading cut to 5 bits a component, as the
                     GPU does (the default: in full precision, no banding)
   --precise-stats   the precise path's counts at the end (how its vertices were found)
@@ -2022,7 +2023,33 @@ port-check` and `make port-determinism` are unchanged.
   rows, never sampled as a texture).
 - **eu's** replacements for the three pages its level files changed have
   names of their own (above, "us and eu").
-- Scale 1 and the software renderer draw no replacement.
+
+**At scale 1 and in the software renderer** a replacement stands in for
+the texels it replaces, one for one: there are no more pixels than
+texels to show its detail, so each texel takes the average of its k x k
+pixels (`psxpack_avg`, kept beside the replacement), and the rest is the
+GPU's.  The texel is the one the GPU samples (u, v as its rasterizer
+steps them), its alpha cut at half (a texel is drawn or not; the
+semi-transparency bit stays the original texel's), its colour, under
+its coverage, rounded to 5 bits; an any-CLUT replacement with a
+reference image goes through the relation as above (the same gain), and
+then the texel is modulated by the polygon's colour, blended and
+dithered as the GPU's is.  A `t15` upload with a replacement is drawn
+from the averages (over black, VRAM's semi-transparency bits kept): the
+software renderer writes them over the upload in its own VRAM, so a
+later copy or read of it sees them too (the game reads no texture back).
+The GL renderer does the same in its draw program at scale 1 (its
+integer path), and both draw the same frames: with the magenta pack,
+mission1's 7800 hashes are the same in both.  The names, records,
+entries and gains are one piece of code (port/gpu/texpack.c, nothing of
+GL) both renderers use; the software renderer takes it through hooks
+(`psxsoft_set_pack`), so without a pack nothing of it runs and its
+pictures are as they were (`make port-check`).  `make port-pack-check`
+checks it at scale 1 as above (drawn, 7474 of 7800 frames
+changed, every changed pixel toward magenta, GL's frames the software
+renderer's), and `--state-log` with the pack in the software renderer
+and in GL at scale 1 is the other runs'.  `--dump-textures` works in the
+software renderer too (the same names).
 
 ### The 2D art
 
@@ -2070,8 +2097,10 @@ game draws it two ways, and each is drawn again its own way:
   centre from its distance to the edges, blended in pass 2.  The edges
   are smooth at any scale; where they lie on native pixels' edges (the
   box, the gauges) the picture is the GPU's but for the edge pixels.
-- **Images**: the radar's ring, frame, arrow and shields, the sight in
-  the middle of the screen, the lock-on box, the weapons' and the
+- **Images**: the radar's ring, frame (the compass's N, E, S and W
+  round it and their marks: mission1's image 303, 64x64 texels of the
+  texture page at (960, 0), drawn stretched twice as wide), arrow and
+  shields, the sight in the middle of the screen, the lock-on box, the weapons' and the
   tank's outlines and the radar's arrows are the level's HUD images
   (D_800D8DE8's `unkBE`..`unkC8`, `unkDA`, `unk146`, each an entry of
   D_801F85A4: its tpage, CLUTs and four u, v), and the game draws each
@@ -2094,20 +2123,44 @@ game draws it two ways, and each is drawn again its own way:
   the quad's place, turn, colours, semi-transparency and blinking (the
   game drawing it or not, or with another of the image's three CLUTs,
   each traced once) are the game's, every frame; an image is traced
-  again only when its texels or CLUT change in VRAM.
+  again only when its texels or CLUT change in VRAM.  The images drawn
+  square to the screen (the compass, the sight, the lock-on box, the
+  outlines) are the 2D art's too: the trace is taken before the 2D art's
+  filter (the filter used to take them first, so only the turned ones,
+  the arrow, the ring and the shields, were traced).
+- **Pictures inside images**: an image of more than four colours may
+  hold a picture (the radar's arrow's inside: a grey picture of the
+  tank's view in seven colours; the shields' glow; the ring's dish).
+  `psxhud_picture` (hud_trace.c) tells the picture's colours from the
+  line art's: a colour is the line art's if most of its texels touch a
+  transparent texel or the image's edge (the outline), or, a round
+  later, a texel of the line art's (a colour drawn along the outline);
+  the colours left are the picture's.  They aren't traced (each texel of
+  picture noise would become a rounded blob): where a pixel of the
+  outline lies in a picture's texel the atlas says so (its third
+  channel, less where a line art's shape covers it), and the shader
+  samples the texels there as the 2D art's sharp bilinear filter does
+  (each texel's run of whole pixels kept, a pixel's blend between, along
+  u and v however the quad is turned), within the image's texels and
+  inside the traced outline's coverage.  In mission1 that is 7 of the
+  arrow's 16 colours and the inner shades of the shields and the ring;
+  the compass, the sight, the lock-on box and the outlines are line art
+  throughout.
 
 What is not vectorized, and why:
 
 - the map's picture under the radar (`unkBC`): a picture, not line art,
   sampled turned with the tank; the 2D art's filter has it;
 - the game's text: `--hd-text`'s;
-- the picture inside the radar's arrow and any other many-coloured part
-  of an image: each colour is traced as the line art is, so a texel of
-  picture noise becomes a rounded square; the pictures are a few texels
-  across and the outline round them is what reads at a glance;
-- the compass's letters and anything else of the HUD drawn from an
-  image not in the level's list: they are as the 2D art's filter draws
-  them;
+- the pictures inside images (above): their texels, filtered as the 2D
+  art is, inside the vector outline;
+- the compass's letters are traced as the rest of the line art: they
+  are pixel letters of two colours (a green and a grey, 4 or 5 texels by
+  6), not glyphs of the game's fonts (those are a grey ramp under the
+  fonts' CLUTs, and 9 lines and up), so `--hd-text`'s outline glyphs
+  have nothing to fit them to; fitting Rajdhani's capitals to their
+  6 texels by area told N from H by 2% and didn't recognize the W, so
+  the trace's straightened steps and rounded corners are what they get;
 - at scale 1 and in the software renderer, nothing: the hints are
   ignored, and `make gl-check` and `make port-check` see the GPU's
   pixels.
@@ -3346,9 +3399,6 @@ them in full):
   things it needs).
 - **The page**: a second pad's buttons on the touch overlay (only pad
   1's).
-- **Enhancements**: resource packs at scale 1 and in the software
-  renderer; the HUD's compass letters and many-coloured image interiors
-  ("The HUD's line art").
 
 Only the user can check these (they need a console, a machine or a
 service this one hasn't):

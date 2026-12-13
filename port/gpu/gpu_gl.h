@@ -22,6 +22,7 @@
 #include <stdint.h>
 
 #include "gpu.h"
+#include "texpack.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -182,31 +183,17 @@ void psxgl_set_hud(PsxGl *gl, int on);
    (16 hex digits each), its texel (u, v) the record's texel (u + ox, v + oy)
    where ox, oy is the texture page's corner within the record.  A
    replacement is straight RGBA8, k times as wide and high as the record's
-   texels (a whole k >= 1); above scale 1 the polygons that sample the
-   texture sample it instead (bilinear; alpha is coverage: 0 transparent,
+   texels (a whole k >= 1); the polygons that sample the texture sample it
+   instead (above scale 1 bilinear, at scale 1 each texel the average of
+   its k x k pixels; alpha is coverage: 0 transparent,
    as the GPU's texel 0x0000 is, part-covered pixels blended over what is
    there; the semi-transparency bit from the original texel, or every
    texel's when the original's are all set or all clear), and an upload of
    a t15 picture is drawn into the target from it. */
-typedef struct PsxGlPackHost {
-    void *ctx;
-    /* the replacement named `name` for a texture w x h texels: straight
-       RGBA8, (w k) x (h k) (*k, whole, >= 1), rows top first; NULL if none.
-       It must stay valid while the renderer exists. */
-    const uint8_t *(*find)(void *ctx, const char *name, int w, int h, int *k);
-    /* --dump-textures: the texture named `name`, w x h straight RGBA8 (the
-       texels the game's polygons sampled, the rest transparent) */
-    void (*dump)(void *ctx, const char *name, int w, int h, const uint8_t *rgba);
-    /* an any-CLUT replacement's reference image (`name` t4-<texels> or
-       t8-<texels>): the texture as the replacement was painted against,
-       straight RGBA8, w x h (the original's size), NULL if the pack has
-       none; the replacement is then drawn relative to the colours the
-       polygon's CLUT gives its texels (the fog's, the lighting's, an
-       animation's steps).  It must stay valid while the renderer exists. */
-    const uint8_t *(*find_ref)(void *ctx, const char *name, int w, int h);
-} PsxGlPackHost;
-/* replace: draw the host's replacements (above scale 1); dump: record what
-   is sampled, for psxgl_pack_dump() */
+typedef PsxPackHost PsxGlPackHost; /* (texpack.h) */
+/* replace: draw the host's replacements (at scale 1, each texel the
+   average of its pixels: texpack.h's psxpack_avg); dump: record what is
+   sampled, for psxgl_pack_dump() */
 void psxgl_pack_set(PsxGl *gl, const PsxGlPackHost *host, int replace, int dump);
 /* every texture seen so far (with new texels since the last call) to the
    host's dump() */

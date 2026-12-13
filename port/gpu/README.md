@@ -264,19 +264,28 @@ to the edges (`aa_shape`: the edges in GlVtx's `pu`, `pv`, `pw`, `rb`,
 `rbox`, `VF_AA`), blended in pass 2.  `PSXGL_HUD_IMAGE` on a textured
 quad (its texels' rectangle): `gl_hud.c` traces the image once at k
 pixels a texel (k from the quad's texture map and the scale) with
-`hud_trace.c` into an RG8 atlas (unit 6: the CLUT entry each pixel
-shows, the outline's coverage) and the quad samples it (`EF_VEC`), the
-colour from the live CLUT, so a palette change (the shields' colours, a
-blink) needs no tracing again; a trace is redone when `vram`'s CPU
+`hud_trace.c` into an RGBA8 atlas (unit 6: the CLUT entry each pixel
+shows, the outline's coverage, how much it shows the image's picture)
+and the quad samples it (`EF_VEC`), the colour from the live CLUT, so a
+palette change (the shields' colours, a blink) needs no tracing again;
+a many-coloured interior (`psxhud_picture`: the colours that don't run
+along the outline, in an image of more than four) isn't traced, its
+texels sampled there sharp-bilinearly within the image's (GlVtx's
+`uvb`), as the 2D art's filter does; a trace is redone when `vram`'s CPU
 shadow (kept by every upload, fill and copy, a serial per 16x16 block)
 says its texels or CLUT changed.  A pack's replacement wins over a
-traced image; at scale 1 and in the software renderer the hint is
-ignored.
+traced image, and a traced image over the 2D art's filter (the HUD's
+unturned images: the compass, the sight, the outlines); at scale 1 and in
+the software renderer the hint is ignored.
 
-**Resource packs and the 2D art** (`gl_pack.c`, docs/PORT.md "Resource
-packs" and "The 2D art"): `psxgl_pack_set()` gives the renderer a host
-(`PsxGlPackHost`: `find(name, w, h, &k)` a replacement's premultiplied
-RGBA, k times the texture's size; `dump(name, w, h, rgba)`).  Each
+**Resource packs and the 2D art** (`texpack.c`, `gl_pack.c`, docs/PORT.md
+"Resource packs" and "The 2D art"): `psxgl_pack_set()` gives the renderer
+a host (`PsxPackHost`: `find(name, w, h, &k)` a replacement's straight
+RGBA, k times the texture's size; `find_ref`, `dump(name, w, h, rgba)`).
+The names, records, entries and CLUT relations' gains are `texpack.c`'s
+(`PsxPack`, nothing of GL), the GL renderer's atlas and shaders
+`gl_pack.c`'s; the software renderer takes the same through
+`psxsoft_set_pack()` (`PsxSoftPack`'s hooks, `psxpack_soft()`).  Each
 upload is a record (its rectangle, an FNV-1a 64 hash of its halfwords),
 dropped when VRAM under it changes; a textured polygon whose texels lie
 in one record is named `t4-<texels>-<clut>`, `t4-<texels>` (any CLUT),
@@ -296,7 +305,16 @@ over part of it (its changed boxes are left out).
 u along x and v along y, no precise hint, no texture window) sampled
 nearest, sharp-bilinearly (the default) or by xBR level 1, within the
 quad's texels (GlExtra's `uvb`); uploads drawn into the target get xBR
-too (`prog_upx`).  None of it at scale 1 (gl-check's picture).
+too (`prog_upx`).  The 2D filter not at scale 1 (gl-check's picture).
+At scale 1, and in the software renderer, a replacement stands in for
+its texels: each texel the average of its k x k pixels (`psxpack_avg`, an
+entry of k 1), at the GPU's own texel (u, v), its alpha cut at half, its
+colour under its coverage rounded to 5 bits, through the relation as
+above, then modulated, blended and dithered as a texel is
+(`gpu_soft.c`'s `span_repl`; GL's draw program the same, so both draw
+the same frames); an upload with a `t15` replacement is drawn from the
+averages (the software renderer writes them over the upload in its VRAM,
+the semi-transparency bits kept).  Without a pack nothing of it runs.
 
 **What it costs**: mission1's 2.39 million primitives in 179,000
 batches, two draws for those with semi-transparency; at scale 1 the

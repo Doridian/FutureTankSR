@@ -32,7 +32,7 @@ typedef struct {
     uint16_t tex[4];              /* tpage_x | depth << 12, tpage_y, clut_x, clut_y */
     uint8_t tw[4];                /* texture window: mask x, y, offset x, y (units of 8) */
     float pu[3], pv[3], pw[3];    /* perspective (EF_PERSP): u w, v w and w at the core, d/dx, d/dy */
-    uint8_t uvb[4];               /* the triangle's u min, u max, v min, v max (EF_PERSP, EF_FILTER, EF_SHARP, EF_XBR) */
+    uint8_t uvb[4];               /* the triangle's u min, u max, v min, v max (EF_PERSP, EF_FILTER, EF_SHARP, EF_XBR; EF_VEC: the image's) */
     int32_t rb[2];                /* EF_REPL: the atlas pixel of the page's texel (0, 0) (gl_pack.c) */
     uint16_t rbox[4];             /* the replacement's pixels in the atlas, inclusive */
     uint16_t rk[4];               /* its scale k, atlas layer, semi-transparency bit (0 the texel's, 1 set,
@@ -47,7 +47,7 @@ enum {
     EF_SHARP = 1 << 2,            /* the 2D art: sharp bilinear (gl_pack.c) */
     EF_XBR = 1 << 3,              /* the 2D art: xBR */
     EF_REPL = 1 << 4,             /* a resource pack's replacement (rb, rbox, rk) */
-    EF_VEC = 1 << 5,              /* --hd-hud: a traced image (gl_hud.c: rb, rbox, rk[0] its scale k) */
+    EF_VEC = 1 << 5,              /* --hd-hud: a traced image (gl_hud.c: rb, rbox, rk[0] its scale k, uvb its texels) */
 };
 
 /* what gl_pack.c (or gl_hud.c) adds to a polygon's triangles (gl_pack.c's psxgl__pack_prim) */

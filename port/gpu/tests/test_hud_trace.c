@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
                 lab[y * w + x] = (x >= 1 && x <= 6 && y >= 1 && y <= 4 && !(x >= 3 && x <= 4 && y >= 2 && y <= 3)) ? 5 : -1;
-        CHECK(psxhud_trace(lab, w, h, K, idx, cov), "rectangle: traced");
+        CHECK(psxhud_trace(lab, w, h, K, idx, cov, NULL), "rectangle: traced");
         int bad = 0;
         for (int y = 0; y < h * K; y++)
             for (int x = 0; x < w * K; x++) {
@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
         int w = 3, h = 3;
         for (int i = 0; i < 9; i++)
             lab[i] = i == 4 ? 1 : -1;
-        CHECK(psxhud_trace(lab, w, h, K, idx, cov), "dot: traced");
+        CHECK(psxhud_trace(lab, w, h, K, idx, cov, NULL), "dot: traced");
         CHECK(cov_at(cov, w, K, 1.05f, 1.05f) == 255 && cov_at(cov, w, K, 1.95f, 1.95f) == 255 &&
                   cov_at(cov, w, K, 0.95f, 1.5f) == 0,
               "dot: not its square");
@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
                 lab[y * w + x] = x == y ? 2 : -1;
-        CHECK(psxhud_trace(lab, w, h, K, idx, cov), "staircase: traced");
+        CHECK(psxhud_trace(lab, w, h, K, idx, cov, NULL), "staircase: traced");
         show("staircase", cov, idx, w * K, h * K);
         for (int i = 2; i < 7; i++) {
             CHECK(cov_at(cov, w, K, i + 0.5f, i + 0.5f) == 255, "staircase: texel %d's middle not covered", i);
@@ -97,7 +97,7 @@ int main(int argc, char **argv) {
                 float dx = x - 10.0f, dy = y - 10.0f, d2 = dx * dx + dy * dy;
                 lab[y * w + x] = d2 >= 7.5f * 7.5f && d2 < 8.5f * 8.5f ? 3 : -1;
             }
-        CHECK(psxhud_trace(lab, w, h, K, idx, cov), "ring: traced");
+        CHECK(psxhud_trace(lab, w, h, K, idx, cov, NULL), "ring: traced");
         show("ring", cov, idx, w * K, h * K);
         int out = 0;
         for (int y = 0; y < h * K; y++)
@@ -108,7 +108,7 @@ int main(int argc, char **argv) {
             }
         CHECK(out == 0, "ring: %d pixels covered away from the circle", out);
         /* (the same bytes again) */
-        psxhud_trace(lab, w, h, K, idx, cov2);
+        psxhud_trace(lab, w, h, K, idx, cov2, NULL);
         CHECK(!memcmp(cov, cov2, (size_t)w * h * K * K), "ring: not the same twice");
     }
     /* two colours side by side, a third's line across: each where its texels are */
@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
                 lab[y * w + x] = y == 4 ? 9 : x < 6 ? 1 : 2;
-        CHECK(psxhud_trace(lab, w, h, K, idx, cov), "colours: traced");
+        CHECK(psxhud_trace(lab, w, h, K, idx, cov, NULL), "colours: traced");
         int bad = 0;
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
@@ -126,12 +126,45 @@ int main(int argc, char **argv) {
         CHECK(bad == 0, "colours: %d texels' middles of another colour", bad);
         show("colours", cov, idx, w * K, h * K);
     }
+    /* an outline of two colours round a picture of eight (the radar's
+       arrow): the picture's labels found, shown inside, the outline traced */
+    {
+        static uint8_t pic[MW * MH * K * K];
+        uint8_t pl[256];
+        int w = 12, h = 10;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int edge = x == 0 || y == 0 || x == w - 1 || y == h - 1, in = x == 1 || y == 1 || x == w - 2 || y == h - 2;
+                lab[y * w + x] = edge ? 5 : in ? 1 : 8 + (x * 7 + y * 3 + (x * y) % 5) % 8;
+            }
+        CHECK(psxhud_picture(lab, w, h, pl), "picture: none found");
+        int wrong = pl[5] || pl[1];
+        for (int l = 8; l < 16; l++)
+            wrong |= !pl[l];
+        CHECK(!wrong, "picture: the labels' parts");
+        CHECK(psxhud_trace(lab, w, h, K, idx, cov, pic), "picture: traced");
+        int bad = 0;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                size_t o = (size_t)(y * K + K / 2) * w * K + x * K + K / 2;
+                int l = lab[y * w + x];
+                if (idx[o] != l || pic[o] != (l >= 8 ? 255 : 0))
+                    bad++;
+            }
+        CHECK(bad == 0, "picture: %d texels' middles wrong", bad);
+        /* (a few colours: line art) */
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if (lab[y * w + x] >= 8)
+                    lab[y * w + x] = 8 + (x & 1);
+        CHECK(!psxhud_picture(lab, w, h, pl), "picture: four colours aren't one");
+    }
     /* nothing opaque, too large */
     {
         for (int i = 0; i < 16; i++)
             lab[i] = -1;
-        CHECK(!psxhud_trace(lab, 4, 4, K, idx, cov), "nothing: traced");
-        CHECK(!psxhud_trace(lab, PSXHUD_MAX_TEXELS + 1, 1, 1, idx, cov), "too large: traced");
+        CHECK(!psxhud_trace(lab, 4, 4, K, idx, cov, NULL), "nothing: traced");
+        CHECK(!psxhud_trace(lab, PSXHUD_MAX_TEXELS + 1, 1, 1, idx, cov, NULL), "too large: traced");
     }
     printf("test_hud_trace: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;

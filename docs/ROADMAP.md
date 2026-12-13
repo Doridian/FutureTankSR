@@ -379,9 +379,13 @@ in NOTICES.md.
         the images traced once each (hud_trace.c: staircases
         straightened, Chaikin between the corners, exact area coverage)
         into an atlas of CLUT entries and coverage, coloured from the
-        live CLUT; the radar's map and the text are left to the 2D
-        filter and `--hd-text`; `--state-log` the same on and off, us
-        and eu;
+        live CLUT; the compass's letters (pixel letters in the radar's
+        frame, no font's glyphs) traced too, the unturned images taken
+        before the 2D filter; many-coloured interiors (the arrow's
+        picture, the shields' glow) not traced but sampled sharp-
+        bilinearly inside the outline; the radar's map and the text are
+        left to the 2D filter and `--hd-text`; `--state-log` the same on
+        and off, us and eu;
       - [x] **a longer draw distance** (`--draw-distance N|max`): the
         world drawn N times as far, the fog with it.  *Written* (docs/
         PORT.md, "Draw distance"): the view's drawing run again by the
@@ -445,8 +449,11 @@ in NOTICES.md.
       port-pack-check`).  Mods: `--mod` (directories or zips with a
       `mod.yaml`), the disc's files replaced by ISO path, XA and movies
       as raw sectors, the page's "Add a mod", netplay's hello comparing
-      their digest (`make port-mod-check`).  Left: scale 1 and the
-      software renderer draw no replacement.
+      their digest (`make port-mod-check`).  At scale 1 and in the
+      software renderer each texel is its replacement's pixels averaged,
+      then modulated, blended and dithered as the GPU's (one piece of
+      code for both renderers, port/gpu/texpack.c; GL's frames at scale
+      1 the software renderer's with a pack, as without).
 - [x] **Multiplayer: every player sees their own full view.**  The
       game's two-player mode is split-screen on one PlayStation.  In the
       port, each player gets a view of their own, the same as

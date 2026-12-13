@@ -11,6 +11,7 @@
 #include "host.h"
 #include "port.h"
 #include "libgpu_port.h"
+#include "pack.h"
 
 #ifdef PORT_HAVE_SDL
 #include <SDL.h>
@@ -142,6 +143,7 @@ int host_video_alt_begin(const PsxRenderer **r) {
         }
     }
     memcpy(alt_soft, libgpu_port_soft(), sizeof *alt_soft);
+    psxsoft_set_pack(alt_soft, NULL); /* (the second window: the GPU's texels) */
     alt_r = psxsoft_renderer(alt_soft);
     *r = &alt_r;
     return 1;
@@ -287,6 +289,7 @@ void host_video_init(void) {
         return;
     }
     libgpu_port_init(NULL); /* the software renderer */
+    host_pack_attach_soft(libgpu_port_soft()); /* (resource packs, --dump-textures: pack.c) */
 #ifdef PORT_HAVE_SDL
     if (host_headless) {
         return;

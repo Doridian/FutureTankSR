@@ -313,7 +313,58 @@ static void fill(const Paths *ps, int ox, int oy, int k, int bw, int bh, float *
     }
 }
 
-int psxhud_trace(const int16_t *labels, int w, int h, int k, uint8_t *idx, uint8_t *cov) {
+/* the image's picture: a label is the line art's if most of its texels
+   (PIC_EDGE of them) touch, across an edge, a transparent texel or the
+   image's edge (the outline), or, a round later, a texel of the line
+   art's (a colour drawn along the outline: PIC_ROUNDS rounds, so that a
+   small picture isn't peeled away a ring of texels a round); with more
+   than PIC_COLOURS colours the rest, if any, is the picture */
+#define PIC_COLOURS 4
+#define PIC_EDGE 0.6f
+#define PIC_ROUNDS 2
+
+int psxhud_picture(const int16_t *labels, int w, int h, uint8_t *pic) {
+    int count[256] = {0}, n = 0, any = 0;
+    uint8_t line[256];
+    memset(pic, 0, 256);
+    for (int i = 0; i < w * h; i++)
+        if (labels[i] >= 0 && labels[i] <= 255 && !count[labels[i]]++)
+            n++;
+    if (n <= PIC_COLOURS)
+        return 0;
+    memset(line, 0, sizeof line);
+    for (int round = 0, changed = 1; changed && round < PIC_ROUNDS; round++) {
+        int touch[256] = {0};
+        changed = 0;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int l = labels[y * w + x];
+                if (l < 0 || l > 255 || line[l])
+                    continue;
+                static const int8_t nb[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+                for (int j = 0; j < 4; j++) {
+                    int ux = x + nb[j][0], uy = y + nb[j][1];
+                    int m = ux < 0 || uy < 0 || ux >= w || uy >= h ? -1 : labels[uy * w + ux];
+                    if (m < 0 || m > 255 || line[m]) {
+                        touch[l]++;
+                        break;
+                    }
+                }
+            }
+        uint8_t now[256];
+        memcpy(now, line, sizeof now);
+        for (int l = 0; l < 256; l++)
+            if (count[l] && !line[l] && (float)touch[l] >= PIC_EDGE * (float)count[l])
+                now[l] = 1, changed = 1;
+        memcpy(line, now, sizeof line);
+    }
+    for (int l = 0; l < 256; l++)
+        if (count[l] && !line[l])
+            pic[l] = 1, any = 1;
+    return any;
+}
+
+int psxhud_trace(const int16_t *labels, int w, int h, int k, uint8_t *idx, uint8_t *cov, uint8_t *pics) {
     if (w < 1 || h < 1 || w > PSXHUD_MAX_TEXELS || h > PSXHUD_MAX_TEXELS || k < 1 || k > 64)
         return 0;
     int W = w * k, H = h * k;
@@ -327,6 +378,9 @@ int psxhud_trace(const int16_t *labels, int w, int h, int k, uint8_t *idx, uint8
     ps.ok = 1;
     int ok = mask && acc && c && best, any = 0;
     int bx0[256], by0[256], bx1[256], by1[256];
+    uint8_t picl[256];
+    if (!pics || !psxhud_picture(labels, w, h, picl))
+        memset(picl, 0, sizeof picl);
     for (int l = 0; l < 256; l++)
         bx0[l] = by0[l] = 1 << 30, bx1[l] = by1[l] = -1;
     for (int y = 0; ok && y < h; y++)
@@ -357,7 +411,7 @@ int psxhud_trace(const int16_t *labels, int w, int h, int k, uint8_t *idx, uint8
        most of it */
     memset(idx, 0, np);
     for (int l = 0; ok && l < 256; l++) {
-        if (bx1[l] < 0)
+        if (bx1[l] < 0 || picl[l])
             continue;
         for (int i = 0; i < w * h; i++)
             mask[i] = labels[i] == l;
@@ -400,6 +454,17 @@ int psxhud_trace(const int16_t *labels, int w, int h, int k, uint8_t *idx, uint8
                 else
                     idx[o] = (uint8_t)l;
             }
+        /* the picture: a pixel of a picture's texel shows the texels
+           (filtered as the 2D art is) as much as no line art's shape
+           covers it */
+        if (pics)
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++) {
+                    size_t o = (size_t)y * W + x;
+                    int l = labels[(y / k) * w + x / k];
+                    float v = l >= 0 && l <= 255 && picl[l] && cov[o] ? 1 - best[o] : 0;
+                    pics[o] = (uint8_t)(v * 255.0f + 0.5f);
+                }
         /* (and the pixels around the outline the colour inside it, for the
            filtered coverage's edge) */
         for (int y = 0; y < H; y++)
@@ -412,6 +477,8 @@ int psxhud_trace(const int16_t *labels, int w, int h, int k, uint8_t *idx, uint8
                     int ux = x + nb[n][0], uy = y + nb[n][1];
                     if (ux >= 0 && uy >= 0 && ux < W && uy < H && cov[(size_t)uy * W + ux]) {
                         idx[o] = idx[(size_t)uy * W + ux];
+                        if (pics)
+                            pics[o] = pics[(size_t)uy * W + ux];
                         break;
                     }
                 }

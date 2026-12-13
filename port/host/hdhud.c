@@ -4,8 +4,9 @@
  * as vectors.
  *
  * The HUD's art is images of the level (game/level.h's D_800D8DE8): the
- * radar's shields' quad, frame, arrow and ring (unkBE..unkC4, 34B68's
- * func_80054820), the sight in the middle of the screen (unkC6,
+ * radar's shields' quad, frame (the compass's N, E, S, W and their marks:
+ * mission1's image 303, 64x64 texels of tpage (960, 0)), arrow and ring
+ * (unkBE..unkC4, 34B68's func_80054820), the sight in the middle of the screen (unkC6,
  * func_80053DE0), the lock-on box (unkC8, func_80053B2C), the weapons'
  * and the tank's outlines (unkDA's, func_80052024) and the radar's arrows
  * (unk146's, func_800524CC).  The game draws each as one POLY_FT4 or
