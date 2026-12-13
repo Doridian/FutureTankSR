@@ -17,7 +17,10 @@
  * from FRAME on until the next line: the first buttons held (`-` for
  * none), and the ones after `every N` tapped, pressed for the last 4 of
  * every N frames (# comments).  BUTTON is one of CROSS CIRCLE SQUARE
- * TRIANGLE START SELECT UP DOWN LEFT RIGHT L1 R1 L2 R2.
+ * TRIANGLE START SELECT UP DOWN LEFT RIGHT L1 R1 L2 R2, or one of them
+ * after `2:` for controller 2 (2:CROSS): controller 2 is plugged in only
+ * when the script presses one of its buttons (else it is left out, as
+ * without a script).
  *
  * At each FRAME (after that many retro_run()s) it writes to OUTDIR:
  *   <frame>.ram   main RAM, 2 MiB
@@ -146,7 +149,8 @@ struct step {
 
 static struct step *steps;
 static size_t nsteps;
-static unsigned buttons; /* held this frame */
+static unsigned buttons; /* held this frame: controller 1's, controller 2's << 16 */
+static int pad2_used;     /* the script presses controller 2's buttons */
 #define PATH_LEN 4096
 static char sysdir[PATH_LEN], savedir[PATH_LEN];
 static enum retro_pixel_format pixfmt = RETRO_PIXEL_FORMAT_0RGB1555;
@@ -296,11 +300,12 @@ static size_t audio_batch(const int16_t *data, size_t frames) {
 static void input_poll(void) {}
 
 static int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id) {
-    if (port != 0 || device != RETRO_DEVICE_JOYPAD || index != 0)
+    if (port > 1 || device != RETRO_DEVICE_JOYPAD || index != 0)
         return 0;
+    unsigned b = buttons >> (port * 16) & 0xFFFF;
     if (id == RETRO_DEVICE_ID_JOYPAD_MASK)
-        return (int16_t)buttons;
-    return id < 16 && (buttons >> id & 1);
+        return (int16_t)b;
+    return id < 16 && (b >> id & 1);
 }
 
 static void read_script(const char *path) {
@@ -336,13 +341,15 @@ static void read_script(const char *path) {
                 held = b, b = 0, in_tap = 1;
                 continue;
             }
-            int i;
+            int i, pad = 0;
+            if (!strncmp(tok, "2:", 2))
+                tok += 2, pad = 1, pad2_used = 1;
             for (i = 0; i < NBUTTONS; i++)
                 if (button_names[i] && !strcmp(tok, button_names[i]))
                     break;
             if (i == NBUTTONS)
                 die("%s:%d: unknown button '%s'", path, lineno, tok);
-            b |= 1u << i;
+            b |= 1u << (i + pad * 16);
         }
         steps = realloc(steps, (nsteps + 1) * sizeof *steps);
         if (in_tap && !b)
@@ -659,7 +666,7 @@ int main(int argc, char **argv) {
     if (!p_retro_load_game(&info))
         die("%s: the core couldn't load it", game);
     p_retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
-    p_retro_set_controller_port_device(1, RETRO_DEVICE_NONE);
+    p_retro_set_controller_port_device(1, pad2_used ? RETRO_DEVICE_JOYPAD : RETRO_DEVICE_NONE);
 
     struct { unsigned id; const char *ext; } mems[] = {
         {RETRO_MEMORY_SYSTEM_RAM, "ram"}, {RETRO_MEMORY_VIDEO_RAM, "vram"}, {SPU_RAM_ID, "spu"}};

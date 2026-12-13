@@ -33,6 +33,25 @@ if(NOT PORT_AST_CLANG)
     endif()
     set(PORT_AST_CLANG ${PORT_AST_CLANG_FOUND} CACHE FILEPATH "the clang exe_data.py reads the C with")
 endif()
+# (PORT_AST_ZIG: the host's C read by zig's own clang with the target's
+# musl headers, where the host clang's (a distribution's glibc for x86-64)
+# don't parse for the target: big-endian Arm, PowerPC.  `zig clang`, not
+# `zig cc`, whose -fsyntax-only fails on the cache; the include path is
+# zig cc's for the target.  A one-word wrapper, as exe_data.py and
+# game_vars.py run one program)
+if(PORT_AST_ZIG AND NOT PORT_AST_HOST_CLANG)
+    execute_process(COMMAND ${PORT_ZIG} cc -target ${PORT_ZIG_TARGET} -E -v -x c /dev/null
+        OUTPUT_QUIET ERROR_VARIABLE _zig_v RESULT_VARIABLE _zig_rc)
+    if(NOT _zig_rc EQUAL 0)
+        message(FATAL_ERROR "zig cc -target ${PORT_ZIG_TARGET} -E -v failed")
+    endif()
+    string(REGEX REPLACE ".*#include <...> search starts here:\n(.*)\nEnd of search list.*" "\\1" _zig_inc "${_zig_v}")
+    string(REGEX REPLACE "\n? +" " -isystem " _zig_inc "${_zig_inc}")
+    set(_zig_cc ${CMAKE_BINARY_DIR}/zig-ast-cc)
+    file(WRITE ${_zig_cc} "#!/bin/sh\nexec '${PORT_ZIG}' clang -nostdinc ${_zig_inc} \"$@\"\n")
+    file(CHMOD ${_zig_cc} PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE)
+    set(PORT_AST_HOST_CLANG ${_zig_cc} CACHE FILEPATH "the clang that reads the C as the host's")
+endif()
 list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES PORT_ZIG PORT_ZIG_TARGET)
 set(CMAKE_C_COMPILER ${PORT_ZIG} cc)
 # (zig cc turns UBSan's traps on where no -O is given)

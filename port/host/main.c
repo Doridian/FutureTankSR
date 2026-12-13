@@ -175,6 +175,9 @@ void port_host_vblank(void) {
         printf("%u %08x\n", port_vblanks, host_frame_hash());
     }
     host_state_frame(port_vblanks);
+    if (host_digest_on()) {
+        host_digest_frame(port_vblanks, host_frame_hash());
+    }
     if (host_shot_dir && host_shot_every > 0 && port_vblanks % host_shot_every == 0 &&
         port_vblanks >= (uint32_t) host_shot_from) {
         char path[1024];
@@ -345,6 +348,9 @@ static void usage(void) {
             "                    own; 44100 is the SPU's)\n"
             "  --wav FILE        the sound to a WAV file (44100 Hz stereo; --hq-audio's if on)\n"
             "  --state-log FILE  a digest of the game's variables each frame (state.c)\n"
+            "  --digest-log FILE each frame's picture hash and a digest of the game's variables\n"
+            "                    as the PlayStation lays them out, the same on every host (digest.c)\n"
+            "  --digest-at N,... and at those frames, the variables: FILE.N.ram, FILE.mask\n"
             "  --state-dump N    and frame N's variables beside it\n"
             "  --no-sound        no audio device\n"
             "  --card1 FILE      slot 1's memory card: a 128 KiB image (or none, blank)\n"
@@ -462,6 +468,10 @@ int main(int argc, char **argv) {
             (void) host_aspect_parse(host_aspect);
         } else if (strcmp(a, "--state-log") == 0 && i + 1 < argc) {
             host_state_open(argv[++i]);
+        } else if (strcmp(a, "--digest-log") == 0 && i + 1 < argc) {
+            host_digest_open(argv[++i]);
+        } else if (strcmp(a, "--digest-at") == 0 && i + 1 < argc) {
+            host_digest_at(argv[++i]);
         } else if (strcmp(a, "--state-dump") == 0 && i + 1 < argc) {
             host_state_dump_at(atol(argv[++i]));
         } else if (strcmp(a, "--no-widescreen") == 0) {

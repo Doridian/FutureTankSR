@@ -35,8 +35,10 @@ s32 D_801F8A6C; /* the vehicle being loaded */
 /* The next halfword of a chunk. */
 static inline u16 chunk_u16(UnkStruct_80038878 *chunk) {
 #ifdef TARGET_PC
-    /* (a cast as an lvalue is GCC 2's extension) */
-    u16 v = *(u16 *) chunk->unk4;
+    /* (a cast as an lvalue is GCC 2's extension; the disc's bytes,
+       little-endian, whatever the host's order) */
+    const u8 *b = chunk->unk4;
+    u16 v = (u16) (b[0] | b[1] << 8);
 
     chunk->unk4 += sizeof(u16);
     return v;
@@ -74,8 +76,10 @@ static inline u8 *chunk_at(UnkStruct_80038878 *chunk) {
 /* The next signed halfword of a chunk. */
 static inline s16 chunk_s16(UnkStruct_80038878 *chunk) {
 #ifdef TARGET_PC
-    /* (a cast as an lvalue is GCC 2's extension) */
-    s16 v = *(s16 *) chunk->unk4;
+    /* (a cast as an lvalue is GCC 2's extension; the disc's bytes,
+       little-endian, whatever the host's order) */
+    const u8 *b = chunk->unk4;
+    s16 v = (s16) (b[0] | b[1] << 8);
 
     chunk->unk4 += sizeof(s16);
     return v;
@@ -87,8 +91,10 @@ static inline s16 chunk_s16(UnkStruct_80038878 *chunk) {
 /* The next word of a chunk. */
 static inline s32 chunk_s32(UnkStruct_80038878 *chunk) {
 #ifdef TARGET_PC
-    /* (a cast as an lvalue is GCC 2's extension) */
-    s32 v = *(s32 *) chunk->unk4;
+    /* (a cast as an lvalue is GCC 2's extension; the disc's bytes,
+       little-endian, whatever the host's order) */
+    const u8 *b = chunk->unk4;
+    s32 v = (s32) (b[0] | b[1] << 8 | b[2] << 16 | (u32) b[3] << 24);
 
     chunk->unk4 += sizeof(s32);
     return v;
@@ -502,7 +508,7 @@ s32 func_80038D54(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
             if (!(i < 0x35)) {
                 break;
             }
-            level->unk70[i] = chunk_u16(chunk);
+            LEVEL_IMAGES(level)[i] = chunk_u16(chunk);
             i++;
         }
         chunk_u16(chunk);
@@ -883,6 +889,9 @@ s32 func_80038D54(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
             return 0;
         }
         memcpy(level->unk34, chunk->unk4, word);
+#ifdef TARGET_PC
+        port_le16(level->unk34, (u32) word >> 1); /* (pixels: LoadImage's) */
+#endif
         chunk->unk4 += word;
         D_801F862C = heap_bottom(&D_8010304C) - D_801F862C;
     }
@@ -899,6 +908,9 @@ static inline void page_load(UnkStruct_80038878 *chunk, u16 x, u16 y, u16 bits) 
     rect.y = y + (D_800D8DE8.unk8[D_801F857C] == 0 ? 0x80 : 0);
     rect.w = 0x100 >> (2 - (bits >> 3));
     rect.h = 0x80;
+#ifdef TARGET_PC
+    port_le16(chunk->unk4, (bits >> 2) << 14);
+#endif
     LoadImage(&rect, (u32 *) chunk->unk4);
     chunk->unk4 += (bits >> 2) << 15;
 }
@@ -954,6 +966,9 @@ loop:
         D_801F8A54[i] = x;
         D_801F8A58[i] = y;
         D_801F8A5C[i] = bits;
+#ifdef TARGET_PC
+        port_le16(chunk_at(chunk), (bits >> 2) << 14);
+#endif
         D_801F8A50[i] = LoadTPage((u32 *) chunk_at(chunk), bits >> 3, abr, x, y, 0x100, 0x100);
         i++;
         chunk->unk4 += (bits >> 2) << 15;
@@ -1021,6 +1036,9 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
         ry = chunk_u16(chunk);
         w = chunk_u16(chunk);
         chunk->unk4 += 2;
+#ifdef TARGET_PC
+        port_le16(chunk->unk4, 0x100);
+#endif
         data = (u16 *) chunk->unk4;
         rect.x = x0 + rx;
         rect.y = y0 + ry;
@@ -1097,6 +1115,9 @@ s32 func_8003B38C(UnkStruct_80038878 *chunk, s32 *size) {
         return 0;
     }
     chunk_read(chunk, D_801F85A8[D_801F857C], m * sizeof(UnkStruct_801F85A4));
+#ifdef TARGET_PC
+    port_le_array(D_801F85A8[D_801F857C], m, UnkStruct_801F85A4);
+#endif
     for (t = 0; t < m; t++) {
         D_801F85A8[D_801F857C][t].unk20 = D_801F8A50[D_800D8DE8.unk4[D_801F857C]];
         if (D_800D8DE8.unk8[D_801F857C] == 0) {
@@ -1172,6 +1193,9 @@ s32 func_8003BB30(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
         rect.x = x0 + rx;
         rect.y = y0 + ry;
         rect.w = w;
+#ifdef TARGET_PC
+        port_le16(chunk->unk4, 0x100);
+#endif
         LoadImage(&rect, (u32 *) chunk->unk4);
         chunk->unk4 += 0x200;
         i++;
@@ -1224,6 +1248,9 @@ s32 func_8003BB30(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
         return 0;
     }
     chunk_read(chunk, D_801F85A4, D_801F85B0 * sizeof(UnkStruct_801F85A4));
+#ifdef TARGET_PC
+    port_le_array(D_801F85A4, D_801F85B0, UnkStruct_801F85A4);
+#endif
     k = 0;
     if (level->unk24 >= 0) {
         level->unk26 = x0;
@@ -1591,7 +1618,13 @@ s32 func_8003D178(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
     }
     n = chunk_s32(chunk);
     i = 0;
+#ifdef TARGET_PC
+    /* (the tag's bytes as the chunk's word, little-endian) */
+    if (n == (s32) ((u8) D_801F8894[0] | (u8) D_801F8894[1] << 8 | (u8) D_801F8894[2] << 16
+                    | (u32) (u8) D_801F8894[3] << 24)) {
+#else
     if (n == *(s32 *) D_801F8894) {
+#endif
         n = chunk_s32(chunk);
         while (1) {
             if (i >= n) {

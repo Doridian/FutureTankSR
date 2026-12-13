@@ -256,7 +256,11 @@ void func_800593A0(UnkStruct_800593A0 *stream, void **dst) {
 
     p = stream->unk4;
     stream->unk4 = p + 4;
+#ifdef TARGET_PC
+    size = p[0] | p[1] << 8 | p[2] << 16 | (u32) p[3] << 24; /* (the disc's order) */
+#else
     size = *(u32 *) p;
+#endif
     if (size <= 80 && size != 0) {
         *dst = heap_alloc_bottom(&D_8010304C, size);
         memcpy(*dst, stream->unk4, size);
@@ -691,21 +695,34 @@ void func_8005A57C(UnkStruct_8008EBD0 *snd) {
     }
 }
 
+/* A slot's entry for `player`, counting from 1.  D924's func_80023388
+   passes a unit's unk568, 0 for a unit no player drives: index -1, the
+   entry before the slot's, which is the previous slot's second player's,
+   or for slot 0 the field before the array (unk74[0][-1] is unk54[3][1],
+   unk34[0][-1] unk2C[1], unk54[0][-1] unk34[3][1]: all s32, laid out on
+   the host as on the PlayStation).  The port reads through a pointer, so that it
+   writes there too and the array's bounds aren't broken. */
+#ifdef TARGET_PC
+#define SLOT_PLAYER(a, slot, player) ((&(a)[slot][0])[(player) - 1])
+#else
+#define SLOT_PLAYER(a, slot, player) ((a)[slot][(player) - 1])
+#endif
+
 /* Shows message `msg` with `number` in a slot for 1.5 seconds (`player`
    counts from 1). */
 void func_8005A5E0(UnkStruct_8008EBD0 *snd, s32 msg, s32 player, s32 slot, s32 number) {
     func_8005A644(snd, msg, player, slot);
-    snd->unk54[slot][player - 1] = number;
+    SLOT_PLAYER(snd->unk54, slot, player) = number;
 }
 
 void func_8005A644(UnkStruct_8008EBD0 *snd, s32 msg, s32 player, s32 slot) {
-    snd->unk74[slot][player - 1] = D_801F8538 + 90;
-    snd->unk34[slot][player - 1] = msg;
-    snd->unk54[slot][player - 1] = -1;
+    SLOT_PLAYER(snd->unk74, slot, player) = D_801F8538 + 90;
+    SLOT_PLAYER(snd->unk34, slot, player) = msg;
+    SLOT_PLAYER(snd->unk54, slot, player) = -1;
 }
 
 void func_8005A688(UnkStruct_8008EBD0 *snd, s32 msg, s32 player, s32 slot) {
-    if (snd->unk34[slot][player - 1] == msg) {
+    if (SLOT_PLAYER(snd->unk34, slot, player) == msg) {
         func_8005A644(snd, 0, player, slot);
     }
 }

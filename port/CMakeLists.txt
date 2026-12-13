@@ -137,9 +137,15 @@ endforeach()
 # the host's and the target's triple, port/tools/cross-zig.cmake)
 set(PORT_AST_CLANG ${CMAKE_C_COMPILER} CACHE FILEPATH "the clang exe_data.py reads the C with")
 set(PORT_AST_TARGET "" CACHE STRING "the host's triple for exe_data.py's layouts, when it isn't PORT_AST_CLANG's default")
+set(PORT_AST_HOST_CLANG "" CACHE FILEPATH "the clang that reads the C as the host's, when it isn't PORT_AST_CLANG (the target's libc headers)")
 set(EXE_DATA_TARGET)
 if(PORT_AST_TARGET)
     set(EXE_DATA_TARGET --host-target ${PORT_AST_TARGET})
+endif()
+set(GAME_VARS_CLANG ${PORT_AST_CLANG})
+if(PORT_AST_HOST_CLANG)
+    list(APPEND EXE_DATA_TARGET --host-clang ${PORT_AST_HOST_CLANG})
+    set(GAME_VARS_CLANG ${PORT_AST_HOST_CLANG})
 endif()
 # (macOS: the SDK CMake gives its own compiles, for the clang exe_data.py runs)
 set(EXE_DATA_ENV)
@@ -147,7 +153,7 @@ if(APPLE AND IS_ABSOLUTE "${CMAKE_OSX_SYSROOT}")
     set(EXE_DATA_ENV ${CMAKE_COMMAND} -E env SDKROOT=${CMAKE_OSX_SYSROOT})
 endif()
 add_custom_command(
-    OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c ${GEN}/port_aliases.h
+    OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c ${GEN}/byteorder.c ${GEN}/digest.c ${GEN}/port_aliases.h
     COMMAND ${EXE_DATA_ENV} ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py --root ${ROOT}
         --version ${PORT_VERSION} --gen ${GEN} --clang ${PORT_AST_CLANG} ${EXE_DATA_TARGET} ${EXE_DATA_INPUT}
         --port-include ${CMAKE_CURRENT_SOURCE_DIR}/include --port-include ${CMAKE_CURRENT_SOURCE_DIR}/gte
@@ -191,7 +197,7 @@ endforeach()
 add_custom_command(
     OUTPUT ${GAME_VARS_TUS} ${GEN}/game_vars.c
     COMMAND ${EXE_DATA_ENV} ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/game_vars.py --gen ${GEN}
-        --clang ${PORT_AST_CLANG} ${GAME_VARS_TARGET} --flag=-std=gnu89 --flag=-fsigned-char --flag=-DTARGET_PC
+        --clang ${GAME_VARS_CLANG} ${GAME_VARS_TARGET} --flag=-std=gnu89 --flag=-fsigned-char --flag=-DTARGET_PC
         --flag=-D${PORT_VERSION_DEFINE}=1 --flag=-DNON_MATCHING --flag=-DPORT_ALIASES
         --flag=-I${ROOT}/include --flag=-I${CMAKE_CURRENT_SOURCE_DIR}/include
         --flag=-I${CMAKE_CURRENT_SOURCE_DIR}/gte --flag=-include --flag=${GEN}/port_aliases.h
@@ -264,10 +270,10 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
     host/cards.c host/discfind.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c
-    host/interp.c host/precise.c host/views.c host/netplay.c ${GEN}/hdtext_font.c
+    host/interp.c host/precise.c host/byteorder.c host/digest.c host/views.c host/netplay.c ${GEN}/hdtext_font.c
     net/session.c net/json.c net/rtc.c net/nice_detach.c
     host/pack.c host/pack_zip.c host/pack_yaml.c host/pack_stb.c
-    ${GEN}/exe_fill.c ${GEN}/game_vars.c
+    ${GEN}/exe_fill.c ${GEN}/byteorder.c ${GEN}/digest.c ${GEN}/game_vars.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
 target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host ${CMAKE_CURRENT_SOURCE_DIR}/include

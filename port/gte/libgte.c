@@ -176,6 +176,14 @@ void SetGeomScreen(s32 h) {
 }
 
 /* ---- CMB_06, CMB_07 ---- */
+/* an SXY register into memory as the PlayStation's swc2 leaves it: two
+   halfwords, x first (the primitive's x and y the game passes; the same
+   as a word on a little-endian host) */
+static void put_sxy(s32 *dst, u32 v) {
+    s16 h[2] = {(s16) v, (s16) (v >> 16)};
+    memcpy(dst, h, sizeof(h));
+}
+
 s32 RotAverageNclip3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, s32 *sxy0, s32 *sxy1, s32 *sxy2, s32 *p,
                      s32 *otz, s32 *flag) {
     PsxGte *g = port_gte();
@@ -189,9 +197,9 @@ s32 RotAverageNclip3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, s32 *sxy0, s32 *sxy1
     psx_gte_op(g, 0x4B400006); /* NCLIP */
     opz = (s32) psx_gte_read_data(g, 24);
     if (opz > 0) {
-        *sxy0 = (s32) psx_gte_read_data(g, 12);
-        *sxy1 = (s32) psx_gte_read_data(g, 13);
-        *sxy2 = (s32) psx_gte_read_data(g, 14);
+        put_sxy(sxy0, psx_gte_read_data(g, 12));
+        put_sxy(sxy1, psx_gte_read_data(g, 13));
+        put_sxy(sxy2, psx_gte_read_data(g, 14));
         if (port_gtewatch) {
             port_gtewatch->store(sxy0, 12);
             port_gtewatch->store(sxy1, 13);
@@ -219,9 +227,9 @@ s32 RotAverageNclip4(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, s32 *sx
     psx_gte_op(g, 0x4B400006); /* NCLIP */
     opz = (s32) psx_gte_read_data(g, 24);
     if (opz > 0) {
-        *sxy0 = (s32) psx_gte_read_data(g, 12);
-        *sxy1 = (s32) psx_gte_read_data(g, 13);
-        *sxy2 = (s32) psx_gte_read_data(g, 14);
+        put_sxy(sxy0, psx_gte_read_data(g, 12));
+        put_sxy(sxy1, psx_gte_read_data(g, 13));
+        put_sxy(sxy2, psx_gte_read_data(g, 14));
         if (port_gtewatch) {
             port_gtewatch->store(sxy0, 12);
             port_gtewatch->store(sxy1, 13);
@@ -231,7 +239,7 @@ s32 RotAverageNclip4(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, s32 *sx
         if (port_gtewatch)
             port_gtewatch->rtp(g, 1);
         psx_gte_op(g, 0x4A180001); /* RTPS */
-        *sxy3 = (s32) psx_gte_read_data(g, 14);
+        put_sxy(sxy3, psx_gte_read_data(g, 14));
         if (port_gtewatch)
             port_gtewatch->store(sxy3, 14);
         *p = (s32) psx_gte_read_data(g, 8);

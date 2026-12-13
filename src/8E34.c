@@ -817,15 +817,15 @@ void func_8001A0E4(s32 *level) {
             menu.unk0 = 0;
             menu.unk8 = D_80010718;
             menu.unkC = 1;
-            set_value(&D_800906C0[0], 0x36DB8 * 4);
-            D_800906C0[1].unk14 = (0x36DB8 - D_8010304C.unk0) * 4;
+            set_value(&D_800906C0[0], HEAP_WORDS * 4);
+            D_800906C0[1].unk14 = (HEAP_WORDS - D_8010304C.unk0) * 4;
             D_800906C0[7].unk14 = D_801F8630 * 4;
             D_800906C0[4].unk14 = D_801F85E8 * 4;
             D_800906C0[2].unk14 = D_80103050 * 4;
             D_800906C0[6].unk14 = D_801F8618 * 4;
             D_800906C0[5].unk14 = D_801F85EC * 4;
             D_800906C0[8].unk14 = D_801F8634 * 4;
-            D_800906C0[10].unk14 = (0x36DB8 - (D_801F861C + D_801F8630)) * 4;
+            D_800906C0[10].unk14 = (HEAP_WORDS - (D_801F861C + D_801F8630)) * 4;
             D_800906C0[9].unk14 = D_801F8628 * 4;
             D_801F8544 = func_8001B130(&menu, 0);
             break;

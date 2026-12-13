@@ -87,7 +87,19 @@ static void run_out(void) {
         return;
     dispatching = 1;
     while (out_req.active) {
+        size_t from = out_req.done;
         out_req.done += psx_mdec_read(&mdec, out_req.buf + out_req.done, out_req.words - out_req.done);
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+        /* (a big-endian host: memory holds the pixels as halfwords in the
+           host's order, two to a word, as LoadImage takes them) */
+        for (size_t i = from; i < out_req.done; i++) {
+            u32 w = out_req.buf[i];
+            u16 h[2] = {(u16)w, (u16)(w >> 16)};
+            memcpy(&out_req.buf[i], h, 4);
+        }
+#else
+        (void)from;
+#endif
         if (out_req.done < out_req.words)
             break; /* waits for more input */
         out_req.active = 0;
@@ -134,7 +146,8 @@ DECDCTENV *DecDCTPutEnv(DECDCTENV *env) {
 
 /* the run-level data's size in words: the frame's first halfword */
 s32 DecDCTBufSize(u32 *bs) {
-    return (s32)(*bs & 0xFFFF);
+    const u8 *b = (const u8 *)bs; /* (the disc's bytes, little-endian) */
+    return (s32)(b[0] | b[1] << 8);
 }
 
 /* mode bit 0: 24-bit (else 15-bit); bit 1: bit 15 set on every pixel */

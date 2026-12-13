@@ -1,0 +1,96 @@
+# Controller 1 for make port-check PORT_SCRIPT=missions (us, NTSC: 60
+# frames a second), from power-on with no memory card (tools/src/psx_run.c
+# has the format; the "#poke" lines are psx_run's $PSX_RUN_POKE by name,
+# through tools/script_pokes.py, and the port reads them itself).
+#
+# Six missions in a row.  Each but the last is won by the script, not the
+# pad: the pokes set D_801F8548 to 5 and D_801F8544 to 14, what the level
+# script's "won" opcode does (src/1F950.c, 0x29; tools/card_check.py does
+# the same).  CROSS held as the level's movie starts leaves it out (48EB4's
+# func_80058ECC; the emulator's MDEC rounds the movies' pictures its own
+# way, docs/PORT.md); the results about 900 frames after the poke (CROSS
+# CONTINUE), the prototype selection, the next briefing (CROSS through the
+# loads) and the next mission in play about 2100 frames after the poke.
+#
+# Where the game is (frames of this run, in the emulator): New game one
+# player and the first mission (Hidden Desert Base), as mission1.us.txt,
+# in play by 2200, won at 2500, its results by 3300; the second (Occupied
+# City) in play by 4600, driven, every weapon fired, won at 5600; the
+# third (Enemy Air Base) in play by 7700, won at 8700; the fourth (Canyon
+# Run) in play by 10800, "GAME OVER" on the screen by 11100 and won there;
+# the fifth (Wastelands) in play by 13200, won at 14200, its results by
+# 15600; the sixth (Fortified City, at dusk) in play by 16300 to the end.
+#
+# length: 17400
+# frames: 2200,3300,4600,5600,7700,8700,10800,11100,13200,14200,15600,16300,17400
+#poke 2500 D_801F8548 5
+#poke 2500 D_801F8544 14
+#poke 5600 D_801F8548 5
+#poke 5600 D_801F8544 14
+#poke 8700 D_801F8548 5
+#poke 8700 D_801F8544 14
+#poke 11100 D_801F8548 5
+#poke 11100 D_801F8544 14
+#poke 14200 D_801F8548 5
+#poke 14200 D_801F8544 14
+200  - every 60 START
+900  -
+1100 - every 90 CROSS
+2200 -
+2300 UP
+2400 UP LEFT every 40 CROSS
+2500 -
+2700 CROSS
+2850 -
+3500 CROSS
+3506 -
+3700 - every 90 CROSS
+4600 -
+4800 UP
+4950 UP LEFT every 40 CROSS
+5100 UP RIGHT every 50 SQUARE
+5250 UP every 60 TRIANGLE
+5400 DOWN every 30 CROSS
+5600 -
+5800 CROSS
+5950 -
+6600 CROSS
+6606 -
+6800 - every 90 CROSS
+7700 -
+7900 UP
+8050 UP LEFT every 40 CROSS
+8200 UP RIGHT every 50 SQUARE
+8350 UP every 60 TRIANGLE
+8500 DOWN every 30 CROSS
+8700 -
+8900 CROSS
+9050 -
+9700 CROSS
+9706 -
+9900 - every 90 CROSS
+10800 -
+11100 -
+11300 CROSS
+11450 -
+12100 CROSS
+12106 -
+12300 - every 90 CROSS
+13200 -
+13400 UP
+13550 UP LEFT every 40 CROSS
+13700 UP RIGHT every 50 SQUARE
+13850 UP every 60 TRIANGLE
+14000 DOWN every 30 CROSS
+14200 -
+14400 CROSS
+14550 -
+15200 CROSS
+15206 -
+15400 - every 90 CROSS
+16300 -
+16500 UP
+16650 UP LEFT every 40 CROSS
+16800 UP RIGHT every 50 SQUARE
+16950 UP every 60 TRIANGLE
+17100 DOWN every 30 CROSS

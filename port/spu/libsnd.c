@@ -1448,7 +1448,51 @@ s16 SsUtSetVVol(s16 vc, s16 voll, s16 volr) {
 
 /* ---- vs_vh.c, vs_vtb.c, vs_vtc.c, vs_vab.c: the VABs ---- */
 
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+/* A big-endian host (docs/PORT.md, "Big-endian and 32-bit hosts"): the
+   VAB's header as the disc has it (little-endian) into the host's order,
+   in place, once (its form tells: "pBAV" read the host's way is
+   0x70424156 until then): the header, every program and tone, the VAGs'
+   sizes. */
+static void vh_to_host(u8 *addr) {
+    VabHdr *hdr = (VabHdr *)addr;
+    if ((uint32_t)hdr->form != 0x70424156u)
+        return;
+    hdr->form = (int32_t)__builtin_bswap32((uint32_t)hdr->form);
+    hdr->ver = (int32_t)__builtin_bswap32((uint32_t)hdr->ver);
+    hdr->id = (int32_t)__builtin_bswap32((uint32_t)hdr->id);
+    hdr->fsize = __builtin_bswap32(hdr->fsize);
+    hdr->reserved0 = __builtin_bswap16(hdr->reserved0);
+    hdr->ps = __builtin_bswap16(hdr->ps);
+    hdr->ts = __builtin_bswap16(hdr->ts);
+    hdr->vs = __builtin_bswap16(hdr->vs);
+    hdr->reserved1 = __builtin_bswap32(hdr->reserved1);
+    int nprogs = ((hdr->form & 0xFF) == 'p' && hdr->ver >= 5) ? 0x80 : 0x40;
+    ProgAtr *progs = (ProgAtr *)(addr + sizeof(VabHdr));
+    for (int i = 0; i < nprogs; i++) {
+        progs[i].attr = (int16_t)__builtin_bswap16((uint16_t)progs[i].attr);
+        progs[i].reserved1 = __builtin_bswap32(progs[i].reserved1);
+        progs[i].reserved2 = __builtin_bswap32(progs[i].reserved2);
+    }
+    VagAtr *tones = (VagAtr *)(progs + nprogs);
+    for (int i = 0; i < hdr->ps * 16; i++) {
+        tones[i].adsr1 = __builtin_bswap16(tones[i].adsr1);
+        tones[i].adsr2 = __builtin_bswap16(tones[i].adsr2);
+        tones[i].prog = (int16_t)__builtin_bswap16((uint16_t)tones[i].prog);
+        tones[i].vag = (int16_t)__builtin_bswap16((uint16_t)tones[i].vag);
+        for (int k = 0; k < 4; k++)
+            tones[i].reserved[k] = (int16_t)__builtin_bswap16((uint16_t)tones[i].reserved[k]);
+    }
+    uint16_t *vagoff = (uint16_t *)(tones + hdr->ps * 16);
+    for (int i = 0; i < 256; i++)
+        vagoff[i] = __builtin_bswap16(vagoff[i]);
+}
+#endif
+
 static int16_t SsVabOpenHeadWithMode(u8 *addr, int16_t vabid, int16_t mode, uint32_t sbaddr) {
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+    vh_to_host(addr);
+#endif
     int16_t id = VAB_MAX;
     VabHdr *hdr = (VabHdr *)addr;
     ProgAtr *progs;

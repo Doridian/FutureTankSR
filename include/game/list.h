@@ -66,16 +66,6 @@ typedef struct UnkStruct_80057E58 {
 } UnkStruct_80057E58;
 SIZE_CHECK(UnkStruct_80057E58, 0x58);
 
-/* what D_80102CFC holds (D924's, 2E710's and 4B16C's; 3370's .data) */
-typedef struct UnkStruct_80102CFC {
-    /* 0x00 */ s16 unk0;  /* how many unkC (4B16C's func_8005E1B4 steps through them) */
-    /* 0x02 */ u8 unk2[0xA];
-    /* 0x0C */ s16 *unkC; /* images (D_801F85A4's) */
-    /* 0x10 */ u8 unk10[0x38];
-} UnkStruct_80102CFC;
-SIZE_CHECK(UnkStruct_80102CFC, 0x48);
-extern UnkStruct_80102CFC D_80102CFC[];
-
 /* One of an animation's frames, in one direction. */
 typedef struct UnkStruct_80057680 {
     /* 0x0 */ s16 unk0;
@@ -108,6 +98,10 @@ typedef struct UnkStruct_80102C9C {
     /* 0x14 */ UnkStruct_80057680 **unk14; /* the frames, by direction */
 } UnkStruct_80102C9C;
 SIZE_CHECK(UnkStruct_80102C9C, 0x18);
+/* [4] and [7] are two effects' animations (D924, 2E710: a unit's unk8EC,
+   D_800D1074's objects), [4]'s frames the menus' cursor (4B16C's
+   func_8005E1B4); the original's code reached them from a label of its
+   own at [4] (D_80102CFC, with 0x48-byte steps: [7] is 0x48 past [4]) */
 extern UnkStruct_80102C9C D_80102C9C[0x16];
 
 /* An animation playing (func_800578FC), a node of D_801F88D0's list (a

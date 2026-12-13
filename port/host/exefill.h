@@ -13,6 +13,7 @@ typedef struct PortExeLeaf {
     unsigned size;           /* bytes (a pointer: 4 on the PlayStation) */
     int target;
     long delta;
+    unsigned unit;           /* a run's scalars' width (1: bytes): a big-endian host swaps them */
 } PortExeLeaf;
 
 typedef struct PortExeFill {

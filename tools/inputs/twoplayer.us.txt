@@ -1,0 +1,40 @@
+# Controllers 1 and 2 for make port-check PORT_SCRIPT=twoplayer (us,
+# NTSC: 60 frames a second), from power-on; `2:BUTTON` is controller 2's
+# (tools/src/psx_run.c's format: psx_run plugs controller 2 in only for a
+# script that presses its buttons).
+#
+# The two-player mode: the intro skipped (START), the main menu by 1000,
+# DOWN: NEW GAME TWO PLAYER; the two prototype selections (one a player)
+# by 1200, CROSS on each (controller 1's, then controller 2's); the arena
+# selection by 1450: DOWN to HOT TREADS, CROSS; the arena loaded and the
+# match in play by 2500, the screen split in two, one half a player: both
+# drive, turn and fire every weapon (L1/R1/L2/R2 change the view and the
+# weapon) to the end.
+#
+# length: 5400
+# frames: 1200,1450,1600,2500,2900,3300,3700,4100,4500,4900,5400
+200  - every 60 START
+900  -
+1000 DOWN
+1006 -
+1060 CROSS
+1066 -
+1300 CROSS
+1306 -
+1400 2:CROSS
+1406 -
+1500 DOWN
+1506 -
+1550 CROSS
+1556 -
+1600 - every 90 CROSS 2:CROSS
+2500 -
+2600 UP 2:UP
+2800 UP LEFT 2:UP RIGHT every 40 CROSS 2:CROSS
+3100 UP RIGHT 2:DOWN every 50 SQUARE 2:SQUARE
+3400 UP 2:UP LEFT every 60 TRIANGLE 2:CROSS
+3700 DOWN 2:UP every 30 CROSS 2:CIRCLE
+4000 LEFT 2:RIGHT every 40 CROSS 2:CROSS
+4300 UP R1 2:UP L1 every 50 L2 2:R2
+4600 UP 2:UP every 30 CROSS 2:CROSS
+5000 -

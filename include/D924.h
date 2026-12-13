@@ -177,8 +177,8 @@ typedef struct UnkStruct_8001F84C {
     /* 0x00 */ struct UnkStruct_8001F84C *next;
     /* 0x04 */ struct UnkStruct_8001F84C *prev;
     /* 0x08 */ UnkStruct_80057E58 unk8;
-    /* 0x60 */ struct UnkStruct_80102CFC *unk60;
-    /* 0x64 */ struct UnkStruct_80102CFC *unk64;
+    /* 0x60 */ struct UnkStruct_80102C9C *unk60; /* animations (D_80102C9C's), only tested for NULL */
+    /* 0x64 */ struct UnkStruct_80102C9C *unk64;
     /* 0x68 */ s16 unk68;
     /* 0x6A */ s16 unk6A;
     /* 0x6C */ u32 unk6C; /* frame counts (D_801F8538) */
@@ -274,14 +274,6 @@ extern s16 D_800D8EA6;
 
 
 /* 3370's .data */
-typedef struct UnkStruct_800CFFC4 {
-    /* 0x0 */ SVECTOR unk0;
-    /* 0x8 */ s32 unk8;
-    /* 0xC */ s32 unkC;
-} UnkStruct_800CFFC4;
-SIZE_CHECK(UnkStruct_800CFFC4, 0x10);
-extern UnkStruct_800CFFC4 D_800CFFC4[];
-
 typedef struct UnkStruct_800D1EFC {
     /* 0x0 */ s32 unk0;
     /* 0x4 */ s32 unk4;
@@ -355,13 +347,13 @@ void func_8001F2C8(UnkStruct_8001F240 *p, SVECTOR *pos, s32 kind);
 void func_8001F550(UnkStruct_8001F550 *p);
 void func_8001F584(UnkStruct_8001F550 *p, UnkStruct_800219C4 *unit, s32 kind);
 void func_8001F670(UnkStruct_8001F670 *p);
-void func_8001F6BC(UnkStruct_8001F670 *p, UnkStruct_800219C4 *unit, UnkStruct_80102CFC *a, UnkStruct_80102CFC *b);
+void func_8001F6BC(UnkStruct_8001F670 *p, UnkStruct_800219C4 *unit, UnkStruct_80102C9C *a, UnkStruct_80102C9C *b);
 void func_8001F73C(UnkStruct_8001F670 *p);
 void func_8001F7DC(UnkStruct_8001F670 *p);
 void func_8001F818(UnkStruct_8001F670 *p);
 void func_8001F84C(UnkStruct_8001F84C *p);
-void func_8001F8B0(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102CFC *a, UnkStruct_80102CFC *b);
-void func_8001F978(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102CFC *a, UnkStruct_80102CFC *b);
+void func_8001F8B0(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102C9C *a, UnkStruct_80102C9C *b);
+void func_8001F978(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102C9C *a, UnkStruct_80102C9C *b);
 void func_8001FA40(UnkStruct_8001F84C *p);
 void func_8001FADC(UnkStruct_8001FADC *p);
 void func_8001FB48(UnkStruct_8001FADC *p, s32 kind);

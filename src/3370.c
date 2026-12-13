@@ -777,7 +777,7 @@ void func_80014254(void) {
 void func_8001428C(void) {
     func_80017C84(&D_8008E6AC);
     func_8005A96C(&D_801DED1C);
-    D_8010304C.unk0 = 0x36DB8;
+    D_8010304C.unk0 = HEAP_WORDS;
     D_8008EBC8.unk0 = 0x100;
     D_8008EBC4 = SCRATCHPAD;
     D_80103040.unk8 = D_801E7D08;
@@ -2744,10 +2744,17 @@ void func_80017EEC(UnkStruct_8008E6AC *pads) {
     s32 any;
 
     pads->unk8 = pads->unk0;
+#ifdef TARGET_PC
+    /* (by value: the host's byte order may be big-endian) */
+    (void) down;
+    pads->unk0 = pads->unk68[0].unk0[3] | pads->unk68[0].unk0[2] << 8 | pads->unk68[1].unk0[3] << 16
+               | (u32) pads->unk68[1].unk0[2] << 24;
+#else
     down[0] = pads->unk68[0].unk0[3];
     down[1] = pads->unk68[0].unk0[2];
     down[2] = pads->unk68[1].unk0[3];
     down[3] = pads->unk68[1].unk0[2];
+#endif
     pads->unk0 = ~pads->unk0;
     if (func_80017EEC_only(pads, 0xF)) {
         if (pads->unk60 != 0) {

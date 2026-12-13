@@ -455,19 +455,34 @@ $(TEXT_FIT_TEST): port/gpu/tests/test_text_fit.c port/gpu/text_fit.c port/gpu/te
 # PORT_CHECK_FLAGS goes to port_check (--dump DIR, --align, --list N,
 # --frames A-B, ...); PORT_RUN_FLAGS to the port (PORT_TIMING= for none).
 # The emulator's recording is kept until the disc, the script or the hooks
-# change.
+# change.  The pixels the emulator's GPU plugin is known to draw wrong, where
+# the port and Mednafen's GPU agree (port/tools/emu_exceptions/<script>.txt,
+# when there is one), are port_check's --exceptions: port-exceptions writes
+# the file from the emulator's recording with tools/src/gpu_oracle.c,
+# port-exceptions-check says it is still that and that Mednafen draws no
+# pixel the port draws differently from the emulator as the emulator does.
+# PORT_SCRIPT names another script of tools/inputs
+# (PORT_SCRIPT=missions checks tools/inputs/missions.<v>.txt in
+# build/<v>/port-check-missions/), for as many frames as its "# length: N"
+# line says (else 7800); its "#poke" lines go to both sides (psx_run's
+# $$PSX_RUN_POKE through tools/script_pokes.py; the port reads them).
 PORT_BUILD     ?= build/port
 PORT_EXE        = $(PORT_BUILD)/futuretanksr
 PORT_CHECK      = $(PORT_BUILD)/port_check
-PORT_FRAMES    ?= 7800
-PORT_CHECK_DIR  = $(BUILD_DIR)/port-check
-PORT_INPUT      = $(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+PORT_SCRIPT    ?= mission1
+PORT_INPUT      = $(TOOLS_DIR)/inputs/$(PORT_SCRIPT).$(VERSION).txt
+PORT_FRAMES    ?= $(or $(shell sed -n 's/^\# length: *\([0-9]*\).*/\1/p' $(PORT_INPUT) 2>/dev/null),7800)
+PORT_CHECK_DIR  = $(BUILD_DIR)/port-check$(if $(filter mission1,$(PORT_SCRIPT)),,-$(PORT_SCRIPT))
 PORT_EMU_LOG    = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log
 PORT_TRACE      = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).trace
 PORT_HOOKS      = $(PORT_CHECK_DIR)/hooks.txt
 PORT_TIMING    ?= --timing $(PORT_TRACE)
+PORT_EXC_FILE   = port/tools/emu_exceptions/$(basename $(notdir $(PORT_INPUT))).txt
+PORT_EXCEPTIONS = $(if $(wildcard $(PORT_EXC_FILE)),--exceptions $(PORT_EXC_FILE))
+GPU_ORACLE      = build/tools/gpu_oracle
+GPU_ORACLE_MED  = $(AV_ORACLES)/mednafen/src/psx
 
-.PHONY: port port-check
+.PHONY: port port-check port-exceptions port-exceptions-check
 port:
 	test -f $(PORT_BUILD)/CMakeCache.txt || cmake -S port -B $(PORT_BUILD) -G Ninja \
 		-DCMAKE_C_COMPILER=clang -DPORT_VERSION=$(VERSION)
@@ -486,6 +501,7 @@ $(PORT_HOOKS): port $(ELF)
 $(PORT_EMU_LOG): $(CUE) $(PORT_INPUT) $(PORT_HOOKS) | $(PSX_RUN)
 	@mkdir -p $(PORT_CHECK_DIR)/emu
 	PSX_RUN_GPULOG=$@.part PSX_RUN_GPULOG_FRAMES=1-$(PORT_FRAMES) PSX_RUN_TRACE=$(PORT_TRACE) \
+		PSX_RUN_POKE="$$($(PYTHON) $(TOOLS_DIR)/script_pokes.py $(PORT_INPUT) $(BUILD_DIR)/$(BASENAME).$(VERSION).map)" \
 		PSX_RUN_HOOKS=$(PORT_HOOKS) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
 		$(PORT_CHECK_DIR)/emu $(PORT_FRAMES) $(PORT_INPUT)
 	mv $@.part $@
@@ -493,7 +509,28 @@ $(PORT_EMU_LOG): $(CUE) $(PORT_INPUT) $(PORT_HOOKS) | $(PSX_RUN)
 port-check: port $(PORT_EMU_LOG)
 	nice -n 10 $(PORT_EXE) --headless -q --no-sound --frames $(PORT_FRAMES) --input $(PORT_INPUT) \
 		$(PORT_TIMING) --gpulog $(PORT_CHECK_DIR)/port.log $(PORT_RUN_FLAGS) disc/$(VERSION)/*.cue
-	$(PORT_CHECK) --frames 8-$(PORT_FRAMES) $(PORT_CHECK_FLAGS) $(PORT_EMU_LOG) $(PORT_CHECK_DIR)/port.log
+	$(PORT_CHECK) --frames 8-$(PORT_FRAMES) $(PORT_EXCEPTIONS) $(PORT_CHECK_FLAGS) $(PORT_EMU_LOG) $(PORT_CHECK_DIR)/port.log
+
+$(GPU_ORACLE): $(TOOLS_DIR)/src/gpu_oracle.c $(TOOLS_DIR)/src/gpu_oracle_mednafen.cpp \
+		$(wildcard $(TOOLS_DIR)/src/mednafen_shim/*.h) port/gpu/gpu.c port/gpu/gpu_soft.c $(wildcard port/gpu/*.h) \
+		$(AV_ORACLE_SRC)
+	@mkdir -p $@.o
+	for f in gpu_core gpu_polygon gpu_line gpu_sprite; do \
+		$(CXX) -O2 -w -c $(MED_SHIM) -I $(GPU_ORACLE_MED) -o $@.o/$$f.o $(GPU_ORACLE_MED)/$$f.cpp || exit 1; done
+	$(CXX) -O2 -w -c $(MED_SHIM) -I $(GPU_ORACLE_MED) -o $@.o/driver.o $(TOOLS_DIR)/src/gpu_oracle_mednafen.cpp
+	$(CC) -std=c11 -O2 -g -Wall -o $@ $(TOOLS_DIR)/src/gpu_oracle.c port/gpu/gpu.c port/gpu/gpu_soft.c \
+		$@.o/gpu_core.o $@.o/gpu_polygon.o $@.o/gpu_line.o $@.o/gpu_sprite.o $@.o/driver.o -lstdc++ -lm
+
+port-exceptions: $(GPU_ORACLE) $(PORT_EMU_LOG)
+	$(GPU_ORACLE) --frames 8-$(PORT_FRAMES) $(PORT_EMU_LOG)
+	{ cat port/tools/emu_exceptions/header.txt; \
+	  $(GPU_ORACLE) --frames 8-$(PORT_FRAMES) --exceptions $(PORT_EMU_LOG); } > $(PORT_EXC_FILE)
+
+port-exceptions-check: $(GPU_ORACLE) $(PORT_EMU_LOG)
+	$(GPU_ORACLE) --frames 8-$(PORT_FRAMES) $(PORT_EMU_LOG)
+	$(GPU_ORACLE) --frames 8-$(PORT_FRAMES) --exceptions $(PORT_EMU_LOG) \
+		| diff -u <(grep -v '^#' $(PORT_EXC_FILE) 2>/dev/null) - \
+		&& echo "$(PORT_EXC_FILE): Mednafen's GPU draws every pixel listed as the port"
 
 # The port's determinism (docs/PORT.md, "Determinism"): PORT_DET_RUNS runs
 # of each renderer at once, ASLR on, mission1's input for PORT_FRAMES
@@ -505,6 +542,63 @@ PORT_DET_RUNS  ?= 2
 port-determinism: port
 	tools/port_determinism.sh $(PORT_EXE) disc/$(VERSION)/*.cue $(PORT_INPUT) $(PORT_FRAMES) \
 		$(PORT_DET_RUNS) $(BUILD_DIR)/port-determinism
+
+# Other hosts (docs/PORT.md, "Big-endian and 32-bit hosts"): the port
+# cross-built with zig cc for each of PORT_HOSTS (s390x: big-endian, run
+# under qemu-s390x; i386: 32-bit) into build/port-<host>[-eu]; mission1's
+# picture hashes, the digest of the game's variables and the sound must be
+# this host's (tools/port_hosts_check.sh, into build/<v>/port-hosts/).
+PORT_HOSTS     ?= s390x i386
+
+# The committed references (docs/PORT.md, "References"): port/ref/<script>.<v>.txt
+# has, for each frame of the script's run (the port alone, headless, the
+# software renderer, no sound), the picture's hash and the digest of the
+# game's variables (--digest-log): hashes only.  port-ref writes it,
+# port-ref-check runs the port and compares.  port-ram-check compares the
+# game's variables with the emulator's RAM at the script's checkpoints
+# (its `# frames:` line), the port run on the emulator's timing as
+# port-check does (port/tools/ram_compare.py; the variables that differ
+# for a known reason go in port/ref/ram_known.<v>.txt, none yet).
+PORT_REF        = port/ref/$(PORT_SCRIPT).$(VERSION).txt
+PORT_REF_RUN    = nice -n 10 $(PORT_EXE) --headless -q --no-sound --renderer soft --frames $(PORT_FRAMES) \
+		--input $(PORT_INPUT) --digest-log $(PORT_CHECK_DIR)/ref.txt disc/$(VERSION)/*.cue
+PORT_RAM_FRAMES = $(shell sed -n 's/^\# frames: *//p' $(PORT_INPUT))
+PORT_RAM_KNOWN  = port/ref/ram_known.$(VERSION).txt
+
+.PHONY: port-hosts-check port-ref port-ref-check port-ram-check
+port-hosts-check: port
+	tools/port_hosts_check.sh $(PORT_EXE) $(VERSION) disc/$(VERSION)/*.cue $(PORT_INPUT) $(PORT_FRAMES) \
+		$(BUILD_DIR)/port-hosts $(PORT_HOSTS)
+
+port-ref: port
+	@mkdir -p $(PORT_CHECK_DIR) port/ref
+	$(PORT_REF_RUN)
+	{ echo "# $(PORT_REF): the port's run of $(PORT_INPUT), $(PORT_FRAMES) frames"; \
+	  echo "# (make VERSION=$(VERSION) port-ref): frame, the picture's hash, the digest of"; \
+	  echo "# the game's variables (port/host/digest.c). Hashes only."; \
+	  cat $(PORT_CHECK_DIR)/ref.txt; } >$(PORT_REF)
+
+port-ref-check: port
+	@mkdir -p $(PORT_CHECK_DIR)
+	$(PORT_REF_RUN)
+	grep -v '^#' $(PORT_REF) | diff -q - $(PORT_CHECK_DIR)/ref.txt >/dev/null \
+		|| { grep -v '^#' $(PORT_REF) | paste -d' ' - $(PORT_CHECK_DIR)/ref.txt \
+		     | awk '$$2 != $$5 || $$3 != $$6 { print "$(PORT_REF): frame " $$1 " differs (" \
+		       ($$2 != $$5 ? "the picture" : "the game'"'"'s variables") ")"; exit }'; exit 1; }
+	@echo "$(PORT_REF): $(PORT_FRAMES) frames, every picture and the game's variables the same"
+
+port-ram-check: port $(PORT_EMU_LOG)
+	@mkdir -p $(PORT_CHECK_DIR)/ram
+	nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) $(PORT_CHECK_DIR)/ram $(PORT_RAM_FRAMES) $(PORT_INPUT) >/dev/null
+	nice -n 10 $(PORT_EXE) --headless -q --no-sound --frames $(lastword $(subst $(comma), ,$(PORT_RAM_FRAMES))) \
+		--input $(PORT_INPUT) $(PORT_TIMING) --digest-log $(PORT_CHECK_DIR)/ram/port \
+		--digest-at $(PORT_RAM_FRAMES) disc/$(VERSION)/*.cue
+	status=0; for f in $(subst $(comma), ,$(PORT_RAM_FRAMES)); do \
+		printf 'frame %s: ' $$f; \
+		$(PYTHON) port/tools/ram_compare.py --gen $(PORT_BUILD)/gen --mask $(PORT_CHECK_DIR)/ram/port.mask \
+			$(if $(wildcard $(PORT_RAM_KNOWN)),--allow $(PORT_RAM_KNOWN)) $(PORT_RAM_FLAGS) \
+			$(PORT_CHECK_DIR)/ram/$$f.ram $(PORT_CHECK_DIR)/ram/port.$$f.ram || status=1; \
+	done; exit $$status
 
 # The port's benchmark (docs/PORT.md, "Performance"): port/tools/bench.py
 # runs the port headless over mission1 with --bench in its configurations

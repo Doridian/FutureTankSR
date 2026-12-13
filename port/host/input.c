@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "host.h"
+#include "game_vars.h"
 
 #ifdef PORT_HAVE_SDL
 #include <SDL.h>
@@ -40,7 +41,8 @@ static SDL_GameController *pads[2];
 #endif
 
 /* --input: from FRAME on, BUTTON... held, and the ones after `every N`
-   pressed for the last 4 of every N frames, until the next line */
+   pressed for the last 4 of every N frames, until the next line; in the
+   first player's script, `2:BUTTON` is controller 2's */
 #define TAP_FRAMES 4
 static struct step {
     unsigned frame, held, tap, every;
@@ -57,20 +59,89 @@ static const struct {
     { "L2", PAD_L2 },       { "R2", PAD_R2 },
 };
 
+/* a script's "#poke FRAME NAME[+OFFSET] VALUE" lines (a comment to
+   psx_run, which takes them as $PSX_RUN_POKE: tools/script_pokes.py): the
+   32-bit word at the game's variable NAME (+OFFSET bytes) set to VALUE
+   before frame FRAME runs, as psx_run's poke (a test's shortcut: a mission
+   won, a level chosen) */
+static struct poke {
+    unsigned frame, offset;
+    int32_t value;
+    char name[64];
+} *pokes;
+static int npokes;
+
+static void parse_poke(const char *path, int lineno, char *line) {
+    struct poke k;
+    char name[80], *plus;
+    long value;
+
+    memset(&k, 0, sizeof(k));
+    if (sscanf(line, "#poke %u %79s %li", &k.frame, name, &value) != 3) {
+        port_fatal("%s:%d: bad #poke (FRAME NAME[+OFFSET] VALUE)\n", path, lineno);
+    }
+    if ((plus = strchr(name, '+')) != NULL) {
+        *plus = 0;
+        k.offset = (unsigned) strtoul(plus + 1, NULL, 0);
+    }
+    if (strlen(name) >= sizeof(k.name)) {
+        port_fatal("%s:%d: #poke: name too long\n", path, lineno);
+    }
+    strcpy(k.name, name);
+    k.value = (int32_t) value;
+    pokes = realloc(pokes, sizeof(*pokes) * (size_t) (npokes + 1));
+    pokes[npokes++] = k;
+}
+
+static void apply_pokes(void) {
+    unsigned frame = port_vblanks + 1;
+    int i;
+
+    for (i = 0; i < npokes; i++) {
+        const PortGameVar *const *t;
+        const PortGameVar *v = NULL;
+
+        if (pokes[i].frame != frame) {
+            continue;
+        }
+        for (t = port_game_var_tables; *t && !v; t++) {
+            const PortGameVar *w;
+
+            for (w = *t; w->addr; w++) {
+                if (strcmp(w->name, pokes[i].name) == 0) {
+                    v = w;
+                    break;
+                }
+            }
+        }
+        if (!v || pokes[i].offset + 4 > v->size) {
+            port_fatal("#poke: no variable %s with a word at +%u\n", pokes[i].name, pokes[i].offset);
+        }
+        memcpy((char *) v->addr + pokes[i].offset, &pokes[i].value, 4);
+        port_log("frame %u: %s+%u = %d (#poke)\n", frame, pokes[i].name, pokes[i].offset, pokes[i].value);
+    }
+}
+
 void host_input_script_pad(const char *path, int pad) {
     FILE *f = fopen(path, "r");
     char line[512];
     int lineno = 0;
+    struct step *other = NULL; /* (2:BUTTON's, each line's) */
+    int nother = 0, uses_other = 0;
 
     if (!f) {
         port_fatal("can't read %s\n", path);
     }
     while (fgets(line, sizeof(line), f)) {
         char *tok, *hash = strchr(line, '#');
-        struct step st = { 0, 0, 0, 0 };
-        unsigned *b = &st.held;
+        struct step st = { 0, 0, 0, 0 }, st2 = { 0, 0, 0, 0 };
+        unsigned *b = &st.held, *b2 = &st2.held;
 
         lineno++;
+        if (strncmp(line, "#poke", 5) == 0) {
+            parse_poke(path, lineno, line);
+            continue;
+        }
         if (hash) {
             *hash = 0;
         }
@@ -78,25 +149,32 @@ void host_input_script_pad(const char *path, int pad) {
         if (!tok) {
             continue;
         }
-        st.frame = (unsigned) strtoul(tok, NULL, 0);
+        st.frame = st2.frame = (unsigned) strtoul(tok, NULL, 0);
         while ((tok = strtok(NULL, " \t\r\n")) != NULL) {
             size_t k;
+            unsigned *into = b;
 
             if (strcmp(tok, "-") == 0) {
                 continue;
             }
             if (strcmp(tok, "every") == 0) {
                 tok = strtok(NULL, " \t\r\n");
-                st.every = tok ? (unsigned) strtoul(tok, NULL, 0) : 0;
+                st.every = st2.every = tok ? (unsigned) strtoul(tok, NULL, 0) : 0;
                 if (st.every < 2 * TAP_FRAMES) {
                     port_fatal("%s:%d: bad 'every'\n", path, lineno);
                 }
                 b = &st.tap;
+                b2 = &st2.tap;
                 continue;
+            }
+            if (strncmp(tok, "2:", 2) == 0 && pad == 0) {
+                tok += 2;
+                into = b2;
+                uses_other = 1;
             }
             for (k = 0; k < sizeof(button_names) / sizeof(button_names[0]); k++) {
                 if (strcmp(tok, button_names[k].name) == 0) {
-                    *b |= button_names[k].bit;
+                    *into |= button_names[k].bit;
                     break;
                 }
             }
@@ -106,8 +184,17 @@ void host_input_script_pad(const char *path, int pad) {
         }
         steps[pad] = realloc(steps[pad], sizeof(*steps[pad]) * (size_t) (nsteps[pad] + 1));
         steps[pad][nsteps[pad]++] = st;
+        other = realloc(other, sizeof(*other) * (size_t) (nother + 1));
+        other[nother++] = st2;
     }
     fclose(f);
+    if (uses_other) {
+        free(steps[1]);
+        steps[1] = other;
+        nsteps[1] = nother;
+    } else {
+        free(other);
+    }
 }
 
 void host_input_script(const char *path) {
@@ -266,6 +353,9 @@ void host_input_poll(void) {
     int i;
 #endif
 
+    if (npokes) {
+        apply_pokes();
+    }
     if (pads_log) {
         unsigned fr = port_vblanks - 1;
 

@@ -2,7 +2,9 @@
  * The few names Mednafen's src/psx/mdec.cpp and cdc.cpp take from the rest
  * of Mednafen, defined for tools/src/mdec_oracle_mednafen.cpp and
  * tools/src/xa_oracle_mednafen.cpp, which compile those files on their
- * own (tools/get_av_oracles.sh fetches them).  Test tools only.
+ * own, and its GPU (gpu_core.cpp, gpu_polygon.cpp, gpu_line.cpp,
+ * gpu_sprite.cpp) for tools/src/gpu_oracle_mednafen.cpp
+ * (tools/get_av_oracles.sh fetches them).  Test tools only.
  */
 #ifndef MEDNAFEN_SHIM_PSX_H
 #define MEDNAFEN_SHIM_PSX_H
@@ -11,6 +13,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <algorithm>
+#include <assert.h>
+#include <stdlib.h>
 
 typedef int8_t int8;
 typedef int16_t int16;
@@ -40,6 +44,17 @@ struct StateMem;
 #define SFPTR8(...) 0
 #define SFEND 0
 #define MDFNSS_StateAction(...) ((void) StateRegs)
+
+/* the GPU's: its interrupts, timers and video output are not drawn here */
+#define MDFN_HIDE
+#define MDFN_NOWARN_UNUSED
+struct EmulateSpecStruct;
+struct MDFN_Surface;
+struct MDFN_Rect;
+struct MDFNGI;
+enum { IRQ_GPU, IRQ_VBLANK };
+#define IRQ_Assert(...) ((void) 0)
+#define TIMER_SetVBlank(...) ((void) 0)
 
 #define PSX_DBG(...) ((void) 0)
 #define PSX_WARNING(...) ((void) 0)

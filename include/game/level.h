@@ -212,7 +212,7 @@ typedef struct UnkStruct_800D8DE8 {
                                      func_80038D54 reads them as unk70[0..0x34]) */
     /* 0x00090 */ s16 unk90[3];   /* images (D_801F85A4), or negative; unk5AC says where they are in VRAM */
     /* 0x00096 */ s16 unk96;       /* an image: an empty memory card slot (4B16C) */
-    /* 0x00098 */ u8 unk98[0xBA - 0x98];
+    /* 0x00098 */ s16 unk98[17]; /* images of the level header's row (unk70's note) */
     /* 0x000BA */ s16 unkBA;      /* an image (D_801F85A4), or negative; unk5A4 says where it is in VRAM;
                                      its columns are the memory card's slots, its rows an animation (4B16C) */
     /* 0x000BC */ s16 unkBC;       /* the map's image (D_801F85A4), shown when D_801F8580 is set (4B16C) */
@@ -223,7 +223,7 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x000C4 */ s16 unkC4;       /* its ring, turned by the heading */
     /* 0x000C6 */ s16 unkC6;       /* an image of D_801F85A4, centred on the screen (34B68) */
     /* 0x000C8 */ s16 unkC8;       /* an image of D_801F85A4, on a unit's unk558's spot (34B68) */
-    /* 0x000CA */ u8 unkCA[0x10];
+    /* 0x000CA */ s16 unkCA[8];  /* images of the level header's row (unk70's note) */
     /* 0x000DA */ s16 unkDA[18][3]; /* images of D_801F85A4, one row per 1C4B8's D_800D1F5C.unk0
                                       (34B68) */
     /* 0x00146 */ s16 unk146[8];   /* the radar's arrow, an image per eighth of a turn (34B68) */
@@ -278,6 +278,17 @@ typedef struct UnkStruct_800D8DE8 {
     /* 0x2869C */ UnkStruct_80101484 unk2869C; /* 3370's D_80101484 */
 } UnkStruct_800D8DE8;
 SIZE_CHECK(UnkStruct_800D8DE8, 0x286BC);
+
+/* The header's 0x35 images in a row, from unk70 to unkDA (unk70, unk90,
+   unk96, unk98, unkBA..unkC8 and unkCA are parts of it): 28D28 reads them
+   in one loop, 4B16C's func_8005DE90 takes images 45 to 50.  Read through
+   a pointer on the port, as one array: the fields' own bounds are smaller (they are
+   all s16 and bytes, so the host lays them out as the PlayStation does). */
+#ifdef TARGET_PC
+#define LEVEL_IMAGES(level) ((s16 *) (level)->unk70)
+#else
+#define LEVEL_IMAGES(level) ((level)->unk70)
+#endif
 
 extern UnkStruct_800D8DE8 D_800D8DE8;
 

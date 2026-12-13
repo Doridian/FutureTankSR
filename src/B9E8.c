@@ -239,10 +239,14 @@ void func_8001BA78(UnkStruct_80085CE8 *s) {
     s->unk0[1].unk33C.screen.h = 0x100;
 #else
     /* a third buffer, past the two: it lies on the first ordering-table
-       buffer */
+       buffer, which ClearOTagR clears before it is drawn, and nothing
+       points at it (the port leaves it out: on the host the buffers are
+       larger, and it would be written past unk0's end) */
+#ifndef TARGET_PC
     SetDefDrawEnv(&s->unk0[2].unk0[0], 0, 0, 0x200, 0xF0);
     SetDefDispEnv(&s->unk0[2].unk33C, 0, 0, 0x200, 0xF0);
     s->unk0[2].unk350 = &s->unk0[0];
+#endif
 #endif
     s->unk0[0].unk350 = &s->unk0[1];
     s->unk0[1].unk350 = &s->unk0[0];

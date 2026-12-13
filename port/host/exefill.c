@@ -66,6 +66,23 @@ void host_exe_fill(void) {
             }
             if (l->target == -1) {
                 memcpy(dst, src + l->psx_off, l->size);
+#if PORT_BIG_ENDIAN
+                if (l->unit == 2) {
+                    port_le16(dst, l->size / 2);
+                } else if (l->unit == 4) {
+                    port_le32(dst, l->size / 4);
+                } else if (l->unit == 8) {
+                    unsigned k;
+
+                    for (k = 0; k < l->size; k += 8) {
+                        uint64_t v;
+
+                        memcpy(&v, dst + k, 8);
+                        v = __builtin_bswap64(v);
+                        memcpy(dst + k, &v, 8);
+                    }
+                }
+#endif
             } else if (l->target >= 0 && port_exe_targets[l->target] != NULL) {
                 void *ptr = (char *) port_exe_targets[l->target] + l->delta;
 

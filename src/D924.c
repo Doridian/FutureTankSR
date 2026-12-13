@@ -264,13 +264,7 @@ UnkStruct_800219C4 *func_8001D8D4(UnkStruct_8001D7C4 *p, UnkStruct_800219C4 *tar
             if ((u32) (p->unk0.unk0 - 500) < 6) {
                 D_800D1EFC[p->unk0.unk0 - 500].unk0 = 1;
                 D_800D1EFC[p->unk0.unk0 - 500].unk4 = 1;
-#ifdef TARGET_PC
-                /* D_800CFFC4[500 + k].unk0 is D_800D1EFC[k].unk8 on the
-                   PlayStation (16-byte entries, 0x1F40 bytes on) */
                 func_8001D728(p, &D_800D1EFC[p->unk0.unk0 - 500].unk8);
-#else
-                func_8001D728(p, &D_800CFFC4[p->unk0.unk0].unk0);
-#endif
             }
             func_80021D9C(unit, 0, p->unk3C, pos->vx, pos->vz, brain);
             unit->unk560 = -(p->unk50 == 0);
@@ -389,7 +383,7 @@ void func_8001DC80(UnkStruct_8001DB40 *p, UnkStruct_800219C4 *unit) {
             if (msg != 0) {
                 func_8001DC80_ding();
                 func_8005A644(&D_8008EBD0, msg, unit->unk568, 0);
-                D_8010171C[n] = 1;
+                D_801014A4.unk278[n] = 1;
             }
         } else {
             w = &unit->unk7A8[p->unk3C];
@@ -940,7 +934,7 @@ void func_8001F670(UnkStruct_8001F670 *p) {
     p->unk18 = p->unk1C = D_801F8538;
 }
 
-void func_8001F6BC(UnkStruct_8001F670 *p, UnkStruct_800219C4 *unit, UnkStruct_80102CFC *a, UnkStruct_80102CFC *b) {
+void func_8001F6BC(UnkStruct_8001F670 *p, UnkStruct_800219C4 *unit, UnkStruct_80102C9C *a, UnkStruct_80102C9C *b) {
     UnkStruct_8001F550 *q;
 
     p->unk14 = 8;
@@ -993,7 +987,7 @@ void func_8001F84C(UnkStruct_8001F84C *p) {
     p->unk6C = p->unk70 = D_801F8538;
 }
 
-void func_8001F8B0(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102CFC *a, UnkStruct_80102CFC *b) {
+void func_8001F8B0(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102C9C *a, UnkStruct_80102C9C *b) {
     UnkStruct_8001F240 *q;
 
     p->unk68 = 8;
@@ -1010,7 +1004,7 @@ void func_8001F8B0(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102CFC *a, U
     }
 }
 
-void func_8001F978(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102CFC *a, UnkStruct_80102CFC *b) {
+void func_8001F978(UnkStruct_8001F84C *p, SVECTOR *pos, UnkStruct_80102C9C *a, UnkStruct_80102C9C *b) {
     UnkStruct_8001F240 *q;
 
     p->unk68 = 6;
@@ -1387,7 +1381,9 @@ s32 func_80021330(UnkStruct_800219C4 *unit) {
     if (D_801F8538 < unit->unk290) {
         return 3;
     }
-    return D_801F8590[kind];
+    /* (kind 1 or 2: the player's; GCC takes the -1 into the address, the
+       label D_801F8590 the disassembly gave it) */
+    return D_801F8594[kind - 1];
 }
 
 void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i, UnkStruct_80043310 *view) {
@@ -3689,7 +3685,7 @@ void func_80028C44(UnkStruct_800219C4 *unit) {
                 func_8002B370(&D_800D0B6C, q);
             }
         } else {
-            func_8001F6BC(&unit->unk8EC, unit, &D_80102CFC[0], &D_80102CFC[1]);
+            func_8001F6BC(&unit->unk8EC, unit, &D_80102C9C[4], &D_80102C9C[7]);
             func_8001F7DC(&unit->unk8EC);
         }
     }
@@ -3916,7 +3912,7 @@ void func_800292A8(UnkStruct_800219C4 *unit, s32 how, s16 angle) {
                     }
                     q = D_800D1EF8;
                     if (q != NULL) {
-                        func_8001F978(q, &unit->unk574, &D_80102CFC[0], &D_80102CFC[1]);
+                        func_8001F978(q, &unit->unk574, &D_80102C9C[4], &D_80102C9C[7]);
                         func_8002B568(&D_800D1074, q);
                     }
                     how++;
@@ -3933,7 +3929,7 @@ void func_800292A8(UnkStruct_800219C4 *unit, s32 how, s16 angle) {
                     }
                     q = D_800D1EF8;
                     if (q != NULL) {
-                        func_8001F978(q, &unit->unk574, &D_80102CFC[0], &D_80102CFC[1]);
+                        func_8001F978(q, &unit->unk574, &D_80102C9C[4], &D_80102C9C[7]);
                         func_8002B568(&D_800D1074, q);
                     }
                     how++;

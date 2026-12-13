@@ -108,7 +108,11 @@ static inline s32 stream_word(UnkStruct_800593A0 *stream) {
 
     p = stream->unk4;
     stream->unk4 = p + 4;
+#ifdef TARGET_PC
+    return (s32) (p[0] | p[1] << 8 | p[2] << 16 | (u32) p[3] << 24); /* (the disc's order) */
+#else
     return *(s32 *) p;
+#endif
 }
 
 /* Moves a text cursor to (x, y), each where it is when < 0 (as
@@ -1140,6 +1144,8 @@ void func_8005C8D4(UnkStruct_8005C8D4 *pic, UnkStruct_800593A0 *stream) {
 #ifdef TARGET_PC
     /* 0x14 bytes: the list node (set below), then unk8..unk12 */
     memcpy(&pic->unk8, stream->unk4 + 0x8, 0xC);
+    port_le32(&pic->unk8, 1);
+    port_le16(&pic->unkC, 4);
     stream->unk4 += 0x14;
 #else
     memcpy(pic, stream->unk4, sizeof(UnkStruct_8005C8D4));
@@ -1155,6 +1161,7 @@ void func_8005C924(UnkStruct_8005C924 *text, UnkStruct_800593A0 *stream) {
     /* 0x14 bytes: the list node and unkC (set below), unk8, unkA, unk10..unk13 */
     memcpy(&text->unk8, stream->unk4 + 0x8, 4);
     memcpy(&text->unk10, stream->unk4 + 0x10, 4);
+    port_le16(&text->unk8, 2);
     stream->unk4 += 0x14;
 #else
     memcpy(text, stream->unk4, sizeof(UnkStruct_8005C924));
@@ -1183,6 +1190,10 @@ void func_8005C9B0(UnkStruct_8005C79C *item, UnkStruct_800593A0 *stream) {
     memcpy(item->unk28, stream->unk4 + 0x28, 0x10);
     memcpy(&item->unk3C, stream->unk4 + 0x3C, 0xC);
     item->unk48 = form_ptr(stream->unk4, 0x48);
+    port_le16(&item->unkC, 4);
+    port_le16(&item->unk18, 4);
+    port_le32((u8 *) &item->unk18 + 8, 1); /* (unk20's bits: 4B16C.h has them by value) */
+    port_le16(&item->unk3C, 4);
     stream->unk4 += 0x4C;
 #else
     memcpy(item, stream->unk4, sizeof(UnkStruct_8005C79C));
@@ -1216,6 +1227,8 @@ void func_8005C9B0(UnkStruct_8005C79C *item, UnkStruct_800593A0 *stream) {
         memcpy(&item->unk48->unk0, stream->unk4, 0x10);
         item->unk48->unk10 = form_ptr(stream->unk4, 0x10);
         memcpy(&item->unk48->unk14, stream->unk4 + 0x14, 0x44);
+        port_le16(&item->unk48->unk0, 8);
+        port_le_array(&item->unk48->unk14, 1, UnkStruct_80043310);
         stream->unk4 += 0x58;
 #else
         memcpy(item->unk48, stream->unk4, sizeof(UnkStruct_8005C9B0));
@@ -1746,7 +1759,7 @@ void func_8005DE90(UnkStruct_8005C79C *item) {
     if (image < 0) {
         return;
     }
-    image = D_800D8DE8.unk70[image];
+    image = LEVEL_IMAGES(&D_800D8DE8)[image];
     if (image < 0) {
         return;
     }
@@ -1800,9 +1813,7 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
     s32 one;
     s32 sized;
     s32 frame;
-#ifndef TARGET_PC
-    UnkStruct_80102CFC *anim;
-#endif
+    UnkStruct_80102C9C *anim;
     UnkStruct_801F85A4 *img;
 
     plain = -1;
@@ -1811,17 +1822,7 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
     frame = 0;
     switch (item->unkA) {
     case 26:
-#ifdef TARGET_PC
-        /* D_80102CFC is D_80102C9C[4..] on the PlayStation, which the
-           level's loader (28D28) fills; on the port it is an object of its
-           own, never filled, until the two types are one (docs/PORT.md,
-           "Left to do"): the same two fields from D_80102C9C[4] (the
-           menus' cursor) */
-        {
-            UnkStruct_80102C9C *anim = &D_80102C9C[4];
-#else
-        anim = &D_80102CFC[0];
-#endif
+        anim = &D_80102C9C[4];
         if (D_801F8538 >= item->unk38.time || D_801F8538 < item->unk38.time - item->unk46) {
             item->unk3C++;
             if (item->unk3C >= anim->unk0) {
@@ -1830,9 +1831,6 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
             item->unk38.time = D_801F8538 + item->unk46;
         }
         func_8005D514(item, anim->unkC[item->unk3C], 0, item->unk47, 0, 0);
-#ifdef TARGET_PC
-        }
-#endif
         break;
     case 24:
         func_8005D514(item, D_800D8DE8.unk70[13], 1, 0, 0, 0);
@@ -2517,7 +2515,7 @@ s32 func_8005FCC0(UnkStruct_8005C79C *item) {
 }
 
 /* Steps the value up: a vehicle's choice (the form's unk24 and unk28) to
-   the next one D_8010171C allows. */
+   the next one D_801014A4.unk278 allows. */
 s32 func_8005FD88(UnkStruct_8005C79C *item) {
     s32 i;
 
@@ -2525,7 +2523,7 @@ s32 func_8005FD88(UnkStruct_8005C79C *item) {
         for (i = item->unk3E; i <= item->unk40; i++) {
             item->unk3C++;
             func_8005FCC0(item);
-            if (D_8010171C[item->unk3C] != 0 || (D_801F8578 == 2 && item->unk3C != 11)) {
+            if (D_801014A4.unk278[item->unk3C] != 0 || (D_801F8578 == 2 && item->unk3C != 11)) {
                 break;
             }
         }
@@ -2543,7 +2541,7 @@ s32 func_8005FE8C(UnkStruct_8005C79C *item) {
         for (i = item->unk3E; i <= item->unk40; i++) {
             item->unk3C--;
             func_8005FCC0(item);
-            if (D_8010171C[item->unk3C] != 0 || (D_801F8578 == 2 && item->unk3C != 11)) {
+            if (D_801014A4.unk278[item->unk3C] != 0 || (D_801F8578 == 2 && item->unk3C != 11)) {
                 break;
             }
         }
