@@ -396,6 +396,9 @@ static void usage(void) {
             "  --digest-at N,... and at those frames, the variables: FILE.N.ram, FILE.mask\n"
             "  --state-dump N    and frame N's variables beside it\n"
             "  --no-sound        no audio device\n"
+            "  --drive-timing    the CD drive's seeks, spin-up and reads take the console's time\n"
+            "                    (the default: loads as fast as they can; movies and music keep\n"
+            "                    their pace either way)\n"
             "  --card1 FILE      slot 1's memory card: a 128 KiB image (or none, blank)\n"
             "  --card2 FILE      slot 2's (none by default)\n"
             "  --card-timing     the cards' own time: a frame a vertical blank (the default:\n"
@@ -541,6 +544,10 @@ int main(int argc, char **argv) {
             wav = argv[++i];
         } else if (strcmp(a, "--no-sound") == 0) {
             host_no_sound = 1;
+        } else if (strcmp(a, "--drive-timing") == 0) {
+            port_drive_timing = 1;
+        } else if (strcmp(a, "--no-drive-timing") == 0) {
+            port_drive_timing = 0;
         } else if (strcmp(a, "--hq-audio") == 0) {
             host_hq_audio = 1;
         } else if (strcmp(a, "--no-hq-audio") == 0) {

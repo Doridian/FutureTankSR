@@ -141,6 +141,10 @@ enum {
    emulator's next (rand()'s return, srand()'s seed): the first that
    differs is reported. */
 void port_timing_check(int hook, uint32_t value);
+/* --drive-timing: the drive's seeks, spin-up and reads take the console's
+   time (libcd); off by default, as the port loads as fast as it can and
+   keeps only the streams' pace (movies, XA, CD audio) */
+extern int port_drive_timing;
 /* whether --timing is on */
 int port_timing_active(void);
 /* whether it is on: the emulator's CdReadyCallback calls in place of the
