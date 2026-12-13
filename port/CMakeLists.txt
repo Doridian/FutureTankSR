@@ -137,9 +137,15 @@ endforeach()
 # the host's and the target's triple, port/tools/cross-zig.cmake)
 set(PORT_AST_CLANG ${CMAKE_C_COMPILER} CACHE FILEPATH "the clang exe_data.py reads the C with")
 set(PORT_AST_TARGET "" CACHE STRING "the host's triple for exe_data.py's layouts, when it isn't PORT_AST_CLANG's default")
+set(PORT_AST_HOST_CLANG "" CACHE FILEPATH "the clang that reads the C as the host's, when it isn't PORT_AST_CLANG (the target's libc headers)")
 set(EXE_DATA_TARGET)
 if(PORT_AST_TARGET)
     set(EXE_DATA_TARGET --host-target ${PORT_AST_TARGET})
+endif()
+set(GAME_VARS_CLANG ${PORT_AST_CLANG})
+if(PORT_AST_HOST_CLANG)
+    list(APPEND EXE_DATA_TARGET --host-clang ${PORT_AST_HOST_CLANG})
+    set(GAME_VARS_CLANG ${PORT_AST_HOST_CLANG})
 endif()
 # (macOS: the SDK CMake gives its own compiles, for the clang exe_data.py runs)
 set(EXE_DATA_ENV)
@@ -191,7 +197,7 @@ endforeach()
 add_custom_command(
     OUTPUT ${GAME_VARS_TUS} ${GEN}/game_vars.c
     COMMAND ${EXE_DATA_ENV} ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/game_vars.py --gen ${GEN}
-        --clang ${PORT_AST_CLANG} ${GAME_VARS_TARGET} --flag=-std=gnu89 --flag=-fsigned-char --flag=-DTARGET_PC
+        --clang ${GAME_VARS_CLANG} ${GAME_VARS_TARGET} --flag=-std=gnu89 --flag=-fsigned-char --flag=-DTARGET_PC
         --flag=-D${PORT_VERSION_DEFINE}=1 --flag=-DNON_MATCHING --flag=-DPORT_ALIASES
         --flag=-I${ROOT}/include --flag=-I${CMAKE_CURRENT_SOURCE_DIR}/include
         --flag=-I${CMAKE_CURRENT_SOURCE_DIR}/gte --flag=-include --flag=${GEN}/port_aliases.h

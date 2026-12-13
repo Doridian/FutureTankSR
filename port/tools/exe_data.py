@@ -494,6 +494,8 @@ def main():
     ap.add_argument('--gen', required=True)
     ap.add_argument('--clang', default='clang')
     ap.add_argument('--host-target', help="the host's target triple, when it isn't clang's default")
+    ap.add_argument('--host-clang', help="the clang that reads the C as the host's, when it isn't --clang "
+                    "(a cross toolchain's, with the target's libc headers: port/tools/cross-zig.cmake)")
     ap.add_argument('--nm', default='nm')
     ap.add_argument('--exe', help="the executable (default: the extract's)")
     ap.add_argument('--port-include', action='append', required=True)
@@ -501,6 +503,7 @@ def main():
     ap.add_argument('--record', metavar='DIR', help="write them there (symbols.txt, exe.json), from the extract")
     ap.add_argument('--strict', action='store_true', help="--snapshot: fail when it holds facts not asked for")
     args = ap.parse_args()
+    host_clang = args.host_clang or args.clang
     if args.snapshot and (args.record or args.exe):
         sys.exit('exe_data.py: --snapshot reads no extract (no --record, no --exe)')
 
@@ -548,7 +551,7 @@ def main():
     tentative = {}  # name -> (file, qualType): defined by the asm on the PlayStation
     declared = {}   # name -> (file, qualType)
     for f in srcs:
-        tu = clang_ast(args.clang, host_flags, os.path.join(src_dir, f))
+        tu = clang_ast(host_clang, host_flags, os.path.join(src_dir, f))
         types.add_tu(tu)
         file_names[f] = set()
         for name, qt, sc, used, init in var_decls(tu):
@@ -835,7 +838,7 @@ def main():
             o.write('#include "%s"\n' % c_path(os.path.join(args.gen, 'tu', f)))
             for i, e in enumerate(plan.exprs):
                 o.write('char port_q%d[(%s) + 1];\n' % (i, e))
-        hv = probe_values(args.clang, host_flags, probe)
+        hv = probe_values(host_clang, host_flags, probe)
         pv = probe_values(args.clang, psx_flags, probe)
         for n in names:
             out, prob = [], []
