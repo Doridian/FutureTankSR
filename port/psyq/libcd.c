@@ -81,6 +81,43 @@ static PsxCdAudio *audio(void) {
     return &cd_audio;
 }
 
+void port_cdrom_set_hq(int on) {
+    psx_cdaudio_set_hq(audio(), on);
+}
+
+/* The CD audio between the drive and the SPU's CD input: the drive takes
+   each sample's frame from port/xa's queue on its own clock, before the
+   host renders that sample (port_cdrom_feed), and the SPU plays it from
+   here PORT_CDROM_LEAD samples later.  libspu's waits run the SPU ahead of
+   the host's renders (up to 128 samples in mission1), and before this they
+   took the CD's frames early, so a movie's XA ran out a few samples before
+   its next sector came: now the SPU's ticks ahead only eat into the lead. */
+#define LEAD_CAP (PORT_CDROM_LEAD + 2048)
+static int16_t lead[LEAD_CAP][2];
+static float lead_hq[LEAD_CAP][2];
+static size_t lead_r, lead_n = PORT_CDROM_LEAD; /* (zeros to begin with) */
+static float last_hq[2];
+static unsigned lead_short;
+
+void port_cdrom_feed(uint32_t samples) {
+    PsxCdAudio *a = audio();
+
+    while (samples > 0) {
+        size_t w = (lead_r + lead_n) % LEAD_CAP;
+
+        if (lead_n == LEAD_CAP) { /* (a host that feeds without rendering) */
+            lead_r = (lead_r + 1) % LEAD_CAP;
+            lead_n--;
+        }
+        if (psx_cdaudio_read_hq(a, lead[w], lead_hq[w], 1) == 0) {
+            lead[w][0] = lead[w][1] = 0;
+            lead_hq[w][0] = lead_hq[w][1] = 0;
+        }
+        lead_n++;
+        samples--;
+    }
+}
+
 static u8 status(void) {
     u8 st = motor_on ? CdlStatStandby : 0;
 
@@ -214,6 +251,8 @@ static void play_sector(void) {
 }
 
 void port_cdrom_advance(uint32_t samples) {
+    /* (the samples' CD audio was taken before they were rendered:
+       port_cdrom_feed) */
     if (drive == DRIVE_PAUSED) {
         return;
     }
@@ -237,14 +276,42 @@ void port_cdrom_audio(void *ctx, int16_t out[2]) {
     int32_t l, r;
 
     (void) ctx;
-    if (psx_cdaudio_read(audio(), lr, 1) == 0 || muted) {
+    if (lead_n > 0) {
+        lr[0] = lead[lead_r][0];
+        lr[1] = lead[lead_r][1];
+        last_hq[0] = lead_hq[lead_r][0];
+        last_hq[1] = lead_hq[lead_r][1];
+        lead_r = (lead_r + 1) % LEAD_CAP;
+        lead_n--;
+    } else {
+        /* the waits further ahead than the lead: straight from the queue */
+        if (lead_short++ == 0) {
+            port_log("libcd: the SPU ran more than %d samples ahead of the drive\n", PORT_CDROM_LEAD);
+        }
+        if (psx_cdaudio_read_hq(audio(), lr, last_hq, 1) == 0) {
+            lr[0] = lr[1] = 0;
+            last_hq[0] = last_hq[1] = 0;
+        }
+    }
+    if (muted) {
         out[0] = out[1] = 0;
+        last_hq[0] = last_hq[1] = 0;
         return;
     }
     l = (lr[0] * mix[0] + lr[1] * mix[3]) >> 7;
     r = (lr[1] * mix[2] + lr[0] * mix[1]) >> 7;
     out[0] = (int16_t) (l < -0x8000 ? -0x8000 : l > 0x7FFF ? 0x7FFF : l);
     out[1] = (int16_t) (r < -0x8000 ? -0x8000 : r > 0x7FFF ? 0x7FFF : r);
+}
+
+void port_cdrom_audio_hq(void *ctx, float out[2]) {
+    float l, r;
+
+    (void) ctx;
+    l = (last_hq[0] * mix[0] + last_hq[1] * mix[3]) / 128.0f;
+    r = (last_hq[1] * mix[2] + last_hq[0] * mix[1]) / 128.0f;
+    out[0] = l < -32768.0f ? -32768.0f : l > 32767.0f ? 32767.0f : l;
+    out[1] = r < -32768.0f ? -32768.0f : r > 32767.0f ? 32767.0f : r;
 }
 
 /* ---- the library ---- */
