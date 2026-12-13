@@ -47,7 +47,16 @@ if(EMSCRIPTEN)
         set(PORT_SDL ON CACHE BOOL "" FORCE)
     endif()
 endif()
-option(PORT_GL "the OpenGL renderer (--renderer gl: libepoxy, with PORT_SDL)" ON)
+option(PORT_GL "the OpenGL renderer (--renderer gl: libepoxy, macOS's framework, with PORT_SDL)" ON)
+# SDL2 and libepoxy linked into the executable, which is then one file (the
+# default on Windows, where there is no system SDL2: docs/PORT.md, "Windows")
+option(PORT_STATIC "SDL2 and libepoxy linked statically" ${WIN32})
+# the release, a tag's name (v1.2.3), for --help (CI: on a tag; docs/PORT.md,
+# "Packages")
+set(PORT_RELEASE "" CACHE STRING "the release's tag (v1.2.3), or empty")
+if(PORT_RELEASE AND NOT PORT_RELEASE MATCHES "^v[0-9][0-9A-Za-z.+-]*$")
+    message(FATAL_ERROR "PORT_RELEASE is a tag's name (v1.2.3), not ${PORT_RELEASE}")
+endif()
 option(PORT_SANITIZE "AddressSanitizer and UndefinedBehaviorSanitizer, for the game and the host" OFF)
 option(PORT_STATE_SECTIONS "the game's variables in sections of their own, for --state-log (port/host/state.c)" OFF)
 
@@ -124,10 +133,23 @@ foreach(src ${GAME_SRCS})
     get_filename_component(name ${src} NAME)
     list(APPEND GAME_TUS ${GEN}/tu/${name})
 endforeach()
+# (the clang that reads the C: the compiler, unless a cross toolchain names
+# the host's and the target's triple, port/tools/cross-zig.cmake)
+set(PORT_AST_CLANG ${CMAKE_C_COMPILER} CACHE FILEPATH "the clang exe_data.py reads the C with")
+set(PORT_AST_TARGET "" CACHE STRING "the host's triple for exe_data.py's layouts, when it isn't PORT_AST_CLANG's default")
+set(EXE_DATA_TARGET)
+if(PORT_AST_TARGET)
+    set(EXE_DATA_TARGET --host-target ${PORT_AST_TARGET})
+endif()
+# (macOS: the SDK CMake gives its own compiles, for the clang exe_data.py runs)
+set(EXE_DATA_ENV)
+if(APPLE AND IS_ABSOLUTE "${CMAKE_OSX_SYSROOT}")
+    set(EXE_DATA_ENV ${CMAKE_COMMAND} -E env SDKROOT=${CMAKE_OSX_SYSROOT})
+endif()
 add_custom_command(
     OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c ${GEN}/port_aliases.h
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py --root ${ROOT}
-        --version ${PORT_VERSION} --gen ${GEN} --clang ${CMAKE_C_COMPILER} ${EXE_DATA_INPUT}
+    COMMAND ${EXE_DATA_ENV} ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py --root ${ROOT}
+        --version ${PORT_VERSION} --gen ${GEN} --clang ${PORT_AST_CLANG} ${EXE_DATA_TARGET} ${EXE_DATA_INPUT}
         --port-include ${CMAKE_CURRENT_SOURCE_DIR}/include --port-include ${CMAKE_CURRENT_SOURCE_DIR}/gte
     DEPENDS ${GAME_SRCS} ${GAME_HEADERS} ${EXE_DATA_DEPENDS} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py
         ${CMAKE_CURRENT_SOURCE_DIR}/gte/gte_macros.h
@@ -215,7 +237,7 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
     VERBATIM)
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
-    host/cards.c host/wide.c host/state.c host/hdtext.c host/interp.c host/precise.c ${GEN}/hdtext_font.c
+    host/cards.c host/discfind.c host/wide.c host/state.c host/hdtext.c host/interp.c host/precise.c ${GEN}/hdtext_font.c
     ${GEN}/exe_fill.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
@@ -224,8 +246,32 @@ target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host
 target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
 # hdtext.c reads the game's font tables through the game's headers
 set_source_files_properties(host/hdtext.c host/interp.c host/precise.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include)
-# the game's C and the libraries call each other both ways
-target_link_libraries(futuretanksr PRIVATE -Wl,--start-group sr_psyq ${PSYQ_LIBS} -Wl,--end-group)
+# the game's C and the libraries call each other both ways (Apple's ld
+# searches every archive again by itself, and has no --start-group)
+if(APPLE)
+    target_link_libraries(futuretanksr PRIVATE sr_psyq ${PSYQ_LIBS})
+else()
+    target_link_libraries(futuretanksr PRIVATE -Wl,--start-group sr_psyq ${PSYQ_LIBS} -Wl,--end-group)
+endif()
+if(PORT_RELEASE)
+    set_property(SOURCE host/main.c APPEND PROPERTY COMPILE_DEFINITIONS PORT_RELEASE_NAME="${PORT_RELEASE}")
+endif()
+if(WIN32)
+    # Windows (docs/PORT.md, "Windows"): host/win32.c (the console, the
+    # card's replacement, the data directory); one file, nothing of MinGW's
+    # runtime as a DLL (clock_gettime and nanosleep are winpthreads',
+    # linked in); no link time in the headers, so a build is the same file
+    # every time
+    target_sources(futuretanksr PRIVATE host/win32.c)
+    target_link_options(futuretanksr PRIVATE -static)
+    if(NOT CMAKE_C_COMPILER_TARGET MATCHES "windows-gnu$")
+        # (not zig's: its MinGW has them in its own runtime, and its linker
+        # no --no-insert-timestamp)
+        target_link_options(futuretanksr PRIVATE -Wl,--no-insert-timestamp)
+        target_link_libraries(futuretanksr PRIVATE -l:libwinpthread.a)
+    endif()
+    target_link_libraries(futuretanksr PRIVATE comdlg32)
+endif()
 # the port's run against an emulator's, frame by frame (make port-check,
 # port/tools/port_check.c)
 add_executable(port_check tools/port_check.c)
@@ -237,7 +283,12 @@ if(PORT_SDL)
         # (emscripten's SDL2 port: -sUSE_SDL=2, below)
     else()
         find_package(SDL2 REQUIRED)
-        if(TARGET SDL2::SDL2)
+        if(PORT_STATIC)
+            if(NOT TARGET SDL2::SDL2-static)
+                message(FATAL_ERROR "PORT_STATIC needs SDL2's static library (SDL2::SDL2-static)")
+            endif()
+            target_link_libraries(futuretanksr PRIVATE SDL2::SDL2-static)
+        elseif(TARGET SDL2::SDL2)
             target_link_libraries(futuretanksr PRIVATE SDL2::SDL2)
         else()
             target_include_directories(futuretanksr PRIVATE ${SDL2_INCLUDE_DIRS})
@@ -247,7 +298,7 @@ if(PORT_SDL)
     # the GL renderer (port/gpu/gpu_gl.c), its context from SDL
     if(PORT_GL)
         if(NOT TARGET psx_gpu_gl)
-            message(FATAL_ERROR "PORT_GL needs libepoxy (pkg-config epoxy); -DPORT_GL=OFF builds without it")
+            message(FATAL_ERROR "PORT_GL needs libepoxy (pkg-config epoxy; on macOS the system's OpenGL); -DPORT_GL=OFF builds without it")
         endif()
         target_compile_definitions(futuretanksr PRIVATE PORT_HAVE_GL)
         target_link_libraries(futuretanksr PRIVATE psx_gpu_gl)

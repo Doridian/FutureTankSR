@@ -30,6 +30,8 @@ void host_audio_init(const char *wav_path);
 
 /* disc.c */
 void host_disc_open(const char *path);
+int host_disc_try(const char *path);
+const char *host_disc_error(void);
 uint8_t *host_disc_load(const char *name, uint32_t *size);
 
 /* exefill.c: the executable's data the C declares and the asm defined
@@ -82,6 +84,25 @@ void port_timing_list(FILE *o);
    one, *i moved past its value) */
 int host_cards_option(int argc, char **argv, int *i);
 void host_cards_init(void);
+/* the player's data directory (malloc'd, no trailing separator; NULL: none):
+   $XDG_DATA_HOME/futuretanksr or ~/.local/share/futuretanksr,
+   %APPDATA%\FutureTankSR, ~/Library/Application Support/FutureTankSR */
+char *host_data_dir(void);
+void host_make_dirs(const char *path); /* each directory above the file `path` */
+
+/* discfind.c: the disc when none is given (a package started from its
+   icon): the one picked before, or the system's file dialog; NULL headless
+   or without SDL.  host_error_box: a fatal message in a box too, with a
+   window */
+const char *host_find_disc(void);
+void host_error_box(const char *msg);
+
+#ifdef _WIN32
+/* win32.c: Windows' side (docs/PORT.md, "Windows") */
+void host_win32_console(void);  /* the console let go when it is only ours (started from Explorer) */
+int host_win32_sync(FILE *f);   /* the file's data to the disk (fsync's) */
+int host_win32_replace(const char *from, const char *to); /* rename over `to` (MoveFileEx) */
+#endif
 
 #ifdef PORT_WASM_WEB
 /* web.c: the page's side (the WebAssembly build in a browser) */

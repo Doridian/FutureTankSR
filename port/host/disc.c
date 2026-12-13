@@ -32,6 +32,7 @@ static Track tracks[MAX_TRACKS + 1];
 static int ntracks;
 static char exe_name[32];
 static char version[4];
+static char disc_err[2400]; /* why host_disc_try refused the image */
 
 static uint32_t msf(const char *s) {
     unsigned m = 0, sec = 0, f = 0;
@@ -93,6 +94,11 @@ static int load_cue(const char *path) {
         return 0;
     }
     slash = strrchr(path, '/');
+#ifdef _WIN32
+    if (strrchr(path, '\\') > slash) {
+        slash = strrchr(path, '\\');
+    }
+#endif
     snprintf(dir, sizeof(dir), "%.*s", slash ? (int) (slash - path + 1) : 0, path);
     while (fgets(line, sizeof(line), cue)) {
         char *p = line;
@@ -106,7 +112,8 @@ static int load_cue(const char *path) {
             char full[2048];
 
             if (!q || !e) {
-                port_fatal("%s: a FILE line without a quoted name\n", path);
+                snprintf(disc_err, sizeof(disc_err), "%s: a FILE line without a quoted name\n", path);
+                break;
             }
             *e = '\0';
             if (have) {
@@ -115,13 +122,15 @@ static int load_cue(const char *path) {
             snprintf(full, sizeof(full), "%s%s", dir, q + 1);
             cur_sectors = bin_open(&cur, full);
             if (cur_sectors < 0) {
-                port_fatal("can't open %s (the .cue's)\n", full);
+                snprintf(disc_err, sizeof(disc_err), "can't open %s (the .cue's)\n", full);
+                break;
             }
             have = 1;
         } else if (strncmp(p, "TRACK", 5) == 0) {
             t = atoi(p + 5);
             if (t < 1 || t > MAX_TRACKS || !have) {
-                port_fatal("%s: track %d\n", path, t);
+                snprintf(disc_err, sizeof(disc_err), "%s: track %d\n", path, t);
+                break;
             }
             tracks[t] = cur;
             tracks[t].audio = strstr(p, "AUDIO") != NULL;
@@ -138,6 +147,12 @@ static int load_cue(const char *path) {
         }
     }
     fclose(cue);
+    if (*disc_err) {
+        return 0;
+    }
+    if (ntracks == 0) {
+        snprintf(disc_err, sizeof(disc_err), "%s: not a disc's .cue\n", path);
+    }
     return ntracks > 0;
 }
 
@@ -312,23 +327,55 @@ const char *port_disc_version(void) {
     return version;
 }
 
+/* the image's files closed, nothing open */
+static void disc_close(void) {
+    int t;
+
+    for (t = 0; t <= MAX_TRACKS; t++) {
+        /* (a .bin shared by several tracks closed once) */
+        if (tracks[t].f) {
+            int u;
+
+            fclose(tracks[t].f);
+            for (u = t + 1; u <= MAX_TRACKS; u++) {
+                if (tracks[u].f == tracks[t].f) {
+                    tracks[u].f = NULL;
+                }
+            }
+        }
+    }
+    memset(tracks, 0, sizeof(tracks));
+    ntracks = 0;
+    exe_name[0] = version[0] = '\0';
+}
+
 /* the image (a .cue, or one .bin of the data track), then SYSTEM.CNF's BOOT
-   line: SCUS_949.02 is us, SCES_010.23 eu */
-void host_disc_open(const char *path) {
+   line: SCUS_949.02 is us, SCES_010.23 eu.  1 when it is Steel Reign's
+   disc, of either version; else 0, nothing kept open, and
+   host_disc_error() says why */
+int host_disc_try(const char *path) {
     size_t n = strlen(path);
     uint8_t *cnf;
     uint32_t size;
     const char *boot;
 
+    disc_close();
+    disc_err[0] = '\0';
     if (n > 4 && (strcmp(path + n - 4, ".cue") == 0 || strcmp(path + n - 4, ".CUE") == 0)) {
         if (!load_cue(path)) {
-            port_fatal("%s: not a disc's .cue\n", path);
+            if (!*disc_err) {
+                snprintf(disc_err, sizeof(disc_err), "%s: not a disc's .cue\n", path);
+            }
+            disc_close();
+            return 0;
         }
     } else {
         long sectors = bin_open(&tracks[1], path);
 
         if (sectors < 0) {
-            port_fatal("can't open %s\n", path);
+            snprintf(disc_err, sizeof(disc_err), "can't open %s\n", path);
+            disc_close();
+            return 0;
         }
         tracks[1].start = 150;
         tracks[1].count = (uint32_t) sectors;
@@ -336,7 +383,9 @@ void host_disc_open(const char *path) {
     }
     cnf = host_disc_load("SYSTEM.CNF;1", &size);
     if (!cnf) {
-        port_fatal("%s: no SYSTEM.CNF: not a PlayStation disc's data track\n", path);
+        snprintf(disc_err, sizeof(disc_err), "%s: no SYSTEM.CNF: not a PlayStation disc's data track\n", path);
+        disc_close();
+        return 0;
     }
     cnf[size] = '\0';
     boot = strstr((char *) cnf, "BOOT");
@@ -354,7 +403,20 @@ void host_disc_open(const char *path) {
     } else if (strcmp(exe_name, "SCES_010.23") == 0) {
         strcpy(version, "eu");
     } else {
-        port_fatal("%s: its executable is \"%s\": not Steel Reign's (SCUS_949.02, SCES_010.23)\n", path,
-                   exe_name);
+        snprintf(disc_err, sizeof(disc_err),
+                 "%s: its executable is \"%s\": not Steel Reign's (SCUS_949.02, SCES_010.23)\n", path, exe_name);
+        disc_close();
+        return 0;
+    }
+    return 1;
+}
+
+const char *host_disc_error(void) {
+    return disc_err;
+}
+
+void host_disc_open(const char *path) {
+    if (!host_disc_try(path)) {
+        port_fatal("%s", disc_err);
     }
 }
