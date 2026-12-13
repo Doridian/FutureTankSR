@@ -1485,14 +1485,41 @@ pictures (frame 4300's hash at max).  The shots are in
 - **The land is all there.**  The map is 64 by 64 cells, all loaded,
   and the rows are clamped to it, so the edge of the level shows where
   the game never let it.
-- **Two players.**  The split screen keeps the game's 0x733, and each
-  player's own view ("Multiplayer") has no pass of its own yet.
+- **Two players.**  The split screen keeps the game's 0x733.  A
+  player's own view ("Multiplayer") is one player's drawing, and gets the
+  pass inside it (below).
 - **The cost.**  Each frame's view is drawn twice, and the pass's
   primitives (18 million over mission1 at max) replace the game's.
   Headless with the software renderer, mission1's 7200 frames take 14.6 s
   at max against 10.5 s without: under a millisecond a frame.
 - **The sky's backdrop.**  The skyline drawn into the sky's ring now
   meets real land in front of it.
+
+**Inside a player's own view.**  views.c's pass ("Multiplayer") draws
+the local player's view as one player's game would, so its
+`func_80037164` asks `port_far_view()` like any one-player view.  The
+two passes nest:
+
+1. The view's pass takes the game's state.
+2. The view's `func_80037164` runs once, into the view's own table.
+3. The far pass takes the state again (its own buffer) and runs with
+   the far distance.
+4. It gives that state back.
+5. The view's pass gives back its own.
+
+Each pass has its own memory (distance.c's `Pass`): an ordering table,
+pools, land blocks and copies, so the far pass doesn't reuse the view's
+table under it.  `host_timing_quiet` is restored to what it was, still
+1 inside the view's pass.  libgpu's walk hooks chain the same way:
+views.c's walk puts the view's table where the game's split tables
+start, and distance.c's walk, under it, puts the far primitives into
+that table's places.  The proof: over the versus scripts' 6000 frames
+(`setarch -R`, the PORT_STATE_SECTIONS build), `--state-log` is the same
+for the split screen, `--view 1 --draw-distance 2` and `--view 2
+--draw-distance max`.  `PORT_FAR_CHECK=1 PORT_VIEW_CHECK=1` finds every
+variable given back by both passes, every frame.  Player 1's view at max
+shows the cranes and pylons beyond the game's 0xC00 (frame 2400 in the
+main checkout's `scratch/mp2/shots/v1d/`, against `v1/`).
 
 ### Resource packs
 
@@ -1735,8 +1762,6 @@ checkout's `scratch/mp/` (not in git).
 
 **Limits.**
 
-- **No draw distance.**  `--draw-distance` has no pass in a player's
-  own view.
 - **The lock-on** aims from the split screen's projections, which is
   the game's own behaviour, not the full view's.
 - **One window per instance.**  Two windows from one simulation, one

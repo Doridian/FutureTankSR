@@ -72,7 +72,6 @@
 #endif
 
 double host_draw_distance = 1.0; /* --draw-distance (0: max) */
-extern int host_views_busy;      /* (views.c) */
 
 extern int host_timing_quiet;
 extern unsigned long host_timing_quiet_calls[PORT_TIMING_HOOKS];
@@ -95,11 +94,6 @@ static void *start_head[OT_LEN]; /* each place's first primitive before the view
 static void *end_head[OT_LEN];   /* and after it */
 static int walking, walk_k;
 
-/* ---- the pass's table and its places' lists ---- */
-static OTTag far_ot[OT_LEN];
-static void *far_first[OT_LEN], *far_stop[OT_LEN];
-static void *far_term;   /* the table's end (ClearOTagR's) */
-
 /* ---- the host's pools (game/display.h's nine kinds) ---- */
 typedef struct {
     size_t elem;
@@ -119,7 +113,7 @@ static void set_f4(void *p) { SetPolyF4((POLY_F4 *) p); }
 static void set_g2(void *p) { SetLineG2((LINE_G2 *) p); }
 
 #define POOL(t, f) {.elem = sizeof(t), .init = f}
-static Pool pools[9] = {
+static const Pool pools_new[9] = {
     POOL(POLY_GT3, set_gt3), POOL(POLY_GT4, set_gt4), POOL(POLY_FT3, set_ft3),
     POOL(POLY_FT4, set_ft4), POOL(POLY_G3, set_g3),   POOL(POLY_G4, set_g4),
     POOL(POLY_F3, set_f3),   POOL(POLY_F4, set_f4),   POOL(LINE_G2, set_g2),
@@ -141,7 +135,7 @@ typedef struct {
 } Blocks;
 
 #define BLOCKS(field, type, fn) {offsetof(UnkStruct_80063C64, field), {.elem = sizeof(type), .init = fn, .want = 256}}
-static Blocks blocks[10] = {
+static const Blocks blocks_new[10] = {
     BLOCKS(unk0, UnkStruct_80063738, init_63738), BLOCKS(unk4, UnkStruct_80063790, init_63790),
     BLOCKS(unk8, UnkStruct_80063808, init_63808), BLOCKS(unkC, UnkStruct_80063F9C, NULL),
     BLOCKS(unk10, UnkStruct_80063E60, NULL),      BLOCKS(unk14, UnkStruct_80063D24, NULL),
@@ -151,8 +145,23 @@ static Blocks blocks[10] = {
 
 /* primitives of the pass outside the host's pools and blocks, copied */
 #define STRAY_WORDS (1 << 18)
-static uint64_t stray[STRAY_WORDS];
-static size_t stray_used;
+
+/* ---- a pass's memory: its table and its places' lists, its pools, its
+   blocks and its copies.  Two: the draw distance's pass (far), and
+   views.c's (a player's own view), inside which the draw distance's runs
+   too, each on its own. ---- */
+typedef struct {
+    OTTag ot[OT_LEN];
+    void *first[OT_LEN], *stop[OT_LEN];
+    void *term;          /* the table's end (ClearOTagR's) */
+    Pool pools[9];
+    Blocks blocks[10];
+    uint64_t *stray;
+    size_t stray_used;
+    int ready;
+} Pass;
+
+static Pass far_mem, view_mem;
 
 static struct {
     unsigned long frames, prims, strays, lost, grown;
@@ -181,21 +190,21 @@ static void pool_fit(Pool *p, size_t n) {
     }
 }
 
-static int in_host(const void *a) {
+static int in_host(const Pass *P, const void *a) {
     const char *c = a;
     int i;
 
     for (i = 0; i < 9; i++) {
-        if (c >= pools[i].base && c < pools[i].base + pools[i].n * pools[i].elem) {
+        if (c >= P->pools[i].base && c < P->pools[i].base + P->pools[i].n * P->pools[i].elem) {
             return 1;
         }
     }
     for (i = 0; i < 10; i++) {
-        if (c >= blocks[i].p.base && c < blocks[i].p.base + blocks[i].p.n * blocks[i].p.elem) {
+        if (c >= P->blocks[i].p.base && c < P->blocks[i].p.base + P->blocks[i].p.n * P->blocks[i].p.elem) {
             return 1;
         }
     }
-    return (const OTTag *) a >= far_ot && (const OTTag *) a < far_ot + OT_LEN;
+    return (const OTTag *) a >= P->ot && (const OTTag *) a < P->ot + OT_LEN;
 }
 
 /* ---- the land's rows for the pass: every cell (of 256) a fan out to r
@@ -386,7 +395,7 @@ static void far_body(UnkStruct_800D8DE8 *map, s32 player, UnkStruct_80043310 *ca
 
 /* the pass's set-up: the host's table, pools and blocks in the game's
    place, the heap full; what it replaces is in the state taken before */
-static void far_setup(UnkStruct_800D8DE8 *map, s32 player) {
+static void far_setup(Pass *P, UnkStruct_800D8DE8 *map, s32 player) {
     UnkStruct_8008E5C0 *ds = &D_80085CE8.unk88D8;
     const s32 *sizes = &ds->unk5C.unk0;
     void **cur = (void **) &ds->unkA4;
@@ -395,22 +404,32 @@ static void far_setup(UnkStruct_800D8DE8 *map, s32 player) {
     int i;
     size_t j;
 
-    ClearOTagR(far_ot, OT_LEN);
-    far_term = far_ot[0].addr;
-    ds->unk0 = far_ot;
-    ds->unk4 = &far_ot[OT_LEN - 1];
+    if (!P->ready) {
+        memcpy(P->pools, pools_new, sizeof pools_new);
+        memcpy(P->blocks, blocks_new, sizeof blocks_new);
+        P->stray = malloc(STRAY_WORDS * sizeof *P->stray);
+        if (!P->stray) {
+            port_fatal("--draw-distance: out of memory\n");
+        }
+        P->ready = 1;
+    }
+    ClearOTagR(P->ot, OT_LEN);
+    P->term = P->ot[0].addr;
+    ds->unk0 = P->ot;
+    ds->unk4 = &P->ot[OT_LEN - 1];
     for (i = 0; i < 9; i++) {
         size_t n = (size_t) (sizes[i] > 0 ? sizes[i] : 0) * POOL_MULT;
+        Pool *p = &P->pools[i];
 
-        pool_fit(&pools[i], n);
-        cur[i] = pools[i].base;
-        end[i] = pools[i].base + (n ? n - 1 : 0) * pools[i].elem;
+        pool_fit(p, n);
+        cur[i] = p->base;
+        end[i] = p->base + (n ? n - 1 : 0) * p->elem;
         if (n == 0) {
-            end[i] = pools[i].base - pools[i].elem; /* none: the game's tests fail */
+            end[i] = p->base - p->elem; /* none: the game's tests fail */
         }
     }
     for (i = 0; i < 10; i++) {
-        Pool *p = &blocks[i].p;
+        Pool *p = &P->blocks[i].p;
 
         pool_fit(p, p->want);
         /* each block as new (a patch's two frames' sub-patches, 53F38's
@@ -423,7 +442,7 @@ static void far_setup(UnkStruct_800D8DE8 *map, s32 player) {
             }
             *(void **) (p->base + j * p->elem) = j + 1 < p->n ? p->base + (j + 1) * p->elem : NULL;
         }
-        *(void **) ((char *) lists + blocks[i].off) = p->base;
+        *(void **) ((char *) lists + P->blocks[i].off) = p->base;
     }
     lists->unk28 = NULL;
     lists->unk2C = NULL;
@@ -445,56 +464,56 @@ static void far_setup(UnkStruct_800D8DE8 *map, s32 player) {
 
 /* after the pass: each place's list, kept; a primitive not in the host's
    memory copied; the free lists that ran dry grown for the next frame */
-static void far_collect(UnkStruct_800D8DE8 *map) {
+static void far_collect(Pass *P, UnkStruct_800D8DE8 *map) {
     UnkStruct_80063C64 *lists = &map->unk285F8;
     int k, i;
 
-    stray_used = 0;
+    P->stray_used = 0;
     for (k = 0; k < OT_LEN; k++) {
         /* (place 0's list ends at the table's end, ClearOTagR's) */
-        void *stop = k > 0 ? (void *) &far_ot[k - 1] : far_term;
-        OTTag *prev = &far_ot[k];
+        void *stop = k > 0 ? (void *) &P->ot[k - 1] : P->term;
+        OTTag *prev = &P->ot[k];
 
         for (;;) {
             OTTag *t = prev->addr;
 
             if (t == stop || t == NULL) {
-                far_stop[k] = t;
+                P->stop[k] = t;
                 break;
             }
             stats.prims++;
-            if (!in_host(t)) {
+            if (!in_host(P, t)) {
                 size_t words = (sizeof(OTTag) + t->len * 4 + 7) / 8;
 
-                if (stray_used + words > STRAY_WORDS) {
+                if (P->stray_used + words > STRAY_WORDS) {
                     prev->addr = t->addr; /* no room: left out */
                     stats.lost++;
                     continue;
                 }
-                memcpy(&stray[stray_used], t, sizeof(OTTag) + t->len * 4);
-                prev->addr = &stray[stray_used];
-                stray_used += words;
+                memcpy(&P->stray[P->stray_used], t, sizeof(OTTag) + t->len * 4);
+                prev->addr = &P->stray[P->stray_used];
+                P->stray_used += words;
                 stats.strays++;
                 t = prev->addr;
             }
             prev = t;
         }
-        far_first[k] = far_ot[k].addr;
+        P->first[k] = P->ot[k].addr;
     }
     for (i = 0; i < 10; i++) {
-        if (*(void **) ((char *) lists + blocks[i].off) == NULL && blocks[i].p.want < BLOCKS_MAX) {
-            blocks[i].p.want *= 2;
+        if (*(void **) ((char *) lists + P->blocks[i].off) == NULL && P->blocks[i].p.want < BLOCKS_MAX) {
+            P->blocks[i].p.want *= 2;
             stats.grown++;
         }
     }
 }
 
-/* the pass's set-up and its primitives, for views.c's pass (the two
-   players' own views, which never run with this one: port_far_view stays
-   out of them) */
-void host_pass_setup(void *map, int player) { far_setup(map, player); }
-void host_pass_collect(void *map) { far_collect(map); }
-const void *host_pass_list(void) { return &far_ot[OT_LEN - 1]; }
+/* a pass's set-up and its primitives, for views.c's pass (a player's own
+   view), in memory of its own: the draw distance's pass runs inside it
+   (port_far_view, called by the view's func_80037164) with its own */
+void host_pass_setup(void *map, int player) { far_setup(&view_mem, map, player); }
+void host_pass_collect(void *map) { far_collect(&view_mem, map); }
+const void *host_pass_list(void) { return &view_mem.ot[OT_LEN - 1]; }
 
 int port_far_dist(int d) {
     return busy == 2 ? d * far / 0xC00 : d;
@@ -506,11 +525,12 @@ int port_far_view(void *vmap, int player, void *vcam) {
     UnkStruct_8008E5C0 *ds = &D_80085CE8.unk88D8;
     OTTag *ot = ds->unk0;
     u32 seed;
-    int k;
+    int k, quiet;
 
-    /* (not two players, nor their own views' pass; nor the debugging walk,
-       D_801F8880, which may clear the table) */
-    if (busy || host_views_busy || D_801F8578 >= 2 || D_801F8880 != 0 || ds->unk4 != &ot[OT_LEN - 1]) {
+    /* (not two players' split screen, but a player's own view's pass, which
+       is one player's: views.c; nor the debugging walk, D_801F8880, which
+       may clear the table) */
+    if (busy || D_801F8578 >= 2 || D_801F8880 != 0 || ds->unk4 != &ot[OT_LEN - 1]) {
         return 0;
     }
     if (far == 0) {
@@ -559,13 +579,14 @@ int port_far_view(void *vmap, int player, void *vcam) {
     prof_leave();
     seed = port_rand_seed();
     prof_enter(PROF_FAR_PASS);
-    far_setup(map, player);
+    far_setup(&far_mem, map, player);
     busy = 2;
+    quiet = host_timing_quiet; /* (1 already in a player's own view's pass) */
     host_timing_quiet = 1;
     far_body(map, player, cam);
-    host_timing_quiet = 0;
+    host_timing_quiet = quiet;
     busy = 1;
-    far_collect(map);
+    far_collect(&far_mem, map);
     prof_leave();
     prof_enter(PROF_FAR_STATE);
     host_game_state_restore(state);
@@ -587,9 +608,9 @@ int port_far_view(void *vmap, int player, void *vcam) {
 /* ---- DrawOTag's walk of the game's table: in each place, the pass's
    primitives where the game's run put its own ---- */
 static void send_far(int k) {
-    OTTag *t = far_first[k];
+    OTTag *t = far_mem.first[k];
 
-    while (t != NULL && t != (OTTag *) far_stop[k]) {
+    while (t != NULL && t != (OTTag *) far_mem.stop[k]) {
         libgpu_port_send_prim(t);
         t = t->addr;
     }

@@ -55,7 +55,7 @@
 #endif
 
 int host_view_player = -1;  /* --view N: player N-1's own view (-1: the game's split screen) */
-int host_views_busy;        /* the pass is running (distance.c stays out of it) */
+int host_views_busy;        /* the pass is running (the radar asks: port_game_players) */
 
 extern int host_timing_quiet;
 u32 port_rand_seed(void);
