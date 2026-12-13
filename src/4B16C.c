@@ -1446,7 +1446,7 @@ void func_8005D15C(UnkStruct_8005C8D4 *pic) {
         break;
     }
     if (one >= 0) {
-        func_8005D328(pic, D_800D8DE8.unk70[one]);
+        func_8005D328(pic, LEVEL_IMAGES(&D_800D8DE8)[one]);
     }
     if (sized != 53) {
         if (D_800D8DE8.unk70[0] >= 0) {
@@ -1454,8 +1454,8 @@ void func_8005D15C(UnkStruct_8005C8D4 *pic) {
             pic->unk10 = img->unk2C;
             pic->unk12 = img->unk32;
         }
-        func_8005D328(pic, D_800D8DE8.unk70[sized]);
-        func_8005D328(pic, D_800D8DE8.unk70[frame]);
+        func_8005D328(pic, LEVEL_IMAGES(&D_800D8DE8)[sized]);
+        func_8005D328(pic, LEVEL_IMAGES(&D_800D8DE8)[frame]);
     }
 }
 
@@ -1936,10 +1936,10 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
         break;
     }
     if (plain >= 0) {
-        func_8005D514(item, D_800D8DE8.unk70[plain], 0, 0, 0, on_corner);
+        func_8005D514(item, LEVEL_IMAGES(&D_800D8DE8)[plain], 0, 0, 0, on_corner);
     }
     if (one >= 0) {
-        func_8005D514(item, D_800D8DE8.unk70[one], 1, 0, 0, on_corner);
+        func_8005D514(item, LEVEL_IMAGES(&D_800D8DE8)[one], 1, 0, 0, on_corner);
     }
     if (sized != 53) {
         if (D_800D8DE8.unk70[0] >= 0) {
@@ -1947,8 +1947,8 @@ void func_8005E1B4(UnkStruct_8005C79C *item, s32 on_corner) {
             item->unk10 = img->unk2C;
             item->unk12 = img->unk32;
         }
-        func_8005D514(item, D_800D8DE8.unk70[sized], 1, 0, 0, on_corner);
-        func_8005D514(item, D_800D8DE8.unk70[frame], 1, 0, 0, on_corner);
+        func_8005D514(item, LEVEL_IMAGES(&D_800D8DE8)[sized], 1, 0, 0, on_corner);
+        func_8005D514(item, LEVEL_IMAGES(&D_800D8DE8)[frame], 1, 0, 0, on_corner);
     }
 }
 

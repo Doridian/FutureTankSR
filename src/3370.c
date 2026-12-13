@@ -128,7 +128,7 @@ extern u32 D_801F8574;
 /* 3370's .sdata, by player (main sets them up) */
 extern s32 D_801F8594[2];
 extern s32 D_801F859C[2];
-extern s32 D_801F85B4[]; /* (D924.h) */
+extern s32 D_801F85B4[3]; /* (D924.h) */
 extern s32 D_801F85B8[2];
 extern s32 D_801F85C0[2];
 extern s32 D_801F85C8[2];
@@ -886,6 +886,9 @@ void func_800145CC(void) {
 static inline void *heap_alloc_top_words(UnkStruct_8010304C *heap, u32 words) {
     u32 *p;
 
+#ifdef TARGET_PC
+    words = heap_words_pc(heap, words);
+#endif
     if ((u32) (heap->unk0 - heap->unk4) < words) {
         heap->unkDB6EC = 1;
         p = NULL;

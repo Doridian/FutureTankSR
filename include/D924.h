@@ -39,7 +39,9 @@ static inline void func_8001E154_initE(UnkStruct_80057E58 *p) {
 
 /* 3370's .sdata */
 extern s32 D_801F8558;
-extern s32 D_801F85B4[]; /* by player (unk568), 1 for one player: the last unkC of a unit destroyed */
+/* by player (unk568), 1 for one player: the last unkC of a unit destroyed; [0]
+   is the one-player game's, [1] and [2] 3370's D_801F85B8, the words after it */
+extern s32 D_801F85B4[3];
 
 
 /* --- D924's own --- */

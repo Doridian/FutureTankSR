@@ -373,6 +373,9 @@ void func_8001C088(UnkStruct_80085CE8 *s) {
 static inline void *func_8001C3DC_alloc(UnkStruct_8010304C *heap, u32 size) {
     u32 words = size >> 2;
 
+#ifdef TARGET_PC
+    words = heap_words_pc(heap, words);
+#endif
     if ((u32) (heap->unk0 - heap->unk4) < words) {
         heap->unkDB6EC = 1;
         return NULL;

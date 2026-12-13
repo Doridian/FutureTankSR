@@ -460,9 +460,12 @@ early from 6964); the radar's blink read a frame early (eu's 2036).
 
 ### The sanitizers' reports
 
-`PORT_SANITIZE` (AddressSanitizer and UndefinedBehaviorSanitizer, without
-the alignment check: the heap's words) over mission1's script reports
-nothing, us (7800 frames) and eu (7000), its pictures the plain build's.
+`PORT_SANITIZE` (AddressSanitizer and UndefinedBehaviorSanitizer, the
+alignment check included now that the heap's blocks are 8-aligned) over
+mission1's script reports nothing, us (7800 frames) and eu (7000), its
+pictures the plain build's; nor over us's missions, saveload and
+twoplayer (the last two found the two reads below, "Indexes past a field
+into the next", fixed).
 What it found and how each was made right, the PlayStation's build
 matching throughout:
 
@@ -497,16 +500,35 @@ matching throughout:
     `s16` and bytes, laid out alike on both.
   - 53F38's copies of 25 `POLY_GT3` of 16, running on over the quads
     copied whole next: the port copies the 16.
+  - 4B16C's `func_8005D514` and `func_8005D328` callers took the level
+    header's images 13 and up through `unk70`, a field of 16: they read
+    through `LEVEL_IMAGES` too (saveload's results screen).
+  - D924's `D_801F85B4[unit->unk568]`, by player from 1: past the
+    one-player word, the two players' `D_801F85B8` (3370's) on the
+    PlayStation.  `D_801F85B4` is declared as the three words, so that
+    exe_data makes `D_801F85B8` its `[1]` on the port (twoplayer).
   - 49BA0's message slots by `player - 1`, where D924's `func_80023388`
     passes 0 for a unit no player drives: the entry before, the previous
     slot's or the field before the array (all `s32`, laid out alike),
     through a pointer on the port (`SLOT_PLAYER`), so that it writes the
     same word.
 - **The heap** (`D_8010304C`): what the game keeps there is allocated by
-  the host's `sizeof`, larger where it holds pointers or primitives.  In
-  mission1 (us) its bottom reaches 197,000 words on the host against the
-  PlayStation's 155,000 (the emulator's RAM), leaving 27,700 of 224,696;
-  `HEAP_WORDS` (game/heap.h) is twice 0x36DB8 on the port.  The
+  the host's `sizeof`, larger where it holds pointers or primitives, and
+  on the port in even words (game/heap.h's `heap_words_pc`, called by
+  every allocator the files have, under `TARGET_PC`), so that each block
+  is 8-aligned, as a host that traps on unaligned 8-byte loads needs.
+  Against the emulator's RAM at the same places of the missions script
+  (us), the host's bottom is 1.19 to 1.20 times the PlayStation's: the
+  first mission's 175,412 words to 147,274, the second's 178,296 to
+  148,223, the third's 186,094 to 156,702 and at its fullest (frame 8534)
+  222,932 to 187,819; what the top holds (files) is the same bytes.  So
+  `HEAP_WORDS` is 1.25 times the PlayStation's 0x36DB8 on the port
+  (280,870 words): whatever fills the PlayStation's heap fits, with room
+  to spare.  With the PlayStation's own count the third mission came
+  within 1,764 words of the end (before the even rounding it ran short
+  there).  The port reports the least room the heap had at the end of a
+  run ("heap: at most N of its 280870 words used"): us's mission1 197,306,
+  missions 222,932, saveload 216,834, twoplayer 178,930.  The
   executable's data has none of it, so only the debug menu's sizes show
   the difference.
 
@@ -3169,15 +3191,6 @@ them in full):
   (155,111-180,115) with the game's commands the same word for word, and
   at 17100 three objects' stamps one apart (`D_800B803C`, `D_800D1074`)
   and one of `D_800C7B64`'s at another place: not looked into yet.
-- **The game's heap**: twice the PlayStation's words on the port ("The
-  sanitizers' reports", above): with the PlayStation's it ran short on the
-  64-bit host in the third mission (missions.us.txt, frame 8534: 53F38's
-  `func_80065EF4` taking an `UnkStruct_80063880` off the bottom sets
-  `unkDB6EC`, and `func_800130C8` ends the mission loop with state 0x2F).
-  Its allocations are word-aligned, so the sanitizer build leaves
-  alignment out, and a host that traps on unaligned 8-byte loads would
-  need them 8-aligned (the wrappers in each file round the sizes their own
-  way).
 - **eu**: runs mission1.eu.txt to its end, the emulator's frame for frame
   but for the emulator's own wrong pixels (`make port-check`, above).
 - **Determinism**: the game's variables against the emulator's RAM

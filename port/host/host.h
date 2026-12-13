@@ -39,6 +39,7 @@ void host_views_report(void);
 
 /* distance.c: --draw-distance (its walk of DrawOTag's table attached) */
 void host_distance_init(void);
+void host_heap_report(void); /* distance.c: the game heap's least room, at the end */
 void host_distance_report(void);
 
 /* audio.c: the SPU's output to SDL and --wav's file; the CD drive's clock */

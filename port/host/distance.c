@@ -541,8 +541,15 @@ static void far_collect(Pass *P, UnkStruct_800D8DE8 *map) {
 /* a pass's set-up and its primitives, for views.c's pass (a player's own
    view), in memory of its own: the draw distance's pass runs inside it
    (port_far_view, called by the view's func_80037164) with its own */
-void host_pass_setup(int slot, void *map, int player) { far_setup(&view_mem[slot], map, player); }
-void host_pass_collect(int slot, void *map) { far_collect(&view_mem[slot], map); }
+static s32 view_heap_low[2]; /* (the heap made full for the pass: not the game's room) */
+void host_pass_setup(int slot, void *map, int player) {
+    view_heap_low[slot] = port_heap_low;
+    far_setup(&view_mem[slot], map, player);
+}
+void host_pass_collect(int slot, void *map) {
+    far_collect(&view_mem[slot], map);
+    port_heap_low = view_heap_low[slot];
+}
 const void *host_pass_list(int slot) { return &view_mem[slot].ot[OT_LEN - 1]; }
 
 int port_far_dist(int d) {
@@ -556,6 +563,7 @@ int port_far_view(void *vmap, int player, void *vcam) {
     OTTag *ot = ds->unk0;
     u32 seed;
     int k, quiet, slot = host_views_busy ? host_view_slot : 0;
+    s32 heap_low;
     FarWalk *w = &fw[slot];
 
     /* (not two players' split screen, but a player's own view's pass, which
@@ -623,7 +631,9 @@ int port_far_view(void *vmap, int player, void *vcam) {
     busy = 2;
     quiet = host_timing_quiet; /* (1 already in a player's own view's pass) */
     host_timing_quiet = 1;
+    heap_low = port_heap_low; /* (the heap made full for the pass: not the game's room) */
     far_body(map, player, cam);
+    port_heap_low = heap_low;
     host_timing_quiet = quiet;
     busy = 1;
     far_collect(&far_mem[slot], map);
@@ -704,4 +714,15 @@ void host_distance_report(void) {
             }
         }
     }
+}
+
+/* ---- the game's heap (game/heap.h): the fewest words it has had left,
+   an allocation's taken out, reported at the end (below 0: one didn't
+   fit) ---- */
+s32 port_heap_low = HEAP_WORDS; /* (set back after the pass, port_far_view) */
+
+void host_heap_report(void) {
+    port_log("heap: at most %d of its %d words used, %d left at the least%s\n",
+             (int) (HEAP_WORDS - port_heap_low), (int) HEAP_WORDS, (int) port_heap_low,
+             port_heap_low < 0 ? " (an allocation didn't fit)" : "");
 }

@@ -170,9 +170,9 @@ set(PORT_AUTO_VAR_INIT zero CACHE STRING "-ftrivial-auto-var-init=: zero, patter
 set(PORT_C_FLAGS -fsigned-char -fno-strict-aliasing -fwrapv -ffp-contract=off -fno-common
     -ftrivial-auto-var-init=${PORT_AUTO_VAR_INIT})
 if(PORT_SANITIZE)
-    # (not alignment: the game's heap, D_8010304C, hands out 4-byte-aligned words, as
-    # on the PlayStation, and x86-64 and WebAssembly read those fine)
-    list(APPEND PORT_C_FLAGS -fsanitize=address,undefined -fno-sanitize=alignment -fno-omit-frame-pointer)
+    # (alignment too: the game's heap, D_8010304C, hands out 8-byte-aligned blocks on
+    # the port, game/heap.h's heap_words_pc)
+    list(APPEND PORT_C_FLAGS -fsanitize=address,undefined -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address,undefined)
 endif()
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86|i[3-6]86|AMD64" AND NOT EMSCRIPTEN)

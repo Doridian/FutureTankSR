@@ -123,6 +123,9 @@ s32 func_8002BE10(UnkStruct_800D62E0 *slots) {
    it so (its words copied to a register of their own); its other
    allocations are heap_alloc_bottom's. */
 static inline void *heap_alloc_bottom_w(UnkStruct_8010304C *heap, u32 words) {
+#ifdef TARGET_PC
+    words = heap_words_pc(heap, words);
+#endif
     if ((u32) (heap->unk0 - heap->unk4) < words) {
         heap->unkDB6EC = 1;
         return NULL;

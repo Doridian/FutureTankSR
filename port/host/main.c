@@ -216,6 +216,7 @@ void port_host_vblank(void) {
         port_log("stopped at frame %u (picture %08x)\n", port_vblanks, host_frame_hash());
         host_interp_report();
         host_distance_report();
+        host_heap_report();
         prof_frame(host_gl_bench());
         prof_report(bench_from, bench_csv);
         host_views_report();
