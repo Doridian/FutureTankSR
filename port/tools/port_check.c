@@ -31,6 +31,15 @@
  *                    that match nowhere
  *   --vram           a frame differs when VRAM does, not only the picture
  *   --list N         list the first N differing frames, not only the first
+ *   --exceptions F   the pixels the emulator is known to draw wrong (a file
+ *                    of lines "FRAME X,Y HASH": the VRAM pixel X,Y drawn in
+ *                    FRAME, the hash of the emulator's and the port's value
+ *                    there, pixel_pair_hash; # starts a comment).  Each
+ *                    holds from its frame for as long as both sides keep
+ *                    those values; a frame whose only differences are such
+ *                    pixels counts as the same (reported apart).  Written
+ *                    by tools/src/gpu_oracle.c --exceptions where Mednafen's
+ *                    GPU draws the pixel as the port (docs/PORT.md)
  *   -q               only the summary
  *
  * Exit status: 0 when every compared frame matched, 1 otherwise, 2 on a
@@ -214,6 +223,81 @@ static void open_log(Log *l, const char *path) {
     if (!l->f)
         die("%s: can't open it", path);
     psxgpu_init(&l->gpu, &none);
+}
+
+/* ---- --exceptions ---- */
+
+typedef struct Exception {
+    uint32_t frame, hash;
+    int x, y;
+} Exception;
+
+static Exception *exc;
+static size_t exc_n, exc_next, exc_used;
+static uint32_t excused[NPIX]; /* the hash a pixel's difference is excused for, 0 none */
+static uint8_t exc_hit[NPIX];  /* (an entry's pixel matched since it was set) */
+
+/* FNV-1a (32 bits) of the emulator's and the port's pixel (tools/src/gpu_oracle.c's) */
+static uint32_t pixel_pair_hash(uint16_t emu, uint16_t port) {
+    uint8_t b[4] = {(uint8_t) emu, (uint8_t) (emu >> 8), (uint8_t) port, (uint8_t) (port >> 8)};
+    uint32_t h = 0x811C9DC5u;
+    for (int i = 0; i < 4; i++)
+        h = (h ^ b[i]) * 0x01000193u;
+    return h ? h : 1;
+}
+
+static void load_exceptions(const char *path) {
+    FILE *f = fopen(path, "r");
+    if (!f)
+        die("%s: can't open it", path);
+    char line[256];
+    size_t cap = 0;
+    while (fgets(line, sizeof line, f)) {
+        Exception e;
+        char *hash = strchr(line, '#');
+        if (hash)
+            *hash = 0;
+        if (strspn(line, " \t\r\n") == strlen(line))
+            continue;
+        if (sscanf(line, "%u %d,%d %x", &e.frame, &e.x, &e.y, &e.hash) != 4 || e.x < 0 ||
+            e.x >= PSXGPU_VRAM_W || e.y < 0 || e.y >= PSXGPU_VRAM_H)
+            die("%s: a bad line", path);
+        if (exc_n && e.frame < exc[exc_n - 1].frame)
+            die("%s: not in frame order", path);
+        if (exc_n == cap) {
+            cap = cap ? cap * 2 : 256;
+            exc = realloc(exc, cap * sizeof *exc);
+            if (!exc)
+                die("out of memory%s", "");
+        }
+        exc[exc_n++] = e;
+    }
+    fclose(f);
+}
+
+/* the entries of frames up to fn take effect */
+static void exceptions_to(uint32_t fn) {
+    for (; exc_next < exc_n && exc[exc_next].frame <= fn; exc_next++) {
+        size_t i = (size_t) exc[exc_next].y * PSXGPU_VRAM_W + exc[exc_next].x;
+        excused[i] = exc[exc_next].hash;
+        exc_hit[i] = 0;
+    }
+}
+
+/* whether every pixel of the rectangle that differs is excused; *n counts them */
+static int all_excused(const Log *a, const Log *b, int x0, int y0, int w, int h, unsigned long *n) {
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            size_t i = (size_t) ((y0 + y) & 511) * PSXGPU_VRAM_W + ((x0 + x) & 1023);
+            if (a->vram[i] == b->vram[i])
+                continue;
+            if (!excused[i] || excused[i] != pixel_pair_hash(a->vram[i], b->vram[i]))
+                return 0;
+            if (!exc_hit[i])
+                exc_hit[i] = 1, exc_used++;
+            (*n)++;
+        }
+    return 1;
 }
 
 /* ---- GP0 commands, one a line ---- */
@@ -499,13 +583,15 @@ int main(int argc, char **argv) {
             do_align = 1;
         else if (!strcmp(argv[i], "--vram"))
             by_vram = 1;
+        else if (!strcmp(argv[i], "--exceptions") && i + 1 < argc)
+            load_exceptions(argv[++i]);
         else if (!strcmp(argv[i], "-q"))
             quiet = 1;
         else if (argv[i][0] != '-' && np < 2)
             paths[np++] = argv[i];
         else {
             fprintf(stderr, "usage: port_check [--frames A-B] [--dump DIR] [--at F] [--align] [--vram] [--list N] "
-                            "[-q] EMU.log PORT.log\n");
+                            "[--exceptions FILE] [-q] EMU.log PORT.log\n");
             return 2;
         }
     }
@@ -519,7 +605,8 @@ int main(int argc, char **argv) {
     if (do_align)
         return align(&emu, &port);
 
-    unsigned frames = 0, same_pic = 0, same_vram = 0, listed = 0, first = 0;
+    unsigned frames = 0, same_pic = 0, same_vram = 0, listed = 0, first = 0, exc_pic = 0, exc_vram = 0;
+    unsigned long exc_pixels = 0;
     int run = 1;
     for (long k = 0; k < labs(offset); k++)
         if (!next_frame(offset > 0 ? &emu : &port))
@@ -536,8 +623,19 @@ int main(int argc, char **argv) {
         if (fn > to)
             break;
         frames++;
+        exceptions_to(fn);
         int pic_ok = emu.fr.picture == port.fr.picture;
         int vram_ok = emu.fr.vram_hash == port.fr.vram_hash && !memcmp(emu.vram, port.vram, sizeof emu.vram);
+        if (exc_n) { /* differences the emulator is known for */
+            unsigned long n = 0;
+            if (!pic_ok && emu.fr.picture && port.fr.picture && emu.fr.w == port.fr.w && emu.fr.h == port.fr.h &&
+                emu.fr.x == port.fr.x && emu.fr.y == port.fr.y && !emu.fr.rgb24 && !port.fr.rgb24 &&
+                all_excused(&emu, &port, emu.fr.x, emu.fr.y, emu.fr.w, emu.fr.h, &n))
+                pic_ok = 1, exc_pic++, exc_pixels += n;
+            n = 0;
+            if (!vram_ok && all_excused(&emu, &port, 0, 0, PSXGPU_VRAM_W, PSXGPU_VRAM_H, &n))
+                vram_ok = 1, exc_vram++;
+        }
         same_pic += pic_ok;
         same_vram += vram_ok;
         int ok = by_vram ? vram_ok : pic_ok;
@@ -563,6 +661,10 @@ int main(int argc, char **argv) {
     }
     printf("%u frames%s: %u with the same picture, %u with the same VRAM; ", frames, by_vram ? " (by VRAM)" : "",
            same_pic, same_vram);
+    if (exc_n)
+        printf("(of those, %u pictures and %u VRAMs the same but for %lu of the emulator's known pixels, %zu of "
+               "the %zu exceptions seen) ",
+               exc_pic, exc_vram, exc_pixels, exc_used, exc_n);
     if (first)
         if (first > (from ? from : 1))
             printf("the first to differ is %u (frames %u-%u the same)\n", first, from ? from : 1, first - 1);

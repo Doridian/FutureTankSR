@@ -7,6 +7,10 @@
 #   Mednafen 1.32.1 (GPLv2+): src/psx/mdec.cpp (its MDEC, checked against
 #   the hardware) and src/psx/cdc.cpp (the CD controller: its XA-ADPCM
 #   decoder and its 44100 Hz resampler).
+#   Mednafen's GPU (src/psx/gpu*.cpp, gpu_common.inc): its rasterizer, for
+#   tools/src/gpu_oracle.c, which draws an emulator's recorded GPU input
+#   with it beside port/gpu's software renderer (the frames PCSX-ReARMed's
+#   GPU plugin and the port draw differently, docs/PORT.md).
 #   PCSX-ReARMed (libretro's, tag r26l, GPLv2+): libpcsxcore/mdec.c, the
 #   MDEC of the emulator the other checks run (tools/get_psx_core.sh),
 #   whose uploads `make mdec-check` compares with.
@@ -46,7 +50,25 @@ fetch "https://mednafen.github.io/releases/files/$MED.tar.xz" "$MED_TXZ" "$MED_S
 rm -rf "$B/mednafen"
 mkdir -p "$B/mednafen"
 tar xJf "$MED_TXZ" -C "$B/mednafen" --strip-components=1 \
-    mednafen/src/psx/mdec.cpp mednafen/src/psx/FastFIFO.h mednafen/src/psx/cdc.cpp mednafen/COPYING
+    mednafen/src/psx/mdec.cpp mednafen/src/psx/FastFIFO.h mednafen/src/psx/cdc.cpp mednafen/COPYING \
+    mednafen/src/psx/gpu.cpp mednafen/src/psx/gpu.h mednafen/src/psx/gpu_common.inc \
+    mednafen/src/psx/gpu_polygon.cpp mednafen/src/psx/gpu_line.cpp mednafen/src/psx/gpu_sprite.cpp
+
+# The GPU's commands alone (tools/src/gpu_oracle_mednafen.cpp): gpu.cpp
+# without its video output, timing and save states (the parts that need
+# the rest of Mednafen), as gpu_core.cpp; gpu_*.cpp are compiled as they are.
+G=$B/mednafen/src/psx/gpu.cpp
+{
+    echo '#include "psx.h"'
+    echo '#include "gpu.h"'
+    sed -n '/^namespace MDFN_IEN_PSX/,/^void GPU_Kill/p' "$G" | sed '$d'
+    sed -n '/^static INLINE void InvalidateTexCache/,/^void GPU_ResetTS/p' "$G" | sed '$d'
+    sed -n '/^\/\/ Special RAM write mode/,/^uint32 GPU_ReadDMA/p' "$G" | sed '$d'
+    echo 'uint32 GPU_ReadDMA(void) { return ReadData(); }'
+    echo 'void GPU_InvalidateCache(void) { InvalidateCache(); }'
+    echo '}'
+} > "$B/mednafen/src/psx/gpu_core.cpp"
+grep -q 'static void ProcessFIFO' "$B/mednafen/src/psx/gpu_core.cpp"
 
 # The CD controller's XA pieces alone (tools/src/xa_oracle_mednafen.cpp
 # compiles them in a class of its own): the resampler's table, the
@@ -63,5 +85,5 @@ C=$B/mednafen/src/psx/cdc.cpp
 grep -q 'PS_CDC::XA_ProcessSector' "$B/mednafen/cdc_xa.inc"
 
 test -f "$B/pcsx/libpcsxcore/mdec.c" && test -f "$B/mednafen/src/psx/mdec.cpp"
-touch "$B/mednafen/src/psx/mdec.cpp" # newer than this script: make fetches once
+touch "$B/mednafen/src/psx/mdec.cpp" "$B/mednafen/src/psx/gpu_core.cpp" # newer than this script: make fetches once
 echo "$B"

@@ -455,7 +455,12 @@ $(TEXT_FIT_TEST): port/gpu/tests/test_text_fit.c port/gpu/text_fit.c port/gpu/te
 # PORT_CHECK_FLAGS goes to port_check (--dump DIR, --align, --list N,
 # --frames A-B, ...); PORT_RUN_FLAGS to the port (PORT_TIMING= for none).
 # The emulator's recording is kept until the disc, the script or the hooks
-# change.
+# change.  The pixels the emulator's GPU plugin is known to draw wrong, where
+# the port and Mednafen's GPU agree (port/tools/emu_exceptions/<script>.txt,
+# when there is one), are port_check's --exceptions: port-exceptions writes
+# the file from the emulator's recording with tools/src/gpu_oracle.c,
+# port-exceptions-check says it is still that and that Mednafen draws no
+# pixel the port draws differently from the emulator as the emulator does.
 PORT_BUILD     ?= build/port
 PORT_EXE        = $(PORT_BUILD)/futuretanksr
 PORT_CHECK      = $(PORT_BUILD)/port_check
@@ -466,8 +471,12 @@ PORT_EMU_LOG    = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log
 PORT_TRACE      = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).trace
 PORT_HOOKS      = $(PORT_CHECK_DIR)/hooks.txt
 PORT_TIMING    ?= --timing $(PORT_TRACE)
+PORT_EXC_FILE   = port/tools/emu_exceptions/$(basename $(notdir $(PORT_INPUT))).txt
+PORT_EXCEPTIONS = $(if $(wildcard $(PORT_EXC_FILE)),--exceptions $(PORT_EXC_FILE))
+GPU_ORACLE      = build/tools/gpu_oracle
+GPU_ORACLE_MED  = $(AV_ORACLES)/mednafen/src/psx
 
-.PHONY: port port-check
+.PHONY: port port-check port-exceptions port-exceptions-check
 port:
 	test -f $(PORT_BUILD)/CMakeCache.txt || cmake -S port -B $(PORT_BUILD) -G Ninja \
 		-DCMAKE_C_COMPILER=clang -DPORT_VERSION=$(VERSION)
@@ -493,7 +502,28 @@ $(PORT_EMU_LOG): $(CUE) $(PORT_INPUT) $(PORT_HOOKS) | $(PSX_RUN)
 port-check: port $(PORT_EMU_LOG)
 	nice -n 10 $(PORT_EXE) --headless -q --no-sound --frames $(PORT_FRAMES) --input $(PORT_INPUT) \
 		$(PORT_TIMING) --gpulog $(PORT_CHECK_DIR)/port.log $(PORT_RUN_FLAGS) disc/$(VERSION)/*.cue
-	$(PORT_CHECK) --frames 8-$(PORT_FRAMES) $(PORT_CHECK_FLAGS) $(PORT_EMU_LOG) $(PORT_CHECK_DIR)/port.log
+	$(PORT_CHECK) --frames 8-$(PORT_FRAMES) $(PORT_EXCEPTIONS) $(PORT_CHECK_FLAGS) $(PORT_EMU_LOG) $(PORT_CHECK_DIR)/port.log
+
+$(GPU_ORACLE): $(TOOLS_DIR)/src/gpu_oracle.c $(TOOLS_DIR)/src/gpu_oracle_mednafen.cpp \
+		$(wildcard $(TOOLS_DIR)/src/mednafen_shim/*.h) port/gpu/gpu.c port/gpu/gpu_soft.c $(wildcard port/gpu/*.h) \
+		$(AV_ORACLE_SRC)
+	@mkdir -p $@.o
+	for f in gpu_core gpu_polygon gpu_line gpu_sprite; do \
+		$(CXX) -O2 -w -c $(MED_SHIM) -I $(GPU_ORACLE_MED) -o $@.o/$$f.o $(GPU_ORACLE_MED)/$$f.cpp || exit 1; done
+	$(CXX) -O2 -w -c $(MED_SHIM) -I $(GPU_ORACLE_MED) -o $@.o/driver.o $(TOOLS_DIR)/src/gpu_oracle_mednafen.cpp
+	$(CC) -std=c11 -O2 -g -Wall -o $@ $(TOOLS_DIR)/src/gpu_oracle.c port/gpu/gpu.c port/gpu/gpu_soft.c \
+		$@.o/gpu_core.o $@.o/gpu_polygon.o $@.o/gpu_line.o $@.o/gpu_sprite.o $@.o/driver.o -lstdc++ -lm
+
+port-exceptions: $(GPU_ORACLE) $(PORT_EMU_LOG)
+	$(GPU_ORACLE) --frames 8-$(PORT_FRAMES) $(PORT_EMU_LOG)
+	{ cat port/tools/emu_exceptions/header.txt; \
+	  $(GPU_ORACLE) --frames 8-$(PORT_FRAMES) --exceptions $(PORT_EMU_LOG); } > $(PORT_EXC_FILE)
+
+port-exceptions-check: $(GPU_ORACLE) $(PORT_EMU_LOG)
+	$(GPU_ORACLE) --frames 8-$(PORT_FRAMES) $(PORT_EMU_LOG)
+	$(GPU_ORACLE) --frames 8-$(PORT_FRAMES) --exceptions $(PORT_EMU_LOG) \
+		| diff -u <(grep -v '^#' $(PORT_EXC_FILE) 2>/dev/null) - \
+		&& echo "$(PORT_EXC_FILE): Mednafen's GPU draws every pixel listed as the port"
 
 # The port's determinism (docs/PORT.md, "Determinism"): PORT_DET_RUNS runs
 # of each renderer at once, ASLR on, mission1's input for PORT_FRAMES
