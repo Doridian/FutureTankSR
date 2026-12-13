@@ -73,6 +73,10 @@ void host_state_open(const char *path);
 void host_state_dump_at(long frame);
 void host_state_frame(uint32_t frame);
 void host_state_call(int hook, uint32_t value); /* rand(), srand() (port_timing_check) */
+void host_digest_open(const char *path); /* --digest-log (digest.c) */
+void host_digest_at(const char *list);
+int host_digest_on(void);
+void host_digest_frame(uint32_t frame, uint32_t picture);
 
 /* input.c: the keyboard and game controllers as the two pads */
 void host_input_event(const void *sdl_event);

@@ -153,7 +153,7 @@ if(APPLE AND IS_ABSOLUTE "${CMAKE_OSX_SYSROOT}")
     set(EXE_DATA_ENV ${CMAKE_COMMAND} -E env SDKROOT=${CMAKE_OSX_SYSROOT})
 endif()
 add_custom_command(
-    OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c ${GEN}/byteorder.c ${GEN}/port_aliases.h
+    OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c ${GEN}/byteorder.c ${GEN}/digest.c ${GEN}/port_aliases.h
     COMMAND ${EXE_DATA_ENV} ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py --root ${ROOT}
         --version ${PORT_VERSION} --gen ${GEN} --clang ${PORT_AST_CLANG} ${EXE_DATA_TARGET} ${EXE_DATA_INPUT}
         --port-include ${CMAKE_CURRENT_SOURCE_DIR}/include --port-include ${CMAKE_CURRENT_SOURCE_DIR}/gte
@@ -270,9 +270,9 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
     host/cards.c host/discfind.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c
-    host/interp.c host/precise.c host/byteorder.c ${GEN}/hdtext_font.c
+    host/interp.c host/precise.c host/byteorder.c host/digest.c ${GEN}/hdtext_font.c
     host/pack.c host/pack_zip.c host/pack_yaml.c host/pack_stb.c
-    ${GEN}/exe_fill.c ${GEN}/byteorder.c ${GEN}/game_vars.c
+    ${GEN}/exe_fill.c ${GEN}/byteorder.c ${GEN}/digest.c ${GEN}/game_vars.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
 target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host ${CMAKE_CURRENT_SOURCE_DIR}/include
