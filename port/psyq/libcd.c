@@ -340,8 +340,12 @@ static void read_sector(void);
 static void timing_stream_cb(uint32_t a0, uint32_t a1) {
     (void) a0;
     (void) a1;
+    int n = 0;
+
     stream_allowed++;
-    if (stream_held && drive == DRIVE_READING) {
+    /* to the sector the emulator's libcd took: the real-time audio before
+       it too, as the emulator's drive read them before it */
+    while (stream_allowed > 0 && drive == DRIVE_READING && streaming && n++ < 16) {
         stream_held = 0;
         read_sector();
     }
