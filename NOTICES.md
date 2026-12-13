@@ -22,10 +22,13 @@ and from what the game's own copies of them do (docs/LIBRARIES.md).
 | DozerEncore's `--interpolate` (its docs/PORT.md, "Frame rate"): the approach (the game's frames left as they are, pictures between the displayed frame and the next drawn by moving each vertex part of the way, cuts detected and skipped, the simulation's state proved the same) | the idea, in `port/host/interp.c` (the code is the port's own) | AGPL-3.0, same author |
 | DozerEncore's `--hd-text` (`port/host/hdtext.c`): an outline font's glyph fitted to a bitmap glyph (its distance field stretched to the glyph's ink box, its outline moved to the same ink area), and `port/tools/embed.cmake` | adapted in `port/gpu/text_fit.c`; `port/tools/embed.cmake` copied | AGPL-3.0, same author |
 | DozerEncore's and Fuse64's WebAssembly builds: the Emscripten branch of the CMake build (node or web, `-O2` at the link, Binaryen's one-caller inlining capped, the asyncify list), the page (`port/web/shell.html`: the player's own file kept in IndexedDB, the card in IDBFS, the canvas filling the stage, resize and full screen, the sound resumed on input), and the headless Chromium script (Fuse64's `port/tools/web_audio.mjs`) | adapted in `port/CMakeLists.txt`, `port/web/shell.html`, `port/tools/web_check.mjs` | AGPL-3.0, same author |
+| Fuse64's and DozerEncore's packages: `appimage.py` (linuxdeploy, the AppDir, the checks), `romfind.c` (the file dialogs, the drop window, the kept path), the zig cross toolchains (`cross-zig.cmake` and its targets), the Ubuntu 22.04 Containerfile, `PORT_STATIC`, the Windows (MSYS2 CLANG64) and macOS (SDL2 from source, the app in a dmg, `Info.plist`) jobs of `build.yml`, the release job | adapted in `port/tools/appimage.py`, `port/host/discfind.c`, `port/tools/cross-*.cmake`, `port/tools/ci/linux.Containerfile`, `port/res/Info.plist`, `port/CMakeLists.txt`, `.github/workflows/build.yml` | AGPL-3.0, same author |
+| The port's icon (`port/res/futuretanksr.png`) | drawn by `port/tools/make_icon.py`, this project's own | AGPL-3.0 |
 | stb_truetype 1.26 | `port/third_party/stb/stb_truetype.h` (DozerEncore's copy, with its marked change to the distance field's search) | public domain |
 | Rajdhani Bold | `port/fonts/Rajdhani-Bold.ttf` (`--hd-text`'s built-in font, docs/FONTS.md) | SIL Open Font License 1.1 |
-| SDL2 | the native build links it when `PORT_SDL` is on (the default) | zlib |
-| libepoxy | the native build links it when `PORT_GL` is on (the default), for OpenGL's functions | MIT |
+| SDL2 | the native build links it when `PORT_SDL` is on (the default): statically in the Windows and macOS packages (`PORT_STATIC`), inside the AppImage | zlib |
+| libepoxy | the native build links it when `PORT_GL` is on (the default), for OpenGL's functions (not on macOS, whose OpenGL framework has them: `port/gpu/gl_api.h`): statically in the Windows package, inside the AppImage | MIT |
+| MinGW-w64 runtime, winpthreads | the Windows package links them statically (its zip's `licenses` has their texts) | ZPL 2.1 and public domain (runtime), MIT (winpthreads) |
 
 ## SDL2
 

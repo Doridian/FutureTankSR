@@ -370,10 +370,21 @@ in NOTICES.md.
       an AppImage for Linux (x86-64, arm64), an `.exe` for Windows, an app
       for macOS, and a zip of the page.  None of them carries any of the
       disc's data: the port reads everything from the player's disc.
-      *Started*: `.github/workflows/build.yml` builds Linux x86-64 (us,
-      eu) and the page's zip from the snapshot on every push and attaches
-      them to `v*` releases; the AppImage, Windows and macOS packages are
-      left (docs/PORT.md, "Packages").
+      *Written* (docs/PORT.md, "Packages", "Windows", "macOS"):
+      `.github/workflows/build.yml` builds, for us and eu, the AppImages
+      (x86-64 and arm64, on Ubuntu 22.04: `port/tools/appimage.py`), the
+      Windows zip (MSYS2 CLANG64, one static `.exe`), the macOS dmg (a
+      universal app, SDL2 linked in, OpenGL from the system's framework,
+      signed ad hoc) and the page's zip, from the snapshot on every push,
+      and attaches them to `v*` releases; started from its icon, a
+      package asks for the disc (`port/host/discfind.c`).  Checked here:
+      both AppImages built in CI's environment (a container; arm64 under
+      qemu) and the Windows `.exe` (zig, with MSYS2's SDL2 and libepoxy)
+      under wine play mission1 with the same hashes as Linux x86-64, and
+      `disc_free_check.py --disc` finds nothing in any of them or in the
+      macOS Mach-Os (zig).  Left: CI's first run of the windows and macos
+      jobs (not yet pushed), the app on a real Mac, the GL renderer on
+      Windows (wine here gives no GL context), notarization.
 
 ## Out of scope, for now
 
