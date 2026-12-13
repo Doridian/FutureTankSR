@@ -22,7 +22,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 # the GPU itself: front end and software renderer, nothing of the game
-add_library(psx_gpu_core STATIC gpu.c gpu_soft.c prof.c)
+add_library(psx_gpu_core STATIC gpu.c gpu_soft.c prof.c texpack.c)
 target_include_directories(psx_gpu_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 if(WIN32 AND NOT CMAKE_C_COMPILER_TARGET MATCHES "windows-gnu$")
     # prof.c's clock_gettime is winpthreads' on MinGW (not zig's: its own

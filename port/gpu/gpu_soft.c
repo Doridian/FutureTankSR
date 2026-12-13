@@ -257,6 +257,60 @@ static ALWAYS_INLINE void span_kind(PsxSoft *s, const PsxDrawState *st, int y, i
     s->pixels += pixels;
 }
 
+/* a resource pack's replacement's texel standing in for the GPU's t0 at
+   (u, v) (gpu_soft.h's PsxSoftRepl): 0 transparent, or 1 and *t */
+static inline int repl_texel(const PsxSoftRepl *rp, int u, int v, uint16_t t0, uint16_t *t) {
+    int tx = u + rp->ox, ty = v + rp->oy;
+    tx = tx < 0 ? 0 : tx >= rp->w ? rp->w - 1 : tx;
+    ty = ty < 0 ? 0 : ty >= rp->h ? rp->h - 1 : ty;
+    size_t o = ((size_t)ty * rp->w + tx) * 4;
+    const uint8_t *c = &rp->px[o];
+    int sb = rp->stp == 1 ? 1 : rp->stp == 2 ? 0 : t0 >> 15;
+    float m[3], a;
+    if (rp->rel) {
+        /* (the GL renderer's pk_repl_rel at one texel) */
+        const uint8_t *rf = &rp->ref[o];
+        if (!t0)
+            return 0;
+        a = rf[3] < 128 ? 1.0f : (float)c[3] / 255.0f;
+        for (int i = 0; i < 3; i++) {
+            m[i] = (float)((t0 >> (5 * i)) & 31);
+            if (rf[3] >= 128 && c[3] > 0)
+                m[i] += rp->gain * ((float)c[i] / (float)c[3] - (float)rf[i] / 255.0f) * 31.0f;
+            m[i] = m[i] < 0 ? 0 : m[i] > 31 ? 31 : m[i];
+        }
+    } else {
+        a = (float)c[3] / 255.0f;
+        for (int i = 0; i < 3; i++)
+            m[i] = a > 0 ? (float)c[i] / 255.0f / a * 31.0f : 0;
+    }
+    if (a < 0.5f)
+        return 0;
+    int r = (int)(m[0] + 0.5f), g = (int)(m[1] + 0.5f), b = (int)(m[2] + 0.5f);
+    r = r > 31 ? 31 : r, g = g > 31 ? 31 : g, b = b > 31 ? 31 : b;
+    *t = (uint16_t)(r | g << 5 | b << 10 | sb << 15);
+    return 1;
+}
+
+/* a span of a polygon drawn from a replacement (s->repl): as span_kind
+   draws it, the texel the replacement's (no texture window: texpack.c names
+   no polygon with one) */
+static void span_repl(PsxSoft *s, const PsxPrim *p, int y, int x, int w, Interp ig, const Deltas *d, int dither) {
+    static const int no_dither[4] = {0, 0, 0, 0};
+    const PsxDrawState *st = &p->st;
+    const int *drow = dither ? dither_matrix[y & 3] : no_dither;
+    int raw = (p->flags & PSXPRIM_RAW) != 0, semi = (p->flags & PSXPRIM_SEMI) != 0;
+    for (; w > 0; w--, x++, ig.u += d->du_dx, ig.v += d->dv_dx, ig.r += d->dr_dx, ig.g += d->dg_dx, ig.b += d->db_dx) {
+        int u = (int)(ig.u >> ISHIFT) & 0xFF, v = (int)(ig.v >> ISHIFT) & 0xFF;
+        uint16_t t;
+        if (!repl_texel(s->repl, u, v, texel(s, st, u, v), &t))
+            continue;
+        int r = (int)(ig.r >> ISHIFT), g = (int)(ig.g >> ISHIFT), b = (int)(ig.b >> ISHIFT);
+        uint16_t fore = raw ? t : modulate(t, r, g, b, drow[x & 3]);
+        plot(s, st, x, y, fore, semi && (t & 0x8000), t & 0x8000);
+    }
+}
+
 static void draw_span(PsxSoft *s, const PsxPrim *p, int y, int x_start, int x_bound, Interp ig, const Deltas *d) {
     const PsxDrawState *st = &p->st;
     int x = x_start, w = x_bound - x_start;
@@ -278,6 +332,10 @@ static void draw_span(PsxSoft *s, const PsxPrim *p, int y, int x_start, int x_bo
             span_kind(s, st, y, x, w, ig, d, dt, 0, 0, 1, 0);
         else
             span_kind(s, st, y, x, w, ig, d, dt, 0, 0, 0, 0);
+        return;
+    }
+    if (s->repl) {
+        span_repl(s, p, y, x, w, ig, d, dt);
         return;
     }
     int depth = st->tex_depth > 2 ? 2 : st->tex_depth;
@@ -383,11 +441,40 @@ static void draw_triangle(PsxSoft *s, const PsxPrim *p, PsxVertex v0, PsxVertex 
     }
 }
 
+/* a resource pack told of what a primitive over x0..x1, y0..y1 drew into
+   (clipped by the drawing area) */
+static void pack_drawn(PsxSoft *s, const PsxDrawState *st, int x0, int y0, int x1, int y1) {
+    x0 = x0 < st->clip_x0 ? st->clip_x0 : x0, y0 = y0 < st->clip_y0 ? st->clip_y0 : y0;
+    x1 = x1 > st->clip_x1 ? st->clip_x1 : x1, y1 = y1 > st->clip_y1 ? st->clip_y1 : y1;
+    x0 = x0 < 0 ? 0 : x0, y0 = y0 < 0 ? 0 : y0;
+    x1 = x1 > PSXGPU_VRAM_W - 1 ? PSXGPU_VRAM_W - 1 : x1, y1 = y1 > PSXGPU_VRAM_H - 1 ? PSXGPU_VRAM_H - 1 : y1;
+    if (x0 <= x1 && y0 <= y1)
+        s->pack->drawn(s->pack->ctx, x0, y0, x1, y1);
+}
+
 static void soft_polygon(void *ctx, const PsxPrim *p) {
     PsxSoft *s = ctx;
+    PsxSoftRepl rp;
+    if (s->pack) {
+        int x0 = p->v[0].x, y0 = p->v[0].y, x1 = x0, y1 = y0;
+        int umin = 255, umax = 0, vmin = 255, vmax = 0;
+        for (int i = 0; i < p->nverts; i++) {
+            const PsxVertex *v = &p->v[i];
+            x0 = v->x < x0 ? v->x : x0, x1 = v->x > x1 ? v->x : x1;
+            y0 = v->y < y0 ? v->y : y0, y1 = v->y > y1 ? v->y : y1;
+            umin = v->u < umin ? v->u : umin, umax = v->u > umax ? v->u : umax;
+            vmin = v->v < vmin ? v->v : vmin, vmax = v->v > vmax ? v->v : vmax;
+        }
+        if ((p->flags & PSXPRIM_TEXTURED) && s->pack->find(s->pack->ctx, &p->st, umin, umax, vmin, vmax, &rp)) {
+            s->repl = &rp;
+            s->repl_prims++;
+        }
+        pack_drawn(s, &p->st, x0, y0, x1 - 1, y1 - 1);
+    }
     draw_triangle(s, p, p->v[0], p->v[1], p->v[2]);
     if (p->nverts == 4)
         draw_triangle(s, p, p->v[1], p->v[2], p->v[3]);
+    s->repl = NULL;
 }
 
 /* ------------------------------------------------------------------ */
@@ -435,6 +522,9 @@ static void soft_line(void *ctx, const PsxPrim *p) {
     uint32_t cg = (uint32_t)(p0.g << 12) | (1 << 11);
     uint32_t cb = (uint32_t)(p0.b << 12) | (1 << 11);
     int dither_on = shaded && st->dither;
+    if (s->pack)
+        pack_drawn(s, st, p0.x < p1.x ? p0.x : p1.x, p0.y < p1.y ? p0.y : p1.y, p0.x > p1.x ? p0.x : p1.x,
+                   p0.y > p1.y ? p0.y : p1.y);
     for (int i = 0; i <= k; i++) {
         int x = (int)(cx >> 32) & 2047, y = (int)(cy >> 32) & 2047;
         uint16_t c;
@@ -485,6 +575,8 @@ static void soft_rect(void *ctx, const PsxPrim *p) {
     if (y1 > st->clip_y1 + 1)
         y1 = st->clip_y1 + 1;
     uint16_t flat = (uint16_t)((r >> 3) | (g >> 3) << 5 | (b >> 3) << 10);
+    if (s->pack)
+        pack_drawn(s, st, x0, y0, x1 - 1, y1 - 1);
     for (int y = y0; y < y1; y++, v = (uint8_t)(v + v_inc)) {
         uint8_t ur = u;
         for (int x = x0; x < x1; x++) {
@@ -510,6 +602,8 @@ static void soft_fill(void *ctx, int x0, int y0, int w, int h, uint16_t color) {
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)
             s->vram[((y0 + y) & 511) * PSXGPU_VRAM_W + ((x0 + x) & 1023)] = color;
+    if (s->pack)
+        s->pack->vram(s->pack->ctx, x0, y0, w, h);
 }
 
 static void soft_vram_write(void *ctx, int x0, int y0, int w, int h, const uint16_t *data, uint16_t mask_set,
@@ -522,6 +616,8 @@ static void soft_vram_write(void *ctx, int x0, int y0, int w, int h, const uint1
                 *p = *data | mask_set;
             data++;
         }
+    if (s->pack)
+        s->pack->upload(s->pack->ctx, s, x0, y0, w, h, data - (size_t)w * h);
 }
 
 static void soft_vram_read(void *ctx, int x0, int y0, int w, int h, uint16_t *out) {
@@ -551,6 +647,8 @@ static void soft_vram_copy(void *ctx, int sx, int sy, int dx, int dy, int w, int
             }
         }
     }
+    if (s->pack)
+        s->pack->vram(s->pack->ctx, dx, dy, w, h);
 }
 
 static void soft_display(void *ctx, const PsxDisplay *d) {
@@ -563,6 +661,11 @@ static void soft_display(void *ctx, const PsxDisplay *d) {
 void psxsoft_init(PsxSoft *s) {
     memset(s, 0, sizeof *s);
     s->disp = (PsxDisplay){0, 0, 0x200, 0xC00, 0x10, 0x100, 0, 1};
+}
+
+void psxsoft_set_pack(PsxSoft *s, const PsxSoftPack *pack) {
+    s->pack = pack;
+    s->repl = NULL;
 }
 
 /* the callbacks timed (--bench: prof.h) */

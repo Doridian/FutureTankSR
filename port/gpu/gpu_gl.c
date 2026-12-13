@@ -236,22 +236,48 @@ static const char *FS_DRAW =
     "        } else if (repl) {\n"
     /* (under another CLUT than its reference: mapped through the CLUTs'
        relation, gl_pack.c) */
-    "            vec4 rc = (v_rk.w >> 1u) != 0u ? pk_repl_rel(uvc) : pk_repl(uvc);\n"
+    /* (at scale 1 the texel's average, gl_pack.c, at the GPU's own texel,
+       its colour as it is under its coverage, as gpu_soft.c's) */
+    "            vec2 ur = u_scale == 1 ? vec2(uvec2(u, v)) + 0.5 : uvc;\n"
+    "            vec4 rc = (v_rk.w >> 1u) != 0u ? pk_repl_rel(ur) : pk_repl(ur);\n"
     "            cov = rc.a;\n"
+    "            float ca = u_scale == 1 ? max(cov, 0.5) : 1.0;\n"
     "            if ((v_rk.w & 1u) == 0u) { if (cov < 0.5) discard; cov = 1.0; }\n" /* (alpha 0 or 1: an edge at half) */
     "            if (cov < 0.5 / 255.0) discard;\n"
-    "            tf = (v_rk.w >> 1u) != 0u ? rc.rgb : rc.rgb / cov * 31.0;\n"
+    "            tf = (v_rk.w >> 1u) != 0u ? rc.rgb : rc.rgb / (u_scale == 1 ? ca : cov) * 31.0;\n"
     "            uint sb = v_rk.z == 1u ? 1u : v_rk.z == 2u ? 0u : texel(u, v) >> 15;\n"
     "            t = (sb << 15) | 1u;\n"
     /* --hd-hud: a traced image (gl_hud.c): the outline's coverage filtered,
-       the colour the CLUT's entry the nearest pixel names, as the CLUT is now */
+       the colour the CLUT's entry the nearest pixel names, as the CLUT is now;
+       where the image's picture shows, its texels sharp-bilinearly (the 2D
+       art's filter, its pixels a texel along u and v however the quad is
+       turned), within the image's texels */
     "        } else if (vec) {\n"
     "            vec2 ap = vec2(v_rb) + uvc * float(v_rk.x);\n"
     "            ap = clamp(ap, vec2(v_rbox.xy) + 0.5, vec2(v_rbox.zw) + 0.5);\n"
-    "            cov = texture(u_hud, ap / vec2(textureSize(u_hud, 0))).g;\n"
+    "            vec4 hs = texture(u_hud, ap / vec2(textureSize(u_hud, 0)));\n"
+    "            cov = hs.g;\n"
     "            if (cov < 0.5 / 255.0) discard;\n"
     "            uint ix = uint(texelFetch(u_hud, ivec2(ap), 0).r * 255.0 + 0.5);\n"
     "            t = vr(int(v_tex.z) + int(ix), int(v_tex.w));\n"
+    "            tf = rgb5(t);\n"
+    "            if (hs.b > 0.5 / 255.0) {\n"
+    "                vec2 s = uvc - 0.5, f0 = floor(s), fr = s - f0;\n"
+    "                vec2 tp = vec2(length(vec2(float(v_dx.x), float(v_dy.x))), length(vec2(float(v_dx.y), float(v_dy.y)))) * (1.0 / 4096.0);\n"
+    "                vec2 pp = max(floor(float(u_scale) / max(tp, vec2(1.0 / 1024.0))), vec2(1.0));\n"
+    "                fr = clamp((fr - 0.5) * pp + 0.5, 0.0, 1.0);\n"
+    "                ivec2 lo = ivec2(v_uvb.xz), hi = ivec2(v_uvb.yw);\n"
+    "                uvec2 a = uvec2(clamp(ivec2(f0), lo, hi)), c = uvec2(clamp(ivec2(f0) + 1, lo, hi));\n"
+    "                uvec4 tt = uvec4(texel(a.x, a.y), texel(c.x, a.y), texel(a.x, c.y), texel(c.x, c.y));\n"
+    "                vec4 wo = vec4((1.0 - fr.x) * (1.0 - fr.y), fr.x * (1.0 - fr.y), (1.0 - fr.x) * fr.y, fr.x * fr.y)\n"
+    "                    * vec4(notEqual(tt, uvec4(0u)));\n"
+    "                float al = wo.x + wo.y + wo.z + wo.w;\n"
+    "                if (al >= 0.5) {\n"
+    "                    vec3 pf = (rgb5(tt.x) * wo.x + rgb5(tt.y) * wo.y + rgb5(tt.z) * wo.z + rgb5(tt.w) * wo.w) / al;\n"
+    "                    tf = mix(tf, pf, hs.b);\n"
+    "                    if (hs.b >= 0.5) t = dot(vec4(tt >> 15), wo) / al >= 0.5 ? 0x8000u : 1u;\n"
+    "                }\n"
+    "            }\n"
     /* xBR (the 2D art): the texel, or the edge's across its corner, by weight */
     "        } else if (xb) {\n"
     "            uint te, tn; float wn;\n"
@@ -285,7 +311,7 @@ static const char *FS_DRAW =
     "            t = texel(u, v);\n"
     "        }\n"
     "        if (t == 0u) discard;\n"
-    "        if (!filt && !xb && !repl) tf = rgb5(t);\n"
+    "        if (!filt && !xb && !repl && !vec) tf = rgb5(t);\n"
     "        bit15 = t >> 15;\n"
     "        semi = semi && bit15 != 0u;\n"
     "        int tr = int(tf.r + 0.5), tg = int(tf.g + 0.5), tb = int(tf.b + 0.5);\n"
@@ -1326,7 +1352,7 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
     }
     if (ex && ex->ef && (flags & VF_TEXTURED)) { /* gl_pack.c's */
         t.c1[2] |= (uint8_t)ex->ef;
-        if (ex->ef & (EF_SHARP | EF_XBR))
+        if (ex->ef & (EF_SHARP | EF_XBR | EF_VEC))
             memcpy(t.uvb, ex->uvb, 4);
         memcpy(t.rb, ex->rb, sizeof t.rb);
         memcpy(t.rbox, ex->rbox, sizeof t.rbox);
@@ -1596,11 +1622,19 @@ static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) {
     GlExtra ex;
     int has_ex = 0;
     if (p->flags & PSXPRIM_TEXTURED) {
-        /* a pack's replacement before the traced image: the pack's art is
-           the player's choice */
+        /* a pack's replacement before the traced image (the pack's art is
+           the player's choice), the traced image before the 2D art's
+           filter (the HUD's unturned images: the compass, the sight, the
+           weapons' outlines) */
         has_ex = psxgl__pack_prim(gl, p, umin, umax, vmin, vmax, &ex);
-        if (!has_ex && hh && hh->kind == PSXGL_HUD_IMAGE)
-            has_ex = psxgl__hud_image(gl, p, hh, hud_k(gl, v), &ex);
+        GlExtra hx;
+        if (!(has_ex && (ex.ef & EF_REPL)) && hh && hh->kind == PSXGL_HUD_IMAGE &&
+            psxgl__hud_image(gl, p, hh, hud_k(gl, v), &hx)) {
+            if (has_ex)
+                gl->st.tris_2d -= 2; /* (counted by gl_pack.c's filter) */
+            ex = hx;
+            has_ex = 1;
+        }
     }
     tri(gl, b, p, v[0], v[1], v[2], flags, precise, pr, has_ex ? &ex : NULL);
     if (n == 4)

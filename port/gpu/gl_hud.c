@@ -8,10 +8,13 @@
  * since is read back from the card first), each texel's colour named by
  * the first CLUT entry of that colour (so a colour's texels are one shape
  * whatever entries draw them) or transparent, and traced (hud_trace.c)
- * into an atlas of two bytes a pixel: the colour's CLUT entry and the
- * outline's coverage.  The shader takes the entry's colour from the CLUT
- * as it is when the polygon is drawn (a CLUT the game changes, as the
- * radar's shields, changes the colours without a new trace) and blends
+ * into an atlas of four bytes a pixel: the colour's CLUT entry, the
+ * outline's coverage and how much the pixel shows the image's picture (a
+ * many-coloured interior, not traced: the shader samples its texels there,
+ * sharp-bilinearly as the 2D art's filter does).  The shader takes the
+ * entry's colour from the CLUT as it is when the polygon is drawn (a CLUT
+ * the game changes, as the radar's shields, changes the colours without
+ * a new trace) and blends
  * the edge by the coverage.  An image is traced again when its texels or
  * which of its CLUT's entries are alike change.  The atlas is filled in
  * shelves; when full it starts again empty (after drawing what is queued).
@@ -52,8 +55,8 @@ struct GlHud {
     uint16_t *shadow;
     uint32_t sserial[BH][BW];
     int16_t labels[PSXHUD_MAX_TEXELS * PSXHUD_MAX_TEXELS];
-    uint8_t *img;               /* a traced image, before its upload: index and coverage, RG */
-    uint8_t *idx, *cov;
+    uint8_t *img;               /* a traced image, before its upload: index, coverage, picture, RGBA */
+    uint8_t *idx, *cov, *pic;
     size_t img_cap;
 };
 
@@ -66,10 +69,8 @@ int psxgl__hud_create(PsxGl *gl) {
     glGenTextures(1, &h->dummy);
     glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_2D, h->dummy);
-    uint8_t z[2] = {0, 0};
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RG8, 1, 1, 0, GL_RG, GL_UNSIGNED_BYTE, z);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    uint8_t z[4] = {0, 0, 0, 0};
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, z);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     return 1;
@@ -110,7 +111,7 @@ void psxgl_set_hud(PsxGl *gl, int on) {
         glGenTextures(1, &h->tex);
         glActiveTexture(GL_TEXTURE6);
         glBindTexture(GL_TEXTURE_2D, h->tex);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RG8, h->size, h->size, 0, GL_RG, GL_UNSIGNED_BYTE, NULL);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, h->size, h->size, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -306,7 +307,7 @@ int psxgl__hud_image(PsxGl *gl, const PsxPrim *p, const PsxGlHud *hint, int k, G
             e->hash = hs;
             e->ok = 0;
             int W = w * k, H = hh * k;
-            size_t need = (size_t)(W + 2) * (H + 2) * 2 + (size_t)W * H * 2;
+            size_t need = (size_t)(W + 2) * (H + 2) * 4 + (size_t)W * H * 3;
             if (need > h->img_cap) {
                 free(h->img);
                 h->img = malloc(need);
@@ -314,17 +315,19 @@ int psxgl__hud_image(PsxGl *gl, const PsxPrim *p, const PsxGlHud *hint, int k, G
                 if (!h->img)
                     return 0;
             }
-            h->idx = h->img + (size_t)(W + 2) * (H + 2) * 2;
+            h->idx = h->img + (size_t)(W + 2) * (H + 2) * 4;
             h->cov = h->idx + (size_t)W * H;
-            if (!psxhud_trace(h->labels, w, hh, k, h->idx, h->cov))
+            h->pic = h->cov + (size_t)W * H;
+            if (!psxhud_trace(h->labels, w, hh, k, h->idx, h->cov, h->pic))
                 return 0;
             /* (uploaded with a pixel of nothing around it) */
-            memset(h->img, 0, (size_t)(W + 2) * (H + 2) * 2);
+            memset(h->img, 0, (size_t)(W + 2) * (H + 2) * 4);
             for (int y = 0; y < H; y++)
                 for (int x = 0; x < W; x++) {
-                    uint8_t *o = h->img + ((size_t)(y + 1) * (W + 2) + x + 1) * 2;
+                    uint8_t *o = h->img + ((size_t)(y + 1) * (W + 2) + x + 1) * 4;
                     o[0] = h->idx[(size_t)y * W + x];
                     o[1] = h->cov[(size_t)y * W + x];
+                    o[2] = h->pic[(size_t)y * W + x];
                 }
             int ax, ay;
             if (!atlas_alloc(h, W, H, &ax, &ay)) {
@@ -337,9 +340,7 @@ int psxgl__hud_image(PsxGl *gl, const PsxPrim *p, const PsxGlHud *hint, int k, G
             }
             glActiveTexture(GL_TEXTURE6);
             glBindTexture(GL_TEXTURE_2D, h->tex);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, ax - 1, ay - 1, W + 2, H + 2, GL_RG, GL_UNSIGNED_BYTE, h->img);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, ax - 1, ay - 1, W + 2, H + 2, GL_RGBA, GL_UNSIGNED_BYTE, h->img);
             e->ok = 1;
             e->atlas_gen = h->atlas_gen;
             e->ax = ax, e->ay = ay;
@@ -355,5 +356,8 @@ int psxgl__hud_image(PsxGl *gl, const PsxPrim *p, const PsxGlHud *hint, int k, G
     ex->rbox[0] = (uint16_t)e->ax, ex->rbox[1] = (uint16_t)e->ay;
     ex->rbox[2] = (uint16_t)(e->ax + w * k - 1), ex->rbox[3] = (uint16_t)(e->ay + hh * k - 1);
     ex->rk[0] = (uint16_t)k;
+    /* (a picture's texels: the image's own) */
+    ex->uvb[0] = (uint8_t)u0, ex->uvb[1] = (uint8_t)(u0 + w - 1);
+    ex->uvb[2] = (uint8_t)v0, ex->uvb[3] = (uint8_t)(v0 + hh - 1);
     return 1;
 }

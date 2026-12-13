@@ -1,5 +1,6 @@
 /* FutureTankSR: resource packs and --dump-textures, the host's side
-   (docs/PORT.md, "Resource packs"; the renderer's side is port/gpu/gl_pack.c).
+   (docs/PORT.md, "Resource packs"; the renderers' side is port/gpu/texpack.c,
+   drawn by gl_pack.c and gpu_soft.c).
 
    A pack is a directory or a zip with a pack.yaml at its root:
 
@@ -9,7 +10,7 @@
        t4-0123456789abcdef-...: menus/title.png      textures/NAME.png,
        t4-fedcba9876543210: {file: land/a.png, ref: land/a.ref.png})
 
-   and the PNGs, textures/NAME.png, NAME a texture's name as gl_pack.c
+   and the PNGs, textures/NAME.png, NAME a texture's name as texpack.c
    makes it from what the game uploaded (t4-<texels>-<clut>, t4-<texels>,
    t8-..., t15-<texels>).  A PNG is the texture k times as wide and high
    (any whole k), RGBA (or anything stb_image reads as such); alpha is
@@ -18,8 +19,9 @@
    manifest's ref:): the texture as the replacement was painted against,
    the original's size (the dump's picture); the replacement is then drawn
    relative to the colours each polygon's CLUT gives the texels (the fog,
-   the lighting, animated CLUTs: gl_pack.c's rel_make).  --dump-textures DIR writes every texture the
-   game is seen to use there under those names, the size of the original:
+   the lighting, animated CLUTs: texpack.c's rel_gain).  --dump-textures
+   DIR writes every texture the game is seen to use there under those
+   names, the size of the original:
    the starting point for a pack (port/tools/make_pack.py makes one of a
    dump).
 
@@ -44,6 +46,8 @@
 
 #include "host.h"
 #include "pack.h"
+#include "gpu_soft.h"
+#include "texpack.h"
 
 #include "../third_party/stb/stb_image.h"
 #include "../third_party/stb/stb_image_write.h"
@@ -374,6 +378,63 @@ static void dump(void *ctx, const char *name, int w, int h, const uint8_t *rgba)
     ndumped++;
 }
 
+static const PsxPackHost pack_host = {NULL, find, dump, find_ref};
+
+/* the packs opened (once), the dump's directory made: whether there is
+   anything to do */
+static int open_all(void) {
+    static int opened;
+
+    if (!opened) {
+        opened = 1;
+        if (user_packs && !host_headless)
+            open_user_packs();
+        for (int i = 0; i < nopt_packs; i++)
+            open_pack(opt_packs[i]);
+        if (dump_dir)
+            make_dir(dump_dir);
+    }
+    return npacks || dump_dir;
+}
+
+static void log_unnamed(const uint64_t *u) {
+    port_log("dump-textures: textured polygons named by no upload: %llu over VRAM drawn into, %llu across "
+             "uploads, %llu under uploads under 4x4, %llu inside uploads changed since, %llu outside them\n",
+             (unsigned long long) u[0], (unsigned long long) u[1], (unsigned long long) u[2],
+             (unsigned long long) u[3], (unsigned long long) u[4]);
+}
+
+/* the software renderer's pack (texpack.c's, through its hooks: psxpack_soft) */
+static PsxPack *soft_pack;
+static PsxSoft *soft_r;
+
+static void soft_at_exit(void) {
+    if (npacks)
+        port_log("pack: %d replacements loaded, %llu polygons and %llu uploads drawn from them (the software "
+                 "renderer)\n",
+                 (int) psxpack_loaded(soft_pack), (unsigned long long) soft_r->repl_prims,
+                 (unsigned long long) psxpack_soft_uploads(soft_pack));
+    if (dump_dir) {
+        ndumped = 0;
+        psxpack_dump(soft_pack);
+        port_log("dump-textures: %d textures written to %s\n", ndumped, dump_dir);
+        log_unnamed(psxpack_soft_unnamed(soft_pack));
+    }
+}
+
+void host_pack_attach_soft(PsxSoft *s) {
+    if (!s || soft_pack || !open_all())
+        return;
+    soft_pack = psxpack_new();
+    if (!soft_pack)
+        return;
+    /* (no atlas: an entry as large as its replacement) */
+    psxpack_set(soft_pack, &pack_host, npacks > 0, dump_dir != NULL, s->vram, 1 << 14);
+    soft_r = s;
+    psxsoft_set_pack(s, psxpack_soft(soft_pack));
+    atexit(soft_at_exit);
+}
+
 #ifdef PORT_HAVE_GL
 #include "gpu_gl.h"
 
@@ -391,36 +452,20 @@ static void pack_at_exit(void) {
         ndumped = 0;
         psxgl_pack_dump(pack_gl);
         port_log("dump-textures: %d textures written to %s\n", ndumped, dump_dir);
-        port_log("dump-textures: textured polygons named by no upload: %llu over VRAM drawn into, %llu across "
-                 "uploads, %llu under uploads under 4x4, %llu inside uploads changed since, %llu outside them\n",
-                 (unsigned long long) s->pack_unnamed[0], (unsigned long long) s->pack_unnamed[1],
-                 (unsigned long long) s->pack_unnamed[2], (unsigned long long) s->pack_unnamed[3],
-                 (unsigned long long) s->pack_unnamed[4]);
+        log_unnamed(s->pack_unnamed);
     }
 }
 
 void host_pack_attach(struct PsxGl *gl) {
-    static const PsxGlPackHost host = {NULL, find, dump, find_ref};
-
     psxgl_set_2d_filter(gl, filter2d >= 0 ? filter2d : PSXGL_2D_SHARP);
-    if (user_packs && !host_headless)
-        open_user_packs();
-    for (int i = 0; i < nopt_packs; i++)
-        open_pack(opt_packs[i]);
-    if (dump_dir)
-        make_dir(dump_dir);
-    if (npacks || dump_dir) {
-        pack_gl = gl;
-        atexit(pack_at_exit);
-    }
-    if (npacks || dump_dir)
-        psxgl_pack_set(gl, &host, npacks > 0, dump_dir != NULL);
+    if (!open_all())
+        return;
+    pack_gl = gl;
+    atexit(pack_at_exit);
+    psxgl_pack_set(gl, &pack_host, npacks > 0, dump_dir != NULL);
 }
 #else
 void host_pack_attach(struct PsxGl *gl) {
     (void) gl;
-    (void) find;
-    (void) dump;
-    (void) find_ref;
 }
 #endif

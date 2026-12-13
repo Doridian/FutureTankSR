@@ -14,7 +14,12 @@ script for FRAMES frames, three times at once:
           5/8 of the way to magenta, one replacement for each texture under
           every CLUT (its reference image beside it), but for the 15-bit ones.
 
-and checks: the dump run's pictures (each frame's hash) are the plain
+and, at scale 1, with the same pack: `soft-pack` the software renderer,
+`gl1-pack` GL at scale 1 (each texel its replacement's pixels averaged),
+against `soft` (the software renderer without it, which GL at scale 1
+draws too).
+
+It checks: the dump run's pictures (each frame's hash) are the plain
 run's, and so is the sound of all three (--wav); the pack's replacements
 were drawn (its log's counts) and changed at least a quarter of the
 frames; every pixel of the shots (every 300 frames) that the pack changed
@@ -23,7 +28,9 @@ the filtering), from the plain run's pixel or one within a native pixel
 of it (where the replacement's texel edges fall a little apart from the
 GPU's nearest texels'), so what changed is the pack's textures and
 nothing else (but for one changed pixel in 10000 at most: a texel edge
-further off, a replacement drawn under an animated CLUT).
+further off, a replacement drawn under an animated CLUT).  At scale 1 the
+same: drawn, a quarter of the frames changed, every changed pixel toward
+magenta (from `soft`'s), and GL's frames the software renderer's.
 
 That the CLUTs' shades are kept (the land's fog and lighting, animated
 CLUTs): three packs of the dump as it is (the identity, twice as wide and
@@ -38,7 +45,8 @@ of `plain`'s.
 With --state-exe (a PORT_STATE_SECTIONS build: docs/PORT.md,
 "Widescreen"), the game's state is compared too: --state-log with and
 without the pack (and with xBR as the 2D filter), without ASLR, must be
-the same, line for line.
+the same, line for line (GL at scale 4, 1 and the software renderer with
+the pack).
 
 Everything is generated from the disc in DIR (never committed: the dump
 and the pack are the game's art).
@@ -91,7 +99,8 @@ def main():
 
     d = a.dir
     d.mkdir(parents=True, exist_ok=True)
-    for sub in ("dump", "shots-plain", "shots-pack", "shots-id-per", "shots-id-ref", "shots-id-plain"):
+    for sub in ("dump", "shots-plain", "shots-pack", "shots-id-per", "shots-id-ref", "shots-id-plain", "shots-soft",
+                "shots-soft-pack", "shots-gl1-pack"):
         (d / sub).mkdir(exist_ok=True)
         for f in (d / sub).iterdir():
             f.unlink()
@@ -124,8 +133,16 @@ def main():
     for n in ("id-per", "id-ref", "id-plain"):
         procs.append(run(base + ["--pack", str(d / f"{n}.zip"), "--shots", str(d / f"shots-{n}")] + shots + [a.cue],
                          d / f"{n}.hash", d / f"{n}.log", env))
+    # (scale 1: the software renderer without and with it, GL with it)
+    one = ["nice", "-n", "10", a.exe, "--headless", "--no-interpolate", "--no-sound", "--frames", str(a.frames),
+           "--hash", "--input", a.input]
+    for n, extra in (("soft", ["--renderer", "soft"]),
+                     ("soft-pack", ["--renderer", "soft", "--pack", str(d / "tint.zip")]),
+                     ("gl1-pack", ["--renderer", "gl", "--scale", "1", "--pack", str(d / "tint.zip")])):
+        procs.append(run(one + extra + ["--shots", str(d / f"shots-{n}")] + shots + [a.cue], d / f"{n}.hash",
+                         d / f"{n}.log", env))
     if any(p.wait() for p in procs):
-        sys.exit("port-pack-check: a pack's run failed (pack.log, id-*.log)")
+        sys.exit("port-pack-check: a pack's run failed (pack.log, id-*.log, soft*.log, gl1-pack.log)")
 
     fails = []
     plain = (d / "plain.hash").read_text().split("\n")
@@ -144,38 +161,61 @@ def main():
         fails.append(f"only {changed} of {a.frames} frames changed")
 
     # 4. what changed in the shots moved toward magenta
-    nshots = npix = bad = 0
-    for s in sorted((d / "shots-plain").glob("*.bmp")):
-        t = d / "shots-pack" / s.name
-        if not t.exists():
-            fails.append(f"no {t}")
-            continue
-        w, h, pa = read_bmp(s)
-        w2, h2, pb = read_bmp(t)
-        if (w, h) != (w2, h2):
-            fails.append(f"{s.name}: the shots' sizes differ")
-            continue
-        nshots += 1
-        for y, ((ra, ga, ba), (rb, gb, bb)) in enumerate(zip(pa, pb)):
-            if ra == rb and ga == gb and ba == bb:
+    def toward_shots(base_dir, pack_dir):
+        nshots = npix = bad = 0
+        for s in sorted((d / base_dir).glob("*.bmp")):
+            t = d / pack_dir / s.name
+            if not t.exists():
+                fails.append(f"no {t}")
                 continue
-            for x in range(w):
-                if ra[x] == rb[x] and ga[x] == gb[x] and ba[x] == bb[x]:
+            w, h, pa = read_bmp(s)
+            w2, h2, pb = read_bmp(t)
+            if (w, h) != (w2, h2):
+                fails.append(f"{s.name}: the shots' sizes differ")
+                continue
+            nshots += 1
+            for y, ((ra, ga, ba), (rb, gb, bb)) in enumerate(zip(pa, pb)):
+                if ra == rb and ga == gb and ba == bb:
                     continue
-                npix += 1
-                if toward(ra[x], ga[x], ba[x], rb[x], gb[x], bb[x]):
-                    continue
-                # (or toward a pixel a native pixel away: a texel's edge
-                # where the replacement is sampled a little apart from the
-                # GPU's nearest texel, an edge cut from its alpha)
-                if not any(toward(pa[yy][0][xx], pa[yy][1][xx], pa[yy][2][xx], rb[x], gb[x], bb[x])
-                           for yy in range(max(0, y - 2), min(h, y + 3))
-                           for xx in range(max(0, x - 2), min(w, x + 3))):
-                    bad += 1
+                for x in range(w):
+                    if ra[x] == rb[x] and ga[x] == gb[x] and ba[x] == bb[x]:
+                        continue
+                    npix += 1
+                    if toward(ra[x], ga[x], ba[x], rb[x], gb[x], bb[x]):
+                        continue
+                    # (or toward a pixel a native pixel away: a texel's edge
+                    # where the replacement is sampled a little apart from the
+                    # GPU's nearest texel, an edge cut from its alpha)
+                    if not any(toward(pa[yy][0][xx], pa[yy][1][xx], pa[yy][2][xx], rb[x], gb[x], bb[x])
+                               for yy in range(max(0, y - 2), min(h, y + 3))
+                               for xx in range(max(0, x - 2), min(w, x + 3))):
+                        bad += 1
+        return nshots, npix, bad
+    nshots, npix, bad = toward_shots("shots-plain", "shots-pack")
     if npix == 0:
         fails.append("no shot changed")
     if bad * 10000 > npix:
         fails.append(f"{bad} of {npix} changed pixels didn't move toward magenta")
+
+    # 4a. at scale 1: the software renderer's and GL's
+    soft = (d / "soft.hash").read_text().split("\n")
+    one = {}
+    for n, what in (("soft-pack", "polygons"), ("gl1-pack", "triangles")):
+        lg = (d / f"{n}.log").read_text()
+        m1 = re.search(r"pack: (\d+) replacements loaded, (\d+) " + what, lg)
+        if not m1 or int(m1.group(2)) == 0:
+            fails.append(f"{n}: the pack's replacements weren't drawn ({n}.log)")
+        ch = sum(1 for x, y in zip(soft, (d / f"{n}.hash").read_text().split("\n")) if x != y)
+        if ch * 4 < a.frames:
+            fails.append(f"{n}: only {ch} of {a.frames} frames changed")
+        ns, npx, bd = toward_shots("shots-soft", f"shots-{n}")
+        if npx == 0 or bd * 10000 > npx:
+            fails.append(f"{n}: {bd} of {npx} changed pixels didn't move toward magenta")
+        one[n] = (ch, npx, bd)
+    same1 = sum(1 for x, y in zip((d / "soft-pack.hash").read_text().splitlines(),
+                                  (d / "gl1-pack.hash").read_text().splitlines()) if x == y)
+    if same1 < a.frames:
+        fails.append(f"at scale 1 GL's frames with the pack aren't the software renderer's ({same1} of {a.frames})")
 
     # 4b. the CLUTs' shades: the identity packs against the per-CLUT one
     def mean_diff(x, y):
@@ -203,7 +243,9 @@ def main():
         runs = {"soft": [], "gl": ["--renderer", "gl", "--scale", "4"],
                 "gl-pack": ["--renderer", "gl", "--scale", "4", "--pack", str(d / "tint.zip")],
                 "gl-pack-xbr": ["--renderer", "gl", "--scale", "4", "--2d-filter", "xbr", "--pack",
-                                str(d / "tint.zip")]}
+                                str(d / "tint.zip")],
+                "gl1-pack": ["--renderer", "gl", "--scale", "1", "--pack", str(d / "tint.zip")],
+                "soft-pack": ["--pack", str(d / "tint.zip")]}
         procs = {n: subprocess.Popen(sb + f + ["--state-log", str(d / f"state.{n}.txt"), a.cue], env=env)
                  for n, f in runs.items()}
         if any(p.wait() for p in procs.values()):
@@ -219,7 +261,9 @@ def main():
     print(f"port-pack-check: {ndump} textures dumped; the pack's {r[0]} replacements drew {r[1]} triangles "
           f"and {r[2]} uploads; {changed} of {a.frames} frames changed, {npix} pixels in {nshots} shots, "
           f"{npix - bad} toward magenta; the CLUTs' shades kept (identity packs: under any CLUT {d_ref:.2f} off "
-          f"one for each CLUT, {d_plain:.2f} without reference images); the sound and the dump run's pictures "
+          f"one for each CLUT, {d_plain:.2f} without reference images); at scale 1 {one.get('soft-pack', (0,))[0]} "
+          f"frames changed, {one.get('soft-pack', (0, 0))[1]} pixels toward magenta, GL's frames the software "
+          f"renderer's ({same1} of {a.frames}); the sound and the dump run's pictures "
           f"{'unchanged' if not fails else 'checked'}{state}")
     if fails:
         for f in fails:

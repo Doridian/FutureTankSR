@@ -24,6 +24,9 @@ int host_pack_option(int argc, char **argv, int *i);
 /* the GL renderer made (video_gl.c): the packs opened, the renderer told */
 struct PsxGl;
 void host_pack_attach(struct PsxGl *gl);
+/* the software renderer made (video.c): the packs opened, its hooks set */
+struct PsxSoft;
+void host_pack_attach_soft(struct PsxSoft *s);
 
 /* ---- pack_zip.c ------------------------------------------------------------ */
 
