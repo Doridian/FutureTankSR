@@ -411,7 +411,14 @@ static void far_setup(UnkStruct_800D8DE8 *map, s32 player) {
         Pool *p = &blocks[i].p;
 
         pool_fit(p, p->want);
+        /* each block as new (a patch's two frames' sub-patches, 53F38's
+           func_800640D8, would otherwise point at blocks of the last
+           pass's that are free again: given back twice, drawn twice) */
+        memset(p->base, 0, p->n * p->elem);
         for (j = 0; j < p->n; j++) {
+            if (p->init) {
+                p->init(p->base + j * p->elem);
+            }
             *(void **) (p->base + j * p->elem) = j + 1 < p->n ? p->base + (j + 1) * p->elem : NULL;
         }
         *(void **) ((char *) lists + blocks[i].off) = p->base;
