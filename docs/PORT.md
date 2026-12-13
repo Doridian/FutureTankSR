@@ -176,8 +176,8 @@ The run is the same every time, picture and sound (`--hash`, `--wav`),
 whatever the addresses (`make port-determinism`, "Determinism" below);
 the sanitizer build (`PORT_SANITIZE`) runs it to the end too, with no
 AddressSanitizer error and its pictures the plain build's (all 7793
-frames the emulator's, us), and the UndefinedBehaviorSanitizer reports
-below ("Left to do").
+frames the emulator's, us), and no UndefinedBehaviorSanitizer report, us
+and eu (below, "The sanitizers' reports").
 
 eu (`-DPORT_VERSION=eu`), headless, with mission1.eu.txt (7000 frames): the
 anti-piracy screen (PIRACY.TIM, eu's own), the intro movie (with its
@@ -266,7 +266,7 @@ Bugs this found, now fixed: B9E8's POLY_GT4 pools (0x12C00 bytes on the
 host) overran `D_801E7D08` (0x10000) into .sdata, which made the
 player's camera an unknown mode and nothing 3D was drawn (exe_data's
 `HOST_COUNT`); `ClearOTag`'s terminator is Psy-Q's 4-NOP primitive; the
-menus' cursor (4B16C's `D_80102CFC`, below); the map's and radar's frame
+menus' cursor (4B16C's `D_80102CFC`, `D_80102C9C[4]`: below); the map's and radar's frame
 colours (`D_8008EE84`, an alias of `D_8008EE4C.unk38` now:
 `ALIAS_FIELD`); eu's .sdata past us's `.bss` start, which wasn't filled
 (the eu port crashed loading its first level); `D_800B8C3C`'s objects
@@ -286,6 +286,58 @@ returning 0 past their box tests where the PlayStation returns what the
 last test left in `$v0` (`in_box_v0`); the VSyncCallback function run
 after a blank the emulator lost (the CD-wait squares blinking a frame
 early from 6964); the radar's blink read a frame early (eu's 2036).
+
+### The sanitizers' reports
+
+`PORT_SANITIZE` (AddressSanitizer and UndefinedBehaviorSanitizer, without
+the alignment check: the heap's words) over mission1's script reports
+nothing, us (7800 frames) and eu (7000), its pictures the plain build's.
+What it found and how each was made right, the PlayStation's build
+matching throughout:
+
+- **Names the port couldn't make one object** (exe_data warned that one
+  lay inside another across several parts):
+  - `D_800CFFC4` was no variable: GCC folded D924's
+    `&D_800D1EFC[id - 500].unk8` into one address 0x1F40 bytes before
+    `D_800D1EFC`, which splat named.  The C says so now, on both builds.
+  - `D_8010171C` is `D_801014A4.unk278`, the vehicles that may be chosen
+    (8E34's codes set them, D924 as a pick-up is taken, 4B16C's
+    `func_8005FD88` reads them): the C names the field.
+  - `D_80102CFC[0]` and `[1]` are `D_80102C9C[4]` and `[7]`: the
+    original's code had a label at `[4]` and stepped 0x48 bytes from it.
+    D924's and 2E710's effects take those, and 4B16C's menus' cursor reads
+    `[4]`'s frames on both builds (the `TARGET_PC` read is gone).
+  - `D_800900D0` (the sound test's items) has 11: the run to the next
+    name the C declares, rounded up to whole items, had taken in the
+    string tables after it and the start of `D_80090318`.
+  - `D_8009344C` stays an object of its own (exe_data's `APART`): only
+    `D_800927FC`'s 0x48th kind lies over its row 0, past that array's
+    data (28D28 clears 0x48 kinds, the data has room for 0x47 and 0x24
+    bytes): the clearing's NULL lands on `[0][3]`, NULL already, and row 0
+    (units no player drives) is never set otherwise.
+- **Indexes past a field into the next**, each read as the PlayStation
+  reads it:
+  - B9E8's third display buffer (us), `unk0[2]`, written over the first
+    ordering table, which is cleared before it is drawn, and which nothing
+    points at: left out on the port (on the host it ran past the buffers).
+  - The level header's 0x35 images from `unk70` to `unkDA` (28D28's loader
+    in one loop, 4B16C's images 45 to 50): `LEVEL_IMAGES` (game/level.h)
+    reads them as one array on the port; the fields between are all
+    `s16` and bytes, laid out alike on both.
+  - 53F38's copies of 25 `POLY_GT3` of 16, running on over the quads
+    copied whole next: the port copies the 16.
+  - 49BA0's message slots by `player - 1`, where D924's `func_80023388`
+    passes 0 for a unit no player drives: the entry before, the previous
+    slot's or the field before the array (all `s32`, laid out alike),
+    through a pointer on the port (`SLOT_PLAYER`), so that it writes the
+    same word.
+- **The heap** (`D_8010304C`): what the game keeps there is allocated by
+  the host's `sizeof`, larger where it holds pointers or primitives.  In
+  mission1 (us) its bottom reaches 197,000 words on the host against the
+  PlayStation's 155,000 (the emulator's RAM), leaving 27,700 of 224,696;
+  `HEAP_WORDS` (game/heap.h) is twice 0x36DB8 on the port.  The
+  executable's data has none of it, so only the debug menu's sizes show
+  the difference.
 
 ### Determinism
 
@@ -416,8 +468,8 @@ the game's bytes, so `port/tools/exe_data.py` (run by the build) writes:
   the part's address (or, for an array that is a run of another's
   elements of the same type, the element it starts at).  30 for us.
   Where the alias spans several parts of
-  the other, the generator warns and the two stay apart (below, "Left to
-  do").
+  the other, the generator warns and the two stay apart, unless exe_data's
+  `APART` lists it with the reason (below, "The sanitizers' reports").
 
 At startup `port/host/exefill.c` reads the disc's executable (SYSTEM.CNF's
 boot file), checks the checksum and fills the variables; LIBGTE's tables
@@ -1960,35 +2012,25 @@ them in full):
   that exists, a 20-character name's NUL); the card's own timing (none
   here); swapping cards while the game runs (a window's menu, the flag
   set again).
-- **Aliases the port can't make**: `exe_data.py` warns where a variable
-  the C declares lies inside another's data but spans several of its
-  parts, so the two are separate objects on the port.  `D_80102CFC`
-  (game/list.h's `UnkStruct_80102CFC`, 0x48 bytes) is `D_80102C9C[4..6]`
-  (`UnkStruct_80102C9C`, 0x18 bytes each) on the PlayStation; until it is
-  retyped as those, 4B16C's `func_8005E1B4` (the menus' cursor) reads
-  `D_80102C9C[4]` under `TARGET_PC` (D924 and 2E710 only pass its
-  address on).  `D_8008EE84` is `D_8008EE4C.unk38` (exe_data's
-  `ALIAS_FIELD`).  `D_800926FC` is `D_80091304[0x74].unk8` (34B68 reads
-  that).  The others (`D_80090318`, `D_8009344C`,
-  `D_800CFFC4`, `D_8010171C`) need the same look; D924's reach from
-  `D_800CFFC4[500..]` into `D_800D1EFC` already has a `TARGET_PC` branch.
 - **The frames that still differ from the emulator's** (`make
   port-check`): none of us's; eu's from 4547 (90 of 6993), the software
   renderer's edges of large polygons and of lines off the screen against
   the emulator's GPU plugin's (`gpu_replay` shows them on the emulator's
   own commands).  Longer runs, other missions and the other scripts
   haven't been compared.
-- **Out-of-bounds reads UBSan reports** that read a neighbouring field on
-  both (B9E8's third display buffer, 28D28's and 4B16C's `unk70[16]`
-  read to 0x35, 53F38's `POLY_GT3[16]` to 17, 49BA0's index -1): each
-  needs its fields typed as one array, or a `TARGET_PC` read.  (Its
-  calls through a pointer of another type, `func_800633F0`'s callees and
-  3370's `func_8001BE0C`, go through thunks of the right type now.)
-- **The game's heap** (D_8010304C, 0x36DB8 words) holds structures with
-  pointers, larger on the host: it hasn't run short yet, and its
-  allocations are word-aligned (the sanitizer build leaves alignment
-  out).  1C4B8's one allocation of an array of pointers is sized by
-  `sizeof`; others may need the same.
+- **The debug menus' string tables** (8E34's lists' `unkC`: `D_8008FF04`,
+  `D_8008FF28`, `D_8009025C`, `D_80090270`, `D_800902F4`, `D_8009030C`,
+  `D_801F8668`, `D_801F8694`): arrays of `char *` no C declares, which
+  exe_data copies as bytes, 4-byte pointers that a 64-bit host reads as 8;
+  the debug menu and the sound test would read wild pointers for those
+  values (not reached by the scripts).
+  exe_data would have to type data a pointer reaches by the pointer's type.
+- **The game's heap**: twice the PlayStation's words on the port ("The
+  sanitizers' reports", above);
+  its allocations are word-aligned, so the sanitizer build leaves
+  alignment out, and a host that traps on unaligned 8-byte loads would
+  need them 8-aligned (the wrappers in each file round the sizes their own
+  way).
 - **Widescreen**: the land's fan (259C4's `func_80035BA8`) short of
   21:9's outer 4.4 degrees past about 0x250 units; widening it means
   drawing cells the game's map state hasn't prepared (their fog, CLUT and
