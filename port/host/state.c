@@ -79,9 +79,44 @@ static void dump(const char *ext, const char *a, const char *b) {
     fclose(f);
 }
 
+static uint64_t net_calls;    /* the same, since the last host_state_net_digest */
+static uint32_t net_ncalls;
+
 void host_state_call(int hook, uint32_t value) {
     uint32_t w[2] = {(uint32_t) hook, value};
     calls_digest = (calls_digest ^ digest(w, sizeof w)) * 0x100000001b3ull + ++ncalls;
+    net_calls = (net_calls ^ ((uint64_t) value << 8 | (uint32_t) hook)) * 0x100000001b3ull + ++net_ncalls;
+}
+
+/* An online match's digest of a frame (netplay.c), in any build and the
+   same on every host: no pointers, so not the variables' bytes, but the
+   frame's rand() and srand() calls, the GTE's registers and the caller's
+   bytes (the players' tanks, little-endian), all as little-endian bytes
+   (FNV-1a, byte by byte: big-endian hosts give the same) */
+static uint64_t fnv_bytes(uint64_t h, const unsigned char *b, size_t n) {
+    for (size_t i = 0; i < n; i++)
+        h = (h ^ b[i]) * 0x100000001b3ull;
+    return h;
+}
+
+uint64_t host_state_net_digest(const void *extra, size_t n) {
+    PsxGte *g = port_gte();
+    unsigned char b[66 * 4];
+    uint32_t v;
+    uint64_t h;
+    for (unsigned i = 0; i < 66; i++) {
+        v = i < 32 ? psx_gte_read_data(g, i) : i < 64 ? psx_gte_read_ctrl(g, i - 32)
+            : i == 64 ? net_ncalls : (uint32_t) (net_calls ^ (net_calls >> 32));
+        b[i * 4] = (unsigned char) v;
+        b[i * 4 + 1] = (unsigned char) (v >> 8);
+        b[i * 4 + 2] = (unsigned char) (v >> 16);
+        b[i * 4 + 3] = (unsigned char) (v >> 24);
+    }
+    h = fnv_bytes(0xcbf29ce484222325ull, b, sizeof b);
+    h = fnv_bytes(h, extra, n);
+    net_calls = 0;
+    net_ncalls = 0;
+    return h;
 }
 
 void host_state_frame(uint32_t frame) {

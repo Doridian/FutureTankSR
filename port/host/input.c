@@ -227,12 +227,52 @@ void host_input_event(const void *sdl_event) {
 #endif
 }
 
+/* --pads FILE: both pads, frame by frame, as an online match played them
+   (netplay.c's --net-log: "frame pad1 pad2 ..." lines, the pads in hex,
+   active high): the poll at the end of vertical blank n takes frame n -
+   1's line, as the match's did; past the last line, none */
+static uint16_t (*pads_log)[2];
+static unsigned pads_n;
+
+void host_input_pads(const char *path) {
+    FILE *f = fopen(path, "r");
+    char line[256];
+
+    if (!f) {
+        port_fatal("can't read %s\n", path);
+    }
+    while (fgets(line, sizeof(line), f)) {
+        unsigned fr, a, b;
+
+        if (sscanf(line, "%u %x %x", &fr, &a, &b) != 3) {
+            continue;
+        }
+        if (fr >= pads_n) {
+            unsigned n = fr + 1024;
+
+            pads_log = realloc(pads_log, sizeof(*pads_log) * n);
+            memset(pads_log + pads_n, 0, sizeof(*pads_log) * (n - pads_n));
+            pads_n = n;
+        }
+        pads_log[fr][0] = (uint16_t) a;
+        pads_log[fr][1] = (uint16_t) b;
+    }
+    fclose(f);
+}
+
 void host_input_poll(void) {
 #ifdef PORT_HAVE_SDL
     uint16_t b = 0;
     int i;
 #endif
 
+    if (pads_log) {
+        unsigned fr = port_vblanks - 1;
+
+        down[0] = fr < pads_n ? pads_log[fr][0] : 0;
+        down[1] = fr < pads_n ? pads_log[fr][1] : 0;
+        return;
+    }
     down[0] = nsteps[0] ? script_buttons(0) : 0;
     down[1] = nsteps[1] ? script_buttons(1) : 0;
 #ifdef PORT_HAVE_SDL
