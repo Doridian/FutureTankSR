@@ -2442,6 +2442,27 @@ with both positions of each corner and drawn again with t as a uniform
 on a mid machine (1-2x, where 3-10 a second are drawn now), not 6x.
 None of it is done.
 
+Measured again on 2026-12-13 with web_check's `--cpu-profile` (the page
+of the rollback build CI ships, `--gpu --raf-hz 120`, 16:9, draw
+distance 1, seconds 40-60, the time under each function counted from
+the profile's samples): at 1x the game's thread drew 18-44 in-between
+images a second, `host_interp_image` taking 345 ms of the 20 s for
+about 580 of them, 0.6 ms an image (the replay 0.45 ms of it, the
+vertices' moves 0.14 ms); at 6x the game's own frame, `sr_main` with
+everything it calls, takes 11.6 ms of the 16.7 (its DrawOTag, the GL
+renderer's share, 3.8 ms; the SPU's ticks with `--hq-audio`, 2.0 ms;
+`func_80046B68`, 1.5 ms), and the thread is busy 14-16 ms a frame in
+all, 82-90 animation frames a second of the 120, 0-0.6 in-between images
+a second (`--fps 120` the same).  An image at 6x would cost about 3.6
+ms where 1-2.5 ms are left, and it could be shown only at a browser
+turn inside the game's frame, which the page doesn't have (its one turn
+a frame comes after the frame).  So an in-between at 6x needs all
+three: the frame's own work cut by a millisecond or more (the SPU's high
+quality voices and the recorder are the largest parts the port owns),
+the image under about 1 ms at 6x (the GPU-kept batches above), and a
+turn inside the frame (an Asyncify wait at DrawOTag).  Not done this
+round: the ceiling stays the game's own 60 pictures a second at 6x.
+
 
 ## WebAssembly
 
@@ -3199,8 +3220,6 @@ them in full):
   (155,111-180,115) with the game's commands the same word for word, and
   at 17100 three objects' stamps one apart (`D_800B803C`, `D_800D1074`)
   and one of `D_800C7B64`'s at another place: not looked into yet.
-- **eu**: runs mission1.eu.txt to its end, the emulator's frame for frame
-  but for the emulator's own wrong pixels (`make port-check`, above).
 - **Determinism**: the game's variables against the emulator's RAM
   (`make port-ram-check`) agree in every script of us's and eu's but for
   the allow list's one entry (the looping sounds' voices, libsnd's choice
@@ -3208,4 +3227,26 @@ them in full):
   renderer's pictures on radeonsi with delta colour compression and its
   background shader variants (a frame now and then, "Determinism" above); the two
   unset reads MemorySanitizer finds (harmless with locals zeroed).
-- The enhancements above; the page's "Left to do" ("WebAssembly").
+- **Performance**: in-between images on a 120 Hz display with the CPU
+  throttled 6x ("Performance", the ceiling's measurements and the three
+  things it needs).
+- **The page**: a second pad's buttons on the touch overlay (only pad
+  1's).
+- **Enhancements**: the HUD's green line art as vectors; resource packs
+  at scale 1 and in the software renderer.
+
+Only the user can check these (they need a console, a machine or a
+service this one hasn't):
+
+- the drive's timing (`--drive-timing`) and `--card-timing`'s pace
+  against a console, and a real BIOS's card functions (above);
+- the CPU's and GPU's share on a real laptop, in-between frames on a
+  real display above 60 Hz, the touch controls on a real phone or
+  tablet ("WebAssembly");
+- CI's first run of the Windows and macOS jobs (with rollback's
+  self-test there), the app on a real Mac, the GL renderer on Windows
+  (wine gives no GL context here);
+- a match between two networks across the internet, and the page in
+  Safari (docs/NETPLAY.md).
+
+Not done, by decision: notarization of the macOS app.
