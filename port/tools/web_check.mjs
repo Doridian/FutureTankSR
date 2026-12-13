@@ -45,6 +45,9 @@
 //                     timer stands in for the display: a 120 or 144 Hz
 //                     display's turns, which headless Chromium can't make)
 //   --flags "..."     more of Chromium's flags (--disable-webgl2: no WebGL 2)
+//   --cpu-profile F   Chromium's sampling profiler over the run (from --profile-from
+//                     seconds after Play, default 20): F.cpuprofile (DevTools'
+//                     format) and the functions with the most time of their own
 //   --settings-shot F a screenshot of the page with its settings open to F
 //                     (and of the dialog alone beside it), before Play
 //
@@ -174,10 +177,12 @@ if (opt.shots) {
   fs.mkdirSync(opt.shots, { recursive: true });
   await page.screenshot({ path: path.join(opt.shots, '0000s_page.png') });
 }
-if (+opt.throttle > 1) {
-  const cdp = await ctx.newCDPSession(page);
+let cdp = null;
+if (+opt.throttle > 1 || opt['cpu-profile']) cdp = await ctx.newCDPSession(page);
+if (+opt.throttle > 1)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: +opt.throttle });
-}
+let profiling = false;
+const profileFrom = +(opt['profile-from'] || 20);
 await page.click('#play');
 const t0 = Date.now();
 const timed = o => o ? o.split(',').map(s => { const i = s.indexOf(':'); return [+s.slice(0, i), s.slice(i + 1)]; }) : [];
@@ -208,6 +213,12 @@ while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
     await page.screenshot({ path: path.join(opt.shots, `${String(Math.round(nextShot)).padStart(4, '0')}s_${f}.png`) });
     nextShot += +opt['shot-every'];
   }
+  if (opt['cpu-profile'] && !profiling && s >= profileFrom) {
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+    await cdp.send('Profiler.start');
+    profiling = true;
+  }
   if (s >= nextReport) {
     const n = await page.evaluate(() => ({ f: Module._web_frames(), w: Module._web_waited_ms(), raf: window.__raf, d: window.__draws,
                                             b: Module._web_gl_batches(), rd: Module._web_gl_draws(),
@@ -229,6 +240,23 @@ while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
     last = { t: now, ...n };
     nextReport += 5;
   }
+}
+if (profiling) {
+  /* each function's own time (samples where it was the innermost frame) */
+  const { profile } = await cdp.send('Profiler.stop');
+  fs.writeFileSync(opt['cpu-profile'] + '.cpuprofile', JSON.stringify(profile));
+  const self = new Map(), byId = new Map();
+  for (const n of profile.nodes) byId.set(n.id, n);
+  let total = 0;
+  for (let i = 0; i < profile.samples.length; i++) {
+    const n = byId.get(profile.samples[i]), dt = profile.timeDeltas[i] || 0;
+    const name = n.callFrame.functionName || '(' + (n.callFrame.url ? 'anonymous' : 'program') + ')';
+    self.set(name, (self.get(name) || 0) + dt);
+    total += dt;
+  }
+  const top = [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40);
+  console.log(`profile: ${(total / 1e6).toFixed(1)} s sampled; own time:`);
+  for (const [name, t] of top) console.log(`profile: ${(100 * t / total).toFixed(2).padStart(6)}%  ${name}`);
 }
 const tail = rows.slice(1);
 if (tail.length) {
