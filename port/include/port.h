@@ -65,6 +65,16 @@ void port_cdrom_advance(uint32_t samples);
 /* the SPU's CD input (psxspu_set_cd_input's PsxSpuCdInput): one 44100 Hz
    stereo frame of the CD's audio, through CdMix's volumes */
 void port_cdrom_audio(void *ctx, int16_t out[2]);
+/* the drive's CD audio for the next `samples` samples, taken before they
+   are rendered (on the drive's clock: the SPU's CD input plays them a fixed
+   PORT_CDROM_LEAD samples later, so libspu's waits, which run the SPU ahead
+   of the host, never take them early) */
+void port_cdrom_feed(uint32_t samples);
+#define PORT_CDROM_LEAD 256
+/* the high-quality CD audio beside it (psxspu_set_cd_input_hq): the frame
+   port_cdrom_audio() just gave, resampled by port/xa's windowed sinc */
+void port_cdrom_audio_hq(void *ctx, float out[2]);
+void port_cdrom_set_hq(int on);
 
 /* ---- what the VSync interrupt does besides libetc's and libapi's
    (port/host/audio.c): libsnd's tick, then the frame's sound rendered,

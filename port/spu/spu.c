@@ -20,6 +20,8 @@
 #define SPU_PI   3.14159265358979323846
 #define RAM_HW   (PSXSPU_RAM_SIZE / 2)
 #define RAM_MASK (RAM_HW - 1)
+#define RING     64
+#define RING_MASK (RING - 1)
 
 enum { ENV_ATTACK, ENV_DECAY, ENV_SUSTAIN, ENV_RELEASE };
 
@@ -43,8 +45,9 @@ typedef struct Voice {
 
     Sweep sweep[2];
 
-    /* the decoder: a ring of 32 decoded samples */
-    int16_t ring[32];
+    /* the decoder: a ring of decoded samples (32 would do for the hardware's
+       four taps; 64 keeps the last 46 played for the high-quality path) */
+    int16_t ring[RING];
     unsigned ring_w, ring_r, avail;
     unsigned shift, weight, flags; /* the current block's header */
     int32_t m1, m2;                /* the last two decoded samples */
@@ -85,6 +88,16 @@ struct PsxSpu {
     PsxSpuInterp interp;
     void *interp_ctx;
     uint64_t ticks;
+
+    /* the high-quality path (psxspu_set_hq, "Better sound" in README.md):
+       computed beside the hardware's, never read by it */
+    int hq;
+    float *hq_ram; /* the reverb's work area at full precision (RAM_HW) */
+    float hq_rvb_down[2][0x80];
+    float hq_rvb_up[2][0x40];
+    float hq_out[2];
+    PsxSpuCdInputHq cd_hq_fn;
+    void *cd_hq_ctx;
 };
 
 /* ------------------------------------------------------------------------ */
@@ -157,6 +170,8 @@ static void ram_write(PsxSpu *spu, uint32_t addr, uint16_t v) {
     addr &= RAM_MASK;
     check_irq(spu, addr);
     spu->ram[addr] = v;
+    if (spu->hq_ram) /* what the game writes into the reverb's area, the HQ copy sees too */
+        spu->hq_ram[addr] = (int16_t)v;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -308,12 +323,12 @@ static void run_decoder(PsxSpu *spu, Voice *v, int n) {
             s += (v->m2 * w2) >> 6;
             s += (v->m1 * w1) >> 6;
             s = clamp16(s);
-            v->ring[(v->ring_w + i) & 31] = (int16_t)s;
+            v->ring[(v->ring_w + i) & RING_MASK] = (int16_t)s;
             v->m2 = v->m1;
             v->m1 = s;
             coded >>= 4;
         }
-        v->ring_w = (v->ring_w + 4) & 31;
+        v->ring_w = (v->ring_w + 4) & RING_MASK;
         v->avail += 4;
         v->cur_addr = (v->cur_addr + 1) & RAM_MASK;
     }
@@ -436,6 +451,210 @@ static void reverb(PsxSpu *spu, const int16_t in[2], int32_t out[2]) {
     out[1] = (up[1] * (int16_t)spu->regs[0x186 / 2]) >> 15;
 }
 
+
+/* ------------------------------------------------------------------------ */
+/* The high-quality path ("Better sound", README.md).  Beside the hardware's
+   output, never instead of it: every voice is also resampled from its ADPCM
+   stream (the same decoded ring, so loops, ends, key on and off and pitch
+   modulation are the hardware's) by a band-limited windowed sinc at its
+   pitch, and mixed, the reverb run and the CD audio added in floating
+   point.  Nothing the hardware path computes reads any of it: the voices'
+   outputs that pitch modulation, the capture buffers and ENVX see stay the
+   Gaussian ones, so the game and the drive see the same SPU either way. */
+
+#define HQ_ZEROS   16   /* the sinc's zero crossings a side, at pitch 0x1000 and below */
+#define HQ_DELAY   8    /* source samples the HQ voice is behind the hardware's */
+#define HQ_CUT     0.90 /* the cutoff, of the lower of the source's and the output's Nyquist */
+#define HQ_BETA    7.0  /* the Kaiser window's (about 70 dB stopband) */
+#define SINC_RES   512  /* the tables' steps a unit */
+#define SINC_LEN   40   /* units of sinc tabulated */
+#define KAISER_RES 4096
+
+static float sinc_tab[SINC_LEN * SINC_RES + 2];
+static float kaiser_tab[KAISER_RES + 2];
+/* at pitch 0x1000 and below the kernel is always the same: its 32 taps
+   (k = -15..16 from the point's base) at 256 phases, the taps interpolated
+   between neighbouring phases */
+#define POLY_PHASES 256
+#define POLY_TAPS   (2 * HQ_ZEROS)
+static float poly_tab[POLY_PHASES + 1][POLY_TAPS];
+static int hq_tables_done;
+
+static double bessel_i0(double x) {
+    double sum = 1, term = 1;
+    for (int k = 1; k < 64; k++) {
+        term *= (x / (2 * k)) * (x / (2 * k));
+        sum += term;
+        if (term < sum * 1e-17)
+            break;
+    }
+    return sum;
+}
+
+static void hq_tables(void) {
+    if (hq_tables_done)
+        return;
+    sinc_tab[0] = 1;
+    for (int i = 1; i < SINC_LEN * SINC_RES + 2; i++) {
+        double t = SPU_PI * i / SINC_RES;
+        sinc_tab[i] = (float)(sin(t) / t);
+    }
+    for (int i = 0; i < KAISER_RES + 2; i++) {
+        double u = (double)i / KAISER_RES;
+        kaiser_tab[i] = u >= 1 ? 0 : (float)(bessel_i0(HQ_BETA * sqrt(1 - u * u)) / bessel_i0(HQ_BETA));
+    }
+    for (int p = 0; p <= POLY_PHASES; p++) {
+        double t[POLY_TAPS], sum = 0;
+        for (int m = 0; m < POLY_TAPS; m++) {
+            double x = (m - HQ_ZEROS + 1) - (double)p / POLY_PHASES, u = x / HQ_ZEROS;
+            double sinc = x == 0 ? 1 : sin(SPU_PI * HQ_CUT * x) / (SPU_PI * HQ_CUT * x);
+            t[m] = u * u >= 1 ? 0 : sinc * bessel_i0(HQ_BETA * sqrt(1 - u * u)) / bessel_i0(HQ_BETA);
+            sum += t[m];
+        }
+        for (int m = 0; m < POLY_TAPS; m++)
+            poly_tab[p][m] = (float)(t[m] / sum);
+    }
+    hq_tables_done = 1;
+}
+
+static float tab_lerp(const float *t, float x) { /* x >= 0, inside the table */
+    int i = (int)x;
+    float f = x - (float)i;
+    return t[i] + (t[i + 1] - t[i]) * f;
+}
+
+/* the band-limited kernel at x source samples from the point, for a cutoff
+   fc (of the source's Nyquist) and a half width hw (source samples) */
+static float hq_kernel(float x, float fc, float inv_hw) {
+    float ax = x < 0 ? -x : x, u = ax * inv_hw;
+    if (u >= 1)
+        return 0;
+    return tab_lerp(sinc_tab, ax * fc * SINC_RES) * tab_lerp(kaiser_tab, u * KAISER_RES);
+}
+
+/* voice v's sample at full quality: `step` its pitch counter's step this
+   sample (0x1000: the source's rate is the output's) */
+static float hq_voice(const Voice *v, uint32_t step) {
+    if (step <= 0x1000) {
+        /* (the taps past the newest decoded sample are the zeros key on
+           left, in the samples just after it: avail is 11 or more after) */
+        unsigned ph = v->phase >> 4, base = v->ring_r + 1 - HQ_DELAY - (HQ_ZEROS - 1);
+        float w = (float)(v->phase & 15) / 16.0f, acc = 0;
+        const float *t0 = poly_tab[ph], *t1 = poly_tab[ph + 1];
+        for (int m = 0; m < POLY_TAPS; m++)
+            acc += (t0[m] + (t1[m] - t0[m]) * w) * (float)v->ring[(base + (unsigned)m) & RING_MASK];
+        return acc < -32768.0f ? -32768.0f : acc > 32767.0f ? 32767.0f : acc;
+    }
+    /* the point: where the Gaussian's is (between the ring's second and
+       third taps, at the phase), HQ_DELAY samples back, so that HQ_DELAY + 9
+       decoded samples lie ahead of it (the decoder keeps at least 11
+       waiting) and the ring's last 46 behind */
+    float ratio = step ? (float)step / 4096.0f : 1.0f;
+    float fc = (ratio > 1 ? 1.0f / ratio : 1.0f) * (float)HQ_CUT;
+    float hw = (float)HQ_ZEROS / (ratio > 1 ? 1.0f / ratio : 1.0f);
+    float lim = (float)(HQ_DELAY + 9 - 1);
+    float frac = (float)v->phase / 4096.0f, acc = 0, sum = 0, inv_hw;
+    int lo, hi, newest = (int)v->avail - 2 + HQ_DELAY; /* the newest decoded sample, from the point's base */
+    if (hw > lim)
+        hw = lim;
+    inv_hw = 1.0f / hw;
+    lo = (int)ceilf(frac - hw); /* (hw <= lim: the ring's past reaches far enough) */
+    hi = (int)floorf(frac + hw);
+    if (hi > newest)
+        hi = newest;
+    for (int k = lo; k <= hi; k++) {
+        float h = hq_kernel((float)k - frac, fc, inv_hw);
+        unsigned idx = (v->ring_r + 1 - HQ_DELAY + (unsigned)k) & RING_MASK;
+        acc += h * (float)v->ring[idx];
+        sum += h;
+    }
+    acc = sum > 0.01f ? acc / sum : 0;
+    return acc < -32768.0f ? -32768.0f : acc > 32767.0f ? 32767.0f : acc;
+}
+
+static float clampf16(float v) {
+    return v < -32768.0f ? -32768.0f : v > 32767.0f ? 32767.0f : v;
+}
+
+static float hq_rvb_get(PsxSpu *spu, uint32_t a) {
+    return spu->hq_ram[rvb_addr(spu, a)];
+}
+
+static float hq_rvb_read(PsxSpu *spu, unsigned reg, int32_t offset) {
+    return hq_rvb_get(spu, ((uint32_t)spu->regs[reg] << 2) + (uint32_t)offset);
+}
+
+static void hq_rvb_write(PsxSpu *spu, unsigned reg, float v) {
+    spu->hq_ram[rvb_addr(spu, (uint32_t)spu->regs[reg] << 2)] = v;
+}
+
+/* the reverb as reverb() runs it, on the same registers and addresses, at
+   full precision: no truncating shifts, the work area in floats (clamped to
+   16 bits' range where the hardware saturates).  Called before reverb() in
+   the same sample (reverb() moves the work area's address on). */
+static void hq_reverb(PsxSpu *spu, const float in[2], float out[2]) {
+    unsigned pos = spu->rvb_pos;
+    float up[2];
+    for (int lr = 0; lr < 2; lr++)
+        spu->hq_rvb_down[lr][pos] = spu->hq_rvb_down[lr][pos | 0x40] = in[lr];
+    if (pos & 1) {
+        float down[2];
+        for (int lr = 0; lr < 2; lr++) {
+            const float *s = &spu->hq_rvb_down[lr][(pos - 38) & 0x3F];
+            float acc = 0;
+            for (int i = 0; i < 20; i++)
+                acc += (float)rvb_fir[i] * s[i * 2];
+            acc += 16384.0f * s[19];
+            down[lr] = clampf16(acc / 32768.0f);
+        }
+        for (int lr = 0; lr < 2; lr++) {
+            float ivb = 0;
+            if (spu->ctrl & 0x80) {
+                const float k = 1.0f / 16384.0f;
+                float vIIR = (int16_t)spu->regs[R_vIIR], vWALL = (int16_t)spu->regs[R_vWALL];
+                float vAPF1 = (int16_t)spu->regs[R_vAPF1], vAPF2 = (int16_t)spu->regs[R_vAPF2];
+                float vIN = (int16_t)spu->regs[R_vLIN + lr];
+                unsigned same_src = R_dLSAME + lr, diff_src = R_dRDIFF - lr;
+                unsigned same_dst = R_mLSAME + lr, diff_dst = R_mLDIFF + lr;
+                float in_a = clampf16((hq_rvb_read(spu, same_src, 0) * vWALL * k + down[lr] * vIN * k) * 0.5f);
+                float in_b = clampf16((hq_rvb_read(spu, diff_src, 0) * vWALL * k + down[lr] * vIN * k) * 0.5f);
+                float iir_k = (int16_t)spu->regs[R_vIIR] == -0x8000 ? -65536.0f : 32768.0f - vIIR;
+                float iir_a = clampf16((in_a * vIIR * k + hq_rvb_read(spu, same_dst, -1) * iir_k * k) * 0.5f);
+                float iir_b = clampf16((in_b * vIIR * k + hq_rvb_read(spu, diff_dst, -1) * iir_k * k) * 0.5f);
+                hq_rvb_write(spu, same_dst, iir_a);
+                hq_rvb_write(spu, diff_dst, iir_b);
+
+                float acc = hq_rvb_read(spu, R_mLCOMB1 + lr, 0) * (float)(int16_t)spu->regs[R_vCOMB1] * k +
+                            hq_rvb_read(spu, R_mLCOMB2 + lr, 0) * (float)(int16_t)spu->regs[R_vCOMB2] * k +
+                            hq_rvb_read(spu, R_mLCOMB3 + lr, 0) * (float)(int16_t)spu->regs[R_vCOMB3] * k +
+                            hq_rvb_read(spu, R_mLCOMB4 + lr, 0) * (float)(int16_t)spu->regs[R_vCOMB4] * k;
+                float fb_a = hq_rvb_get(spu, ((uint32_t)spu->regs[R_mLAPF1 + lr] << 2) -
+                                                 ((uint32_t)spu->regs[R_dAPF1] << 2));
+                float fb_b = hq_rvb_get(spu, ((uint32_t)spu->regs[R_mLAPF2 + lr] << 2) -
+                                                 ((uint32_t)spu->regs[R_dAPF2] << 2));
+                float mda = clampf16((acc - fb_a * vAPF1 * k) * 0.5f);
+                float mdb = clampf16(fb_a + (mda * vAPF1 * k - fb_b * vAPF2 * k) * 0.5f);
+                ivb = clampf16(fb_b + mdb * vAPF2 / 32768.0f);
+                hq_rvb_write(spu, R_mLAPF1 + lr, mda);
+                hq_rvb_write(spu, R_mLAPF2 + lr, mdb);
+            }
+            spu->hq_rvb_up[lr][(pos >> 1) | 0x20] = spu->hq_rvb_up[lr][pos >> 1] = ivb;
+        }
+        for (int lr = 0; lr < 2; lr++) {
+            const float *s = &spu->hq_rvb_up[lr][((pos >> 1) - 19) & 0x1F];
+            float acc = 0;
+            for (int i = 0; i < 20; i++)
+                acc += (float)rvb_fir[i] * s[i];
+            up[lr] = clampf16(acc / 16384.0f);
+        }
+    } else {
+        for (int lr = 0; lr < 2; lr++)
+            up[lr] = spu->hq_rvb_up[lr][(((pos >> 1) - 19) & 0x1F) + 9];
+    }
+    out[0] = up[0] * (float)(int16_t)spu->regs[0x184 / 2] / 32768.0f;
+    out[1] = up[1] * (float)(int16_t)spu->regs[0x186 / 2] / 32768.0f;
+}
+
 /* ------------------------------------------------------------------------ */
 
 static void noise_clock(PsxSpu *spu) {
@@ -459,19 +678,29 @@ static void noise_clock(PsxSpu *spu) {
 
 void psxspu_tick(PsxSpu *spu, int16_t out[2]) {
     int32_t acc_l = 0, acc_r = 0, rvb_l = 0, rvb_r = 0;
+    float hq_l = 0, hq_r = 0, hq_rvb_l = 0, hq_rvb_r = 0;
 
     for (int n = 0; n < PSXSPU_NVOICES; n++) {
         Voice *v = &spu->voice[n];
         uint32_t bit = 1u << n;
         int32_t s, l, r;
+        uint32_t step;
 
         run_decoder(spu, v, n);
+        /* the pitch counter's step this sample (the previous voice's output
+           is this sample's already) */
+        if ((spu->fm_mode & bit) && n > 0)
+            step = ((uint32_t)v->pitch * (uint32_t)(0x8000 + spu->voice[n - 1].out)) >> 15;
+        else
+            step = v->pitch;
+        if (step > 0x3FFF)
+            step = 0x3FFF;
         if (spu->noise_mode & bit)
             s = (int16_t)spu->lfsr;
         else {
             int16_t taps[4];
             for (int i = 0; i < 4; i++)
-                taps[i] = v->ring[(v->ring_r + i) & 31];
+                taps[i] = v->ring[(v->ring_r + i) & RING_MASK];
             s = clamp16(spu->interp(spu->interp_ctx, taps, v->phase));
         }
         s = (s * (int16_t)v->env_level) >> 15;
@@ -487,22 +716,29 @@ void psxspu_tick(PsxSpu *spu, int16_t out[2]) {
             rvb_l += l;
             rvb_r += r;
         }
+        if (spu->hq && v->env_level) {
+            float h = (spu->noise_mode & bit) ? (float)(int16_t)spu->lfsr : hq_voice(v, step);
+            float hl, hr;
+            h *= (float)(int16_t)v->env_level / 32768.0f;
+            hl = h * (float)(int16_t)v->sweep[0].current / 32768.0f;
+            hr = h * (float)(int16_t)v->sweep[1].current / 32768.0f;
+            hq_l += hl;
+            hq_r += hr;
+            if (spu->reverb_mode & bit) {
+                hq_rvb_l += hl;
+                hq_rvb_r += hr;
+            }
+        }
         sweep_clock(&v->sweep[0]);
         sweep_clock(&v->sweep[1]);
 
         if (!v->play_delay) {
-            uint32_t inc;
+            uint32_t inc = step;
             run_envelope(v);
-            if ((spu->fm_mode & bit) && n > 0)
-                inc = ((uint32_t)v->pitch * (uint32_t)(0x8000 + spu->voice[n - 1].out)) >> 15;
-            else
-                inc = v->pitch;
-            if (inc > 0x3FFF)
-                inc = 0x3FFF;
             inc += v->phase;
             v->phase = inc & 0xFFF;
             v->avail -= inc >> 12;
-            v->ring_r = (v->ring_r + (inc >> 12)) & 31;
+            v->ring_r = (v->ring_r + (inc >> 12)) & RING_MASK;
         } else
             v->play_delay--;
 
@@ -517,9 +753,9 @@ void psxspu_tick(PsxSpu *spu, int16_t out[2]) {
             v->flags = 0;
             /* the interpolation's newest tap is the first decoded sample, the
                three before it zero (psx-spx's "new, old, older, oldest") */
-            v->ring[29] = v->ring[30] = v->ring[31] = 0;
+            memset(v->ring, 0, sizeof v->ring);
             v->ring_w = 0;
-            v->ring_r = 29;
+            v->ring_r = RING - 3;
             v->avail = 3;
             v->play_delay = 4;
             spu->endx &= ~bit;
@@ -535,8 +771,10 @@ void psxspu_tick(PsxSpu *spu, int16_t out[2]) {
     }
     spu->key_on = spu->key_off = 0;
 
-    if (!(spu->ctrl & 0x4000)) /* muted: the voices, not CD audio */
+    if (!(spu->ctrl & 0x4000)) { /* muted: the voices, not CD audio */
         acc_l = acc_r = 0;
+        hq_l = hq_r = 0;
+    }
 
     {
         int16_t cd[2] = {0, 0};
@@ -552,8 +790,32 @@ void psxspu_tick(PsxSpu *spu, int16_t out[2]) {
                 rvb_r += cr;
             }
         }
+        if (spu->hq) {
+            float cdf[2] = {cd[0], cd[1]};
+            if (spu->cd_hq_fn)
+                spu->cd_hq_fn(spu->cd_hq_ctx, cdf);
+            if (spu->ctrl & 1) {
+                float cl = cdf[0] * (float)(int16_t)spu->regs[0x1B0 / 2] / 32768.0f;
+                float cr = cdf[1] * (float)(int16_t)spu->regs[0x1B2 / 2] / 32768.0f;
+                hq_l += cl;
+                hq_r += cr;
+                if (spu->ctrl & 4) {
+                    hq_rvb_l += cl;
+                    hq_rvb_r += cr;
+                }
+            }
+        }
         ram_write(spu, 0x000 | spu->capture_pos, (uint16_t)cd[0]);
         ram_write(spu, 0x200 | spu->capture_pos, (uint16_t)cd[1]);
+    }
+
+    if (spu->hq) { /* (before reverb(), which moves the work area on) */
+        float in[2] = {clampf16(hq_rvb_l), clampf16(hq_rvb_r)}, ro[2];
+        hq_reverb(spu, in, ro);
+        hq_l += ro[0];
+        hq_r += ro[1];
+        spu->hq_out[0] = clampf16(hq_l) * (float)(int16_t)spu->main_sweep[0].current / 32768.0f;
+        spu->hq_out[1] = clampf16(hq_r) * (float)(int16_t)spu->main_sweep[1].current / 32768.0f;
     }
 
     {
@@ -566,6 +828,10 @@ void psxspu_tick(PsxSpu *spu, int16_t out[2]) {
 
     out[0] = (int16_t)((clamp16(acc_l) * (int16_t)spu->main_sweep[0].current) >> 15);
     out[1] = (int16_t)((clamp16(acc_r) * (int16_t)spu->main_sweep[1].current) >> 15);
+    if (!spu->hq) {
+        spu->hq_out[0] = out[0];
+        spu->hq_out[1] = out[1];
+    }
     sweep_clock(&spu->main_sweep[0]);
     sweep_clock(&spu->main_sweep[1]);
 
@@ -577,6 +843,39 @@ void psxspu_tick(PsxSpu *spu, int16_t out[2]) {
 void psxspu_render(PsxSpu *spu, int16_t *out, size_t frames) {
     for (size_t i = 0; i < frames; i++)
         psxspu_tick(spu, out + 2 * i);
+}
+
+void psxspu_tick_hq(PsxSpu *spu, int16_t out[2], float hq[2]) {
+    psxspu_tick(spu, out);
+    hq[0] = spu->hq_out[0];
+    hq[1] = spu->hq_out[1];
+}
+
+int psxspu_set_hq(PsxSpu *spu, int on) {
+    if (on && !spu->hq_ram) {
+        hq_tables();
+        spu->hq_ram = malloc(RAM_HW * sizeof *spu->hq_ram);
+        if (!spu->hq_ram)
+            return 0;
+        /* (from what the hardware's work area holds now) */
+        for (size_t i = 0; i < RAM_HW; i++)
+            spu->hq_ram[i] = (int16_t)spu->ram[i];
+        memset(spu->hq_rvb_down, 0, sizeof spu->hq_rvb_down);
+        memset(spu->hq_rvb_up, 0, sizeof spu->hq_rvb_up);
+    } else if (!on && spu->hq_ram) {
+        free(spu->hq_ram);
+        spu->hq_ram = NULL;
+    }
+    spu->hq = on != 0;
+    return 1;
+}
+
+int psxspu_hq(const PsxSpu *spu) {
+    return spu->hq;
+}
+
+void psxspu_set_cd_input_hq(PsxSpu *spu, PsxSpuCdInputHq fn, void *ctx) {
+    spu->cd_hq_fn = fn, spu->cd_hq_ctx = ctx;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -674,7 +973,7 @@ uint16_t psxspu_read(PsxSpu *spu, unsigned reg) {
 
 void psxspu_dma_write(PsxSpu *spu, const uint16_t *data, size_t n) {
     for (size_t i = 0; i < n; i++) {
-        ram_write(spu, spu->xfer_addr, data[i]);
+        ram_write(spu, spu->xfer_addr, data[i]); /* (and the HQ reverb's copy) */
         spu->xfer_addr = (spu->xfer_addr + 1) & RAM_MASK;
     }
 }
@@ -694,7 +993,15 @@ void psxspu_reset(PsxSpu *spu) {
     void *cd_ctx = spu->cd_ctx, *irq_ctx = spu->irq_ctx, *interp_ctx = spu->interp_ctx;
     void (*irq_fn)(void *) = spu->irq_fn;
     PsxSpuInterp interp = spu->interp;
+    PsxSpuCdInputHq cd_hq_fn = spu->cd_hq_fn;
+    void *cd_hq_ctx = spu->cd_hq_ctx;
+    float *hq_ram = spu->hq_ram;
+    int hq = spu->hq;
     memset(spu, 0, sizeof *spu);
+    spu->hq = hq, spu->hq_ram = hq_ram;
+    if (hq_ram)
+        memset(hq_ram, 0, RAM_HW * sizeof *hq_ram);
+    spu->cd_hq_fn = cd_hq_fn, spu->cd_hq_ctx = cd_hq_ctx;
     for (int n = 0; n < PSXSPU_NVOICES; n++)
         spu->voice[n].env_phase = ENV_RELEASE;
     spu->cd_fn = cd_fn, spu->cd_ctx = cd_ctx;
@@ -712,6 +1019,8 @@ PsxSpu *psxspu_create(void) {
 }
 
 void psxspu_destroy(PsxSpu *spu) {
+    if (spu)
+        free(spu->hq_ram);
     free(spu);
 }
 

@@ -13,6 +13,7 @@
    descriptions; tools/src/xa_oracle.c compares it with Mednafen's. */
 #include "xa.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -118,6 +119,7 @@ void psx_cdaudio_init(PsxCdAudio *a) {
 
 void psx_cdaudio_free(PsxCdAudio *a) {
     free(a->out);
+    free(a->hq_out);
     memset(a, 0, sizeof *a);
 }
 
@@ -128,12 +130,17 @@ void psx_cdaudio_reset(PsxCdAudio *a) {
     a->sixstep = 6;
     a->phase = 0;
     a->out_len = a->out_pos = 0;
+    memset(a->hq_ring, 0, sizeof a->hq_ring);
+    a->hq_pos = a->hq_phase = 0;
 }
 
-static void emit(PsxCdAudio *a, int16_t l, int16_t r) {
+/* room for one more frame (and its HQ frame) */
+static void room(PsxCdAudio *a) {
     if (a->out_len == a->out_cap) {
         if (a->out_pos) {
             memmove(a->out, a->out + 2 * a->out_pos, (a->out_len - a->out_pos) * 4);
+            if (a->hq_out)
+                memmove(a->hq_out, a->hq_out + 2 * a->out_pos, (a->out_len - a->out_pos) * 2 * sizeof(float));
             a->out_len -= a->out_pos;
             a->out_pos = 0;
         }
@@ -142,11 +149,120 @@ static void emit(PsxCdAudio *a, int16_t l, int16_t r) {
             a->out = realloc(a->out, a->out_cap * 4);
             if (!a->out)
                 abort();
+            if (a->hq) {
+                a->hq_out = realloc(a->hq_out, a->out_cap * 2 * sizeof(float));
+                if (!a->hq_out)
+                    abort();
+            }
         }
     }
+    if (a->hq && !a->hq_out) {
+        a->hq_out = calloc(a->out_cap, 2 * sizeof(float));
+        if (!a->hq_out)
+            abort();
+    }
+}
+
+static void emit(PsxCdAudio *a, int16_t l, int16_t r) {
+    room(a);
     a->out[2 * a->out_len] = l;
     a->out[2 * a->out_len + 1] = r;
     a->out_len++;
+}
+
+/* ---- the high-quality resampler ----
+   A windowed sinc (Kaiser, beta 8: about 80 dB down) with 32 zero crossings
+   a side, cut at 0.92 of the input's Nyquist.  The outputs come every 6/7
+   (37800 Hz) or 3/7 (18900 Hz) of an input sample, so only 7 fractional
+   positions occur: a table of 64 taps for each, its gain the zigzag
+   tables'.  The output at phase k
+   (sevenths) after input P - 1 lies at P - 34 + k/7: the newest tap is
+   input P - 2, the oldest P - 65. */
+
+#define HQ_TAPS (2 * PSX_XA_HQ_ZEROS)
+#define HQ_CUT  0.92
+#define HQ_BETA 8.0
+
+static float hq_tab[7][HQ_TAPS];
+static int hq_tab_done;
+
+static double i0(double x) {
+    double sum = 1, term = 1;
+    for (int k = 1; k < 64; k++) {
+        term *= (x / (2 * k)) * (x / (2 * k));
+        sum += term;
+        if (term < sum * 1e-17)
+            break;
+    }
+    return sum;
+}
+
+static void hq_tables(void) {
+    const double pi = 3.14159265358979323846;
+    double gain = 0;
+    if (hq_tab_done)
+        return;
+    /* the console's level: the zigzag tables' gain, about 29,700/32,768
+       (-0.85 dB), so that the CD audio keeps its balance with the voices */
+    for (int k = 0; k < 7; k++)
+        for (int i = 0; i < 29; i++)
+            gain += psx_xa_zigzag[i][k];
+    gain /= 7 * 32768.0;
+    for (int k = 0; k < 7; k++) {
+        double sum = 0, t[HQ_TAPS];
+        for (int m = 0; m < HQ_TAPS; m++) {
+            double x = m - PSX_XA_HQ_ZEROS + 1 - k / 7.0, u = x / PSX_XA_HQ_ZEROS;
+            double sinc = x == 0 ? 1 : sin(pi * HQ_CUT * x) / (pi * HQ_CUT * x);
+            t[m] = u * u >= 1 ? 0 : sinc * i0(HQ_BETA * sqrt(1 - u * u)) / i0(HQ_BETA);
+            sum += t[m];
+        }
+        for (int m = 0; m < HQ_TAPS; m++)
+            hq_tab[k][m] = (float)(t[m] / sum * gain);
+    }
+    hq_tab_done = 1;
+}
+
+void psx_cdaudio_set_hq(PsxCdAudio *a, int on) {
+    if (on)
+        hq_tables();
+    a->hq = on != 0;
+    if (!a->hq) {
+        free(a->hq_out);
+        a->hq_out = NULL;
+    }
+}
+
+static float hq_at(const float *ring, unsigned pos, unsigned phase) {
+    const float *t = hq_tab[phase];
+    unsigned oldest = pos - (HQ_TAPS + 1); /* input P - 65 */
+    float acc = 0;
+    for (int m = 0; m < HQ_TAPS; m++)
+        acc += t[m] * ring[(oldest + (unsigned)m) & (PSX_XA_HQ_RING - 1)];
+    return acc;
+}
+
+/* a sector's samples at its own rate through the resampler: `step` sevenths
+   of an input an output (6 or 3), into hq_out from frame `first` on (the
+   hardware's frames are there already: as many) */
+static void hq_sector(PsxCdAudio *a, const int16_t *pcm, size_t n, int stereo, unsigned step, size_t first) {
+    size_t o = first;
+    for (size_t i = 0; i < n;) {
+        float l = hq_at(a->hq_ring[0], a->hq_pos, a->hq_phase);
+        float r = stereo ? hq_at(a->hq_ring[1], a->hq_pos, a->hq_phase) : l;
+        if (o < a->out_len) { /* (always: the counts are the same) */
+            a->hq_out[2 * o] = l;
+            a->hq_out[2 * o + 1] = r;
+        }
+        o++;
+        a->hq_phase += step;
+        if (a->hq_phase >= 7) {
+            a->hq_phase -= 7;
+            a->hq_ring[0][a->hq_pos & (PSX_XA_HQ_RING - 1)] = pcm[stereo ? 2 * i : i];
+            a->hq_ring[1][a->hq_pos & (PSX_XA_HQ_RING - 1)] = pcm[stereo ? 2 * i + 1 : i];
+            a->hq_pos++;
+            i++;
+        }
+    }
 }
 
 /* 37800 Hz: psx-spx's ZigZagInterpolate, the newest sample at tap 1 */
@@ -170,7 +286,10 @@ size_t psx_cdaudio_xa(PsxCdAudio *a, uint8_t coding, const uint8_t *data) {
     int16_t pcm[PSX_XA_SAMPLES_MAX];
     const int stereo = coding & PSX_XA_STEREO;
     size_t n = psx_xa_decode(a->prev, coding, data, pcm), before = a->out_len - a->out_pos;
+    size_t first;
 
+    room(a); /* (out_pos only moves back in room()) */
+    first = a->out_len;
     if (!(coding & PSX_XA_18900)) {
         for (size_t i = 0; i < n; i++) {
             a->ring[0][a->pos & 31] = pcm[stereo ? 2 * i : i];
@@ -200,6 +319,11 @@ size_t psx_cdaudio_xa(PsxCdAudio *a, uint8_t coding, const uint8_t *data) {
             }
         }
     }
+    if (a->hq) {
+        /* (room() may have moved the frames back since) */
+        first = a->out_len - (a->out_len - a->out_pos - before);
+        hq_sector(a, pcm, n, stereo, coding & PSX_XA_18900 ? 3 : 6, first);
+    }
     return a->out_len - a->out_pos - before;
 }
 
@@ -207,6 +331,10 @@ size_t psx_cdaudio_cdda(PsxCdAudio *a, const uint8_t *sector) {
     for (int i = 0; i < PSX_CDDA_FRAMES; i++) {
         const uint8_t *s = sector + 4 * i;
         emit(a, (int16_t)(uint16_t)(s[0] | s[1] << 8), (int16_t)(uint16_t)(s[2] | s[3] << 8));
+        if (a->hq) {
+            a->hq_out[2 * (a->out_len - 1)] = a->out[2 * (a->out_len - 1)];
+            a->hq_out[2 * (a->out_len - 1) + 1] = a->out[2 * (a->out_len - 1) + 1];
+        }
     }
     return PSX_CDDA_FRAMES;
 }
@@ -216,10 +344,21 @@ size_t psx_cdaudio_available(const PsxCdAudio *a) {
 }
 
 size_t psx_cdaudio_read(PsxCdAudio *a, int16_t *lr, size_t n) {
+    return psx_cdaudio_read_hq(a, lr, NULL, n);
+}
+
+size_t psx_cdaudio_read_hq(PsxCdAudio *a, int16_t *lr, float *hq, size_t n) {
     size_t avail = a->out_len - a->out_pos;
     if (n > avail)
         n = avail;
     memcpy(lr, a->out + 2 * a->out_pos, n * 4);
+    if (hq) {
+        if (a->hq_out)
+            memcpy(hq, a->hq_out + 2 * a->out_pos, n * 2 * sizeof(float));
+        else
+            for (size_t i = 0; i < 2 * n; i++)
+                hq[i] = lr[i];
+    }
     a->out_pos += n;
     if (a->out_pos == a->out_len)
         a->out_pos = a->out_len = 0;

@@ -27,9 +27,21 @@
    CdlMute; the SPU's CD volume and enable (SpuSetCommonAttr,
    SsSetSerialVol, SsSetSerialAttr) are port/spu's.
 
-   What the drive doesn't model: seek times (a read or a play starts a
-   sector's time after its command), CdlModeRept's reports, the sector
-   buffer's overruns (the game's callbacks take each sector as it comes). */
+   The drive's mechanics take time as on the console (DuckStation's model,
+   from its hardware tests: seek_samples() below): a seek by its distance,
+   a change of speed, the motor's spin-up; a read or a play's first sector
+   comes a sector's time after its seek.  CdRead() reads on the drive's
+   clock too, into the buffer sector by sector, and CdReadSync() says how
+   many are left (each poll that finds some left runs a vertical blank, as
+   the time the game's busy poll spans on the console).  With --timing the
+   emulator's answers decide instead, and CdRead() fills its buffer at once,
+   as before.  CdSearchFile() waits for the sectors libcd reads to find a
+   file (search_time()).
+
+   What the drive doesn't model: CdlModeRept's reports, the sector buffer's
+   overruns (the game's callbacks take each sector as it comes), a pause's
+   own time. */
+#include <math.h>
 #include <string.h>
 #include <strings.h>
 
@@ -71,6 +83,16 @@ static PsxCdAudio cd_audio;
 static int cd_audio_made;
 static unsigned xa_dropped, cdda_dropped;
 
+/* the mechanics (the drive's clock: port_cdrom_advance's samples) */
+static uint64_t now;        /* samples since the start */
+static s32 head;            /* the sector the head is at, as cd_pos counts */
+static uint64_t busy_until; /* a seek or a change of speed under way until then */
+static int fast;            /* the spindle's speed: double (CdlModeSpeed) or single (Init's, psx-spx: mode 20h) */
+/* CdRead's: the sectors still to come, where they go */
+static s32 cdread_left;
+static u8 *cdread_dst;
+static int cdread_raw;      /* CdlModeSize1: 2340 bytes a sector */
+
 #define SAMPLES_PER_SECTOR(m) ((m) & CdlModeSpeed ? 44100 / 150 : 44100 / 75)
 
 static PsxCdAudio *audio(void) {
@@ -79,6 +101,43 @@ static PsxCdAudio *audio(void) {
         cd_audio_made = 1;
     }
     return &cd_audio;
+}
+
+void port_cdrom_set_hq(int on) {
+    psx_cdaudio_set_hq(audio(), on);
+}
+
+/* The CD audio between the drive and the SPU's CD input: the drive takes
+   each sample's frame from port/xa's queue on its own clock, before the
+   host renders that sample (port_cdrom_feed), and the SPU plays it from
+   here PORT_CDROM_LEAD samples later.  libspu's waits run the SPU ahead of
+   the host's renders (up to 128 samples in mission1), and before this they
+   took the CD's frames early, so a movie's XA ran out a few samples before
+   its next sector came: now the SPU's ticks ahead only eat into the lead. */
+#define LEAD_CAP (PORT_CDROM_LEAD + 2048)
+static int16_t lead[LEAD_CAP][2];
+static float lead_hq[LEAD_CAP][2];
+static size_t lead_r, lead_n = PORT_CDROM_LEAD; /* (zeros to begin with) */
+static float last_hq[2];
+static unsigned lead_short;
+
+void port_cdrom_feed(uint32_t samples) {
+    PsxCdAudio *a = audio();
+
+    while (samples > 0) {
+        size_t w = (lead_r + lead_n) % LEAD_CAP;
+
+        if (lead_n == LEAD_CAP) { /* (a host that feeds without rendering) */
+            lead_r = (lead_r + 1) % LEAD_CAP;
+            lead_n--;
+        }
+        if (psx_cdaudio_read_hq(a, lead[w], lead_hq[w], 1) == 0) {
+            lead[w][0] = lead[w][1] = 0;
+            lead_hq[w][0] = lead_hq[w][1] = 0;
+        }
+        lead_n++;
+        samples--;
+    }
 }
 
 static u8 status(void) {
@@ -109,17 +168,133 @@ static int track_of(uint32_t lba) {
 static void halt(void) {
     drive = DRIVE_PAUSED;
     streaming = 0;
+    cdread_left = 0;
     psx_cdaudio_reset(audio());
 }
 
+/* Whether the drive's mechanics take time: not with --timing, where the
+   emulator's answers stand for them (its trace has the emulator's own). */
+static int mechanics(void) {
+    return !port_timing_following();
+}
+
+/* the sectors a track holds at absolute sector lba (DuckStation's table,
+   "based on mech behaviour") */
+static uint32_t sectors_per_track(uint32_t lba) {
+    static const u8 last_minute[] = { 0, 4, 7, 11, 16, 23, 27, 32, 39, 44, 52, 60, 67, 74 };
+    uint32_t mm = lba / 4500, n;
+
+    for (n = 0; n < sizeof(last_minute); n++) {
+        if (mm <= last_minute[n]) {
+            return 8 + n;
+        }
+    }
+    return 22;
+}
+
+/* A seek's time in samples, from sector `from` to `to` (as cd_pos counts),
+   at the spindle's speed: DuckStation's GetTicksForSeek (its cdrom.cpp,
+   "roughly in line with the behavior of hardware tests"), its CPU cycles
+   768 to a sample, without its random part (the head landing a little
+   apart each time: its mean taken instead):
+   - a short way ahead (within a track): reading on to it, at least 2
+     sectors' time;
+   - a short way back (to a track behind): a track jump back and on;
+   - otherwise without the sled: 50 or 100 ms, the switch between them
+     from about 330 sectors at the disc's start to 60 at its end;
+   - with the sled (7200 sectors or more): 200 to 900 ms;
+   - the motor off: a second's spin-up first, from the disc's start. */
+static uint32_t seek_samples(s32 from_pos, s32 to_pos) {
+    const double rate = 44100.0;
+    uint32_t sps = fast ? 44100 / 150 : 44100 / 75;
+    uint32_t from = motor_on ? (uint32_t) (from_pos + 150) : 0, to = (uint32_t) (to_pos + 150);
+    uint32_t diff = from > to ? from - to : to - from;
+    uint32_t spt = sectors_per_track(from);
+    uint32_t tjump = from >= spt ? from - spt : 0;
+    double t = motor_on ? 0 : rate;
+
+    if (from < to && diff <= spt) {
+        t += (double) sps * (diff > 2 ? diff : 2);
+    } else if (from >= to && tjump <= to) {
+        t += (double) sps * (to - tjump > 1 ? to - tjump : 1);
+    } else if (diff < 7200) {
+        double m = from / 4500.0;
+        double sw = 330.0 - 63.1333 * log(m < 1 ? 1 : m > 72 ? 72 : m);
+
+        t += (diff < sw ? 0.05 : 0.1) * rate;
+    } else {
+        const double fixed = 0.05, var = 0.9 - fixed, lw = 0.4, max_lba = 72.0 * 4500;
+
+        t += (fixed + var * (log((double) diff) / log(max_lba)) * lw + var * (diff / max_lba) * (1 - lw)) * rate;
+    }
+    /* (DuckStation's random part: 0.5 ms to 1 ms and a sector) */
+    t += (rate / 2000 + rate / 1000 + sps) / 2;
+    return (uint32_t) t;
+}
+
+/* samples until a seek or speed change under way is done */
+static uint32_t busy_left(void) {
+    return busy_until > now ? (uint32_t) (busy_until - now) : 0;
+}
+
+/* the spindle to the speed CdlSetmode asks for: 0.55 s from single to
+   double speed, 0.83 s back (DuckStation's measurements); a seek overlaps
+   it, a read or play waits for it */
+static void set_speed(int to_fast) {
+    uint32_t change;
+
+    if (to_fast == fast) {
+        return;
+    }
+    fast = to_fast;
+    if (!mechanics()) {
+        return;
+    }
+    change = (uint32_t) ((to_fast ? 0.55 : 0.83) * 44100);
+    if (drive != DRIVE_PAUSED) {
+        countdown += change;
+    } else {
+        busy_until = (busy_until > now ? busy_until : now) + change;
+    }
+}
+
 static void start(int what) {
+    uint32_t wait = 0;
+
     halt();
+    if (mechanics()) {
+        /* to the position first (a seek under way to it goes on), then a
+           sector's time to the first */
+        uint32_t left = busy_left();
+
+        if (head == cd_pos && left > 0) {
+            wait = left;
+        } else {
+            uint32_t seek = seek_samples(head, cd_pos);
+
+            wait = seek > left ? seek : left;
+        }
+    }
     motor_on = 1;
+    head = cd_pos;
+    busy_until = now;
     drive = what;
-    countdown = SAMPLES_PER_SECTOR(cd_mode);
+    countdown = wait + SAMPLES_PER_SECTOR(cd_mode);
     if (what == DRIVE_PLAYING) {
         play_track = track_of((uint32_t) (cd_pos + 150));
     }
+}
+
+/* CdlSeekL, CdlSeekP: the head to cd_pos, the drive paused there */
+static void seek_to(void) {
+    halt();
+    if (mechanics()) {
+        uint32_t seek = seek_samples(head, cd_pos), left = busy_left();
+
+        busy_until = now + (seek > left ? seek : left);
+    }
+    motor_on = 1;
+    head = cd_pos;
 }
 
 int libcd_drive_reading(void) {
@@ -129,6 +304,7 @@ int libcd_drive_reading(void) {
 /* ---- the drive's clock (the host's: port.h) ---- */
 
 uint32_t port_cdrom_until(void) {
+    /* (the clock runs while the drive is paused too: port_cdrom_advance) */
     return drive == DRIVE_PAUSED ? UINT32_MAX : (countdown ? countdown : 1);
 }
 
@@ -162,6 +338,22 @@ static void read_sector(void) {
         return;
     }
     cd_pos++;
+    head = cd_pos;
+    if (cdread_left > 0) {
+        /* CdRead's: into its buffer; paused after the last, as libcd
+           leaves the drive */
+        if (cdread_raw) {
+            memcpy(cdread_dst, raw + 12, 2340);
+            cdread_dst += 2340;
+        } else {
+            memcpy(cdread_dst, raw + 24, 2048);
+            cdread_dst += 2048;
+        }
+        if (--cdread_left == 0) {
+            drive = DRIVE_PAUSED;
+        }
+        return;
+    }
     /* a real-time XA-ADPCM sector, with real-time audio on: to the CD
        audio if the filter lets it through, to nobody if not */
     if ((cd_mode & CdlModeRT) && raw[15] == 2 && (raw[18] & 0x64) == 0x64) {
@@ -201,6 +393,7 @@ static void play_sector(void) {
         return;
     }
     cd_pos++;
+    head = cd_pos;
     if (!port_disc_track_audio(track_of(lba))) {
         return;
     }
@@ -214,6 +407,9 @@ static void play_sector(void) {
 }
 
 void port_cdrom_advance(uint32_t samples) {
+    /* (the samples' CD audio was taken before they were rendered:
+       port_cdrom_feed) */
+    now += samples;
     if (drive == DRIVE_PAUSED) {
         return;
     }
@@ -237,14 +433,42 @@ void port_cdrom_audio(void *ctx, int16_t out[2]) {
     int32_t l, r;
 
     (void) ctx;
-    if (psx_cdaudio_read(audio(), lr, 1) == 0 || muted) {
+    if (lead_n > 0) {
+        lr[0] = lead[lead_r][0];
+        lr[1] = lead[lead_r][1];
+        last_hq[0] = lead_hq[lead_r][0];
+        last_hq[1] = lead_hq[lead_r][1];
+        lead_r = (lead_r + 1) % LEAD_CAP;
+        lead_n--;
+    } else {
+        /* the waits further ahead than the lead: straight from the queue */
+        if (lead_short++ == 0) {
+            port_log("libcd: the SPU ran more than %d samples ahead of the drive\n", PORT_CDROM_LEAD);
+        }
+        if (psx_cdaudio_read_hq(audio(), lr, last_hq, 1) == 0) {
+            lr[0] = lr[1] = 0;
+            last_hq[0] = last_hq[1] = 0;
+        }
+    }
+    if (muted) {
         out[0] = out[1] = 0;
+        last_hq[0] = last_hq[1] = 0;
         return;
     }
     l = (lr[0] * mix[0] + lr[1] * mix[3]) >> 7;
     r = (lr[1] * mix[2] + lr[0] * mix[1]) >> 7;
     out[0] = (int16_t) (l < -0x8000 ? -0x8000 : l > 0x7FFF ? 0x7FFF : l);
     out[1] = (int16_t) (r < -0x8000 ? -0x8000 : r > 0x7FFF ? 0x7FFF : r);
+}
+
+void port_cdrom_audio_hq(void *ctx, float out[2]) {
+    float l, r;
+
+    (void) ctx;
+    l = (last_hq[0] * mix[0] + last_hq[1] * mix[3]) / 128.0f;
+    r = (last_hq[1] * mix[2] + last_hq[0] * mix[1]) / 128.0f;
+    out[0] = l < -32768.0f ? -32768.0f : l > 32767.0f ? 32767.0f : l;
+    out[1] = r < -32768.0f ? -32768.0f : r > 32767.0f ? 32767.0f : r;
 }
 
 /* ---- the library ---- */
@@ -258,6 +482,7 @@ s32 CdInit(void) {
     halt();
     cd_pos = 0;
     cd_mode = 0;
+    set_speed(0);
     motor_on = 1;
     muted = 0;
     return 1;
@@ -387,12 +612,12 @@ static s32 control_now(u8 com, u8 *param, u8 *result) {
             if (param != NULL) {
                 cd_pos = CdPosToInt((CdlLOC *) param);
             }
-            halt();
-            motor_on = 1;
+            seek_to();
             break;
         case CdlSetmode:
             if (param != NULL) {
                 cd_mode = param[0];
+                set_speed((cd_mode & CdlModeSpeed) != 0);
             }
             break;
         case CdlSetfilter:
@@ -523,6 +748,59 @@ s32 CdGetToc2(s32 sess, CdlLOC *loc) {
     return CdGetToc(loc);
 }
 
+/* libcd's own reads (CdSearchFile's): n sectors at pos, waited for (the
+   vertical blanks run meanwhile, as the console's interrupts do while
+   libcd's CdReadSync(0) spins) */
+static void mech_read(s32 pos, s32 n) {
+    uint32_t seek = seek_samples(head, pos), left = busy_left();
+
+    halt();
+    motor_on = 1;
+    busy_until = now + (seek > left ? seek : left) + (uint32_t) n * SAMPLES_PER_SECTOR(cd_mode);
+    head = pos + n;
+    while (now < busy_until) {
+        port_idle();
+    }
+}
+
+/* CdSearchFile's time: libcd reads the volume descriptor and the path
+   table the first time, then the directory's first sector whenever the
+   file is in another directory than the last one's (it keeps one) */
+static void search_time(const char *name) {
+    static int media_read;
+    static uint32_t cached_dir = UINT32_MAX;
+    char dir[256];
+    const char *end = strrchr(name, '\\');
+    size_t n = end ? (size_t) (end - name) : 0;
+    uint32_t lba, size;
+
+    if (n >= sizeof(dir)) {
+        return;
+    }
+    memcpy(dir, name, n);
+    dir[n] = '\0';
+    if (!port_disc_find(dir, &lba, &size)) {
+        return;
+    }
+    if (!media_read) {
+        u8 pvd[2048];
+
+        media_read = 1;
+        mech_read(16, 1);
+        if (port_disc_read(150 + 16, pvd, 1)) {
+            uint32_t pt = (uint32_t) pvd[140] | (uint32_t) pvd[141] << 8 | (uint32_t) pvd[142] << 16 |
+                          (uint32_t) pvd[143] << 24;
+            uint32_t ptsize = (uint32_t) pvd[132] | (uint32_t) pvd[133] << 8;
+
+            mech_read((s32) pt, (s32) ((ptsize + 2047) / 2048));
+        }
+    }
+    if (lba != cached_dir) {
+        cached_dir = lba;
+        mech_read((s32) lba - 150, 1);
+    }
+}
+
 CdlFILE *CdSearchFile(CdlFILE *fp, char *name) {
     uint32_t lba;
     uint32_t size;
@@ -533,6 +811,9 @@ CdlFILE *CdSearchFile(CdlFILE *fp, char *name) {
     /* --timing: the frame the emulator's search ended in (the BIOS reads
        the directory from the disc: the intro's took 28 frames) */
     (void) port_timing_call(PORT_T_CDSEARCHFILE, 'R', -1, &v);
+    if (mechanics()) {
+        search_time(name);
+    }
     if (!port_disc_find(name, &lba, &size)) {
         port_log("libcd: CdSearchFile(\"%s\"): not on the disc\n", name);
         return NULL;
@@ -563,6 +844,19 @@ s32 CdRead(s32 sectors, u32 *buf, s32 mode) {
     }
     halt();
     cd_mode = (u8) mode;
+    set_speed((cd_mode & CdlModeSpeed) != 0);
+    if (mechanics()) {
+        /* libcd's CdlSetloc and CdlReadN: on the drive's clock, the
+           sectors into buf as they come (CdReadSync) */
+        if (sectors <= 0) {
+            return 1;
+        }
+        start(DRIVE_READING);
+        cdread_left = sectors;
+        cdread_dst = (u8 *) buf;
+        cdread_raw = (mode & CdlModeSize1) != 0;
+        return 1;
+    }
     if (mode & CdlModeSize1) {
         static u8 raw[2352];
         u8 *dst = (u8 *) buf;
@@ -580,13 +874,13 @@ s32 CdRead(s32 sectors, u32 *buf, s32 mode) {
         return 0;
     }
     cd_pos += sectors;
+    head = cd_pos;
     return 1;
 }
 
 s32 CdReadSync(s32 mode, u8 *result) {
     uint32_t v;
 
-    (void) mode;
     if (result != NULL) {
         result[0] = status();
     }
@@ -596,6 +890,17 @@ s32 CdReadSync(s32 mode, u8 *result) {
         timing_result(PORT_T_CDREADSYNC, result);
         return (s32) v;
     }
+    /* the sectors still to come; a poll that finds some runs the next
+       vertical blank (the time the game's busy poll spans on the
+       console), mode 0 waits for them all */
+    while (cdread_left > 0 && drive == DRIVE_READING) {
+        if (mode != 0) {
+            v = (uint32_t) cdread_left;
+            port_idle();
+            return (s32) v;
+        }
+        port_idle();
+    }
     return 0;
 }
 
@@ -604,6 +909,7 @@ s32 CdReadSync(s32 mode, u8 *result) {
    libcd_stream.c) */
 s32 CdRead2(s32 mode) {
     cd_mode = (u8) mode;
+    set_speed((cd_mode & CdlModeSpeed) != 0);
     start(DRIVE_READING);
     streaming = (mode & CdlModeStream) != 0;
     return 1;

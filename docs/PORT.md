@@ -112,7 +112,19 @@ futuretanksr [options] [DISC.cue]
   --state-log FILE  a digest of the game's variables each frame (a
                     PORT_STATE_SECTIONS build: "Widescreen", below)
   --state-dump N    and frame N's variables beside it
-  --wav FILE        the sound to a WAV file (44100 Hz stereo, 16 bits)
+  --bench           each frame's CPU time by part, the GPU's, draw calls, at the end
+                    ("Performance")
+  --bench-from N    the report from frame N on (--bench)
+  --bench-csv FILE  and every frame's to FILE
+  --hq-audio        better sound: the voices resampled by a band-limited sinc, the
+                    reverb at full precision, XA by a sinc too (the default with a
+                    window; the game and the CD drive are the same either way)
+  --no-hq-audio     the SPU's own sound: Gaussian, the reverb's 16 bits, XA's zigzag
+                    (headless's default)
+  --audio-rate N    the sound device's rate with --hq-audio (default: the device's
+                    own; 44100 is the SPU's)
+  --wav FILE        the sound to a WAV file (44100 Hz stereo, 16 bits; --hq-audio's
+                    if on)
   --no-sound        no audio device (the sound is still made, for --wav)
   --card1 FILE      slot 1's memory card: a 128 KiB card image (or none, blank)
   --card2 FILE      slot 2's (none by default)
@@ -154,9 +166,10 @@ played (the HUD, the radar, the sky, the terrain, the units and the
 messages drawn by port/gpu's software renderer; the briefing's voice from
 LEVELS.XA, the CD's music track, the sound effects), the mission lost and
 started again.  The run is the port's own: without the precise
-interrupts and the drive's seek times it diverges from the emulator's
-(it reaches the intro movie about 290 frames sooner), so the emulator's
-frame numbers (the script's comments) are only a guide.
+interrupts it diverges from the emulator's (the drive's seeks and reads
+take their time, so it reaches the intro movie about 12 frames later
+than the emulator, 290 frames sooner before they did), so the
+emulator's frame numbers (the script's comments) are only a guide.
 
 With the emulator's timing (`make port-check`, below) it is frame for
 frame the emulator's: all of us's 7793 frames compared (8 to 7800) are
@@ -808,9 +821,33 @@ The CD audio reaches the SPU's CD input (`psxspu_set_cd_input`) through
 the CD controller's volumes (`CdMix`, at reset left to left and right to
 right) and `CdlMute`; the SPU's CD volume and enable are libspu's
 (`SpuSetCommonAttr`, from `SsSetSerialVol` and `SsSetSerialAttr`: the
-movies' fade out is the CD volume).  Not modelled: seek times (a read or
-a play starts one sector's time after its command), `CdlModeRept`'s
-reports, the sector buffer's overruns.
+movies' fade out is the CD volume).  The drive's CD frames are taken from
+port/xa on its clock before the host renders each sample
+(`port_cdrom_feed()`) and played `PORT_CDROM_LEAD` (256) samples later,
+so the samples libspu's waits run ahead of the host's renders (up to 128
+in mission1) never take a frame the drive hasn't got yet: before, they
+took them early and a movie's XA could run out a few samples before its
+next sector (the whole CD's sound is 5.8 ms later than before for it).
+Not modelled: `CdlModeRept`'s reports, the sector buffer's overruns, a
+pause's own time.
+
+**The drive's mechanics** (without `--timing`): a seek takes the time
+DuckStation's hardware-tested model gives it (its `GetTicksForSeek`, in
+SPU samples: reading on from where the head is, or a jump back of a few
+sectors, a sector's time; within the track's reach 50 or 100 ms without
+the sled; farther 200-900 ms by the distance, its random part replaced by
+its mean), the motor's spin-up a second, a change of speed 0.55 s to
+double and 0.83 s back to single (a seek waits for it); a read's or a
+play's first sector comes a sector's time after its seek.  `CdRead()` is
+asynchronous as on the console: its sectors reach the buffer one by one
+on the drive's clock, `CdReadSync(1)` counts them down and
+`CdReadSync(0)` waits, each poll that finds sectors left running a
+vertical blank, as the game's busy poll spans one on the console.
+`CdSearchFile()` waits for the sectors libcd reads: the volume
+descriptor and path table the first time, the directory's first sector
+when it isn't the last one's.  With `--timing` (port-check) the
+emulator's answers stand for all of it, and `CdRead()` fills its buffer
+at once, as before.
 
 **The movies** (`port/psyq/libcd_stream.c`; the player is src/48EB4.c,
 port/mdec/README.md has how it works): the ring takes the sectors the
@@ -832,19 +869,57 @@ and `$PSX_RUN_SPULOG_CD=1`, its screens and output samples, against the
 port's `--shots` and `--wav`):
 
 - the intro movie with nothing pressed: each of the emulator's frames
-  from 810 to 1230 (every 30th) is one of the port's 287-291 frames
-  earlier (the port boots faster: no BIOS, no seek times), the same
-  offset all along, so the movie keeps the emulator's pace; they differ
-  by 1 of 255 per component on average, PCSX-ReARMed's MDEC rounding
-  (port/mdec/README.md);
-- the movie's sound lines up with its frames at the same offset (287
-  frames), each second's level 0.7-0.9 dB below the emulator's (port/xa's
-  zigzag tables, psx-spx's, against PCSX-ReARMed's resampler);
+  from 450 to 1500 (every 30th) is one of the port's 11-14 frames later
+  (with the drive's mechanics; 287-291 frames earlier without them, when
+  a read took no time: the port has no BIOS, and the rest is the BIOS's
+  and the emulator's own timing), the same offset all along, so the
+  movie keeps the emulator's pace; they differ by 1 of 255 per component
+  on average, PCSX-ReARMed's MDEC rounding (port/mdec/README.md).  The
+  seeks, the speed changes and the asynchronous `CdRead()` alone took the
+  port from 289 frames earlier to 21; `CdSearchFile()`'s reads added
+  about 80 (59 later); the drive starting at single speed, as after the
+  BIOS's Init (psx-spx), rather than double, took 47 off (12 later);
+- the movie's sound lines up with its frames at the same offset, each
+  second's level 0.7-0.9 dB below the emulator's (port/xa's zigzag
+  tables, psx-spx's, against PCSX-ReARMed's resampler);
 - with mission1.us.txt the emulator plays the movie's XA, the briefing's
   37800 Hz mono LEVELS.XA channel, then track 2 (CD-DA) through the
   mission; the port plays the same sectors and track, earlier, and no XA
   or CD-DA sector is dropped.  The SPU's voices alone (without the CD)
   are heard throughout: the menus' music and the mission's effects.
+
+### Better sound
+
+`--hq-audio` (on with a window, off headless so the tests and `--wav`'s
+references keep the hardware's samples; `--no-hq-audio` for the
+original's sound; the page's settings, "Sound") plays a second mix made
+beside the hardware's, which the game never sees:
+
+- the SPU's voices through a band-limited Kaiser-windowed sinc instead
+  of the Gaussian, at the voice's own pitch after modulation, widened
+  above pitch 0x1000 so a fast voice doesn't alias; the reverb by the
+  hardware's algorithm in floats, on a float copy of sound RAM
+  (port/spu/README.md, "Better sound");
+- XA through a 64-tap windowed sinc instead of the zigzag tables, in
+  step with them: a sector gives as many frames either way
+  (port/xa/README.md, "High quality");
+- the mix taken to the device's rate (`--audio-rate N`, by default the
+  device's own: SDL's default device's, the browser's AudioContext's) by
+  port/spu/resample.c.  The SPU's clock, which runs the drive, libsnd and
+  libspu, stays 44100 samples a second; only the output is resampled.
+
+Nothing the simulation reads changes: the voices' outputs for pitch
+modulation, ENVX, the capture buffers, sound RAM, the IRQ and the CD
+drive's frames are the hardware's either way.  Checked over mission1
+(us, 7800 frames): `--state-log` (a `PORT_STATE_SECTIONS` build) and
+`--hash` identical with `--hq-audio` and `--no-hq-audio`; every sector
+the drive reads or plays at the same sample with both (a log of the
+drive's sectors, 9633 of them); with it off the output is the
+hardware's sample for sample.  `test_spu` and `test_xa` measure the
+quality (the tables in the READMEs: a 6615 Hz tone's image at pitch
+0x800 -25 dB with the Gaussian, -81 dB with HQ; the Gaussian's droop at
+8820 Hz -8.4 dB, HQ's -0.1 dB; a 30 kHz tone at pitch 0x2000 aliased at
+-5 dB, at -73 dB with HQ).  It costs about 0.1 ms a frame natively.
 
 ### Memory cards
 
@@ -1551,6 +1626,203 @@ is sampled bilinearly, within the polygon's own texels too. Shots at 4x of the m
 HUD and the mission with each filter, with and without the sample pack,
 are in `scratch/packs/shots/`.
 
+## Performance
+
+The budget is the PlayStation's: 60 vertical blanks a second, 16.7 ms
+each, into which the game's C, libgpu's walk of the ordering table, the
+renderer, the enhancements (the wide picture, draw distance's second
+pass, the in-between images' recorder and replay, the precise path's
+tables), the sound and presenting must fit, and in the page Asyncify
+and the browser's own work too.
+
+### Measuring
+
+`--bench` (port/gpu/prof.c, prof.h) times each frame by part, each
+moment counted once (a part's time leaves out the parts it calls):
+`game C` (what is left: the game's code and the libraries'), `libgpu
+walk` (the ordering table sent, gp0/gp1), `soft renderer`, `gl: prims`
+(the GL renderer's primitives into batches), `gl: draws` (a batch's GL
+calls), `gl: vram` (transfers, VRAM brought down), `gl: wide` (the wide
+picture's own primitives and batches), `hints` (the precise path's and
+the HD text's per-primitive hints), `interp: record` and `interp:
+images` (the in-between images' recorder and their replay), `far: pass`
+and `far: state` (draw distance's second pass, its state's save and
+restore), `audio` (the vertical blank's sound and CD), `present`.  At
+the end it prints the mean of each, the total's median, 95th and 99th
+percentile and maximum, the GPU's time (a `GL_TIME_ELAPSED` query a
+frame, desktop GL only: it is the time the GPU took from the frame's
+first command to its last, so it includes the GPU's waits on the CPU),
+and per frame the draw calls, batches, primitives, in-between images and
+why each batch ended (an overlap, a change of state, a texture, a VRAM
+operation, full).  `--bench-from N` starts counting at frame N,
+`--bench-csv` writes every frame's.
+
+`make port-bench` (port/tools/bench.py) runs mission1 headless from
+frame 2200 (the mission, past the menus and briefing) to 7800 in five
+configurations, each `PORT_BENCH_RUNS` times (3), and keeps the best:
+
+- `soft`: the software renderer;
+- `gl 1x`: GL at the PlayStation's resolution;
+- `gl 3x 16:9`: three times, the wide picture;
+- `gl 3x 16:9 all`: and every enhancement the page turns on (in-between
+  images at `--fps 120`, HD text and the precise path by default, draw
+  distance 2);
+- `gl 4x heavy`: four times with 4x MSAA, 21:9, draw distance max,
+  `--fps 144`.
+
+In the page, port/tools/web_check.mjs passes `--bench` with
+`--args "--bench --bench-from 2200 --frames 7800"`, and `--cpu-profile F`
+takes Chromium's sampling profiler over the run (`--profile-from S`,
+seconds after Play): F.cpuprofile for DevTools, and each function's own
+time printed (the web build keeps the functions' names,
+`--profiling-funcs`).  `--throttle N` is CDP's CPU throttling, for a
+laptop's slower CPU; without `--gpu` Chromium draws WebGL with
+SwiftShader on the CPU, and the page then picks the software renderer.
+`perf` can't run on the machine these numbers come from (no
+`perf_event_open`); the native parts are `--bench`'s.
+
+The machine: a Ryzen 9 9950X3D with a Radeon RX 7900 XTX (radeonsi,
+`AMD_DEBUG=nodcc,nooptvariant`), headless Chromium 158 with ANGLE on
+Vulkan, mission1's script.  The best of three runs; the page's numbers
+are A/B runs of the two builds side by side, 100 s each (from 5 s).
+
+### What was slow
+
+Before (`61b65f6`, `--bench` itself), natively, CPU ms a frame:
+
+| configuration | total | p95 | gl: draws | gl: wide | GPU | draws | batches | end: overlap |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| soft | 1.917 | 3.472 |  |  |  |  |  |  |
+| gl 1x | 0.742 | 0.876 | 0.060 |  | 0.398 | 94.8 | 45.9 | 41.8 |
+| gl 3x 16:9 | 1.163 | 2.007 | 0.060 | 0.155 | 1.058 | 203.2 | 99.7 | 91.7 |
+| gl 3x 16:9 all | 6.478 | 11.316 | 0.798 | 1.296 | 5.871 | 1248.4 | 619.4 | 595.2 |
+| gl 4x heavy | 10.950 | 18.532 | 1.598 | 2.988 | 10.560 | 1821.2 | 905.2 | 876.8 |
+
+(`total` is the frame's CPU time, `p95` its 95th percentile; `GPU` the
+timer query's milliseconds; `draws`, `batches` and the batches ended by
+an overlap are per frame.  The base predates the CD drive's seek times
+("Sound and movies"), so its frames are a few off the "after" runs':
+the means compare, single frames don't.)
+
+- **Batches ended at every overlap of semi-transparent primitives.**
+  The GL renderer draws a batch in two passes (port/gpu/README.md):
+  the opaque pixels, then the semi-transparent ones blended in the
+  shader against a copy of the target taken between them.  A primitive
+  whose box overlapped an earlier semi-transparent one's box ended the
+  batch, since its pixels had to be drawn after them.  The land's
+  semi-transparent triangles (the water, the shadows) overlap their
+  neighbours' boxes all the time: at 3x 16:9 with everything on, 595 of
+  619 batches a frame ended so, each a copy of the target and two draws
+  (1248 draw calls a frame).  The wide picture's own batches double
+  that in the 3D view.
+- **A quad ended its own batch**: a polygon's second triangle overlaps
+  its first's box.
+- **The in-between images' recorder ran with nothing to show.**  With a
+  window on a 60 Hz display (and in the page on one) no in-between image
+  is drawn, but every projection was still watched and every
+  primitive's corners looked up: in Chromium's profile of the page
+  (16:9, draw distance 2) `new_vtx`, `w_store` and `find_vertices` were
+  the largest functions after the idle time, about a fifth of the game's
+  thread.
+- **The precise path's table of addresses** took a cache miss for each
+  corner stored and each looked up, and a second lookup in its table of
+  values for a count only `--precise-stats` prints.
+- **The software renderer's spans** tested the primitive's kind and the
+  texture's depth at every pixel and read the drawing state again after
+  each store into VRAM (a `uint16_t` store may alias the state's fields).
+
+What wasn't slow: draw distance's save and restore of the game's
+1.7 MB (`far: state`, 0.05 ms natively, 0.05 ms in the page); its
+second pass is the drawing itself.  The wide picture's cost is its
+second set of primitives (`gl: wide`), not its batches, once those
+don't break.
+
+### What changed
+
+- **Round 1: the drawing order in a depth buffer** (gpu_gl.c).  Each
+  primitive gets a depth from a counter (`GlVtx.z`, 2^21 of them before
+  the buffers are cleared).  Pass 1 writes it with the opaque pixels;
+  pass 2 tests GREATER without writing, so a semi-transparent pixel is
+  blended only where nothing later was drawn over it in pass 1.  A batch
+  then needs to end only when a semi-transparent primitive overlaps an
+  earlier semi-transparent one (two blends in one copy would read the
+  same background); those are tested as triangles (a grid of 32x32-pixel
+  cells to find the candidates, separating axes with a 1/64-pixel margin,
+  an exactly shared edge counted apart), not as boxes.  A polygon's
+  second triangle no longer ends its batch (`495dac8`), but a quad that
+  folds over itself still does.  The copy between the passes covers the
+  semi-transparent primitives' union only.  At 1x what still ends a
+  batch is the HUD's text: semi-transparent glyph quads that really
+  overlap.
+- **Round 2: the recorder only when it can be used** (interp.c,
+  `port_gtewatch_remove`): on with `--fps` headless, or on a display
+  faster than 61 Hz (the page's measured rate); what it had is dropped
+  when it turns on or off, so a frame is recorded whole or not at all.
+- **Round 3: the precise path's tables** (precise.c): a primitive's 64
+  bytes hash to neighbouring slots, and the value table is read only
+  when the address misses.
+- **Round 4: the soft renderer's spans** (gpu_soft.c): one always-inline
+  span body, instantiated for each kind of primitive (shaded or textured,
+  raw, semi-transparent, 4-, 8- or 15-bit texture) with the state in
+  locals.
+- **Tried, not kept: `-msimd128`** for the web build: clang's
+  autovectorizing gave the soft renderer 1% under 4x throttling; the
+  rounds above are worth more.  The web build stays at `-O3` (Release)
+  with wasm-opt `-O2`.
+
+### After
+
+Natively, CPU ms a frame (the parts that changed; `make port-bench`):
+
+| configuration | soft renderer | gl: prims | gl: draws | gl: wide | interp: record | interp: images | far: pass | total | p95 | GPU | draws | batches |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| soft | 1.528 -> 1.298 |  |  |  |  |  |  | 1.917 -> 1.687 | 3.472 -> 2.888 |  |  |  |
+| gl 1x |  | 0.088 -> 0.087 | 0.060 -> 0.038 |  |  |  |  | 0.742 -> 0.766 | 0.876 -> 1.414 | 0.398 -> 0.220 | 94.8 -> 34.1 | 45.9 -> 15.7 |
+| gl 3x 16:9 |  | 0.130 -> 0.128 | 0.060 -> 0.049 | 0.155 -> 0.134 |  |  |  | 1.163 -> 0.986 | 2.007 -> 1.604 | 1.058 -> 0.637 | 203.2 -> 69.4 | 99.7 -> 33.0 |
+| gl 3x 16:9 all |  | 0.838 -> 0.808 | 0.798 -> 0.243 | 1.296 -> 0.849 | 0.254 -> 0.228 | 0.614 -> 0.559 | 0.955 -> 0.827 | 6.478 -> 4.700 | 11.316 -> 6.255 | 5.871 -> 3.141 | 1248.4 -> 351.8 | 619.4 -> 171.3 |
+| gl 4x heavy |  | 1.222 -> 1.141 | 1.598 -> 0.407 | 2.988 -> 1.370 | 0.351 -> 0.292 | 0.922 -> 0.792 | 1.283 -> 1.058 | 10.950 -> 6.781 | 18.532 -> 11.331 | 10.560 -> 6.136 | 1821.2 -> 484.6 | 905.2 -> 237.1 |
+
+The time a frame with every enhancement on fell from 6.5 to 4.7 ms, the
+heaviest from 11.0 to 6.8; the draws a frame to a third or less.  At 1x
+and in the plain wide picture there is little left to take natively; the
+gain is in the page.  `game C` in these runs also fell (0.96 -> 0.50 ms
+with everything on): it is the time between the parts, and the driver's
+work for the fewer draws lands there too.
+
+In the page (16:9, draw distance 2, the page's other defaults: HD text,
+the precise path, in-between images where the display allows):
+
+| the page | before | after |
+| --- | --- | --- |
+| GPU, frames/s; the game's thread a frame | 59.9; 5.1 ms | 59.9; 3.2 ms |
+| batches (WebGL draws) a frame | 162 (330) | 55 (115) |
+| GPU, CPU throttled 6x, frames/s; thread a frame | 34-41; 20-24 ms | 58.8; 13.7 ms |
+| GPU, throttled 6x, a 120 Hz display (`--raf-hz 120`) | 37.8 frames/s | 42.9 frames/s |
+| SwiftShader (soft renderer), frames/s; thread a frame | 59.9; 3.9 ms | 59.9; 3.9 ms |
+| SwiftShader, throttled 4x: frames/s; soft renderer a frame | 58.7; 9.6 ms | 59.3; 8.7 ms |
+
+(Before's throttled runs gave 34.4 and 41.3 frames/s on two days: the
+machine's other load moves them.)  Every check holds after each round:
+`make gl-check` 7800/7800 exact (GL 3.3 and ES; 119521 batches over the
+log against 179000 before), the GL renderer's 1x pictures the software
+renderer's and node's (`--hash`), 3x 16:9 with `--fps 120 --draw-distance
+2` the same 20482 pictures as before, `make port-check` and
+`port-determinism`, and `--state-log` the same for the software renderer
+and for GL with everything on.
+
+Left: the targets are met on this machine but for a 120 Hz display with
+the CPU throttled 6x, where the game's frames themselves fall to about 43
+a second: recording each frame and replaying it costs more than the
+frame has left.  The next candidates, measured: the game's thread in the
+page is then the libgpu walk with the hints (2.1 ms unthrottled), draw
+distance's second pass (1.4-1.6 ms), the GL renderer's primitives (1.0
+ms) and the wide picture (0.8 ms); the sound's `psxspu_tick` is the
+largest single function.  The soft renderer's time is its spans' pixels
+(`draw_span`, 10% of the thread in the profile); a modulation table or
+SIMD by hand would be next.  The GPU's time on a laptop's GPU, and a real
+display above 60 Hz, weren't measured.
+
+
 ## WebAssembly
 
 The same build for wasm32 with emscripten (after DozerEncore's and
@@ -1634,9 +1906,20 @@ rather than shared: no `SharedArrayBuffer`, so no COOP/COEP headers,
 which GitHub Pages can't send.  The worklet plays them from a ring of its
 own on the browser's audio thread, steering the queue's low points to 30
 ms (up to 0.5% faster or slower, Catmull-Rom, while they are more than 5
-ms off) against the drift between the page's clock and the device's;
-run dry, it plays silence until 40 ms are queued again, and past 250 ms
-(a hidden page) it drops all but 40.  A `GainNode` after it is the
+ms off) against the drift between the page's clock and the device's.
+The target rises when the game keeps the page about as long as the
+queue lasts (to the wait plus 10 ms; 20 ms more each time it runs dry),
+up to 150 ms, and falls back by 1 ms a second of playing, so a slow
+device or a load keeps more queued and a fast one keeps the latency
+low.  Run dry, it fades to silence from the last sample (no click) until
+the target and 10 ms are queued again, and past 250 ms (a hidden page)
+it drops all but that.  Measured with web_check.mjs over mission1 (the
+loads included; CPU throttled by Chromium's DevTools): unthrottled no
+underruns either way, the target settling at 32-42 ms; at 3x 32
+underruns before, 4 now; at 4x, where the game itself falls to 48
+frames a second through the mission's load, 130 before, 11 now.  With
+`--hq-audio` the buffers are at the AudioContext's own rate, resampled
+by audio.c.  A `GainNode` after it is the
 settings' volume.  The browser's autoplay rules may start the context
 suspended: the page resumes it on any key, click or touch.  Without
 `AudioWorklet` (no secure context: plain HTTP from another host than
@@ -1703,7 +1986,8 @@ the volume and the touch controls):
   "Load resource pack", one, kept in IDBFS as `/save/pack.zip` beside
   the card; "Resource packs", above);
 - *Sound*: on or off (`--no-sound`), the volume (the worklet's gain,
-  changed as the slider moves);
+  changed as the slider moves), better sound (`--hq-audio`, on;
+  `--no-hq-audio`);
 - *Controls*: the keyboard's mapping, each button's keys set or added
   by pressing them (written as `--key BUTTON=KEY`, the DOM's key code
   turned into SDL's name for it; a key is one button's), back to the
@@ -2203,17 +2487,17 @@ them in full):
 - `--draw-distance N` (written: "Draw distance", above; off by default,
   up to 2.5) and `--skip-intro` (written: "Skipping the logos and the
   introductions", above);
-- `--no-hq-audio`.
+- `--hq-audio` (`--no-hq-audio`): better sound (written: "Better
+  sound", above).
 
 ## Left to do
 
-- **Sound and movies**: the drive's seek times (without them a level's
-  movie loses frames 5-7 and 9 of its ring, "Other scripts" above); LEVELS.XA's 18900 Hz
-  channels at double speed checked against the hardware (Mednafen's rule
-  drops every second sector); a "better sound" interpolation option
-  (port/spu); `--no-hq-audio` with it.  The libspu waits' samples
-  (`LIBSPU_WAIT_SAMPLES`) take the CD audio a few samples early, so a
-  movie's XA can be a few samples short before its next sector.
+- **Sound and movies**: the drive's mechanics are DuckStation's model,
+  not measured on a console (the boot is still about 12 frames off the
+  emulator's, whose BIOS and timing are its own); LEVELS.XA's 18900 Hz
+  channels follow Mednafen's drop rule, which the disc can't tell from
+  the others (every such sector is silence: port/xa/README.md); a
+  pause's own time and the sector buffer's overruns.
 - **Memory cards**: checked against PCSX-ReARMed's HLE BIOS only (a real
   BIOS's `_card_load` on an unformatted card, the BIOS's FCREAT on a file
   that exists, a 20-character name's NUL); the card's own timing (none

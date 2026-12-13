@@ -24,7 +24,7 @@ endif()
 find_library(MATH_LIBRARY m)
 
 # the SPU itself, nothing of the game
-add_library(psx_spu_core STATIC spu.c)
+add_library(psx_spu_core STATIC spu.c resample.c)
 target_include_directories(psx_spu_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 if(MATH_LIBRARY)
     target_link_libraries(psx_spu_core PUBLIC ${MATH_LIBRARY})

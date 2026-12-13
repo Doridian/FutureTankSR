@@ -236,8 +236,11 @@ in NOTICES.md.
       - libspu/libsnd: an SPU (ADPCM voices, envelopes, reverb) for the
         VAB and sequences; XA-ADPCM and CD-DA for the music.  (Done and
         wired in: port/spu, port/xa, the drive's clock in port/psyq's
-        libcd, the output in port/host/audio.c.  Left: the drive's seek
-        times, LEVELS.XA's 18900 Hz channels against the hardware.)
+        libcd, the output in port/host/audio.c.  The drive's seeks,
+        speed changes and reads take DuckStation's model's time; LEVELS.XA's
+        18900 Hz channels keep Mednafen's drop rule, which the disc can't
+        tell apart: they are silence.  Left: the model checked on a
+        console.)
       - libpress: an MDEC decoder for the movies.  (Done and wired in:
         port/mdec, libcd's streaming; the intro's frames are the
         emulator's, but for PCSX-ReARMed's MDEC rounding.)
@@ -344,9 +347,16 @@ in NOTICES.md.
         land blocks, with the game's whole state taken before and given
         back after.  `--state-log` is identical at 1, 2 and max, us and
         eu.  Up to 2.5 (the ordering table's depth); not for two players;
-      - **better sound**: the SPU's voices resampled at a higher quality
-        than its Gaussian interpolation (`--no-hq-audio` for the
-        original's), the music and XA at the host's rate.
+      - [x] **better sound** (`--hq-audio`, `--no-hq-audio` for the
+        original's): the SPU's voices resampled at a higher quality
+        than its Gaussian interpolation, the music and XA at the host's
+        rate.  *Written* (docs/PORT.md, "Better sound"): a band-limited
+        windowed sinc for the voices (pitch modulation, loops and key on
+        through the voice's ring), the reverb at full precision, XA by a
+        windowed sinc in step with the zigzag tables, the output resampled
+        to the device's rate with the SPU's clock kept at 44100; the
+        simulation's state, the frames and the drive's sector timing the
+        same with it on or off; measured in test_spu and test_xa.
 - [x] **Skipping the logos and the introductions** (`--skip-intro`, as
       DozerEncore's "Skipping the logos and the introductions"): straight
       to the title, the simulation's state the same as after them.
@@ -356,9 +366,19 @@ in NOTICES.md.
       The state matches a run skipped with START, but for the frame
       counters and the movie player's own variables; no `rand()` calls
       are skipped.  On with a window, and in the web page's settings.
-- [ ] **Performance**: a measured optimization pass, native and above all
+- [x] **Performance**: a measured optimization pass, native and above all
       in the browser (DozerEncore's docs/PORT.md, "Performance", took five
       rounds), with the gameplay digest unchanged.
+      *Four rounds* (docs/PORT.md, "Performance"; `--bench`, `make
+      port-bench`, web_check's `--cpu-profile`): the GL renderer's drawing
+      order in a depth buffer, so a batch ends only where semi-transparent
+      triangles overlap (a third of the batches and draws); the in-between
+      images' recorder only when they can be shown; the precise path's
+      tables; the soft renderer's spans.  The page with every enhancement
+      keeps 59-60 frames/s with the CPU throttled 6x (34-41 before), and the
+      soft renderer 60 on SwiftShader.  Every picture and `--state-log` the
+      same.  Not met: a 120 Hz display with the CPU throttled 6x (43
+      frames/s); a laptop's GPU not measured.
 - [ ] **Resource packs** (replacement textures, as DozerEncore's) and
       later mod support.  *Written* (docs/PORT.md, "Resource packs"):
       the textures named by their content (a hash of the uploaded

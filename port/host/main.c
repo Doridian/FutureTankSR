@@ -14,6 +14,7 @@
 #include "hdtext.h"
 #include "precise.h"
 #include "interp.h"
+#include "prof.h"
 #include "pack.h"
 
 #ifdef PORT_HAVE_SDL
@@ -43,10 +44,14 @@ int host_gl_msaa;
 int host_gl_dither = -1;
 uint32_t port_vblanks;
 int host_no_sound;
+int host_hq_audio = -1;
+int host_audio_rate;
 
 static int hash_frames;      /* --hash: each frame's picture hash on stdout */
 static const char *gpulog_path; /* --gpulog: what the GPU is fed (libgpu_port_log_open) */
 static const char *timing_path; /* --timing: the emulator's timing (timing.c) */
+static long bench_from;         /* --bench-from: the report's first frame */
+static const char *bench_csv;   /* --bench-csv: every frame's times */
 
 /* the game's main (src/3370.c, as sr_main on the port) */
 int sr_main(void);
@@ -155,8 +160,16 @@ void port_host_vblank(void) {
 
     port_vblanks++;
     libgpu_port_log_frame(port_vblanks);
+    prof_enter(PROF_PRESENT);
     host_video_frame();
-    host_interp_vblank();
+    prof_leave();
+    /* (the frames recorded for in-between images only when they can be
+       shown: headless with --fps, else on a display faster than 61 Hz) */
+#ifdef PORT_WASM_WEB
+    host_interp_vblank(host_web_display_hz() > 61);
+#else
+    host_interp_vblank(host_headless ? interp_fps > 0 : host_gl_display_hz() > 61);
+#endif
     host_input_poll();
     if (hash_frames) {
         printf("%u %08x\n", port_vblanks, host_frame_hash());
@@ -176,10 +189,15 @@ void port_host_vblank(void) {
         port_log("stopped at frame %u (picture %08x)\n", port_vblanks, host_frame_hash());
         host_interp_report();
         host_distance_report();
+        prof_frame(host_gl_bench());
+        prof_report(bench_from, bench_csv);
         exit(0);
     }
     if (host_headless) {
         inbetweens_headless();
+    }
+    if (prof_on) {
+        prof_frame(host_gl_bench());
     }
     if (!host_no_pace) {
         int hz = host_interp_active() && !host_headless ? host_gl_display_hz() : 0;
@@ -203,6 +221,7 @@ void port_host_vblank(void) {
             shown = host_web_turn_time();
         }
         while (host_web_turn(next)) {
+            prof_skip(); /* (the browser's turn: an in-between image after it counts in the next frame) */
             hz = host_interp_active() ? host_web_display_hz() : 0;
             t = now_s();
             if (hz > 61 && next - t > 0.5 / hz && t - shown >= gap - 0.5 / hz) {
@@ -240,8 +259,10 @@ void port_host_vblank(void) {
                 }
             }
             nanosleep(&ts, NULL);
+            prof_skip();
         }
 #endif
+        prof_skip(); /* (the wait isn't the frame's) */
     }
 }
 
@@ -306,7 +327,14 @@ static void usage(void) {
             "  --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro\n"
             "                    movie or logos (the default with a window, without --input)\n"
             "  --no-skip-intro   show them\n"
-            "  --wav FILE        the sound to a WAV file (44100 Hz stereo)\n"
+            "  --hq-audio        better sound: the voices resampled by a band-limited sinc, the\n"
+            "                    reverb at full precision, XA by a sinc too (the default with a\n"
+            "                    window; the game and the CD drive are the same either way)\n"
+            "  --no-hq-audio     the SPU's own sound: Gaussian, the reverb's 16 bits, XA's zigzag\n"
+            "                    (headless's default)\n"
+            "  --audio-rate N    the sound device's rate with --hq-audio (default: the device's\n"
+            "                    own; 44100 is the SPU's)\n"
+            "  --wav FILE        the sound to a WAV file (44100 Hz stereo; --hq-audio's if on)\n"
             "  --state-log FILE  a digest of the game's variables each frame (state.c)\n"
             "  --digest-log FILE each frame's picture hash and a digest of the game's variables\n"
             "                    as the PlayStation lays them out, the same on every host (digest.c)\n"
@@ -315,6 +343,9 @@ static void usage(void) {
             "  --no-sound        no audio device\n"
             "  --card1 FILE      slot 1's memory card: a 128 KiB image (or none, blank)\n"
             "  --card2 FILE      slot 2's (none by default)\n"
+            "  --bench           each frame's CPU time by part, the GPU's, draw calls, at the end\n"
+            "  --bench-from N    the report from frame N on (--bench)\n"
+            "  --bench-csv FILE  and every frame's to FILE\n"
             "  -q                no log\n");
     exit(2);
 }
@@ -439,6 +470,15 @@ int main(int argc, char **argv) {
             wav = argv[++i];
         } else if (strcmp(a, "--no-sound") == 0) {
             host_no_sound = 1;
+        } else if (strcmp(a, "--hq-audio") == 0) {
+            host_hq_audio = 1;
+        } else if (strcmp(a, "--no-hq-audio") == 0) {
+            host_hq_audio = 0;
+        } else if (strcmp(a, "--audio-rate") == 0 && i + 1 < argc) {
+            host_audio_rate = atoi(argv[++i]);
+            if (host_audio_rate < 8000 || host_audio_rate > 384000) {
+                port_fatal("--audio-rate %s: a rate in Hz (8000 to 384000)\n", argv[i]);
+            }
         } else if (strcmp(a, "--draw-distance") == 0 && i + 1 < argc) {
             i++;
             host_draw_distance = strcmp(argv[i], "max") == 0 ? 0 : atof(argv[i]);
@@ -451,6 +491,14 @@ int main(int argc, char **argv) {
             host_skip_intro = 0;
         } else if (host_cards_option(argc, argv, &i)) {
             /* --card1, --card2 (cards.c) */
+        } else if (strcmp(a, "--bench") == 0) {
+            prof_on = 1;
+        } else if (strcmp(a, "--bench-from") == 0 && i + 1 < argc) {
+            prof_on = 1;
+            bench_from = atol(argv[++i]);
+        } else if (strcmp(a, "--bench-csv") == 0 && i + 1 < argc) {
+            prof_on = 1;
+            bench_csv = argv[++i];
         } else if (host_pack_option(argc, argv, &i)) {
             /* --pack, --no-user-packs, --dump-textures, --2d-filter (pack.c) */
         } else if (strcmp(a, "-q") == 0) {
@@ -484,6 +532,9 @@ int main(int argc, char **argv) {
     }
     if (host_skip_intro < 0) {
         host_skip_intro = !host_headless && !scripted; /* (intro.c) */
+    }
+    if (host_hq_audio < 0) {
+        host_hq_audio = !host_headless; /* (headless: the --wav references stay the hardware's) */
     }
 
     host_disc_open(disc);
