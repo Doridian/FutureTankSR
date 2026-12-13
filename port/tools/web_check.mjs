@@ -13,7 +13,9 @@
 // (vertical blanks a second), how busy the game's thread was (the time
 // outside its waits for the browser), the WebGL draw calls a frame, the
 // in-between images presented a second (--interpolate) and the sound's
-// worklet (its samples written, underruns and loudest sample).
+// worklet (its samples written, underruns, the queue's lowest level and
+// the longest the game kept it waiting for a buffer, since the start, and
+// its loudest sample).
 // Nothing of the disc is copied anywhere but the browser's own storage, in
 // a profile that is thrown away at the end (unless --profile DIR).
 //
@@ -232,7 +234,8 @@ while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
                 `${row.rdraws.toFixed(1)} of their draws, ${row.draws.toFixed(1)} WebGL draws in all; ` +
                 `${row.ib.toFixed(1)} in-between images/s; sound: ` +
                 (n.au ? `${n.ac} at ${n.au.rate} Hz, ${n.au.written} frames written, ${n.au.underruns} underruns, ` +
-                        `${(n.au.queuedMs || 0).toFixed(0)} ms queued, loudest ${(n.au.peak || 0).toFixed(3)}` : n.ac));
+                        `${(n.au.queuedMs || 0).toFixed(0)} ms queued (steered to ${(n.au.targetMs || 0).toFixed(0)}, its lowest ${n.au.dipMs === undefined ? '-' : n.au.dipMs.toFixed(0)}, ` +
+                        `the longest wait for the game ${(n.au.apartMs || 0).toFixed(0)} ms), loudest ${(n.au.peak || 0).toFixed(3)}` : n.ac));
     last = { t: now, ...n };
     nextReport += 5;
   }

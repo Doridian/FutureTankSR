@@ -22,6 +22,8 @@ extern int host_gl_msaa;       /* --msaa N */
 extern int host_gl_dither;     /* --dither (1), --no-dither (0); -1: the GPU's at scale 1, none above */
 
 extern int host_no_sound;      /* --no-sound: no audio device (the sound is still made: --wav) */
+extern int host_hq_audio;      /* --hq-audio (1), --no-hq-audio (0): audio.c */
+extern int host_audio_rate;    /* --audio-rate N (0: the device's) */
 extern const char *host_aspect; /* --aspect (NULL: window with a window, 4:3 headless); --no-widescreen 4:3 */
 extern int host_hud_centre;    /* --hud centre */
 extern int host_skip_intro;    /* --skip-intro (1), --no-skip-intro (0): intro.c */

@@ -22,6 +22,11 @@ PsxSpu *libspu_port_spu(void);
    The host calls it for every sample it plays: 735 a frame at 60 Hz (us),
    882 at 50 Hz (eu). */
 void libspu_port_render(int16_t *out, size_t frames);
+/* the same, with the SPU's high-quality output beside it (hq: interleaved
+   stereo floats in 16-bit units, or NULL; psxspu_set_hq) */
+void libspu_port_render_hq(int16_t *out, float *hq, size_t frames);
+/* the samples the waits have run ahead of the host's renders */
+size_t libspu_port_ahead(void);
 
 /* libsnd's tick: what the PlayStation's interrupt calls (SsSeqCalledTbyT
    at 60 Hz in the game's tick mode): the host calls it once a VSync, from

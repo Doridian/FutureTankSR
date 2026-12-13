@@ -29,6 +29,8 @@ extern "C" {
 #define PSX_XA_GROUPS          18
 #define PSX_XA_SAMPLES_MAX     (PSX_XA_GROUPS * 8 * 28) /* 4032: 4-bit mono */
 #define PSX_CDDA_FRAMES        588                      /* a red-book sector: 2352 bytes */
+#define PSX_XA_HQ_ZEROS        32  /* the HQ resampler's sinc: zero crossings a side */
+#define PSX_XA_HQ_RING         128
 
 typedef struct PsxCdAudio {
     /* the ADPCM decoder: the last two samples, per channel */
@@ -42,6 +44,13 @@ typedef struct PsxCdAudio {
     /* 44100 Hz stereo frames waiting for the SPU (left, right) */
     int16_t *out;
     size_t out_len, out_pos, out_cap; /* in frames */
+    /* the high-quality resampler (psx_cdaudio_set_hq): its input history a
+       channel, the inputs taken, its phase in sevenths of an input sample,
+       and its frames, as many as out's and in step with them */
+    int hq;
+    float hq_ring[2][PSX_XA_HQ_RING];
+    unsigned hq_pos, hq_phase;
+    float *hq_out;
 } PsxCdAudio;
 
 void psx_cdaudio_init(PsxCdAudio *a);
@@ -63,6 +72,16 @@ size_t psx_cdaudio_cdda(PsxCdAudio *a, const uint8_t *sector);
    how many there were */
 size_t psx_cdaudio_available(const PsxCdAudio *a);
 size_t psx_cdaudio_read(PsxCdAudio *a, int16_t *lr, size_t n);
+
+/* High quality (README.md, "High quality"): beside the hardware's frames,
+   each XA sector also resampled to 44100 Hz by a band-limited windowed sinc
+   (64 taps, Kaiser), CD-DA as it is: as many frames as the hardware's, in
+   step with them, about 34 input samples later.  psx_cdaudio_read_hq takes
+   both (hq: interleaved floats in 16-bit units, or NULL); the hardware's
+   frames are the same whether it is on or not.  Set it before the first
+   sector, or after a reset. */
+void psx_cdaudio_set_hq(PsxCdAudio *a, int on);
+size_t psx_cdaudio_read_hq(PsxCdAudio *a, int16_t *lr, float *hq, size_t n);
 
 /* The ADPCM alone, at the sector's own rate: the samples (mono) or frames
    (stereo: interleaved left, right) of one sector, with the decoder's

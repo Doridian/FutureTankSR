@@ -562,7 +562,7 @@ $(MDEC_TEST): port/mdec/tests/test_mdec.c $(MDEC_DEPS)
 
 $(XA_TEST): port/xa/tests/test_xa.c $(XA_DEPS)
 	@mkdir -p $(dir $@)
-	$(CC) $(AV_CFLAGS) -fsanitize=undefined -fsanitize-trap=all -I port/xa -o $@ $< port/xa/xa.c
+	$(CC) $(AV_CFLAGS) -fsanitize=undefined -fsanitize-trap=all -I port/xa -o $@ $< port/xa/xa.c -lm
 
 $(AV_ORACLE_SRC): $(TOOLS_DIR)/get_av_oracles.sh
 	$(TOOLS_DIR)/get_av_oracles.sh
@@ -610,7 +610,7 @@ xa-check: $(XA_ORACLE)
 # port/spu's disc-free tests (the Gaussian table, decoding, key-on, libspu's
 # initialisation), likewise (port/spu/README.md)
 SPU_TEST     = build/tools/test_spu
-SPU_TEST_SRC = port/spu/tests/test_spu.c port/spu/libspu.c port/spu/spu.c
+SPU_TEST_SRC = port/spu/tests/test_spu.c port/spu/libspu.c port/spu/spu.c port/spu/resample.c
 
 $(SPU_TEST): $(SPU_TEST_SRC) $(wildcard port/spu/*.h)
 	@mkdir -p $(dir $@)

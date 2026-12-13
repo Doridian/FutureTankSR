@@ -162,6 +162,8 @@
     <legend>Sound</legend>
     <div class="row"><span>Sound</span><input type="checkbox" id="sound" checked></div>
     <div class="row"><span>Volume</span><input type="range" id="volume" min="0" max="100" value="100"></div>
+    <div class="row"><span>Better sound (sinc resampling, full-precision reverb)</span><input type="checkbox" id="hqaudio" checked></div>
+    <div class="hint">Off: the PlayStation's own Gaussian interpolation and 16-bit reverb. Either way the game plays the same.</div>
   </fieldset>
 
   <fieldset>
@@ -230,7 +232,7 @@
      (docs/PORT.md, "Planned": each enhancement on) ---- */
   var SETTINGS = ['renderer', 'scale', 'aspect', 'hud', 'msaa', 'dither', 'interp', 'fps', 'hdtext', 'subpixel',
                   'perspective', 'filter', 'filter2d', 'truecolor', 'distance', 'skipintro', 'sound', 'volume',
-                  'touchmode'];
+                  'hqaudio', 'touchmode'];
   var defaults = {};
   function val(id) { var el = $(id); return el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; }
   function setVal(id, v) {
@@ -259,6 +261,7 @@
      'filter2d', 'packpick', 'truecolor'].forEach(function (id) { $(id).closest('.row').classList.toggle('grey', soft); });
     $('fps').closest('.row').classList.toggle('grey', soft || !on('interp'));
     $('volume').closest('.row').classList.toggle('grey', !on('sound'));
+    $('hqaudio').closest('.row').classList.toggle('grey', !on('sound'));
   }
   function setVolume() {
     var v = +$('volume').value / 100;
@@ -766,6 +769,7 @@
     if (v('distance') !== '1') args.push('--draw-distance', v('distance'));
     args.push(on('skipintro') ? '--skip-intro' : '--no-skip-intro');
     if (!on('sound')) args.push('--no-sound');
+    args.push(on('hqaudio') ? '--hq-audio' : '--no-hq-audio');
     args = args.concat(keyArgs());
     /* more from the address: ?args=--renderer%20soft */
     var q = new URLSearchParams(location.search);
