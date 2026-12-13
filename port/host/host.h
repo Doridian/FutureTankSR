@@ -30,6 +30,7 @@ extern int host_skip_intro;    /* --skip-intro (1), --no-skip-intro (0): intro.c
 extern double host_draw_distance; /* --draw-distance N (0: max): distance.c */
 
 extern int host_view_player;   /* --view N: player N-1's own view of two players (-1: split screen) */
+extern int host_windows;       /* --windows 2: each player's own view in a window of its own */
 
 /* views.c: --view (its walk of DrawOTag's table attached) */
 void host_views_init(void);
@@ -60,6 +61,14 @@ void host_video_inbetween(void); /* an in-between image (interp.c) to the window
 int host_quit_requested(void);
 uint32_t host_frame_hash(void);
 void host_frame_shot(const char *path);
+/* two windows (--windows 2, views.c): the second window's target begun
+   (*r: the renderer to draw it with, NULL the attached one, which now
+   draws into it; 0: none), its picture taken and the target ended; its
+   picture as a BMP (the first window's when there is none) */
+struct PsxRenderer;
+int host_video_alt_begin(const struct PsxRenderer **r);
+void host_video_alt_end(void);
+void host_frame_shot2(const char *path);
 
 /* video_gl.c: --renderer gl (the window's GL context, or an offscreen one
    headless, and port/gpu's GL renderer); 0 when it can't run here */
@@ -67,6 +76,13 @@ int host_gl_init(void);
 const uint32_t *host_gl_picture(int *w, int *h); /* RGBA bytes at the internal resolution */
 void host_gl_present(void);
 int host_gl_display_hz(void);      /* the window's display's refresh (0: unknown, headless) */
+/* two windows (video.c): the twin begun for picture slot (0 or 1) at VRAM's
+   x, y, w, h (0: no twin), and ended, the picture taken (into the second
+   window's framebuffer for slot; with want_rgba, also as RGBA bytes,
+   returned); slot's picture (-1: the first window's) to the second window */
+int host_gl_alt_begin(int slot, int x, int y, int w, int h);
+const uint32_t *host_gl_alt_end(int slot, int want_rgba, int *w, int *h);
+void host_gl_present2(int slot);
 double host_gl_bench(void);       /* --bench: the GL renderer's counts this frame (prof.h), the GPU's ms of a recent frame (-1: none) */
 
 /* wide.c: widescreen (--aspect's value: 0 for 4:3, -1 the window's; the

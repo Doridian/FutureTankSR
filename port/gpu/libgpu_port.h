@@ -61,6 +61,15 @@ LibgpuOtWalk libgpu_port_get_ot_walk(void); /* (to chain another) */
    the watcher. */
 void libgpu_port_send_prim(const void *prim);
 
+/* FutureTankSR's two windows (--windows 2, port/host/views.c): fn is
+   called with the list at the start of each DrawOTag, before it draws;
+   libgpu_port_draw_alt() (from fn) draws a list once more through another
+   renderer r (NULL: the one attached, which the host has pointed at
+   another target), with walk as the walk hook and the draw hook called,
+   GP0's state given back afterwards; neither recorded nor watched. */
+void libgpu_port_set_otag_hook(void (*fn)(const void *ot));
+void libgpu_port_draw_alt(const void *ot, const PsxRenderer *r, LibgpuOtWalk walk);
+
 /* The recorder: what libgpu feeds the GPU, written to a file in the format
    of tools/src/psx_run.c's $PSX_RUN_GPULOG (GP0 words, GP1 words, GPUREAD
    words, and at each frame's end its number and VRAM's changes), so that

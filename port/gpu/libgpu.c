@@ -231,8 +231,10 @@ static void gp1(u32 w) {
     prof_leave();
 }
 
+static int alt_drawing; /* in libgpu_port_draw_alt: neither recorded nor watched */
+
 static void gp0_words(const u32 *w, size_t n) {
-    if (glog)
+    if (glog && !alt_drawing)
         glog_words(w, n);
     prof_enter(PROF_LIBGPU);
     psxgpu_gp0_words(g(), w, n);
@@ -382,7 +384,7 @@ static void send_prim(const OTTag *p) {
         hint = prim_hint(p);
         prof_leave();
     }
-    if (prim_watch) {
+    if (prim_watch && !alt_drawing) {
         prof_enter(PROF_INTERP_REC);
         prim_watch(p);
         prof_leave();
@@ -610,8 +612,50 @@ static void draw_otag(OTTag *p) {
     queue_done();
 }
 
+static void (*otag_hook)(const void *ot);
+void libgpu_port_set_otag_hook(void (*fn)(const void *ot)) { otag_hook = fn; }
+
+/* the list from ot drawn once more, before DrawOTag's own drawing: through
+   r (NULL: the renderer attached), with walk as the walk hook, GP0's state
+   given back afterwards; not recorded, not watched, no DrawSync callback */
+void libgpu_port_draw_alt(const void *ot, const PsxRenderer *r, LibgpuOtWalk walk) {
+    PsxGpu *gp = g();
+    PsxRenderer keep_r = gp->r;
+    PsxDrawState keep_st = gp->st;
+    uint32_t e[6] = {gp->e1, gp->e2, gp->e3, gp->e4, gp->e5, gp->e6}, status = gp->status;
+    LibgpuOtWalk keep_walk = ot_walk;
+
+    if (r)
+        gp->r = *r;
+    ot_walk = walk;
+    alt_drawing = 1;
+    if (draw_hook)
+        draw_hook(1);
+    prof_enter(PROF_LIBGPU);
+    const OTTag *t = ot_walk ? ot_walk(ot) : ot;
+    for (;;) {
+        send_prim(t);
+        if (!t->addr)
+            break;
+        t = (const OTTag *) t->addr;
+        if (ot_walk)
+            t = ot_walk(t);
+    }
+    prof_leave();
+    if (draw_hook)
+        draw_hook(0);
+    alt_drawing = 0;
+    ot_walk = keep_walk;
+    gp->r = keep_r;
+    gp->st = keep_st;
+    gp->e1 = e[0], gp->e2 = e[1], gp->e3 = e[2], gp->e4 = e[3], gp->e5 = e[4], gp->e6 = e[5];
+    gp->status = status;
+}
+
 void DrawOTag(OTTag *p) {
     timing_point(LIBGPU_T_DRAWOTAG);
+    if (otag_hook)
+        otag_hook(p);
     if (draw_hook)
         draw_hook(1);
     draw_otag(p);

@@ -23,6 +23,7 @@
 #include "gpu_gl.h"
 
 static SDL_Window *win;
+static SDL_Window *win2;       /* --windows 2: the second player's (the same context) */
 static SDL_GLContext ctx;
 static PsxGl *gl;
 static double aspect_opt;   /* --aspect's: 0 4:3, -1 the window's (wide.c) */
@@ -89,6 +90,18 @@ int host_gl_init(void) {
             SDL_DestroyWindow(win);
         win = NULL;
         return 0;
+    }
+    if (host_windows == 2 && !host_headless) {
+        int x, y;
+        SDL_SetWindowTitle(win, "FutureTankSR: player 1");
+        SDL_GetWindowPosition(win, &x, &y);
+        win2 = SDL_CreateWindow("FutureTankSR: player 2", x + 40, y + 40, ww, wh,
+                                SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
+        if (!win2)
+            port_fatal("--windows 2: no second window (%s)\n", SDL_GetError());
+        /* (no wait for the second window's swap: the first's paces) */
+        SDL_GL_MakeCurrent(win2, ctx);
+        SDL_GL_SetSwapInterval(0);
     }
     SDL_GL_MakeCurrent(win, ctx);
 #ifndef __EMSCRIPTEN__
@@ -240,7 +253,101 @@ void host_gl_present(void) {
     SDL_GL_SwapWindow(win);
 }
 
+/* ---- two windows (--windows 2, video.c): each picture slot's (one for
+   each buffer the game flips) second-window image, drawn from the twin at
+   the second window's size, kept in a framebuffer of its own until the
+   vertical blank shows it ---- */
+static GLuint alt_fbo[2], alt_tex[2];
+static int alt_fw[2], alt_fh[2];
+
+/* the picture's place in a drawable of dw x dh: its aspect, in the middle */
+static void fit(int dw, int dh, int *x, int *y, int *w, int *h) {
+    double a = psxgl_aspect(gl);
+    *w = dw, *h = (int) (dw / a + 0.5);
+    if (*h > dh) {
+        *h = dh;
+        *w = (int) (dh * a + 0.5);
+    }
+    *x = (dw - *w) / 2;
+    *y = (dh - *h) / 2;
+}
+
+int host_gl_alt_begin(int slot, int x, int y, int w, int h) {
+    (void) slot;
+    if (!gl || psxgl_twin_active(gl))
+        return 0;
+    psxgl_twin_begin(gl, x, y, w, h, x, y);
+    return 1;
+}
+
+const uint32_t *host_gl_alt_end(int slot, int want_rgba, int *w, int *h) {
+    const uint32_t *rgba = NULL;
+    if (win2) {
+        int dw, dh, px, py, pw, ph;
+        SDL_GL_GetDrawableSize(win2, &dw, &dh);
+        if (!alt_fbo[slot] || alt_fw[slot] != dw || alt_fh[slot] != dh) {
+            if (!alt_fbo[slot]) {
+                glGenFramebuffers(1, &alt_fbo[slot]);
+                glGenTextures(1, &alt_tex[slot]);
+            }
+            glBindTexture(GL_TEXTURE_2D, alt_tex[slot]);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, dw, dh, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+            glBindFramebuffer(GL_FRAMEBUFFER, alt_fbo[slot]);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, alt_tex[slot], 0);
+            alt_fw[slot] = dw;
+            alt_fh[slot] = dh;
+        }
+        fit(dw, dh, &px, &py, &pw, &ph);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, alt_fbo[slot]);
+        glDisable(GL_SCISSOR_TEST);
+        glViewport(0, 0, dw, dh);
+        glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        psxgl_present(gl, alt_fbo[slot], px, py, pw, ph);
+    }
+    if (want_rgba)
+        rgba = psxgl_display_rgba(gl, w, h);
+    psxgl_twin_end(gl);
+    return rgba;
+}
+
+void host_gl_present2(int slot) {
+    int dw, dh, px, py, pw, ph;
+    if (!win2)
+        return;
+    SDL_GL_MakeCurrent(win2, ctx);
+    SDL_GL_GetDrawableSize(win2, &dw, &dh);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glDisable(GL_SCISSOR_TEST);
+    glViewport(0, 0, dw, dh);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    if (slot >= 0 && alt_fbo[slot]) {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, alt_fbo[slot]);
+        glBlitFramebuffer(0, 0, alt_fw[slot], alt_fh[slot], 0, 0, dw, dh, GL_COLOR_BUFFER_BIT,
+                          alt_fw[slot] == dw && alt_fh[slot] == dh ? GL_NEAREST : GL_LINEAR);
+    } else {
+        fit(dw, dh, &px, &py, &pw, &ph);
+        psxgl_present(gl, 0, px, py, pw, ph);
+    }
+    SDL_GL_SwapWindow(win2);
+    SDL_GL_MakeCurrent(win, ctx);
+}
+
 #else
+
+int host_gl_alt_begin(int slot, int x, int y, int w, int h) {
+    (void) slot, (void) x, (void) y, (void) w, (void) h;
+    return 0;
+}
+
+const uint32_t *host_gl_alt_end(int slot, int want_rgba, int *w, int *h) {
+    (void) slot, (void) want_rgba;
+    *w = *h = 0;
+    return NULL;
+}
+
+void host_gl_present2(int slot) { (void) slot; }
 
 int host_gl_init(void) {
     port_log("gl: this build has no OpenGL (PORT_GL, PORT_SDL): the software renderer\n");

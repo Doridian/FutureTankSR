@@ -88,11 +88,17 @@ static int busy;         /* 1: the game's run of the view inside port_far_view, 
 static void *state;      /* the game's state while the pass runs */
 static int check_state = -1; /* PORT_FAR_CHECK=1: the state given back compared, each frame */
 
-/* ---- the game's ordering table, as the game's run left it ---- */
-static OTTag *rec_ot;    /* the table (NULL: none to change) */
-static void *start_head[OT_LEN]; /* each place's first primitive before the view */
-static void *end_head[OT_LEN];   /* and after it */
-static int walking, walk_k;
+/* ---- the game's ordering table, as the game's run left it: one for
+   each slot (0; two windows' second player's view, views.c, 1) ---- */
+typedef struct {
+    OTTag *rec_ot;            /* the table (NULL: none to change) */
+    void *start_head[OT_LEN]; /* each place's first primitive before the view */
+    void *end_head[OT_LEN];   /* and after it */
+    int walking, walk_k;
+} FarWalk;
+
+static FarWalk fw[2];
+extern int host_views_busy, host_view_slot; /* (views.c) */
 
 /* ---- the host's pools (game/display.h's nine kinds) ---- */
 typedef struct {
@@ -161,7 +167,7 @@ typedef struct {
     int ready;
 } Pass;
 
-static Pass far_mem, view_mem;
+static Pass far_mem[2], view_mem[2]; /* (each slot's) */
 
 static struct {
     unsigned long frames, prims, strays, lost, grown;
@@ -511,9 +517,9 @@ static void far_collect(Pass *P, UnkStruct_800D8DE8 *map) {
 /* a pass's set-up and its primitives, for views.c's pass (a player's own
    view), in memory of its own: the draw distance's pass runs inside it
    (port_far_view, called by the view's func_80037164) with its own */
-void host_pass_setup(void *map, int player) { far_setup(&view_mem, map, player); }
-void host_pass_collect(void *map) { far_collect(&view_mem, map); }
-const void *host_pass_list(void) { return &view_mem.ot[OT_LEN - 1]; }
+void host_pass_setup(int slot, void *map, int player) { far_setup(&view_mem[slot], map, player); }
+void host_pass_collect(int slot, void *map) { far_collect(&view_mem[slot], map); }
+const void *host_pass_list(int slot) { return &view_mem[slot].ot[OT_LEN - 1]; }
 
 int port_far_dist(int d) {
     return busy == 2 ? d * far / 0xC00 : d;
@@ -525,7 +531,8 @@ int port_far_view(void *vmap, int player, void *vcam) {
     UnkStruct_8008E5C0 *ds = &D_80085CE8.unk88D8;
     OTTag *ot = ds->unk0;
     u32 seed;
-    int k, quiet;
+    int k, quiet, slot = host_views_busy ? host_view_slot : 0;
+    FarWalk *w = &fw[slot];
 
     /* (not two players' split screen, but a player's own view's pass, which
        is one player's: views.c; nor the debugging walk, D_801F8880, which
@@ -563,15 +570,15 @@ int port_far_view(void *vmap, int player, void *vcam) {
 
     /* the game's run */
     for (k = 0; k < OT_LEN; k++) {
-        start_head[k] = ot[k].addr;
+        w->start_head[k] = ot[k].addr;
     }
     busy = 1;
     func_80037164(map, player, cam);
     for (k = 0; k < OT_LEN; k++) {
-        end_head[k] = ot[k].addr;
+        w->end_head[k] = ot[k].addr;
     }
-    rec_ot = ot;
-    walking = 0;
+    w->rec_ot = ot;
+    w->walking = 0;
 
     /* the pass, on the state taken */
     prof_enter(PROF_FAR_STATE);
@@ -579,14 +586,14 @@ int port_far_view(void *vmap, int player, void *vcam) {
     prof_leave();
     seed = port_rand_seed();
     prof_enter(PROF_FAR_PASS);
-    far_setup(&far_mem, map, player);
+    far_setup(&far_mem[slot], map, player);
     busy = 2;
     quiet = host_timing_quiet; /* (1 already in a player's own view's pass) */
     host_timing_quiet = 1;
     far_body(map, player, cam);
     host_timing_quiet = quiet;
     busy = 1;
-    far_collect(&far_mem, map);
+    far_collect(&far_mem[slot], map);
     prof_leave();
     prof_enter(PROF_FAR_STATE);
     host_game_state_restore(state);
@@ -607,41 +614,45 @@ int port_far_view(void *vmap, int player, void *vcam) {
 
 /* ---- DrawOTag's walk of the game's table: in each place, the pass's
    primitives where the game's run put its own ---- */
-static void send_far(int k) {
-    OTTag *t = far_mem.first[k];
+static void send_far(const Pass *P, int k) {
+    OTTag *t = P->first[k];
 
-    while (t != NULL && t != (OTTag *) far_mem.stop[k]) {
+    while (t != NULL && t != (OTTag *) P->stop[k]) {
         libgpu_port_send_prim(t);
         t = t->addr;
     }
 }
 
-static const void *walk(const void *prim) {
+/* slot's walk (views.c's second window calls slot 1's from its own) */
+const void *host_far_walk(int slot, const void *prim) {
     const OTTag *t = prim;
+    FarWalk *w = &fw[slot];
 
-    if (rec_ot == NULL) {
+    if (w->rec_ot == NULL) {
         return t;
     }
-    if (!walking) {
-        if (t != &rec_ot[OT_LEN - 1]) {
+    if (!w->walking) {
+        if (t != &w->rec_ot[OT_LEN - 1]) {
             return t;
         }
-        walking = 1;
-        walk_k = -1;
+        w->walking = 1;
+        w->walk_k = -1;
     }
-    if (walk_k >= 0 && (const void *) t == end_head[walk_k]) {
-        send_far(walk_k);
-        t = start_head[walk_k];
+    if (w->walk_k >= 0 && (const void *) t == w->end_head[w->walk_k]) {
+        send_far(&far_mem[slot], w->walk_k);
+        t = w->start_head[w->walk_k];
     }
-    if (t >= rec_ot && t < rec_ot + OT_LEN) {
-        walk_k = (int) (t - rec_ot);
+    if (t >= w->rec_ot && t < w->rec_ot + OT_LEN) {
+        w->walk_k = (int) (t - w->rec_ot);
     }
     if (t->addr == NULL) {
-        walking = 0;
-        rec_ot = NULL; /* (drawn: once) */
+        w->walking = 0;
+        w->rec_ot = NULL; /* (drawn: once) */
     }
     return t;
 }
+
+static const void *walk(const void *prim) { return host_far_walk(0, prim); }
 
 void host_distance_init(void) {
     if (host_draw_distance == 1.0) {

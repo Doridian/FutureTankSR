@@ -1664,6 +1664,8 @@ Steel Reign's two-player game is a split screen on one PlayStation.
 The port keeps that screen by default, and adds two things:
 
 - `--view N`: player N's own full view of the same game.
+- `--windows 2`: two players at one machine, each with their own full
+  view in a window of their own, from one simulation.
 - `--netplay`: an online match, in which each player's instance shows
   its own player's view.  docs/NETPLAY.md covers it.
 
@@ -1671,6 +1673,7 @@ The port keeps that screen by default, and adds two things:
 futuretanksr --input2 tools/inputs/versus2.us.txt --input tools/inputs/versus.us.txt DISC.cue  # the split screen
 futuretanksr --view 1 DISC.cue      # player 1's view, the whole window (controller 1 and 2 as usual)
 futuretanksr --view 2 DISC.cue      # player 2's
+futuretanksr --windows 2 DISC.cue   # both: player 1's window and player 2's
 futuretanksr --netplay host DISC.cue / --netplay join CODE DISC.cue
 ```
 
@@ -1760,13 +1763,74 @@ targets (34B68's `RADAR_PLAYERS`).
 Pictures of both players' views and of the split screen are in the main
 checkout's `scratch/mp/` (not in git).
 
+**The wide picture's HUD in a player's view.**  wide.c keeps the HUD's
+ranges in the pools (eight at most) to move the HUD to the wide
+picture's edges.  The split screen's ranges used to fill them before the
+view's own, so player 2's right-hand HUD stayed where the game puts it
+(16:9, frame 3900 of the versus scripts).  Each view's pass now starts
+with the wide picture's ranges and sky columns cleared
+(`host_wide_slot_clear`).  The split screen's primitives aren't drawn in
+a player's view, so nothing needs its ranges.
+
+**Two windows** (`--windows 2`): player 1's view in the first window,
+player 2's in a second, both from the one simulation, for two players at
+one machine.
+
+1. **Two passes.**  `port_own_view` runs views.c's pass twice: player
+   1's into slot 0 and player 2's into slot 1.  Each slot has its own
+   memory (distance.c's `Pass`: table, pools, land blocks; and its own
+   draw distance pass with its own walk).  Each pass gives the state
+   back, so the simulation is the split screen's.
+2. **The second window's drawing.**  At the start of the frame's
+   DrawOTag, libgpu's otag hook (`libgpu_port_set_otag_hook`) finds the
+   list that reaches the game's tables.  It draws that list once more,
+   slot 1's table in place of the game's (`libgpu_port_draw_alt`), then
+   DrawOTag draws slot 0's into VRAM as `--view 1` does.  The second
+   drawing goes into another target: a copy of VRAM for the software
+   renderer, the GL renderer's twin (the in-between images'), never
+   VRAM itself.  GP0's state is given back after it, and it is neither
+   recorded (`--gpulog`) nor watched.
+3. **What each window's drawing needs of its own.**
+   - The wide picture's HUD ranges and sky columns (wide.c's
+     `host_wide_slot_save`/`load`).
+   - The precise path's tables (`host_precise_sets`): each view's
+     projections go into its window's set, the rest into both.  Each
+     window's corners are then found as one view alone would find them.
+4. **The picture.**  It is taken from the target when that drawing ends,
+   one for each buffer the game flips.  The software renderer keeps it
+   in memory; GL draws it at the second window's size into a
+   framebuffer of its own.  At the vertical blank, the second window
+   shows the picture of the buffer on display, if one was drawn into it
+   in the last two frames.  Otherwise (the menus, one player's game) it
+   shows the first window's picture.
+5. **The windows.**  The second window shares the GL context (made
+   current for its present, swap interval 0, so the first window
+   paces).  The software renderer gives it its own SDL renderer.
+   Closing either window ends the run.  `--shots` writes the second
+   window's picture beside the first's (`NNNNNN-2.bmp`).  In-between
+   images are off with two windows: the twin draws the second window.
+
+The proof (us, the versus scripts, 6000 frames):
+
+- **The state.**  With the state build (`setarch -R`, `PORT_VIEW_CHECK=1
+  PORT_FAR_CHECK=1`), `--windows 2` and `--windows 2 --draw-distance
+  max` give the split screen's `--state-log`.
+- **The pictures.**  Every 300 frames from 1500, the first window's
+  picture is `--view 1`'s and the second's is `--view 2`'s, byte for
+  byte.  Checked with the software renderer and draw distance 2, and with
+  GL at 2x, 16:9 and draw distance 2 (`AMD_DEBUG=nodcc,nooptvariant`).
+- **The windows.**  With SDL's offscreen video driver, 2500 frames ran
+  with both windows, GL and soft.
+
+The shots are in the main checkout's `scratch/mp2/shots/` (`w2g/`
+against `v1g/`, `v2g/`).
+
 **Limits.**
 
 - **The lock-on** aims from the split screen's projections, which is
   the game's own behaviour, not the full view's.
-- **One window per instance.**  Two windows from one simulation, one
-  for each player at one machine, aren't written.  Two players at one
-  machine have the split screen, as on the PlayStation.
+- **Two windows natively only.**  The page has one canvas.  And two
+  windows have no in-between images.
 - **Not checked on eu.**  eu has no versus scripts yet.  Its screen is
   0x100 lines high, and views.c takes that into account.
 
