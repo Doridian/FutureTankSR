@@ -9,10 +9,10 @@
 # (Sidewinder each, both pads' CROSS) at 1200 and the arena selection
 # (Ramp Romp) at 1300, the arena loaded and the match in play from about
 # 1700, in the split screen of four parts (the arena's default: each
-# player's view and, beside it, their map, radar and weapons).  Player 1
-# drives forward and turns, firing, changes weapons (TRIANGLE, CIRCLE) and
-# the camera (L1, R1, L2), and backs up; player 2 drives its own way and
-# fires too.
+# player's view and, beside it, their map, radar and weapons).  The tanks
+# start facing each other: player 1 drives at player 2 in short runs,
+# firing, turns, backs up, changes weapons (TRIANGLE, CIRCLE) and the
+# camera (L1, R1, L2); player 2 does its own (versus2.us.txt).
 #
 # frames: 1200,1300,1800,2400,3000,3600,4200,4800,5400,6000
 200  - every 60 START
@@ -21,17 +21,30 @@
 1004 -
 1100 - every 90 CROSS
 1700 -
-1800 UP
-2100 UP LEFT every 30 CROSS
-2400 UP every 40 CROSS
-2700 UP RIGHT every 60 TRIANGLE
-3000 - every 25 CROSS
-3300 UP every 80 R1
-3600 UP LEFT every 30 SQUARE
-3900 DOWN every 60 CIRCLE
+1800 UP every 30 CROSS
+1900 - every 20 CROSS
+2100 LEFT every 20 CROSS
+2140 - every 20 CROSS
+2400 RIGHT
+2480 - every 25 CROSS
+2700 UP every 60 TRIANGLE
+2760 - every 20 CROSS
+3000 DOWN every 20 CROSS
+3060 - every 20 CROSS
+3300 - every 80 R1
+3400 - every 20 CROSS
+3600 LEFT every 30 SQUARE
+3640 - every 20 SQUARE
+3900 - every 60 CIRCLE
+4000 - every 20 CROSS
 4200 UP every 90 L1
-4500 UP RIGHT every 30 CROSS
-4800 UP L2 every 40 CROSS
+4260 - every 20 CROSS
+4500 RIGHT every 30 CROSS
+4540 - every 20 CROSS
+4800 L2 every 40 CROSS
 5100 UP LEFT every 30 CROSS
+5160 - every 20 CROSS
 5400 DOWN RIGHT every 40 SQUARE
+5440 - every 20 CROSS
 5700 UP every 30 CROSS
+5760 - every 20 CROSS

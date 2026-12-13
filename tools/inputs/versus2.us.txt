@@ -1,21 +1,36 @@
 # Controller 2 of the two-player game (us), beside tools/inputs/versus.us.txt
 # on controller 1 (which has the run's story).  In the menus it only
 # confirms (CROSS, the prototype selection's second cursor); in the match
-# it drives its own way, firing at times.
+# it drives at player 1 in short runs too, firing, turning and backing up.
 1100 - every 90 CROSS
 1700 -
-1800 UP RIGHT
-2000 UP every 35 CROSS
-2300 UP LEFT every 45 SQUARE
-2600 RIGHT every 30 CROSS
-2900 UP every 70 TRIANGLE
+1800 UP every 25 CROSS
+1880 - every 25 CROSS
+2000 RIGHT every 25 CROSS
+2050 - every 25 CROSS
+2300 UP every 45 SQUARE
+2360 - every 20 CROSS
+2600 LEFT every 30 CROSS
+2680 - every 20 CROSS
+2900 - every 70 TRIANGLE
+3000 - every 20 CROSS
 3200 UP RIGHT every 30 CROSS
+3260 - every 20 CROSS
 3500 DOWN LEFT every 50 CIRCLE
+3560 - every 20 CROSS
 3800 UP every 30 CROSS
-4100 UP LEFT every 40 SQUARE
+3880 - every 20 CROSS
+4100 LEFT every 40 SQUARE
+4140 - every 20 CROSS
 4400 UP R1 every 30 CROSS
+4460 - every 20 CROSS
 4700 RIGHT every 60 L1
+4760 - every 20 CROSS
 5000 UP every 30 CROSS
+5060 - every 20 CROSS
 5300 UP RIGHT every 40 CROSS
+5360 - every 20 CROSS
 5600 DOWN every 50 SQUARE
+5660 - every 20 CROSS
 5900 UP LEFT every 30 CROSS
+5960 - every 20 CROSS
