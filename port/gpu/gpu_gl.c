@@ -775,6 +775,7 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
     gl->st.batches++;
     b->nv = 0;
     b->nsemi = 0;
+    b->poly_from = 0;
     b->semi = 0;
     b->open = 0;
     prof_leave();
@@ -838,7 +839,8 @@ static GlVtx *batch_room(PsxGl *gl, GlBatch *b, const PsxPrim *p, Box bx, int se
             ok = 0;
             gl->st.flush_state++;
         } else {
-            for (int i = 0; i < b->nsemi; i++)
+            int others = b->in_poly ? b->poly_from : b->nsemi;
+            for (int i = 0; i < others; i++)
                 if (box_overlap(&bx, &b->semis[i])) {
                     ok = 0;
                     gl->st.flush_overlap++;
@@ -1114,9 +1116,12 @@ static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) {
     if ((b->hi || gl->wide_only) && (p->flags & PSXPRIM_TEXTURED))
         need_texture(gl, &p->st, umin, umax, vmin, vmax);
     int flags = prim_flags(gl, p, 1);
+    b->in_poly = 1;
+    b->poly_from = b->nsemi;
     tri(gl, b, p, v[0], v[1], v[2], flags, precise, pr);
     if (n == 4)
         tri(gl, b, p, v[1], v[2], v[3], flags, precise, pr);
+    b->in_poly = 0;
 }
 
 void psxgl__poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) { poly_into(gl, b, p); }

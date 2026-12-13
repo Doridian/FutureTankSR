@@ -51,6 +51,8 @@ typedef struct GlBatch {
     Box clip;
     Box semis[MAX_SEMI];
     int nsemi;
+    int in_poly, poly_from;       /* in a polygon: its own boxes start at semis[poly_from] (its
+                                     triangles share an edge, never a pixel) */
     int open;
     int hi;                       /* the target's batch (its blocks get dirty) */
 } GlBatch;
