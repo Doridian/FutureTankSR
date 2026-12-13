@@ -2741,10 +2741,17 @@ void func_80017EEC(UnkStruct_8008E6AC *pads) {
     s32 any;
 
     pads->unk8 = pads->unk0;
+#ifdef TARGET_PC
+    /* (by value: the host's byte order may be big-endian) */
+    (void) down;
+    pads->unk0 = pads->unk68[0].unk0[3] | pads->unk68[0].unk0[2] << 8 | pads->unk68[1].unk0[3] << 16
+               | (u32) pads->unk68[1].unk0[2] << 24;
+#else
     down[0] = pads->unk68[0].unk0[3];
     down[1] = pads->unk68[0].unk0[2];
     down[2] = pads->unk68[1].unk0[3];
     down[3] = pads->unk68[1].unk0[2];
+#endif
     pads->unk0 = ~pads->unk0;
     if (func_80017EEC_only(pads, 0xF)) {
         if (pads->unk60 != 0) {

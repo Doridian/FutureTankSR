@@ -67,6 +67,9 @@ static PsxGpu *g(void) {
 
 PsxGpu *libgpu_port_gpu(void) { return g(); }
 
+static void gp0_direct(const u32 *w, size_t n) { psxgpu_gp0_words(g(), w, n); }
+static void prim_words(const OTTag *p, size_t len, void (*to)(const u32 *w, size_t n));
+
 PsxSoft *libgpu_port_soft(void) {
     g();
     return soft_attached ? &soft : NULL;
@@ -86,7 +89,7 @@ void libgpu_port_send_direct(const void *prim) {
     if (prim_watch)
         prim_watch(prim);
     if (p->len)
-        psxgpu_gp0_words(g(), (const u32 *) ((const char *) p + sizeof(OTTag)), (size_t) p->len);
+        prim_words(p, (size_t) p->len, gp0_direct);
 }
 
 /* ------------------------------------------------------------------ */
@@ -99,8 +102,19 @@ static u16 *glog_vram;     /* VRAM as the last VRAM record left it */
 
 static void glog_put(u32 kind, const u32 *w, size_t n) {
     u32 head = kind << 24 | (u32) n;
+#if PORT_BIG_ENDIAN
+    /* (the file's words are little-endian, psx_run's) */
+    u8 b[4];
+    head = __builtin_bswap32(head);
+    fwrite(&head, 4, 1, glog);
+    for (size_t i = 0; i < n; i++) {
+        b[0] = (u8) w[i], b[1] = (u8) (w[i] >> 8), b[2] = (u8) (w[i] >> 16), b[3] = (u8) (w[i] >> 24);
+        fwrite(b, 1, 4, glog);
+    }
+#else
     fwrite(&head, 4, 1, glog);
     fwrite(w, 4, n, glog);
+#endif
 }
 
 static void glog_flush(void) {
@@ -250,6 +264,102 @@ static void queue_done(void) {
         drawsync_cb();
 }
 
+#if PORT_BIG_ENDIAN
+/* A big-endian host (docs/PORT.md, "Big-endian and 32-bit hosts"): memory
+   holds each field of a primitive in the host's order at its PlayStation
+   offset, so its GPU words are put together by what each word holds, from
+   the command (the first word's last byte, `code`, as on the PlayStation):
+   a colour and the command (four bytes), a vertex (two halfwords, x first),
+   a texture coordinate and its CLUT or page (two bytes, a halfword), a
+   rectangle's size (two halfwords).  The words libgpu itself writes as
+   values (SetDrawEnv's E1-E6 and its fill: env_put) it stores as the
+   PlayStation's bytes, so a packet whose command isn't a polygon, a line
+   or a rectangle is all such words. */
+static u32 w_bytes(const u8 *b) { return b[0] | (u32) b[1] << 8 | (u32) b[2] << 16 | (u32) b[3] << 24; }
+static u32 w_halves(const u8 *b) {
+    u16 lo, hi;
+    memcpy(&lo, b, 2);
+    memcpy(&hi, b + 2, 2);
+    return lo | (u32) hi << 16;
+}
+static u32 w_uv(const u8 *b) {
+    u16 hi;
+    memcpy(&hi, b + 2, 2);
+    return b[0] | (u32) b[1] << 8 | (u32) hi << 16;
+}
+
+static size_t prim_words_be(const u8 *b, size_t len, u32 *out) {
+    u32 cmd = b[3];
+    size_t i = 0, k = 0;
+    if (len == 0)
+        return 0;
+    if (cmd >= 0x20 && cmd < 0x40) {
+        int n = cmd & 8 ? 4 : 3;
+        out[k++] = w_bytes(b), i++;
+        for (int v = 0; v < n && i < len; v++) {
+            if (cmd & 0x10 && v > 0 && i < len)
+                out[k++] = w_bytes(b + 4 * i++);
+            if (i < len)
+                out[k++] = w_halves(b + 4 * i++);
+            if (cmd & 4 && i < len)
+                out[k++] = w_uv(b + 4 * i++);
+        }
+    } else if (cmd >= 0x40 && cmd < 0x60) {
+        out[k++] = w_bytes(b), i++;
+        for (int v = 0; i < len; v++) {
+            if (w_bytes(b + 4 * i) == 0x55555555u) { /* a polyline's end */
+                out[k++] = 0x55555555u, i++;
+                continue;
+            }
+            if (cmd & 0x10 && v > 0) {
+                out[k++] = w_bytes(b + 4 * i++);
+                if (i == len)
+                    break;
+            }
+            out[k++] = w_halves(b + 4 * i++);
+        }
+    } else if (cmd >= 0x60 && cmd < 0x80) {
+        out[k++] = w_bytes(b), i++;
+        if (i < len)
+            out[k++] = w_halves(b + 4 * i++);
+        if (cmd & 4 && i < len)
+            out[k++] = w_uv(b + 4 * i++);
+        if (!(cmd & 0x18) && i < len)
+            out[k++] = w_halves(b + 4 * i++);
+    } else if (cmd == 0x02) { /* a fill (BLK_FILL): colour, x and y, w and h */
+        out[k++] = w_bytes(b), i++;
+        while (i < len && i < 3)
+            out[k++] = w_halves(b + 4 * i++);
+    }
+    while (i < len)
+        out[k++] = w_bytes(b + 4 * i++);
+    return k;
+}
+
+/* a value word as the PlayStation's bytes (prim_words_be) */
+static void env_put(u32 *dst, u32 v) {
+    u8 *b = (u8 *) dst;
+    b[0] = (u8) v, b[1] = (u8) (v >> 8), b[2] = (u8) (v >> 16), b[3] = (u8) (v >> 24);
+}
+#define ENV_PUT(dst, v) env_put(&(dst), (v))
+#else
+#define ENV_PUT(dst, v) ((dst) = (v))
+#endif
+
+/* a primitive's words, after its tag (on a big-endian host, put together
+   first: prim_words_be) */
+static void prim_words(const OTTag *p, size_t len, void (*to)(const u32 *w, size_t n)) {
+    const u32 *w = (const u32 *) ((const char *) p + sizeof(OTTag));
+#if PORT_BIG_ENDIAN
+    u32 buf[256];
+    if (len <= 256) {
+        to(buf, prim_words_be((const u8 *) w, len, buf));
+        return;
+    }
+#endif
+    to(w, len);
+}
+
 /* a primitive's words, after its tag */
 static void send_prim(const OTTag *p) {
     u32 len = (u32) p->len;
@@ -262,7 +372,7 @@ static void send_prim(const OTTag *p) {
     if (prim_watch)
         prim_watch(p);
     psxgpu_set_hint(gp, hint);
-    gp0_words((const u32 *) ((const char *) p + sizeof(OTTag)), len);
+    prim_words(p, len, gp0_words);
     psxgpu_set_hint(gp, NULL);
 }
 
@@ -386,7 +496,16 @@ s32 LoadImage(RECT *rect, u32 *p) {
     gp0(0xA0000000);
     gp0(rect_xy(rect));
     gp0(rect_wh(rect));
+#if PORT_BIG_ENDIAN
+    /* (the pixels are halfwords in the host's order, two to a GPU word) */
+    {
+        const u8 *b = (const u8 *) p;
+        for (s32 i = 0; i < words; i++)
+            gp0(w_halves(b + 4 * i));
+    }
+#else
     gp0_words(p, (size_t) words);
+#endif
     queue_done();
     return 0;
 }
@@ -401,8 +520,15 @@ s32 StoreImage(RECT *rect, u32 *p) {
     gp0(0xC0000000);
     gp0(rect_xy(rect));
     gp0(rect_wh(rect));
-    for (s32 i = 0; i < words; i++)
+    for (s32 i = 0; i < words; i++) {
+#if PORT_BIG_ENDIAN
+        u32 w = gpu_read();
+        u16 h[2] = {(u16) w, (u16) (w >> 16)};
+        memcpy(&p[i], h, 4);
+#else
         p[i] = gpu_read();
+#endif
+    }
     queue_done();
     return 0;
 }
@@ -590,12 +716,12 @@ static u32 env_tw(const RECT *tw) {
    64, else a rectangle) when isbg */
 void SetDrawEnv(DR_ENV *dr_env, DRAWENV *env) {
     u32 *code = dr_env->code;
-    code[0] = env_area(0xE3000000, env->clip.x, env->clip.y);
-    code[1] = env_area(0xE4000000, env->clip.x + env->clip.w - 1, env->clip.y + env->clip.h - 1);
-    code[2] = env_ofs(env->ofs[0], env->ofs[1]);
-    code[3] = env_mode(env->dfe, env->dtd, env->tpage);
-    code[4] = env_tw(&env->tw);
-    code[5] = 0xE6000000;
+    ENV_PUT(code[0], env_area(0xE3000000, env->clip.x, env->clip.y));
+    ENV_PUT(code[1], env_area(0xE4000000, env->clip.x + env->clip.w - 1, env->clip.y + env->clip.h - 1));
+    ENV_PUT(code[2], env_ofs(env->ofs[0], env->ofs[1]));
+    ENV_PUT(code[3], env_mode(env->dfe, env->dtd, env->tpage));
+    ENV_PUT(code[4], env_tw(&env->tw));
+    ENV_PUT(code[5], 0xE6000000);
     int n = 6;
     if (env->isbg) {
         RECT r = env->clip;
@@ -605,12 +731,16 @@ void SetDrawEnv(DR_ENV *dr_env, DRAWENV *env) {
         if ((r.x & 0x3F) || (r.w & 0x3F)) {
             r.x = (s16) (r.x - env->ofs[0]);
             r.y = (s16) (r.y - env->ofs[1]);
-            code[n++] = 0x60000000 | color;
+            ENV_PUT(code[n], 0x60000000 | color);
+            n++;
         } else {
-            code[n++] = 0x02000000 | color;
+            ENV_PUT(code[n], 0x02000000 | color);
+            n++;
         }
-        code[n++] = rect_xy(&r);
-        code[n++] = rect_wh(&r);
+        ENV_PUT(code[n], rect_xy(&r));
+        n++;
+        ENV_PUT(code[n], rect_wh(&r));
+        n++;
     }
     setlen(dr_env, n);
 }
@@ -747,8 +877,32 @@ s32 OpenTIM(u32 *addr) {
 
 /* the next TIM's header (id 0x10, flags, an optional CLUT block, the image
    block), and the pointer moved past it; NULL when it isn't one */
+#if PORT_BIG_ENDIAN
+/* a TIM as the disc has it (little-endian) into the host's order, in
+   place: its words, each block's rectangle and its pixels (halfwords).
+   Its first word tells one done (0x10) from one not (0x10000000). */
+static void tim_to_host(u32 *p) {
+    if (p[0] != 0x10000000u)
+        return;
+    p[0] = 0x10;
+    p[1] = __builtin_bswap32(p[1]);
+    u32 *b = p + 2;
+    for (int blk = (p[1] & 8) ? 0 : 1; blk < 2; blk++) {
+        u32 len = __builtin_bswap32(b[0]);
+        b[0] = len;
+        u16 *h = (u16 *) (b + 1);
+        for (u32 i = 0; i < (len - 4) / 2; i++)
+            h[i] = __builtin_bswap16(h[i]);
+        b += len >> 2;
+    }
+}
+#endif
+
 TIM_IMAGE *ReadTIM(TIM_IMAGE *timimg) {
     u32 *p = tim_next;
+#if PORT_BIG_ENDIAN
+    tim_to_host(p);
+#endif
     if (p[0] != 0x10)
         return NULL;
     timimg->mode = p[1];

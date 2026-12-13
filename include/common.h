@@ -71,6 +71,19 @@ int port_skip_intro(int what);
    d, or d times the distance in that pass. */
 int port_far_view(void *map, int player, void *cam);
 int port_far_dist(int d);
+/* The byte order (docs/PORT.md, "Big-endian and 32-bit hosts"): memory
+   holds every value in the host's order, at its PlayStation offset; what
+   comes from the disc as bytes (its little-endian data) is put in the
+   host's order where it arrives, by what the C reads it as: n halfwords or
+   words in place, or a variable by its type (port/host/byteorder.c, from
+   exe_data.py's layouts).  All of it does nothing on a little-endian
+   host. */
+#ifndef PORT_BIG_ENDIAN
+#define PORT_BIG_ENDIAN (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+#endif
+void port_le16(void *p, uintptr_t n);
+void port_le32(void *p, uintptr_t n);
+void port_le_var(void *var);
 #else
 typedef u32 uintptr_t;
 #endif

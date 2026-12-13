@@ -391,8 +391,6 @@ class Plan:
             return ('array', size, t.has_ptr(qt), (c[2], self.node('%s[0]' % expr, c[1])))
         is_union, fields = t.records[c[1]]
         has = t.rec_has_ptr(c[1])
-        if not has:
-            return ('rec', size, False, None)
         kids = []
         self._fields(expr, fields, kids)
         if is_union and kids:
@@ -416,16 +414,18 @@ class Plan:
 
 
 def evaluate(node, hv, pv, hbase, pbase, out, problems, what):
-    """The leaves of a node: ('copy', host offset, psx offset, size) and
-    ('ptr', host offset, psx offset)."""
+    """The leaves of a node: ('copy', host offset, psx offset, size, unit)
+    and ('ptr', host offset, psx offset).  A copy's unit is the width of
+    the scalars it holds (1 for bytes, padding and bitfields): what a
+    big-endian host swaps (port/host/exefill.c)."""
     kind, size, has, kids = node
     hs, ps = hv.get(size), pv.get(size)
     if hs is None or ps is None:
         problems.append('%s: no size' % what)
         return
-    if not has:
+    if not has and (kind == 'scalar' or kind == 'rec' and not kids):
         if hs == ps:
-            out.append(('copy', hbase, pbase, hs))
+            out.append(('copy', hbase, pbase, hs, hs if kind == 'scalar' and hs in (2, 4, 8) else 1))
         else:
             problems.append('%s: %d bytes on the host, %d on the PlayStation' % (what, hs, ps))
         return
@@ -444,8 +444,10 @@ def evaluate(node, hv, pv, hbase, pbase, out, problems, what):
         for i in range(n):
             evaluate(elem, hv, pv, hbase + i * ehs, pbase + i * eps, out, problems, '%s[%d]' % (what, i))
         return
-    # a record holding pointers: field by field, a run of bitfields copied
-    # from the end of the field before it to the start of the field after
+    # a record: field by field, a run of bitfields copied from the end of
+    # the field before it to the start of the field after (as bytes), and
+    # so is padding the two layouts share (a union: its first member, and
+    # the rest as bytes)
     hend = pend = 0
     pending_bits = False
     for i, (okey, kid) in enumerate(kids):
@@ -458,27 +460,31 @@ def evaluate(node, hv, pv, hbase, pbase, out, problems, what):
             continue
         if pending_bits:
             if ho - hend == po - pend and ho > hend:
-                out.append(('copy', hbase + hend, pbase + pend, ho - hend))
+                out.append(('copy', hbase + hend, pbase + pend, ho - hend, 1))
             else:
                 problems.append('%s: bitfields laid out differently' % what)
             pending_bits = False
+        elif ho > hend and ho - hend == po - pend:
+            out.append(('copy', hbase + hend, pbase + pend, ho - hend, 1))
         evaluate(kid, hv, pv, hbase + ho, pbase + po, out, problems, what)
         khs, kps = hv.get(kid[1]), pv.get(kid[1])
         hend, pend = ho + (khs or 0), po + (kps or 0)
     if pending_bits:
         if hs - hend == ps - pend and hs > hend:
-            out.append(('copy', hbase + hend, pbase + pend, hs - hend))
+            out.append(('copy', hbase + hend, pbase + pend, hs - hend, 1))
         else:
             problems.append('%s: bitfields laid out differently' % what)
+    elif hs > hend and hs - hend == ps - pend:
+        out.append(('copy', hbase + hend, pbase + pend, hs - hend, 1))
 
 
 def merge(leaves):
     res = []
     for leaf in sorted(leaves, key=lambda x: x[2]):
         if res and leaf[0] == 'copy' and res[-1][0] == 'copy':
-            k, h, p, s = res[-1]
-            if h + s == leaf[1] and p + s == leaf[2]:
-                res[-1] = ('copy', h, p, s + leaf[3])
+            k, h, p, s, u = res[-1]
+            if h + s == leaf[1] and p + s == leaf[2] and u == leaf[4]:
+                res[-1] = ('copy', h, p, s + leaf[3], u)
                 continue
         res.append(leaf)
     return res
@@ -550,13 +556,22 @@ def main():
     file_names = {}
     tentative = {}  # name -> (file, qualType): defined by the asm on the PlayStation
     declared = {}   # name -> (file, qualType)
+    decl_any = {}   # name -> (file, qualType): a declaration of every one, its definition's first
+    le_wanted = set()  # port_le_var's variables (the swap tables, gen/byteorder.c)
     for f in srcs:
+        le_wanted.update(re.findall(r'\bport_le_var\(\s*&?\s*(\w+)\s*\)',
+                                    open(os.path.join(src_dir, f)).read()))
         tu = clang_ast(host_clang, host_flags, os.path.join(src_dir, f))
         types.add_tu(tu)
         file_names[f] = set()
         for name, qt, sc, used, init in var_decls(tu):
             all_c.add(name)
             file_names[f].add(name)
+            if sc != 'extern' or not qt.endswith('[]'):
+                if sc != 'extern':
+                    decl_any[name] = (f, qt)
+                else:
+                    decl_any.setdefault(name, (f, qt))
             if sc == 'extern':
                 if used:
                     declared.setdefault(name, (f, qt))
@@ -849,6 +864,50 @@ def main():
             if psx_size[n] is None:
                 sys.exit('exe_data.py: no PlayStation size for %s (%s)' % (n, probe))
 
+    # the variables the C puts in the host's byte order as they arrive from
+    # the disc (port_le_var): their scalars' runs in the host's layout
+    le_runs = {}
+    le_owners = {}
+    for n in sorted(le_wanted):
+        if n not in decl_any:
+            sys.exit('exe_data.py: port_le_var(%s): no declaration of it' % n)
+        le_owners.setdefault(decl_any[n][0], []).append(n)
+    for f, names in sorted(le_owners.items()):
+        plan = Plan(types)
+        roots = {n: plan.node(n, decl_any[n][1]) for n in names}
+        probe = os.path.join(args.gen, 'tu', f[:-2] + '.le.c')
+        with open(probe, 'w') as o:
+            o.write('#include "%s"\n' % c_path(os.path.join(args.gen, 'tu', f)))
+            for i, e in enumerate(plan.exprs):
+                o.write('char port_q%d[(%s) + 1];\n' % (i, e))
+        hv = probe_values(host_clang, host_flags, probe)
+        for n in names:
+            out, prob = [], []
+            evaluate(roots[n], hv, hv, 0, 0, out, prob, n)
+            if prob or any(l[0] != 'copy' for l in out):
+                sys.exit('exe_data.py: port_le_var(%s): %s' % (n, '; '.join(prob) or 'it holds pointers'))
+            le_runs[n] = [(h, size, u) for k, h, p_, size, u in merge(out) if u > 1]
+    with open(os.path.join(args.gen, 'byteorder.c'), 'w') as o:
+        o.write('/* Generated by port/tools/exe_data.py: the scalars of each variable the game\'s C\n'
+                '   puts in the host\'s byte order as it arrives from the disc (port_le_var:\n'
+                '   port/host/byteorder.c), runs of them in the host\'s layout. */\n'
+                '#include "byteorder.h"\n\n')
+        for n in sorted(le_runs):
+            if n in aliases:
+                o.write('extern char *port_alias_%s;\n' % n)
+            else:
+                o.write('extern char %s[];\n' % n)
+        for n in sorted(le_runs):
+            o.write('static const PortLeRun le_%s[] = {\n' % n)
+            for h, size, u in le_runs[n]:
+                o.write('    { 0x%X, %d, %d },\n' % (h, size // u, u))
+            o.write('    { 0, 0, 0 }\n};\n')
+        o.write('\nconst PortLeVar port_le_vars[] = {\n')
+        for n in sorted(le_runs):
+            o.write('    { "%s", %s, %s, le_%s },\n' % (n, '0' if n in aliases else n,
+                                                    ('(char **) &port_alias_' + n) if n in aliases else '0', n))
+        o.write('    { 0, 0, 0, 0 }\n};\n')
+
     # each pointer: the symbol its word points into, and the offset there
     # (of the symbols at one address, a name the C knows last, so it is the
     # one found: eu's link also has its own names, "D_801F8E84_eu", for us's)
@@ -886,11 +945,11 @@ def main():
         rows = []
         if n in tails:
             psize = tails[n]
-            leaves[n] = [('copy', 0, 0, psize)]
+            leaves[n] = [('copy', 0, 0, psize, 1)]
         for leaf in leaves[n]:
             if leaf[0] == 'copy':
                 if leaf[2] + leaf[3] <= psize:
-                    rows.append((leaf[1], leaf[2], leaf[3], -1, 0, ''))
+                    rows.append((leaf[1], leaf[2], leaf[3], -1, 0, '', leaf[4]))
                 continue
             if leaf[2] + 4 > psize:
                 continue
@@ -911,19 +970,19 @@ def main():
             if hd is None:
                 unresolved += 1
                 rows.append((leaf[1], leaf[2], 4, -2, w,
-                             '%s+0x%X' % (tgt, w - syms[tgt][0]) if tgt else '0x%08X' % w))
+                             '%s+0x%X' % (tgt, w - syms[tgt][0]) if tgt else '0x%08X' % w, 0))
                 continue
             if tgt not in target_index:
                 target_index[tgt] = len(targets)
                 targets.append(tgt)
-            rows.append((leaf[1], leaf[2], 4, target_index[tgt], hd, ''))
+            rows.append((leaf[1], leaf[2], 4, target_index[tgt], hd, '', 0))
         tables.append((n, off, psize, rows, problems[n]))
 
     for t in sorted(blobs, key=lambda t: syms[t][0]):
         a = syms[t][0]
         n = min(blobs[t], max(0, BSS - a))
         if n:
-            tables.append((t, a - T_ADDR + HEADER, n, [(0, 0, n, -1, 0, '')], []))
+            tables.append((t, a - T_ADDR + HEADER, n, [(0, 0, n, -1, 0, '', 1)], []))
     h = exe.fnv([(off, psize) for n, off, psize, rows, prob in tables])
     with open(os.path.join(args.gen, 'exe_fill.c'), 'w') as o:
         o.write('/* Generated by port/tools/exe_data.py: where the executable has the bytes of the\n'
@@ -958,10 +1017,11 @@ def main():
             for p in prob:
                 o.write('/* %s */\n' % p)
             o.write('static const PortExeLeaf leaves_%s[] = {\n' % n)
-            for ho, po, s, t, d, why in rows:
-                o.write('    { 0x%X, 0x%X, %d, %d, %d },%s\n' % (ho, po, s, t, d, (' /* %s */' % why) if why else ''))
+            for ho, po, s, t, d, why, u in rows:
+                o.write('    { 0x%X, 0x%X, %d, %d, %d, %d },%s\n' % (ho, po, s, t, d, u,
+                                                                  (' /* %s */' % why) if why else ''))
             if not rows:
-                o.write('    { 0, 0, 0, -1, 0 },\n')
+                o.write('    { 0, 0, 0, -1, 0, 1 },\n')
             o.write('};\n')
         o.write('\nconst PortExeFill port_exe_fill[] = {\n')
         for n, off, psize, rows, prob in tables:

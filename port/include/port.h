@@ -7,6 +7,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* the host's byte order (include/common.h's, for the game's C too) */
+#ifndef PORT_BIG_ENDIAN
+#define PORT_BIG_ENDIAN (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+#endif
+/* n little-endian halfwords or words in place to the host's order
+   (port/host/byteorder.c; nothing on a little-endian host) */
+void port_le16(void *p, uintptr_t n);
+void port_le32(void *p, uintptr_t n);
+
 /* ---- the log (stderr; -q quiets it) ---- */
 void port_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 /* a stub's first call, once per name (port/psyq: what isn't written yet) */

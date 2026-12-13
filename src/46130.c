@@ -622,6 +622,9 @@ void func_8005666C(s32 intr, u8 *result) {
         } else if (D_801F88BC == 0) {
             D_801F88BC = intr;
             CdGetSector(D_801F8BE8, 0x10);
+#ifdef TARGET_PC
+            port_le16(D_801F8BE8, 0x20);
+#endif
             D_801F8A9C = D_801F8BE8[D_801F8AA4];
         }
     }
@@ -966,6 +969,9 @@ void func_8005740C(UnkStruct_80102C30 *q, u8 *src, s32 size, RECT *rect) {
     func_80057404();
     if (DrawSync(1) == 0) {
         func_800567E4((u8 *) D_801F88EC, src, size);
+#ifdef TARGET_PC
+        port_le16(D_801F88EC, (uintptr_t) rect->w * rect->h);
+#endif
         LoadImage(rect, D_801F88EC);
         return;
     }
@@ -988,6 +994,9 @@ void func_8005751C(UnkStruct_80102C30 *q) {
             q->unk64 = 0;
         }
         func_800567E4((u8 *) D_801F88EC, q->unk4[q->unk64].unk0, q->unk4[q->unk64].unk4);
+#ifdef TARGET_PC
+        port_le16(D_801F88EC, (uintptr_t) q->unk4[q->unk64].unk8->w * q->unk4[q->unk64].unk8->h);
+#endif
         LoadImage(q->unk4[q->unk64].unk8, D_801F88EC);
         q->unk64++;
     }
