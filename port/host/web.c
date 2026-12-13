@@ -138,8 +138,9 @@ static double waited; /* the time in the browser's turns, s */
 /* one of the browser's turns while the next vertical blank (`next`) is more
    than 5 ms away: 1, and main.c may draw an in-between image (--interpolate)
    before the next; else 0, after a turn anyway if the last was 50 ms ago */
+static double last_turn; /* when the last turn came (a display refresh) */
+
 int host_web_turn(double next) {
-    static double last_turn;
     double t = now_s(), t0 = t;
     int more = 0;
 
@@ -153,6 +154,11 @@ int host_web_turn(double next) {
     }
     waited += t - t0;
     return more;
+}
+
+/* when the last of the browser's turns came, on main.c's clock */
+double host_web_turn_time(void) {
+    return last_turn;
 }
 
 /* the display's refresh rate, from the animation frames' spacing (the

@@ -96,7 +96,8 @@ void host_cards_init(void);
 int host_web_file_open(const char *path, double *size); /* a .bin the player gave: its handle, 0: none */
 int host_web_file_read(int h, long off, void *buf, int n);
 int host_web_turn(double next);    /* main.c's pace: a browser's turn while `next` is ahead */
-int host_web_display_hz(void);     /* the display's rate, from the animation frames (0: unknown) */
+int host_web_display_hz(void);
+double host_web_turn_time(void);   /* when the last turn came: the refresh the picture made in it shows after */     /* the display's rate, from the animation frames (0: unknown) */
 void host_web_cards_written(void); /* a card's file changed: to IndexedDB */
 void host_web_inbetween_shown(void); /* main.c presented an in-between image (counted for the page's tests) */
 uint16_t host_web_touch_buttons(void); /* the page's on-screen buttons held (pad bits, active high) */

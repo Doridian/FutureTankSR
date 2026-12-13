@@ -176,7 +176,12 @@ void port_host_vblank(void) {
 #ifdef PORT_WASM_WEB
         /* the browser's turns (web.c: animation frames) until the next
            vertical blank; with --interpolate an in-between image after each,
-           as below (shown at the next refresh) */
+           as below (shown at the next refresh).  The picture just made goes
+           up at the refresh after the turn it was made in: --fps's cap
+           counts from that turn */
+        if (t - host_web_turn_time() < period) {
+            shown = host_web_turn_time();
+        }
         while (host_web_turn(next)) {
             hz = host_interp_active() ? host_web_display_hz() : 0;
             t = now_s();
