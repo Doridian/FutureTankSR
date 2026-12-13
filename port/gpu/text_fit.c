@@ -178,3 +178,45 @@ int psxtext_fit(PsxTextFont *f, int ch, const float *cov, int w, int h, int k, f
     free(in);
     return 1;
 }
+
+/* ---- plain lines of text (the host's card menu, port/host/menu.c) ---- */
+
+int psxtext_line(PsxTextFont *f, const char *s, float px, uint8_t *out, int ow, int oh, int x, int y) {
+    float scale = stbtt_ScaleForMappingEmToPixels(&f->info, px);
+    int asc, desc, gap, prev = 0;
+    float pen = 0;
+
+    stbtt_GetFontVMetrics(&f->info, &asc, &desc, &gap);
+    for (; *s; s++) {
+        int ch = (unsigned char)*s, adv, lsb;
+        if (prev)
+            pen += scale * (float)stbtt_GetCodepointKernAdvance(&f->info, prev, ch);
+        stbtt_GetCodepointHMetrics(&f->info, ch, &adv, &lsb);
+        if (out) {
+            float sx = pen - (float)(int)pen;
+            int x0, y0, x1, y1;
+            stbtt_GetCodepointBitmapBoxSubpixel(&f->info, ch, scale, scale, sx, 0, &x0, &y0, &x1, &y1);
+            int w = x1 - x0, h = y1 - y0;
+            if (w > 0 && h > 0) {
+                uint8_t *g = malloc((size_t)w * (size_t)h);
+                if (g) {
+                    stbtt_MakeCodepointBitmapSubpixel(&f->info, g, w, h, w, scale, scale, sx, 0, ch);
+                    int gx = x + (int)pen + x0, gy = y + (int)(asc * scale + 0.5f) + y0;
+                    for (int j = 0; j < h; j++) {
+                        if (gy + j < 0 || gy + j >= oh)
+                            continue;
+                        for (int i = 0; i < w; i++) {
+                            uint8_t *o = &out[(size_t)(gy + j) * (size_t)ow + (size_t)(gx + i)];
+                            if (gx + i >= 0 && gx + i < ow && g[j * w + i] > *o)
+                                *o = g[j * w + i];
+                        }
+                    }
+                    free(g);
+                }
+            }
+        }
+        pen += scale * (float)adv;
+        prev = ch;
+    }
+    return (int)(pen + 0.999f);
+}

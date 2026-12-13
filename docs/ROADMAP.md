@@ -239,9 +239,11 @@ in NOTICES.md.
         libcd, the output in port/host/audio.c.  The port loads as
         fast as it can, only the streams keeping the console's pace (the
         drive's seeks, speed changes and reads take DuckStation's model's
-        time only with `--drive-timing`, for comparison); LEVELS.XA's
-        18900 Hz channels keep Mednafen's drop rule, which the disc can't
-        tell apart: they are silence.  Left, for the user (a console):
+        time only with `--drive-timing`, for comparison, with
+        DuckStation's rules for a pause's own time, a pause refused during
+        a seek and the sector buffer's overruns); LEVELS.XA's
+        18900 Hz channels keep Mednafen's drop rule, as decided: the disc
+        can't tell the rules apart, they are silence.  Left, for the user (a console):
         the model checked on one.)
       - libpress: an MDEC decoder for the movies.  (Done and wired in:
         port/mdec, libcd's streaming; the intro's frames are the
@@ -254,9 +256,9 @@ in NOTICES.md.
         128 KiB images, the format emulators use, libcard and the BIOS's
         "bu" files over them; `make card-check` saves in the port and the
         emulator and loads each in the other, us and eu; cards put in,
-        taken out and swapped while running (keys, a dropped file, the
-        page's import and export), `--card-timing`, a frame a vertical
-        blank.  Left, for the user: a real BIOS's check.)
+        taken out and swapped while running (keys, a dropped file, a menu
+        on the window, F8 or a gamepad's, the page's import and export and
+        its buttons), `--card-timing`, a frame a vertical blank.  Left, for the user: a real BIOS's check.)
       - libapi/libetc: threads, events, VSync and the root counters on the
         host clock.
 - [x] **Every version** runs: us and eu (50 Hz).  (eu to the same point
@@ -502,7 +504,11 @@ in NOTICES.md.
       chooses the software renderer by itself where WebGL 2 is missing or
       the CPU's (with a note, and a setting to override), has every option
       in its settings (Display, Enhancements, Sound, Controls: the keys
-      rebound, `--key`), on-screen buttons on touch screens, and in-between
+      rebound, `--key`), on-screen buttons on touch screens (pad 1's, pad
+      2's by a 1|2 button, or both pads side by side for two people at one
+      tablet: checked with Chromium's touch emulation, several fingers at
+      once), buttons for the memory cards while playing (a slot's card
+      out and in, the two swapped), and in-between
       frames above 60 Hz (seen with Chromium's animation frames unlimited).
       Rollback in online matches too (Emscripten's fibers).  Left, for the
       user: a real laptop's numbers (the CPU's and the GPU's share).

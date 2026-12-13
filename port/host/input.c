@@ -382,6 +382,9 @@ void host_input_event(const void *sdl_event) {
     const SDL_Event *ev = sdl_event;
     int i;
 
+    if (host_menu_event(ev)) {
+        return; /* (the card menu's: menu.c) */
+    }
     if (ev->type == SDL_KEYDOWN && !ev->key.repeat) {
         /* the memory cards (cards.c): F9, F10 slot 1's, slot 2's out and
            back in; F11 the two swapped */
@@ -467,8 +470,9 @@ void host_input_pads(const char *path) {
 
 void host_input_poll(void) {
 #ifdef PORT_HAVE_SDL
-    uint16_t b = 0;
-    int i;
+    static int menu_mute;
+    uint16_t b = 0, held = 0;
+    int i, local_mute = 0;
 #endif
 
     if (npokes) {
@@ -509,10 +513,19 @@ void host_input_poll(void) {
             }
         }
     }
-    down[0] |= b;
+    /* (the card menu's keys and buttons aren't the game's: none of the
+       local ones while it is open, nor after until each is let go) */
+    if (host_menu_open || menu_mute) {
+        menu_mute = 1;
+        local_mute = 1;
+    }
+    if (!local_mute) {
+        down[0] |= b;
+    }
 #ifdef PORT_WASM_WEB
-    /* the page's on-screen buttons (touch: shell.html), as pad 1's */
-    down[0] |= host_web_touch_buttons();
+    /* the page's on-screen buttons (touch: shell.html), pad 1's and pad 2's */
+    down[0] |= host_web_touch_buttons(0);
+    down[1] |= host_web_touch_buttons(1);
 #endif
     for (i = 0; i < 2; i++) {
         SDL_GameController *c = pads[i];
@@ -557,7 +570,15 @@ void host_input_poll(void) {
                 if (SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_RIGHTSTICK)) p |= PAD_R3;
             }
         }
-        down[i] |= p;
+        held |= p;
+        if (local_mute) {
+            memset(axes[i], 0x80, sizeof(axes[i]));
+        } else {
+            down[i] |= p;
+        }
+    }
+    if (local_mute && !host_menu_open && !(b | held)) {
+        menu_mute = 0;
     }
 #endif
     host_net_pads(down);
@@ -572,6 +593,11 @@ int port_pad_present(int port) {
         return 1;
     }
 #ifdef PORT_HAVE_SDL
+#ifdef PORT_WASM_WEB
+    if (!host_headless && host_web_touch_pad2()) {
+        return 1; /* (the page's on-screen buttons for pad 2: shell.html) */
+    }
+#endif
     return !host_headless && pads[1] != NULL;
 #else
     return 0;

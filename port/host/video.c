@@ -386,6 +386,7 @@ void host_video_frame(void) {
     SDL_UpdateTexture(tex, NULL, pic, pic_w * 4);
     SDL_RenderClear(ren);
     SDL_RenderCopy(ren, tex, NULL, NULL);
+    host_menu_draw_sdl(ren); /* (the card menu, when it is open: menu.c) */
     SDL_RenderPresent(ren);
 #endif
 }

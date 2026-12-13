@@ -14,7 +14,9 @@
      a display frame away, so the picture is shown on the display's beat;
    - the memory cards are files in IDBFS (/save), synced to IndexedDB after
      the game writes one (cards.c's port_card_flush);
-   - the page's on-screen buttons (touch) are pad 1's too (input.c);
+   - the page's on-screen buttons (touch) are pad 1's or pad 2's too
+     (input.c), and the page's card buttons are the window's card menu's
+     (cards.c's host_card_toggle);
    - the sound is audio.c's AudioWorklet. */
 #include "host.h"
 
@@ -260,13 +262,38 @@ EMSCRIPTEN_KEEPALIVE void web_card_reload(void) {
 }
 
 /* the page's on-screen buttons held (shell.html's touch controls: pad bits,
-   active high), read at each vertical blank as the keyboard is */
-EM_JS(int, web_touch_buttons, (void), {
-    return Module.touchButtons | 0;
+   active high), pad 1's or pad 2's, read at each vertical blank as the
+   keyboard is; and whether they have connected pad 2 (its 1|2 button, or
+   two pads side by side) */
+EM_JS(int, web_touch_buttons, (int pad), {
+    return (pad ? Module.touchButtons2 : Module.touchButtons) | 0;
 });
 
-uint16_t host_web_touch_buttons(void) {
-    return (uint16_t) web_touch_buttons();
+EM_JS(int, web_touch_pad2, (void), {
+    return Module.touchPad2 | 0;
+});
+
+uint16_t host_web_touch_buttons(int pad) {
+    return (uint16_t) web_touch_buttons(pad);
+}
+
+int host_web_touch_pad2(void) {
+    return web_touch_pad2();
+}
+
+/* the page's card buttons (shell.html, "Memory card and mods"): slot 0 or
+   1 taken out or put in, or (slot -1) the two swapped, at the next frame
+   as the window's menu does them (cards.c); and whether a slot has a card */
+EMSCRIPTEN_KEEPALIVE void web_card_toggle(int slot) {
+    if (slot < 0) {
+        host_card_change(-1, NULL);
+    } else {
+        host_card_toggle(slot);
+    }
+}
+
+EMSCRIPTEN_KEEPALIVE int web_card_present(int slot) {
+    return host_card_present(slot);
 }
 
 #endif /* PORT_WASM_WEB */

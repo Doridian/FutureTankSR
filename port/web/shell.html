@@ -75,10 +75,13 @@
                justify-content: center; color: rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.13);
                border: 2px solid rgba(255, 255, 255, 0.28); box-sizing: border-box; font: 600 16px system-ui, sans-serif; }
   #touch .tb.on { background: rgba(111, 176, 232, 0.45); }
-  #touch .round { border-radius: 50%; width: 58px; height: 58px; font-size: 22px; }
-  #touch .dp { width: 54px; height: 54px; border-radius: 8px; }
-  #touch .sh { width: 64px; height: 34px; border-radius: 8px; font-size: 14px; }
-  #touch .mid { width: 64px; height: 26px; border-radius: 13px; font-size: 11px; }
+  #touch .round { border-radius: 50%; }
+  #touch .dp, #touch .sh { border-radius: 8px; }
+  #touch .mid { border-radius: 13px; }
+  #touch .sw { border-radius: 8px; color: #e8c86f; border-color: rgba(232, 200, 111, 0.5); }
+  #touch .half { position: absolute; top: 0; bottom: 0; width: 50%; pointer-events: none; }
+  #touch .half + .half { left: 50%; border-left: 1px dashed rgba(255, 255, 255, 0.18); }
+  #touch .who { position: absolute; top: 14px; font: 600 13px system-ui, sans-serif; color: #e8c86f; opacity: 0.7; }
   /* the online match (docs/NETPLAY.md): its own section of the panel */
   #net { display: inline-block; text-align: left; border: 1px solid #333; border-radius: 6px;
          padding: 0.3em 0.8em 0.4em; margin: 0.3em 0; }
@@ -196,6 +199,13 @@
       <label class="file">Load a card<input type="file" id="cardimport" accept=".mcd,.mcr,.srm,.gme,.mem,.vgs"></label></span></div>
     <div class="hint">A card image from an emulator (128 KiB: .mcd, .mcr, .srm; DexDrive's .gme) in place of this
       browser's card: download that first to keep it. Loaded while playing, it goes in as a new card.</div>
+    <div class="row"><span>While playing <span id="cardslots" class="hint"></span></span><span>
+      <button type="button" class="quiet small" id="card1toggle">Slot 1 out / in</button>
+      <button type="button" class="quiet small" id="card2toggle">Slot 2 out / in</button>
+      <button type="button" class="quiet small" id="cardswap">Swap</button></span></div>
+    <div class="hint">A card taken out, put back, or the two slots' swapped, as on the console (the game sees a
+      new card); slot 2's card is this browser's second one (card2.mcd), kept as the first is.  The same as the
+      game's own card menu (F8, or a gamepad's touchpad button or both sticks pressed).</div>
     <div class="row"><span>Mods <span id="modnames" class="hint"></span></span><span>
       <label class="file">Add a mod (.zip)<input type="file" id="modpick" accept=".zip"></label>
       <button type="button" class="quiet small" id="modforget" hidden>Remove all</button></span></div>
@@ -227,6 +237,10 @@
       for the analog joystick).  A gamepad's guide button switches its analog mode, as the DualShock's ANALOG button.</div>
     <div class="row"><span>On-screen buttons (touch)</span><select id="touchmode">
       <option value="auto">on touch screens</option><option value="on">always</option><option value="off">never</option></select></div>
+    <div class="row"><span>On-screen pads</span><select id="touchpads">
+      <option value="one">one, pad 1 or 2 (its 1|2 button)</option><option value="two">two side by side (two players)</option></select></div>
+    <div class="hint">One pad's buttons drive pad 1, or pad 2 after a tap on its 1|2 button (pad 2 is then
+      connected until the page is reloaded); two side by side are both pads, for two people at one tablet.</div>
   </fieldset>
   <div class="row"><span class="hint">Kept in this browser.</span><button type="button" class="quiet small" id="resetall">All to their defaults</button></div>
 </form>
@@ -276,14 +290,16 @@
         FS.syncfs(false, function (err) { if (err) console.warn('saving the card:', err); });
       }, 500);
     },
-    touchButtons: 0,
+    touchButtons: 0,    /* the on-screen buttons held: pad 1's, pad 2's (web.c) */
+    touchButtons2: 0,
+    touchPad2: 0,       /* pad 2 connected by the on-screen buttons */
   };
 
   /* ---- the settings (localStorage), each the default of a window
      (docs/PORT.md, "Planned": each enhancement on) ---- */
   var SETTINGS = ['renderer', 'scale', 'aspect', 'hud', 'msaa', 'dither', 'interp', 'fps', 'hdtext', 'hdhud', 'subpixel',
                   'perspective', 'filter', 'filter2d', 'truecolor', 'distance', 'skipintro', 'sound', 'volume',
-                  'hqaudio', 'touchmode', 'analog'];
+                  'hqaudio', 'touchmode', 'touchpads', 'analog'];
   var defaults = {};
   function val(id) { var el = $(id); return el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; }
   function setVal(id, v) {
@@ -303,7 +319,7 @@
   });
   function settingsChanged(id) {
     if (id === 'volume') setVolume();
-    if (id === 'touchmode') showTouch();
+    if (id === 'touchmode' || id === 'touchpads') showTouch();
     greyOut();
   }
   function greyOut() {
@@ -329,6 +345,7 @@
   };
   $('opensettings').onclick = function () {
     $('restart').hidden = !started;
+    cardSlots();
     $('settings').showModal();
   };
 
@@ -467,43 +484,96 @@
     $('padlist').textContent = '  Connected: ' + g.map(function (p) { return p.id.replace(/\s*\(.*$/, ''); }).join(', ') + '.';
   });
 
-  /* ---- the touch controls: pad 1's buttons (port/host/web.c reads
-     Module.touchButtons each vertical blank; input.c's bits) ---- */
+  /* ---- the touch controls: pad 1's buttons, or pad 2's (the 1|2
+     button), or both pads' side by side (port/host/web.c reads
+     Module.touchButtons and touchButtons2 each vertical blank; input.c's
+     bits; Module.touchPad2 says pad 2 is connected) ---- */
   var PAD = { SELECT: 1, START: 8, UP: 16, RIGHT: 32, DOWN: 64, LEFT: 128, L2: 256, R2: 512, L1: 1024, R1: 2048,
               TRIANGLE: 4096, CIRCLE: 8192, CROSS: 16384, SQUARE: 32768 };
+  var touchPad = 0, touchSwitched = false;   /* the one pad's: which pad, the 1|2 button used */
+  var showTouch;
   (function () {
     var T = $('touch');
-    /* [button, label, class, CSS position] */
-    [['UP', '▲', 'dp', 'left:76px;bottom:132px'], ['DOWN', '▼', 'dp', 'left:76px;bottom:20px'],
-     ['LEFT', '◀', 'dp', 'left:20px;bottom:76px'], ['RIGHT', '▶', 'dp', 'left:132px;bottom:76px'],
-     ['TRIANGLE', '△', 'round', 'right:78px;bottom:132px'], ['CROSS', '✕', 'round', 'right:78px;bottom:18px'],
-     ['SQUARE', '□', 'round', 'right:136px;bottom:75px'], ['CIRCLE', '○', 'round', 'right:20px;bottom:75px'],
-     ['L1', 'L1', 'sh', 'left:20px;top:12px'], ['L2', 'L2', 'sh', 'left:92px;top:12px'],
-     ['R2', 'R2', 'sh', 'right:92px;top:12px'], ['R1', 'R1', 'sh', 'right:20px;top:12px'],
-     ['SELECT', 'SELECT', 'mid', 'left:calc(50% - 72px);bottom:14px'],
-     ['START', 'START', 'mid', 'left:calc(50% + 8px);bottom:14px']].forEach(function (b) {
-      var d = document.createElement('div');
-      d.className = 'tb ' + b[2];
-      d.dataset.b = b[0];
-      d.textContent = b[1];
-      d.style.cssText = b[3];
-      T.appendChild(d);
-    });
-    var held = {};   /* pointer id -> its button */
+    /* [button, label, class, position: from the left (l), right (r) or the
+       middle (c: the button's left edge from it), the bottom (b) or top (t)] */
+    var BUTTONS = [['UP', '▲', 'dp', { l: 76, b: 132 }], ['DOWN', '▼', 'dp', { l: 76, b: 20 }],
+                   ['LEFT', '◀', 'dp', { l: 20, b: 76 }], ['RIGHT', '▶', 'dp', { l: 132, b: 76 }],
+                   ['TRIANGLE', '△', 'round', { r: 78, b: 132 }], ['CROSS', '✕', 'round', { r: 78, b: 18 }],
+                   ['SQUARE', '□', 'round', { r: 136, b: 75 }], ['CIRCLE', '○', 'round', { r: 20, b: 75 }],
+                   ['L1', 'L1', 'sh', { l: 20, t: 12 }], ['L2', 'L2', 'sh', { l: 92, t: 12 }],
+                   ['R2', 'R2', 'sh', { r: 92, t: 12 }], ['R1', 'R1', 'sh', { r: 20, t: 12 }],
+                   ['SELECT', 'SELECT', 'mid', { c: -72, b: 14 }], ['START', 'START', 'mid', { c: 8, b: 14 }]];
+    var SIZE = { round: [58, 58, 22], dp: [54, 54, 16], sh: [64, 34, 14], mid: [64, 26, 11], sw: [48, 30, 13] };
+    var bits = [0, 0];
+    var held = {};   /* pointer id -> { p: its pad, b: its button } */
+    function button(parent, p, b, label, cls, at, k) {
+      var d = document.createElement('div'), z = SIZE[cls];
+      d.className = 'tb ' + cls;
+      d.dataset.b = b;
+      d.dataset.p = p;
+      d.textContent = label;
+      var css = 'width:' + z[0] * k + 'px;height:' + z[1] * k + 'px;font-size:' + Math.round(z[2] * k) + 'px;';
+      if ('l' in at) css += 'left:' + at.l * k + 'px;';
+      if ('r' in at) css += 'right:' + at.r * k + 'px;';
+      if ('c' in at) css += 'left:calc(50% + ' + at.c * k + 'px);';
+      if ('b' in at) css += 'bottom:' + at.b * k + 'px;';
+      if ('t' in at) css += 'top:' + at.t * k + 'px;';
+      d.style.cssText = css;
+      parent.appendChild(d);
+    }
+    /* one pad's buttons in parent, k their scale (a narrow screen's, or half
+       of it) */
+    function pad(parent, p, k) {
+      BUTTONS.forEach(function (b) { button(parent, p, b[0], b[1], b[2], b[3], k); });
+    }
+    function build() {
+      T.textContent = '';
+      held = {};
+      if ($('touchpads').value === 'two') {
+        var half = (T.clientWidth || innerWidth) / 2, tall = T.clientHeight || innerHeight;
+        [0, 1].forEach(function (p) {
+          var h = document.createElement('div');
+          h.className = 'half';
+          T.appendChild(h);
+          pad(h, p, Math.min(1, half / 380, tall / 250));
+          var w = document.createElement('div');
+          w.className = 'who';
+          w.textContent = 'PAD ' + (p + 1);
+          w.style.left = 'calc(50% - 20px)';
+          h.appendChild(w);
+        });
+      } else {
+        var k = Math.min(1, (T.clientWidth || innerWidth) / 420, (T.clientHeight || innerHeight) / 250);
+        pad(T, touchPad, k);
+        button(T, 'sw', 'SWITCH', (touchPad ? '2' : '1') + ' | ' + (touchPad ? '1' : '2'), 'sw', { c: -24, t: 12 }, k);
+      }
+      update();
+    }
     function update() {
-      var bits = 0;
-      for (var id in held) if (held[id]) bits |= PAD[held[id]];
-      Module.touchButtons = bits;
-      Array.prototype.forEach.call(T.children, function (d) { d.classList.toggle('on', !!(bits & PAD[d.dataset.b])); });
+      bits = [0, 0];
+      for (var id in held) if (held[id]) bits[held[id].p] |= PAD[held[id].b];
+      Module.touchButtons = bits[0];
+      Module.touchButtons2 = bits[1];
+      Module.touchPad2 = !T.hidden && ($('touchpads').value === 'two' || touchSwitched) ? 1 : 0;
+      Array.prototype.forEach.call(T.querySelectorAll('.tb'), function (d) {
+        d.classList.toggle('on', d.dataset.p !== 'sw' && !!(bits[+d.dataset.p] & PAD[d.dataset.b]));
+      });
     }
     function at(e) {
       var el = document.elementFromPoint(e.clientX, e.clientY);
-      return el && el.parentNode === T ? el.dataset.b : null;
+      return el && T.contains(el) && el.dataset.b && el.dataset.p !== 'sw' ? { p: +el.dataset.p, b: el.dataset.b } : null;
     }
     T.addEventListener('pointerdown', function (e) {
-      if (!e.target.dataset.b) return;
+      var d = e.target.dataset;
+      if (!d.b) return;
       e.preventDefault();
-      held[e.pointerId] = e.target.dataset.b;
+      if (d.p === 'sw') {           /* the 1|2 button: the other pad */
+        touchPad ^= 1;
+        touchSwitched = true;
+        build();
+        return;
+      }
+      held[e.pointerId] = { p: +d.p, b: d.b };
       update();
     });
     /* a thumb slides from one button to the next (a touch's pointer is
@@ -517,13 +587,17 @@
     });
     function up(e) { if (e.pointerId in held) { delete held[e.pointerId]; update(); } }
     ['pointerup', 'pointercancel'].forEach(function (n) { addEventListener(n, up); });
+    var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    var shown = null;
+    showTouch = function () {
+      var m = $('touchmode').value;
+      T.hidden = !started || m === 'off' || (m === 'auto' && !coarse);
+      var now = T.hidden ? '' : $('touchpads').value + ':' + (T.clientWidth || innerWidth) + 'x' + (T.clientHeight || innerHeight);
+      if (now !== shown) { shown = now; if (!T.hidden) build(); }
+      update();
+    };
+    addEventListener('resize', function () { showTouch(); });
   })();
-  var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-  function showTouch() {
-    var m = $('touchmode').value;
-    $('touch').hidden = !started || m === 'off' || (m === 'auto' && !coarse);
-    if ($('touch').hidden) Module.touchButtons = 0;
-  }
 
   /* ---- the disc in IndexedDB: 'meta' (the image's files) and each file's
      parts, Blobs ('part:NAME:I') ---- */
@@ -786,6 +860,25 @@
     FS.syncfs(false, function () {});
     showPack();
   };
+
+  /* ---- the slots while playing: a card out, in, the two swapped
+     (port/host/web.c's web_card_toggle, cards.c's host_card_toggle; at the
+     game's next frame) ---- */
+  function cardSlots() {
+    if (!started || !Module._web_card_present) { $('cardslots').textContent = ''; return; }
+    $('cardslots').textContent = '(slot 1 ' + (Module._web_card_present(0) ? 'in' : 'empty') + ', slot 2 ' +
+      (Module._web_card_present(1) ? 'in' : 'empty') + ')';
+  }
+  [['card1toggle', 0], ['card2toggle', 1], ['cardswap', -1]].forEach(function (c) {
+    $(c[0]).onclick = function () {
+      if (!started || !Module._web_card_toggle) { status('The cards change while the game runs: press Play first'); return; }
+      Module._web_card_toggle(c[1]);
+      setTimeout(function () {
+        cardSlots();
+        status('Memory cards: ' + $('cardslots').textContent.replace(/[()]/g, ''));
+      }, 200);
+    };
+  });
 
   /* ---- the memory card's file: downloaded, or replaced by an uploaded
      one (put in as a new card when the game runs: port/host/web.c) ---- */

@@ -256,6 +256,7 @@ void host_gl_present(void) {
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     psxgl_present(gl, 0, (dw - w) / 2, (dh - h) / 2, w, h);
+    host_menu_draw_gl(dw, dh); /* (the card menu, when it is open: menu.c) */
     SDL_GL_SwapWindow(win);
 }
 

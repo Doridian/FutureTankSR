@@ -36,7 +36,14 @@
 //   --keys "S:KEY..." keys pressed at S seconds after Play ("8:Enter,9.5:x")
 //   --taps "S:BUTTON..." the page's on-screen buttons pressed (the mouse's
 //                     pointer, as a finger's: "8:START,9.5:CROSS"; with
-//                     --set touchmode=on)
+//                     --set touchmode=on); 2/BUTTON pad 2's (two pads side by
+//                     side: --set touchpads=two), A+B fingers on both at once,
+//                     SWITCH the one pad's 1|2 button
+//   --touch           a touch screen (Chromium's touch emulation: the page sees
+//                     a coarse pointer, and --taps are touches, by CDP's
+//                     Input.dispatchTouchEvent, several fingers at once)
+//   --clicks "S:ID..." the page's button ID clicked S seconds after Play (the
+//                     settings' card1toggle, card2toggle, cardswap)
 //   --shots DIR       a screenshot of the page every --shot-every seconds (5)
 //   --shot-every S
 //   --gpu             the machine's GPU (ANGLE on Vulkan, or --angle B); the
@@ -83,6 +90,7 @@ const pos = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--gpu') opt.gpu = true;
+  else if (a === '--touch') opt.touch = true;
   else if (a === '--fast-raf') opt.fastRaf = true;
   else if (a === '--mod') (opt.mods = opt.mods || []).push(argv[++i]);
   else if (a.startsWith('--')) opt[a.slice(2)] = argv[++i];
@@ -134,8 +142,9 @@ const other = { headless: true,
                 ...(browser === 'webkit' && process.env.WEBKIT ? { executablePath: process.env.WEBKIT } : {}),
                 ...(browser === 'firefox' ? { firefoxUserPrefs: { 'media.autoplay.default': 0, 'media.volume_scale': '0.0',
                                                                   'webgl.force-enabled': true } } : {}) };
-const ctx = await pw[browser].launchPersistentContext(profile, browser === 'chromium' ? { ...launch, viewport, acceptDownloads: true }
-                                                                                     : { ...other, viewport });
+const touch = opt.touch ? { hasTouch: true } : {};
+const ctx = await pw[browser].launchPersistentContext(profile, browser === 'chromium' ? { ...launch, viewport, acceptDownloads: true, ...touch }
+                                                                                     : { ...other, viewport, ...touch });
 console.log('browser: ' + browser + ' ' + (ctx.browser() ? ctx.browser().version() : ''));
 const page = ctx.pages()[0] || await ctx.newPage();
 const hashes = [];
@@ -225,7 +234,9 @@ if (opt.shots) {
   await page.screenshot({ path: path.join(opt.shots, '0000s_page.png') });
 }
 let cdp = null;
-if ((+opt.throttle > 1 || opt['cpu-profile']) && browser === 'chromium') cdp = await ctx.newCDPSession(page);
+if ((+opt.throttle > 1 || opt['cpu-profile'] || opt.touch) && browser === 'chromium') cdp = await ctx.newCDPSession(page);
+if (opt.touch) console.log('touch: coarse pointer ' + await page.evaluate(() => matchMedia('(pointer: coarse)').matches) +
+                           ', on-screen buttons ' + await page.evaluate(() => !document.getElementById('touch').hidden));
 if (+opt.throttle > 1 && cdp)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: +opt.throttle });
 let profiling = false;
@@ -234,7 +245,7 @@ if (opt.play !== 'play') await page.evaluate(() => { document.getElementById('ne
 await page.click('#' + opt.play);
 const t0 = Date.now();
 const timed = o => o ? o.split(',').map(s => { const i = s.indexOf(':'); return [+s.slice(0, i), s.slice(i + 1)]; }) : [];
-const keys = timed(opt.keys), taps = timed(opt.taps);
+const keys = timed(opt.keys), taps = timed(opt.taps), clicks = timed(opt.clicks);
 let last = { t: t0, f: 0, w: 0, raf: 0, d: 0, b: 0, rd: 0 }, nextShot = +opt['shot-every'], nextReport = 5;
 const rows = [];
 while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
@@ -252,14 +263,38 @@ while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
     cardIn[0] = Infinity;
   }
   while (taps.length && taps[0][0] <= s) {
-    const [, b] = taps.shift();
-    const box = await page.locator(`#touch [data-b="${b}"]`).boundingBox();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.waitForTimeout(120);
-    const held = await page.evaluate(() => Module.touchButtons);
-    await page.mouse.up();
-    console.log(`tap ${b}: the page's buttons ${held} while held`);
+    const [, spec] = taps.shift();
+    const pts = [];
+    for (const one of spec.split('+')) {
+      const m = /^(?:([12])\/)?(\w+)$/.exec(one);
+      const sel = m[2] === 'SWITCH' ? '#touch [data-p="sw"]' :
+        `#touch [data-b="${m[2]}"]` + (m[1] ? `[data-p="${+m[1] - 1}"]` : '');
+      const box = await page.locator(sel).first().boundingBox();
+      pts.push({ x: box.x + box.width / 2, y: box.y + box.height / 2, id: pts.length });
+    }
+    if (cdp && opt.touch) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts });
+    } else {
+      await page.mouse.move(pts[0].x, pts[0].y);
+      await page.mouse.down();
+    }
+    await page.waitForTimeout(150);
+    const held = await page.evaluate(() => [Module.touchButtons, Module.touchButtons2, Module.touchPad2,
+                                            Module._web_frames ? Module._web_frames() : 0]);
+    if (cdp && opt.touch) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    else await page.mouse.up();
+    await page.waitForTimeout(50);
+    const after = await page.evaluate(() => [Module.touchButtons, Module.touchButtons2]);
+    console.log(`tap ${spec}: the page's buttons ${held[0]} (pad 1), ${held[1]} (pad 2) while held, ` +
+                `${after[0]}, ${after[1]} after; pad 2 connected ${held[2]}`);
+  }
+  while (clicks.length && clicks[0][0] <= s) {
+    const [, id] = clicks.shift();
+    await page.evaluate(i => document.getElementById(i).click(), id);
+    await page.waitForTimeout(400);
+    console.log(`click ${id}: ` + await page.textContent('#status') + ' (slot 1 ' +
+                await page.evaluate(() => Module._web_card_present(0)) + ', slot 2 ' +
+                await page.evaluate(() => Module._web_card_present(1)) + ')');
   }
   if (opt.shots && s >= nextShot) {
     const f = await page.evaluate(() => Module._web_frames ? Module._web_frames() : 0);
