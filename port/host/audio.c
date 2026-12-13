@@ -79,9 +79,15 @@ static int16_t to16(float v) {
  *   averaged over about a second) to 30 ms, up to 0.5% faster or slower
  *   (Catmull-Rom) while they are more than 5 ms off, the samples as they
  *   are while they aren't.
- * - Run dry (the game held up longer than the queue lasted), it plays
- *   silence until 40 ms are queued again; with more than 250 ms queued (a
- *   page that was hidden) it drops all but 40.
+ * - The target rises when the game holds the page up about as long as
+ *   the queue would last (a buffer that comes more than the target less
+ *   5 ms after the last one, within a second: to that wait plus 10 ms;
+ *   run dry: 20 ms more), up to 150 ms, and falls back by 1 ms a second
+ *   of playing: a slow device or a load keeps more queued, a fast one
+ *   keeps the latency low.
+ * - Run dry, it fades to silence from the last sample (no click) until the
+ *   target and 10 ms more are queued again; with more than 250 ms queued
+ *   (a page that was hidden) it drops all but that.
  * - A GainNode after it is the page's volume (Module.audioVolume; the
  *   settings change Module.webAudio.gain as the slider moves).
  *
@@ -121,10 +127,15 @@ EM_JS(int, web_audio_open, (int rate, double skew, double target), {
                 this.w = 0;                         /* frames written, ever */
                 this.r = 0;                         /* the read position (frames, fractional) */
                 this.base = q.srcRate / sampleRate * q.skew;    /* source frames an output frame */
-                this.target = q.srcRate * q.target;  /* the low point steered to (source frames) */
+                this.target0 = q.srcRate * q.target; /* the low point steered to (source frames) */
+                this.target = this.target0;         /* raised after a long wait, back down slowly */
+                this.targetMax = Math.max(this.target0, q.srcRate * 0.150);
+                this.decay = q.srcRate * 0.001;     /* 1 ms a second of playing */
+                this.ms = q.srcRate * 0.001;
                 this.band = q.srcRate * 0.005;
-                this.start = q.srcRate * 0.040;     /* queued before playing (again) */
-                this.max = q.srcRate * 0.250;
+                this.start = this.target + 10 * this.ms;    /* queued before playing (again) */
+                this.max = Math.max(q.srcRate * 0.250, this.target + 100 * this.ms);
+                this.last = [0, 0];                 /* the last frame played (a fade from it when dry) */
                 this.playing = false;
                 this.level = 0;                     /* the level, averaged */
                 this.low = 0;                       /* its low points, averaged */
@@ -145,8 +156,20 @@ EM_JS(int, web_audio_open, (int rate, double skew, double target), {
                     if (j === cap * 2) j = 0;
                 }
                 this.w += n;
-                if (this.lastPut >= 0 && currentTime - this.lastPut > this.maxApart) this.maxApart = currentTime - this.lastPut;
+                if (this.lastPut >= 0) {
+                    var apart = currentTime - this.lastPut;
+                    if (apart > this.maxApart) this.maxApart = apart;
+                    /* a wait longer than the queue is steered to keep: keep
+                       more from now on (a load, a slow device) */
+                    var need = apart * sampleRate * this.base + 10 * this.ms;
+                    if (apart < 1 && need > this.target + this.band) this.raise(need);   /* (not a hidden page) */
+                }
                 this.lastPut = currentTime;
+            }
+            raise(t) {
+                this.target = Math.min(t, this.targetMax);
+                this.start = this.target + 10 * this.ms;
+                this.max = Math.max(this.max, this.target + 100 * this.ms);
             }
             process(inputs, outputs) {
                 var L = outputs[0][0], R = outputs[0][1] || L, n = L.length, cap = this.cap, b = this.buf;
@@ -167,6 +190,10 @@ EM_JS(int, web_audio_open, (int rate, double skew, double target), {
                     /* the level, and its low points (each just before the
                        next buffer came), over about a second */
                     var dt = n / sampleRate;
+                    if (this.target > this.target0) {
+                        this.target = Math.max(this.target0, this.target - this.decay * dt);
+                        this.start = this.target + 10 * this.ms;
+                    }
                     this.level += (avail - this.level) * dt;
                     if (avail < this.wmin) this.wmin = avail;
                     if (avail < this.dip) this.dip = avail;
@@ -207,23 +234,29 @@ EM_JS(int, web_audio_open, (int rate, double skew, double target), {
                         }
                     }
                     for (var q = 0; q < i; q++) if (Math.abs(L[q]) > this.peak) this.peak = Math.abs(L[q]);
+                    if (i > 0) { this.last[0] = L[i - 1]; this.last[1] = R[i - 1]; }
                     if (ratio === 1.0001 && r - Math.floor(r) < n * 0.0001)
                         r = Math.floor(r);          /* (a shift of a hundredth of a sample) */
                     this.r = r;
-                    if (i < n) {                    /* run dry */
+                    if (i < n) {                    /* run dry: more kept from now on */
                         this.playing = false;
                         this.underruns++;
+                        this.raise(this.target + 20 * this.ms);
                     }
                 }
                 if (i < n) {
+                    /* silence, faded to from the last frame (no click) */
+                    var l = this.last[0], rr = this.last[1];
                     this.silent += n - i;
-                    for (; i < n; i++) { L[i] = 0; R[i] = 0; }
+                    for (; i < n; i++) { l *= 0.97; rr *= 0.97; L[i] = l; R[i] = rr; }
+                    this.last[0] = l; this.last[1] = rr;
                 }
                 if (++this.n % 64 === 0)            /* (5 times a second at 44.1 kHz) */
                     this.port.postMessage({ underruns: this.underruns, silentFrames: this.silent, trimmed: this.trimmed, written: this.w,
                                             queuedMs: this.level / (this.base * sampleRate) * 1000,
                                             lowMs: this.low / (this.base * sampleRate) * 1000, apartMs: this.maxApart * 1000,
                                             dipMs: this.dip / (this.base * sampleRate) * 1000,
+                                            targetMs: this.target / (this.base * sampleRate) * 1000,
                                             ratio: this.ratio / this.base, peak: this.peak });
                 if (this.n % 64 === 0) { this.maxApart = 0; this.dip = 1e9; this.peak = 0; }
                 return true;
@@ -242,6 +275,7 @@ EM_JS(int, web_audio_open, (int rate, double skew, double target), {
             s.peak = Math.max(s.peak || 0, d.peak); s.played = (s.played || 0) + (d.peak > 0 ? 1 : 0);
             s.apartMs = Math.max(s.apartMs || 0, d.apartMs);
             s.dipMs = Math.min(s.dipMs === undefined ? 1e9 : s.dipMs, d.dipMs);
+            s.targetMs = d.targetMs;
         };
         var gain = ctx.createGain();
         gain.gain.value = Module.audioVolume === undefined ? 1 : Module.audioVolume;
