@@ -434,6 +434,21 @@ class Plan:
 DIGEST_POOLS = {
     'D_8010304C': None,    # game/heap.h's heap (its words twice as many on the port)
     'D_801E7D08': None,    # B9E8.h's second arena's words (POLY_GT4s, their tags addresses)
+    # how much of the heap things took, and where its bottom and top were:
+    # structures with pointers are larger on a 64-bit host, and the heap
+    # is bigger (28D28's, 49BA0's and 4B16C's heap_bottom() marks)
+    'D_801F85EC': None, 'D_801F85F8': None, 'D_801F8608': None, 'D_801F8618': None,
+    'D_801F861C': None, 'D_801F8620': None, 'D_801F862C': None, 'D_801F8630': None,
+    'D_801F8634': None, 'D_801F8628': None,
+    'D_800D82D8': 'unkAEC',      # the heap's bottom before the scripts
+    'D_800D8DE8': 'unk10',       # the heap's bottom while the level is played
+    # the heap's top before the background (unk64); and unk50's crect,
+    # which 4B16C's func_8006032C's copy of the background's name runs into
+    # past unk3C[0x14] and mode where a pointer is 4 bytes, into padding
+    # where it is 8
+    'D_801DF20C': ['__builtin_offsetof(UnkStruct_801DF20C, unk4.unk64)',
+                   '__builtin_offsetof(UnkStruct_801DF20C, unk4.unk50.crect)'],
+    'D_80103040': 'unk4',        # how much of the second arena is taken
     # unk8's pads: what the heap had under a level's spawn points' pads,
     # which 28D28's func_80038D54 skips (D924's func_8001D728 copies them)
     'D_800D1EFC': ['%d * sizeof(UnkStruct_800D1EFC) + __builtin_offsetof(UnkStruct_800D1EFC, unk8.pad)' % i
@@ -442,8 +457,8 @@ DIGEST_POOLS = {
 # Scalars the game writes as bytes (the digest takes their bytes as they
 # are, not as a value, which a big-endian host keeps the other way round)
 DIGEST_BYTES = {
-    # 4B16C's func_8006032C copies the background's name, 22 bytes with its
-    # ";1", into unk3C[0x14] after ReadTIM: its last 4 over unk50's mode
+    # 4B16C's func_8006032C copies the background's name, more than 20
+    # bytes with its ";1", into unk3C[0x14] after ReadTIM: on over unk50's mode
     'D_801DF20C': ['unk4.unk50.mode'],
 }
 
