@@ -98,6 +98,7 @@ typedef struct GlBatch {
 /* what a batch is drawn into */
 typedef struct GlDest {
     GLuint fbo;                   /* drawn into: the multisampled one, or the image's */
+    GLuint tex;                   /* the image, when fbo is its (0: multisampled) */
     GLuint copy_fbo, copy_tex;    /* pass 2's copy of it, the image's size */
     int pw, ph;                   /* its size in pixels */
     int dox, doy;                 /* where native (0, 0) of the dithering's pattern is */
@@ -110,6 +111,7 @@ typedef struct GlHud GlHud;
 
 struct PsxGl {
     int es;                       /* an ES 3.0 context (GLSL ES 3.00) */
+    int tex_barrier;              /* glTextureBarrier (GL 4.5, ARB_ or NV_texture_barrier): pass 2 reads the image */
     int scale, max_scale, msaa, dither_opt;
     int hw, hh;                   /* hi's size */
 
@@ -201,8 +203,8 @@ void psxgl__rect_into(PsxGl *gl, GlBatch *b, const PsxPrim *p);
 /* the display into out (sized *wp x *hp) as gpu_gl.c draws it, at x pad
    pixels in (out's size w + 2 pad); 0 when the display is empty */
 int psxgl__display_into(PsxGl *gl, int pad, int *wp, int *hp);
-/* out (RGBA8, filtered) made w x h */
-void psxgl__out_size(PsxGl *gl, int w, int h);
+/* out (RGBA8, filtered) made w x h, bound and cleared to black */
+void psxgl__out_begin(PsxGl *gl, int w, int h);
 
 /* gl_precise.c's, for gpu_gl.c: the precise hint a polygon is drawn with
    (NULL: none; --interpolate's moved ones always, the precise path's above

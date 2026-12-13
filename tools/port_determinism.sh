@@ -7,15 +7,8 @@
 # give the same files.  The settings: the software renderer, and the GL
 # renderer at scale 2, 16:9, no in-between images (where it has no GL, the
 # port falls back to the software renderer and the check still holds).
-# The GL runs have two of radeonsi's ways off (AMD_DEBUG=nodcc,nooptvariant;
-# RADV_DEBUG=nodcc for zink on RADV; other drivers ignore them), each of
-# which made an RX 7900 XTX draw a frame differently now and then, at a
-# different frame each run, with or without ASLR (docs/PORT.md,
-# "Determinism"): delta colour compression (a 2x2-native-pixel tile of a
-# target sampled as it was before the last draws into it), and the
-# optimised shader variants it compiles in the background (the precise
-# path's floating point a bit apart from the first variant's, so a frame
-# drawn before the variant is ready differs by a unit here and there).
+# The driver's environment is the user's: AMD_DEBUG=nodcc,nooptvariant, which
+# it once needed on radeonsi, isn't (docs/PORT.md, "Determinism").
 #
 # usage: tools/port_determinism.sh EXE CUE INPUT FRAMES RUNS DIR
 set -e
@@ -27,14 +20,12 @@ fi
 mkdir -p "$DIR"
 rm -f "${DIR:?}"/*.hash "${DIR:?}"/*.wav "${DIR:?}"/*.log
 set -- soft "--renderer soft" gl "--renderer gl --scale 2 --aspect 16:9 --no-interpolate"
-export AMD_DEBUG RADV_DEBUG
 pids=
 while [ $# -gt 0 ]; do
     name=$1 flags=$2
     shift 2
     i=1
     while [ "$i" -le "$RUNS" ]; do
-        if [ "$name" = gl ]; then AMD_DEBUG=nodcc,nooptvariant RADV_DEBUG=nodcc; else AMD_DEBUG= RADV_DEBUG=; fi
         # (flags split on purpose)
         # shellcheck disable=SC2086
         nice -n 10 "$EXE" --headless --no-sound --frames "$FRAMES" --hash --input "$INPUT" $flags \

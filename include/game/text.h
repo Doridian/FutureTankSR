@@ -62,6 +62,18 @@ typedef struct UnkStruct_80062DA0 {
 } UnkStruct_80062DA0;
 SIZE_CHECK(UnkStruct_80062DA0, 0x2C);
 
+/* A text cursor on the stack is declared with this after its name:
+   func_80062DA0 leaves its bounds (unk20 to unk26) as they were, and
+   func_800628CC widens them with every character drawn, but only
+   func_80062DDC's are read (func_80062DFC).  On the PlayStation they start
+   as what the stack held, and never show; on the port they start at 0, not
+   at whatever the host's stack held. */
+#ifdef TARGET_PC
+#define TEXT_ON_STACK = { 0 }
+#else
+#define TEXT_ON_STACK
+#endif
+
 extern UnkStruct_80085CC4 D_80085CC4;
 extern UnkStruct_80085CC4 D_80085CD0;
 extern UnkStruct_80085CC4 D_80085CDC;

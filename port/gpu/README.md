@@ -163,10 +163,13 @@ writes the opaque pixels (untextured opaque primitives, and of the
 textured ones every texel without bit 15) without blending; pass 2, when
 the batch has semi-transparent primitives, the semi-transparent pixels
 (texels with bit 15, or every pixel of an untextured one), blended in the
-shader against a copy of the target's box of those primitives taken after
-pass 1: the GPU's four equations in 5-bit integers, clamped.  As no two
-semi-transparent primitives of a batch overlap, each pixel of pass 2 is
-written once.  The order is kept by a depth buffer: each primitive's
+shader against the target as pass 1 left it: the GPU's four equations in
+5-bit integers, clamped.  As no two semi-transparent primitives of a batch
+overlap, each pixel of pass 2 is written once, so with a texture barrier
+(GL 4.5, ARB_ or NV_texture_barrier) pass 2 reads the image it draws into
+after `glTextureBarrier()`; without one (ES, WebGL, macOS) and with
+`--msaa` it reads a copy of the box of those primitives taken after pass 1
+(docs/PORT.md, "Determinism", has why not always the copy).  The order is kept by a depth buffer: each primitive's
 depth is its place in the drawing order (a count that only grows, the
 depth buffers cleared when it wraps at 2^21), pass 1 writes it with the
 opaque pixels, and pass 2 draws a semi-transparent pixel only where its
@@ -195,7 +198,8 @@ vertices, perspective-correct texturing (planes of u/z, v/z, 1/z in
 `GlVtx.pu/pv/pw`, the triangle's u/v range in `uvb`), bilinear filtering
 after the CLUT (four texels, each through the window and the CLUT,
 transparency and bit 15 by weight), true colour (gouraud and blending
-unrounded; the target's 10 bits keep 4 times the 8-bit colour, so the
+unrounded; the target's 10 bits keep 4 times the 8-bit colour, rounded
+to them by the shader, not by the driver's export of the colour, so the
 copy back to VRAM is still 5 bits).  At scale 1 none of it applies.  `PsxPrim.hint` is a chain: each hint starts with a
 `PsxHint` (its magic, the next one), `psxhint_find()` walks it, so a
 primitive can carry more than one kind (the wide picture's side, precise
