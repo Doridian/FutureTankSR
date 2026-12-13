@@ -372,9 +372,15 @@ in NOTICES.md.
       node's and the page's pictures equal to native's over mission1, 60
       frames/s in headless Chromium with every enhancement on.  Deployed
       to GitHub Pages by CI from the snapshot (docs/PORT.md, "The
-      snapshot", "The page"): the port builds without the disc.  Left:
-      the software renderer chosen by itself where WebGL 2 is the CPU's,
-      an AudioWorklet for the sound, a real laptop's numbers, eu's page.
+      snapshot", "The page"): the port builds without the disc.  The page
+      takes either disc (the us or the eu module loaded by the disc's
+      SYSTEM.CNF), plays its sound through an AudioWorklet of its own,
+      chooses the software renderer by itself where WebGL 2 is missing or
+      the CPU's (with a note, and a setting to override), has every option
+      in its settings (Display, Enhancements, Sound, Controls: the keys
+      rebound, `--key`), on-screen buttons on touch screens, and in-between
+      frames above 60 Hz (seen with Chromium's animation frames unlimited).
+      Left: a real laptop's numbers (the CPU's and the GPU's share).
 - [ ] Packages built by CI on every push and attached to `v*` releases:
       an AppImage for Linux (x86-64, arm64), an `.exe` for Windows, an app
       for macOS, and a zip of the page.  None of them carries any of the
