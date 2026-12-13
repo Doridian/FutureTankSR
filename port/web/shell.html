@@ -146,6 +146,12 @@
     <div class="row"><span>Perspective-correct textures</span><input type="checkbox" id="perspective" checked></div>
     <div class="row"><span>Texture filtering</span><select id="filter">
       <option value="nearest">nearest (the PlayStation's)</option><option value="bilinear">bilinear</option></select></div>
+    <div class="row"><span>2D art (the HUD, menus, pictures)</span><select id="filter2d">
+      <option value="sharp">sharp (even when stretched)</option><option value="nearest">nearest (the PlayStation's)</option>
+      <option value="xbr">smoothed (xBR)</option></select></div>
+    <div class="row"><span>Resource pack <span id="packname" class="hint"></span></span><span>
+      <label class="file">Load resource pack (.zip)<input type="file" id="packpick" accept=".zip"></label>
+      <button type="button" class="quiet small" id="packforget" hidden>Remove</button></span></div>
     <div class="row"><span>True colour (no banding)</span><input type="checkbox" id="truecolor" checked></div>
     <div class="row"><span>Draw distance</span><select id="distance"><option value="1">the game's</option>
       <option value="1.5">1.5x</option><option value="2">2x</option><option value="max">2.5x (the most)</option></select></div>
@@ -181,6 +187,7 @@
   var statusEl = $('status');
   function status(s) { statusEl.textContent = s; }
   var CARD = '/save/card1.mcd';
+  var PACK = '/save/pack.zip';   /* a resource pack (docs/PORT.md), kept with the card */
   var VERSIONS = { 'SCUS_949.02': ['us', 'US, SCUS-94902'], 'SCES_010.23': ['eu', 'European, SCES-01023'] };
   var ready = false, started = false, syncTimer = 0, disc = null, loading = null;
 
@@ -204,6 +211,7 @@
       FS.syncfs(true, function (err) {
         if (err) console.warn('IndexedDB (the card):', err);
         ready = true;
+        showPack();
         showDisc(disc);
       });
     },
@@ -221,7 +229,8 @@
   /* ---- the settings (localStorage), each the default of a window
      (docs/PORT.md, "Planned": each enhancement on) ---- */
   var SETTINGS = ['renderer', 'scale', 'aspect', 'hud', 'msaa', 'dither', 'interp', 'fps', 'hdtext', 'subpixel',
-                  'perspective', 'filter', 'truecolor', 'distance', 'skipintro', 'sound', 'volume', 'touchmode'];
+                  'perspective', 'filter', 'filter2d', 'truecolor', 'distance', 'skipintro', 'sound', 'volume',
+                  'touchmode'];
   var defaults = {};
   function val(id) { var el = $(id); return el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; }
   function setVal(id, v) {
@@ -247,7 +256,7 @@
   function greyOut() {
     var soft = chosenRenderer() === 'soft';
     ['scale', 'aspect', 'hud', 'msaa', 'dither', 'interp', 'fps', 'hdtext', 'subpixel', 'perspective', 'filter',
-     'truecolor'].forEach(function (id) { $(id).closest('.row').classList.toggle('grey', soft); });
+     'filter2d', 'packpick', 'truecolor'].forEach(function (id) { $(id).closest('.row').classList.toggle('grey', soft); });
     $('fps').closest('.row').classList.toggle('grey', soft || !on('interp'));
     $('volume').closest('.row').classList.toggle('grey', !on('sound'));
   }
@@ -700,6 +709,30 @@
     }).catch(function (err) { status(err.message); });
   };
 
+  /* ---- the resource pack: one, in IDBFS beside the card ---- */
+  function hasPack() { try { FS.stat(PACK); return true; } catch (e) { return false; } }
+  function showPack() {
+    var has = ready && hasPack();
+    $('packname').textContent = has ? '(' + (localStorage.getItem('futuretanksr.packname') || 'pack.zip') + ')' : '';
+    $('packforget').hidden = !has;
+  }
+  $('packpick').onchange = function (e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    if (!ready) { status('Choose the disc first: the pack is kept with the memory card'); return; }
+    f.arrayBuffer().then(function (b) {
+      FS.writeFile(PACK, new Uint8Array(b));
+      localStorage.setItem('futuretanksr.packname', f.name);
+      FS.syncfs(false, function (err) { if (err) status('The browser didn\'t keep the pack: ' + err); });
+      showPack();
+    });
+  };
+  $('packforget').onclick = function () {
+    if (ready && hasPack()) FS.unlink(PACK);
+    FS.syncfs(false, function () {});
+    showPack();
+  };
+
   /* ---- the game ---- */
   function start() {
     if (started || !ready || !disc || disc.error) return;
@@ -727,6 +760,8 @@
       if (!on('perspective')) args.push('--no-perspective');
       if (v('filter') !== 'nearest') args.push('--filter', v('filter'));
       if (!on('truecolor')) args.push('--no-true-color');
+      if (v('filter2d') !== 'sharp') args.push('--2d-filter', v('filter2d'));
+      if (hasPack()) args.push('--pack', PACK);
     }
     if (v('distance') !== '1') args.push('--draw-distance', v('distance'));
     args.push(on('skipintro') ? '--skip-intro' : '--no-skip-intro');
