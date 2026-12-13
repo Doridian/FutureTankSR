@@ -1018,6 +1018,11 @@ PsxSpu *psxspu_create(void) {
     return spu;
 }
 
+/* the whole state's size (a snapshot's: port/host/rollback.c) */
+size_t psxspu_state_size(void) {
+    return sizeof(PsxSpu);
+}
+
 void psxspu_destroy(PsxSpu *spu) {
     if (spu)
         free(spu->hq_ram);

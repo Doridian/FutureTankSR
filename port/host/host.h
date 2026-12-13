@@ -30,6 +30,7 @@ extern int host_skip_intro;    /* --skip-intro (1), --no-skip-intro (0): intro.c
 extern double host_draw_distance; /* --draw-distance N (0: max): distance.c */
 
 extern int host_view_player;   /* --view N: player N-1's own view of two players (-1: split screen) */
+extern int host_windows;       /* --windows 2: each player's own view in a window of its own */
 
 /* views.c: --view (its walk of DrawOTag's table attached) */
 void host_views_init(void);
@@ -60,6 +61,14 @@ void host_video_inbetween(void); /* an in-between image (interp.c) to the window
 int host_quit_requested(void);
 uint32_t host_frame_hash(void);
 void host_frame_shot(const char *path);
+/* two windows (--windows 2, views.c): the second window's target begun
+   (*r: the renderer to draw it with, NULL the attached one, which now
+   draws into it; 0: none), its picture taken and the target ended; its
+   picture as a BMP (the first window's when there is none) */
+struct PsxRenderer;
+int host_video_alt_begin(const struct PsxRenderer **r);
+void host_video_alt_end(void);
+void host_frame_shot2(const char *path);
 
 /* video_gl.c: --renderer gl (the window's GL context, or an offscreen one
    headless, and port/gpu's GL renderer); 0 when it can't run here */
@@ -67,6 +76,13 @@ int host_gl_init(void);
 const uint32_t *host_gl_picture(int *w, int *h); /* RGBA bytes at the internal resolution */
 void host_gl_present(void);
 int host_gl_display_hz(void);      /* the window's display's refresh (0: unknown, headless) */
+/* two windows (video.c): the twin begun for picture slot (0 or 1) at VRAM's
+   x, y, w, h (0: no twin), and ended, the picture taken (into the second
+   window's framebuffer for slot; with want_rgba, also as RGBA bytes,
+   returned); slot's picture (-1: the first window's) to the second window */
+int host_gl_alt_begin(int slot, int x, int y, int w, int h);
+const uint32_t *host_gl_alt_end(int slot, int want_rgba, int *w, int *h);
+void host_gl_present2(int slot);
 double host_gl_bench(void);       /* --bench: the GL renderer's counts this frame (prof.h), the GPU's ms of a recent frame (-1: none) */
 
 /* wide.c: widescreen (--aspect's value: 0 for 4:3, -1 the window's; the
@@ -81,6 +97,10 @@ void host_hints_attach(void);
 void host_state_open(const char *path);
 void host_state_dump_at(long frame);
 void host_state_frame(uint32_t frame);
+int host_state_on(void);
+void host_state_skip(void);
+void host_state_hold(void);             /* (rollback: the lines held until confirmed) */
+void host_state_release(uint32_t upto); /* the held lines of the frames below upto */
 void host_state_call(int hook, uint32_t value); /* rand(), srand() (port_timing_check) */
 void host_digest_open(const char *path); /* --digest-log (digest.c) */
 void host_digest_at(const char *list);
@@ -99,6 +119,8 @@ void host_input_pads(const char *path); /* --pads: both, an online match's (--ne
 void host_input_key(const char *spec);
 /* --analog auto|on|off: the DualShock's analog mode (input.c) */
 void host_input_analog(const char *mode);
+int host_input_analog_local(int port, uint8_t sticks[4]);
+void host_input_analog_set(int port, int kind, const uint8_t sticks[4]);
 
 /* netplay.c: an online match (--netplay): its options (1 when argv[*i]
    is one, *i moved past its value), the set-up before the cards and the
@@ -109,6 +131,20 @@ void host_input_analog(const char *mode);
 extern int host_net_on;
 extern int host_net_local;     /* this instance's player, 0 or 1 */
 int host_net_option(int argc, char **argv, int *i);
+/* rollback.c: the game on a fiber, snapshots (-DPORT_ROLLBACK=ON) */
+int host_rb_option(int argc, char **argv, int *i);
+#ifdef PORT_ROLLBACK
+extern int host_resim, host_rb_check, host_rb_fiber, host_rb_slots;
+extern void (*host_rb_hook)(void);
+void host_rb_save(uint32_t frame);
+void host_rb_restore(uint32_t frame);
+void host_rb_yield(void);
+void host_rb_run(void (*entry)(void));
+#else
+#define host_resim 0
+#endif
+uint32_t *host_audio_frac(void);
+const char *host_net_transport(void);  /* the build's transport, for --version ("none": no --netplay) */
 void host_net_preinit(void);
 void host_net_init(void);
 void host_net_pads(uint16_t down[2]);

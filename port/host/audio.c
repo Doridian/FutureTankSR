@@ -427,12 +427,22 @@ void host_audio_init(const char *wav_path) {
 /* (the device's frames for one vertical blank at up to 384 kHz) */
 #define OUT_MAX (FRAME_MAX * 9 + 64)
 
+/* the fraction of a sample the vertical blanks have carried (a snapshot's:
+   rollback.c) */
+uint32_t *host_audio_frac(void) {
+    return &frac;
+}
+
 static void output(const int16_t *exact, const float *hqbuf, uint32_t frames) {
     static int16_t conv[FRAME_MAX * 2], dev_buf[OUT_MAX * 2];
     static float rs_out[OUT_MAX * 2];
     const int16_t *buf = exact;
     const int16_t *dbuf;
     uint32_t dframes = frames;
+
+    if (host_resim) {
+        return; /* (a frame played again: heard the first time) */
+    }
 
     if (hq) {
         for (uint32_t i = 0; i < frames * 2; i++) {

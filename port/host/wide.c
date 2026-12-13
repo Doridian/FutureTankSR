@@ -181,6 +181,47 @@ void port_wide_hud(const void *pools, int side) {
     }
 }
 
+/* two windows (views.c): what each player's view's pass made for the
+   wide picture (the HUD's ranges, the sky's columns, the world's draw call)
+   kept apart, slot 0's and slot 1's, and each window's drawing given its
+   own slot's */
+static struct {
+    HudRange ranges[RANGES];
+    int nranges, open_side, ranges_used, world_pending, nsky;
+    uintptr_t open_lo[POOLS], all_lo, all_hi, sky_first[2];
+    uint64_t sky[SKY_PRIMS][(sizeof(OTTag) + SKY_WORDS * 4 + 7) / 8];
+} wide_slot[2];
+
+#define SLOT_FIELDS(X) X(nranges) X(open_side) X(ranges_used) X(world_pending) X(nsky) X(all_lo) X(all_hi)
+#define SAVE(f) w->f = f;
+#define LOAD(f) f = w->f;
+
+void host_wide_slot_save(int slot) {
+    __typeof__(&wide_slot[0]) w = &wide_slot[slot];
+    SLOT_FIELDS(SAVE)
+    memcpy(w->ranges, ranges, sizeof ranges);
+    memcpy(w->open_lo, open_lo, sizeof open_lo);
+    memcpy(w->sky_first, sky_first, sizeof sky_first);
+    memcpy(w->sky, sky, sizeof(sky[0]) * (size_t) nsky);
+}
+
+void host_wide_slot_load(int slot) {
+    __typeof__(&wide_slot[0]) w = &wide_slot[slot];
+    SLOT_FIELDS(LOAD)
+    memcpy(ranges, w->ranges, sizeof ranges);
+    memcpy(open_lo, w->open_lo, sizeof open_lo);
+    memcpy(sky_first, w->sky_first, sizeof sky_first);
+    memcpy(sky, w->sky, sizeof(sky[0]) * (size_t) nsky);
+}
+
+/* (before the second view's pass: none of the first's) */
+void host_wide_slot_clear(void) {
+    ranges_clear();
+    world_pending = 0;
+    nsky = 0;
+    sky_first[0] = sky_first[1] = 0;
+}
+
 #ifdef PORT_HAVE_GL
 static PsxGl *wide_gl;
 static const PsxGlWideHint hint_left = {{PSXGL_WIDE_MAGIC, NULL}, -1};

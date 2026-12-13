@@ -55,6 +55,11 @@ static const char *bench_csv;   /* --bench-csv: every frame's times */
 
 /* the game's main (src/3370.c, as sr_main on the port) */
 int sr_main(void);
+#ifdef PORT_ROLLBACK
+static void game_main(void) {
+    sr_main();
+}
+#endif
 
 void port_log(const char *fmt, ...) {
     va_list ap;
@@ -158,6 +163,24 @@ void port_host_vblank(void) {
     const double period = 1.0 / 59.94;
 #endif
 
+#ifdef PORT_ROLLBACK
+    /* the end of the game's frame: the host's loop (rollback.c); a frame
+       played again is neither shown nor paced, only its pads read */
+    if (host_rb_fiber) {
+        host_rb_yield();
+    }
+    if (host_resim) {
+        port_vblanks++;
+        host_input_poll();
+        if (host_rb_hook) {
+            host_state_frame(port_vblanks); /* (held: the line written again) */
+        } else {
+            host_state_skip();
+        }
+        return;
+    }
+#endif
+
     port_vblanks++;
     libgpu_port_log_frame(port_vblanks);
     prof_enter(PROF_PRESENT);
@@ -184,6 +207,10 @@ void port_host_vblank(void) {
 
         snprintf(path, sizeof(path), "%s/%06u.bmp", host_shot_dir, port_vblanks);
         host_frame_shot(path);
+        if (host_windows == 2) {
+            snprintf(path, sizeof(path), "%s/%06u-2.bmp", host_shot_dir, port_vblanks);
+            host_frame_shot2(path);
+        }
     }
     if (host_quit_requested() || (host_max_frames > 0 && port_vblanks >= (uint32_t) host_max_frames)) {
         port_log("stopped at frame %u (picture %08x)\n", port_vblanks, host_frame_hash());
@@ -340,7 +367,16 @@ static void usage(void) {
             "  --net-server URL  the signaling server (matchbox's protocol; ws://127.0.0.1:3536)\n"
             "  --net-delay N     the input delay in frames (3); both players' must be the same\n"
             "  --net-ice URL     a STUN or TURN server (stun:stun.l.google.com:19302; none: none)\n"
+            "  --net-ice turn:USER:PASS@HOST:PORT  a TURN server (repeatable, with STUN's)\n"
+            "  --net-relay       only through the TURN server (neither address told the other)\n"
+            "  --net-rollback W  rollback, up to W frames predicted (a -DPORT_ROLLBACK=ON build; 0: lockstep)\n"
+            "  --rollback-check D  every frame, the state D frames back restored and played again,\n"
+            "                    each frame compared (a -DPORT_ROLLBACK=ON build)\n"
             "  --net-log FILE    each frame's pads and digest\n"
+            "  --net-selftest    a data channel between two peers in this process, and exit\n"
+            "                    (0: the build's transport works)\n"
+            "  --windows 2       two players at one machine: each player's own view in a\n"
+            "                    window of its own (shots: NNNNNN-2.bmp the second's)\n"
             "  --view N          two players: player N's own view, the whole window as one\n"
             "                    player's (1 or 2; split: the game's split screen, the default)\n"
             "  --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro\n"
@@ -396,6 +432,7 @@ int main(int argc, char **argv) {
             host_headless = 1;
         } else if (strcmp(a, "--version") == 0) {
             printf("FutureTankSR %s (%s), a port of Steel Reign\n", RELEASE, PORT_VERSION_NAME);
+            printf("online matches (--netplay): %s\n", host_net_transport());
             return 0;
         } else if (strcmp(a, "--frames") == 0 && i + 1 < argc) {
             host_max_frames = atol(argv[++i]);
@@ -536,10 +573,16 @@ int main(int argc, char **argv) {
                 port_fatal("--view %s: 1, 2 or split\n", argv[i]);
             }
             view_given = 1;
+        } else if (strcmp(a, "--windows") == 0 && i + 1 < argc) {
+            host_windows = atoi(argv[++i]);
+            if (host_windows != 1 && host_windows != 2) {
+                port_fatal("--windows %s: 1 or 2\n", argv[i]);
+            }
         } else if (strcmp(a, "--skip-intro") == 0) {
             host_skip_intro = 1;
         } else if (strcmp(a, "--no-skip-intro") == 0) {
             host_skip_intro = 0;
+        } else if (host_rb_option(argc, argv, &i)) {
         } else if (host_net_option(argc, argv, &i)) {
             /* --netplay, --net-server, --net-delay, --net-ice, --net-log (netplay.c) */
         } else if (host_cards_option(argc, argv, &i)) {
@@ -586,6 +629,15 @@ int main(int argc, char **argv) {
         host_view_player = host_net_local; /* (an online match: one's own player's view) */
     }
     host_no_pace = pace >= 0 ? !pace : host_headless;
+    if (host_windows == 2) {
+        if (host_net_on || (view_given && host_view_player < 0)) {
+            port_fatal("--windows 2: two players at one machine (not with --netplay or --view split)\n");
+        }
+        if (interp_on > 0) {
+            port_log("--windows 2: no in-between images (the GL renderer's twin draws the second window)\n");
+        }
+        interp_on = 0;
+    }
     if (interp_on < 0) {
         interp_on = !host_headless || interp_fps > 0;
     }
@@ -622,6 +674,11 @@ int main(int argc, char **argv) {
     }
     /* crt0: InitHeap (the game's own arena is its .data: port/psyq/libapi.c
        does nothing), then main; main's return is the end */
+#ifdef PORT_ROLLBACK
+    if (host_rb_check || host_rb_hook) {
+        host_rb_run(game_main); /* (never returns) */
+    }
+#endif
     sr_main();
     port_log("main returned at frame %u\n", port_vblanks);
     return 0;

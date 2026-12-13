@@ -185,8 +185,9 @@ digital, as the emulator's pad in the checks is, unless a script's line
 has `ANALOG` or a stick (`LX=0x00`, `2:RY=0xFF`: from that line, until
 a line without; the port's only: psx_run's pad is digital and its
 parser refuses them), so `port-check` and the references don't move.  An
-online match carries only buttons, so its pads stay digital
-(netplay.c), as do `--pads` replays.
+online match carries each pad's kind and sticks with its buttons
+(netplay.c), so a player's DualShock is analog on both sides, and
+`--net-log`'s lines carry them for `--pads` replays (docs/NETPLAY.md).
 
 `--input` takes the scripts `make shift-check` plays in the emulator
 (tools/inputs/, tools/src/psx_run.c has the format), so a headless run
@@ -1683,14 +1684,41 @@ pictures (frame 4300's hash at max).  The shots are in
 - **The land is all there.**  The map is 64 by 64 cells, all loaded,
   and the rows are clamped to it, so the edge of the level shows where
   the game never let it.
-- **Two players.**  The split screen keeps the game's 0x733, and each
-  player's own view ("Multiplayer") has no pass of its own yet.
+- **Two players.**  The split screen keeps the game's 0x733.  A
+  player's own view ("Multiplayer") is one player's drawing, and gets the
+  pass inside it (below).
 - **The cost.**  Each frame's view is drawn twice, and the pass's
   primitives (18 million over mission1 at max) replace the game's.
   Headless with the software renderer, mission1's 7200 frames take 14.6 s
   at max against 10.5 s without: under a millisecond a frame.
 - **The sky's backdrop.**  The skyline drawn into the sky's ring now
   meets real land in front of it.
+
+**Inside a player's own view.**  views.c's pass ("Multiplayer") draws
+the local player's view as one player's game would, so its
+`func_80037164` asks `port_far_view()` like any one-player view.  The
+two passes nest:
+
+1. The view's pass takes the game's state.
+2. The view's `func_80037164` runs once, into the view's own table.
+3. The far pass takes the state again (its own buffer) and runs with
+   the far distance.
+4. It gives that state back.
+5. The view's pass gives back its own.
+
+Each pass has its own memory (distance.c's `Pass`): an ordering table,
+pools, land blocks and copies, so the far pass doesn't reuse the view's
+table under it.  `host_timing_quiet` is restored to what it was, still
+1 inside the view's pass.  libgpu's walk hooks chain the same way:
+views.c's walk puts the view's table where the game's split tables
+start, and distance.c's walk, under it, puts the far primitives into
+that table's places.  The proof: over the versus scripts' 6000 frames
+(`setarch -R`, the PORT_STATE_SECTIONS build), `--state-log` is the same
+for the split screen, `--view 1 --draw-distance 2` and `--view 2
+--draw-distance max`.  `PORT_FAR_CHECK=1 PORT_VIEW_CHECK=1` finds every
+variable given back by both passes, every frame.  Player 1's view at max
+shows the cranes and pylons beyond the game's 0xC00 (frame 2400 in the
+main checkout's `scratch/mp2/shots/v1d/`, against `v1/`).
 
 ### Resource packs
 
@@ -1910,6 +1938,8 @@ Steel Reign's two-player game is a split screen on one PlayStation.
 The port keeps that screen by default, and adds two things:
 
 - `--view N`: player N's own full view of the same game.
+- `--windows 2`: two players at one machine, each with their own full
+  view in a window of their own, from one simulation.
 - `--netplay`: an online match, in which each player's instance shows
   its own player's view.  docs/NETPLAY.md covers it.
 
@@ -1917,6 +1947,7 @@ The port keeps that screen by default, and adds two things:
 futuretanksr --input2 tools/inputs/versus2.us.txt --input tools/inputs/versus.us.txt DISC.cue  # the split screen
 futuretanksr --view 1 DISC.cue      # player 1's view, the whole window (controller 1 and 2 as usual)
 futuretanksr --view 2 DISC.cue      # player 2's
+futuretanksr --windows 2 DISC.cue   # both: player 1's window and player 2's
 futuretanksr --netplay host DISC.cue / --netplay join CODE DISC.cue
 ```
 
@@ -2006,15 +2037,74 @@ targets (34B68's `RADAR_PLAYERS`).
 Pictures of both players' views and of the split screen are in the main
 checkout's `scratch/mp/` (not in git).
 
+**The wide picture's HUD in a player's view.**  wide.c keeps the HUD's
+ranges in the pools (eight at most) to move the HUD to the wide
+picture's edges.  The split screen's ranges used to fill them before the
+view's own, so player 2's right-hand HUD stayed where the game puts it
+(16:9, frame 3900 of the versus scripts).  Each view's pass now starts
+with the wide picture's ranges and sky columns cleared
+(`host_wide_slot_clear`).  The split screen's primitives aren't drawn in
+a player's view, so nothing needs its ranges.
+
+**Two windows** (`--windows 2`): player 1's view in the first window,
+player 2's in a second, both from the one simulation, for two players at
+one machine.
+
+1. **Two passes.**  `port_own_view` runs views.c's pass twice: player
+   1's into slot 0 and player 2's into slot 1.  Each slot has its own
+   memory (distance.c's `Pass`: table, pools, land blocks; and its own
+   draw distance pass with its own walk).  Each pass gives the state
+   back, so the simulation is the split screen's.
+2. **The second window's drawing.**  At the start of the frame's
+   DrawOTag, libgpu's otag hook (`libgpu_port_set_otag_hook`) finds the
+   list that reaches the game's tables.  It draws that list once more,
+   slot 1's table in place of the game's (`libgpu_port_draw_alt`), then
+   DrawOTag draws slot 0's into VRAM as `--view 1` does.  The second
+   drawing goes into another target: a copy of VRAM for the software
+   renderer, the GL renderer's twin (the in-between images'), never
+   VRAM itself.  GP0's state is given back after it, and it is neither
+   recorded (`--gpulog`) nor watched.
+3. **What each window's drawing needs of its own.**
+   - The wide picture's HUD ranges and sky columns (wide.c's
+     `host_wide_slot_save`/`load`).
+   - The precise path's tables (`host_precise_sets`): each view's
+     projections go into its window's set, the rest into both.  Each
+     window's corners are then found as one view alone would find them.
+4. **The picture.**  It is taken from the target when that drawing ends,
+   one for each buffer the game flips.  The software renderer keeps it
+   in memory; GL draws it at the second window's size into a
+   framebuffer of its own.  At the vertical blank, the second window
+   shows the picture of the buffer on display, if one was drawn into it
+   in the last two frames.  Otherwise (the menus, one player's game) it
+   shows the first window's picture.
+5. **The windows.**  The second window shares the GL context (made
+   current for its present, swap interval 0, so the first window
+   paces).  The software renderer gives it its own SDL renderer.
+   Closing either window ends the run.  `--shots` writes the second
+   window's picture beside the first's (`NNNNNN-2.bmp`).  In-between
+   images are off with two windows: the twin draws the second window.
+
+The proof (us, the versus scripts, 6000 frames):
+
+- **The state.**  With the state build (`setarch -R`, `PORT_VIEW_CHECK=1
+  PORT_FAR_CHECK=1`), `--windows 2` and `--windows 2 --draw-distance
+  max` give the split screen's `--state-log`.
+- **The pictures.**  Every 300 frames from 1500, the first window's
+  picture is `--view 1`'s and the second's is `--view 2`'s, byte for
+  byte.  Checked with the software renderer and draw distance 2, and with
+  GL at 2x, 16:9 and draw distance 2 (`AMD_DEBUG=nodcc,nooptvariant`).
+- **The windows.**  With SDL's offscreen video driver, 2500 frames ran
+  with both windows, GL and soft.
+
+The shots are in the main checkout's `scratch/mp2/shots/` (`w2g/`
+against `v1g/`, `v2g/`).
+
 **Limits.**
 
-- **No draw distance.**  `--draw-distance` has no pass in a player's
-  own view.
 - **The lock-on** aims from the split screen's projections, which is
   the game's own behaviour, not the full view's.
-- **One window per instance.**  Two windows from one simulation, one
-  for each player at one machine, aren't written.  Two players at one
-  machine have the split screen, as on the PlayStation.
+- **Two windows natively only.**  The page has one canvas.  And two
+  windows have no in-between images.
 - **Little checked on eu.**  eu's versus scripts (versus.eu.txt,
   versus2.eu.txt) pass `make VERSION=eu port-net-check`; the views
   themselves weren't looked at on eu.  Its screen is 0x100 lines high, and
@@ -2215,6 +2305,61 @@ largest single function.  The soft renderer's time is its spans' pixels
 (`draw_span`, 10% of the thread in the profile); a modulation table or
 SIMD by hand would be next.  The GPU's time on a laptop's GPU, and a real
 display above 60 Hz, weren't measured.
+
+**120 Hz with the CPU throttled: the ceiling.**  Measured again on
+2026-12-12 (web_check.mjs `--gpu --raf-hz 120`, mission1, 16:9,
+`--draw-distance 2`, seconds 45-60 of the run, the machine shared with
+other builds), the game's own frames and the in-between images a second:
+
+| CPU throttled | frames/s | the game's thread a frame | animation frames/s | in-between images/s |
+| --- | --- | --- | --- | --- |
+| 1x | 59.8-60.0 | 8.4-9.3 ms | 120 | 2.8-10.1 |
+| 2x | 59.8-60.0 | 10.4-12.1 ms | 114-120 | 0 |
+| 3x | 52.3-57.8 | 17.1-18.7 ms | 70-75 | 0-0.6 |
+| 4x | 44.2-53.5 | 18.2-22.1 ms | 61-72 | 0-1.0 |
+| 6x (no draw distance) | 59.8-60.0 | 13.9-15.4 ms | 85-104 | 0-0.2 |
+| 6x, `--no-interpolate` | 59.9-60.0 | 12.4-14.0 ms | 108-118 | 0 |
+
+Natively (`--bench`, gl 3x 16:9, mission1's frames 2301-4000, CPU
+ms a frame), `--fps 120` against none:
+
+| | none | `--fps 120` |
+| --- | --- | --- |
+| game C (with the driver's time) | 0.39 | 0.82 |
+| gl: prims, draws, wide | 0.15, 0.06, 0.15 | 0.45, 0.28, 0.56 |
+| interp: record, images | | 0.11, 0.22 |
+| total | 1.13 | 2.87 |
+
+So an in-between image costs about 0.87 ms of the CPU natively, three
+quarters of a whole frame of the game's: the recorder is 0.11 ms, but the
+image is the frame's primitives drawn again through the GL renderer
+(batches, hints, the wide picture), plus the corners' projections.  In
+the page at 6x that is about 5 ms, where the frame has 3 ms left (16.7
+ms less 13.7 ms of the game's own).  And it isn't the in-between's cost
+alone: the page has one thread, and the browser shows a picture only
+when the thread gives it back.  Two pictures a game frame (its own and
+an in-between, 120 a second) need the thread back twice in 16.7 ms, the
+in-between drawn with more than half a refresh (4.2 ms) before the next
+vertical blank; with 13.7 ms of the game's own a frame (6x), even a free
+in-between can't be shown, and the animation frames themselves fall to
+85-104 a second.  The ceiling at 6x is the game's own 60 pictures a
+second, which it keeps.  To pass it:
+
+- the game's own frame under about 8 ms at 6x (about 1.3 ms unthrottled,
+  against the 3.2 ms the last round measured without draw distance); or
+- the game's frame cut in two by a turn of the browser (an Asyncify
+  unwind inside it, at its DrawOTag), with the in-between drawn in the
+  other half; or
+- the game in a Worker (an OffscreenCanvas for the GL renderer), the
+  page's thread left to present: its waits would be Atomics.wait on a
+  SharedArrayBuffer, which needs the COOP/COEP headers GitHub Pages can't
+  send.
+
+A cheaper in-between itself would be the frame's batches kept on the GPU
+with both positions of each corner and drawn again with t as a uniform
+(the draw calls only, about 0.1 ms): it would help a display above 60 Hz
+on a mid machine (1-2x, where 3-10 a second are drawn now), not 6x.
+None of it is done.
 
 
 ## WebAssembly
@@ -2579,6 +2724,44 @@ the disc's bytes, and asks for the player's disc the first time:
 - **The page**: its three files in a zip (`futuretanksr-web.zip`, us's),
   to serve anywhere ("The page").
 
+**Online matches in the packages.**  Each native package carries the
+transport (docs/NETPLAY.md, "The transport"), and the page has the
+browser's WebRTC.  CI configures with `-DPORT_NETPLAY=FETCH
+-DOPENSSL_USE_STATIC_LIBS=TRUE`: libdatachannel (with libjuice, usrsctp
+and plog) is fetched at `PORT_LIBDATACHANNEL_TAG` and built into the
+executable.
+
+- **OpenSSL** (libdatachannel's DTLS) is linked statically: Ubuntu's
+  `libssl-dev`, MSYS2's `mingw-w64-clang-x86_64-openssl`, and on macOS
+  OpenSSL built in the job for arm64 and x86-64 and joined by `lipo`
+  (Homebrew's is one architecture's), cached by version.
+- **The C++ runtime** is static too: `-static-libstdc++` on Linux,
+  `-static` with libc++ on Windows; macOS has the system's libc++.  A
+  package needs nothing new of the system.
+- **The licenses**: the fetched build copies its parts' licenses into
+  `BUILD/licenses` (CMake).  CI adds OpenSSL's, and each package
+  carries them: the AppImage in `usr/share/doc/futuretanksr`, the zip in
+  `licenses/`, the dmg in `Resources/licenses`.
+- **The checks.**  `--version` says what the build has (`online matches
+  (--netplay): WebRTC data channels (libdatachannel)`, or `none in this
+  build`), and every job checks it.  `--net-selftest` joins two peer
+  connections in the process directly (no signaling server, host
+  candidates only), opens a data channel and sends a message each way.
+  That runs ICE, DTLS through the static OpenSSL, and SCTP.  The Linux
+  job runs it on the build and appimage.py on the AppImage, the Windows
+  job on the .exe, and the macOS job on the app (and under Rosetta where
+  the runner has it).  The Linux job also checks with `ldd` that neither
+  libssl, libcrypto nor libstdc++ is needed of the system.
+
+Checked here (2026-12-12): the appimage job's steps in its container
+(`port/tools/ci/linux.Containerfile`, now with `libssl-dev` and `git`),
+x86-64.  libdatachannel v0.24.1 fetched and built, `ldd` clean,
+`--net-selftest` passing in 1.0 s, the 8.1 MB AppImage's `--version` and
+`--net-selftest` passing, and the five licenses in its doc directory.
+The workflow passes actionlint 1.7.12.  The Windows and macOS jobs
+weren't run here: no Windows or Mac, and no OpenSSL for zig's MinGW
+target here.
+
 **The disc** (`port/host/discfind.c`, Fuse64's `romfind.c`): a package
 is started from its icon, with no arguments. With no disc on the command
 line and a window to come, the port takes the disc it was given before
@@ -2629,6 +2812,9 @@ podman run --rm -v $PWD:$PWD -w $PWD -e APPIMAGE_EXTRACT_AND_RUN=1 futuretanksr-
     'cmake -S port -B build/ci -G Ninja -DPORT_SNAPSHOT=ON -DCMAKE_C_COMPILER=clang \
          -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld && cmake --build build/ci &&
      python3 port/tools/appimage.py build/ci --disc "disc/us/Steel Reign (USA).cue"'
+# (with the transport, as CI: add -DCMAKE_CXX_COMPILER=clang++ -DPORT_NETPLAY=FETCH
+#  -DOPENSSL_USE_STATIC_LIBS=TRUE, and copy /usr/share/doc/libssl-dev/copyright
+#  to build/ci/licenses/OpenSSL-copyright)
 ```
 
 (`podman build --arch arm64` for arm64's, run under qemu-user through

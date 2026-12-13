@@ -129,14 +129,15 @@ addToLibrary({
   },
 
   rtcw_pc_new__deps: ['$RTCW', '$UTF8ToString'],
-  rtcw_pc_new: function (ice) {
+  rtcw_pc_new: function (ice, relay) {
     if (typeof RTCPeerConnection === 'undefined') {
       RTCW.log(2, 'this browser has no WebRTC (RTCPeerConnection)');
       return -1;
     }
     let pc;
     try {
-      pc = new RTCPeerConnection({ iceServers: RTCW.iceServers(UTF8ToString(ice)) });
+      pc = new RTCPeerConnection({ iceServers: RTCW.iceServers(UTF8ToString(ice)),
+                                   iceTransportPolicy: relay ? 'relay' : 'all' });
     } catch (e) {
       RTCW.log(2, 'RTCPeerConnection: ' + e.message);
       return -1;
