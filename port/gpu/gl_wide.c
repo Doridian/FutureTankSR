@@ -305,9 +305,9 @@ static void screen_swap(Screen *s) {
     d = s->ms_dirty, s->ms_dirty = s->tw_ms_dirty, s->tw_ms_dirty = d;
 }
 
-void psxgl__wide_twin(PsxGl *gl, int begin, int x, int y, int w, int h) {
+int psxgl__wide_twin(PsxGl *gl, int begin, int x, int y, int w, int h) {
     GlWide *wd = gl->wide;
-    int S = gl->scale;
+    int S = gl->scale, shown = 0;
     if (begin) {
         wd->twin = 1;
         wd->tw_world = wd->world, wd->tw_only = gl->wide_only, wd->tw_tick = wd->tick;
@@ -335,6 +335,9 @@ void psxgl__wide_twin(PsxGl *gl, int begin, int x, int y, int w, int h) {
             s->tw_live = s->live, s->tw_drawn = s->drawn, s->tw_used_at = s->used_at;
             screen_swap(s);
             s->twinned = 1;
+            if (s->live && s->x == x && s->y == y && s->w == w && s->h == h && !((gl->disp.mode >> 4) & 1) &&
+                !gl->disp.off)
+                shown = 1; /* (the area's whole screen, live: display_pad's) */
         }
     } else {
         for (int i = 0; i < MAX_SCREENS; i++) {
@@ -350,6 +353,7 @@ void psxgl__wide_twin(PsxGl *gl, int begin, int x, int y, int w, int h) {
     }
     wd->last_st = NULL; /* (the primitives' draw states it points to are gone) */
     wd->last = NULL;
+    return shown;
 }
 
 /* ------------------------------------------------------------------ */

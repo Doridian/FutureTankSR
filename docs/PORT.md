@@ -2576,6 +2576,77 @@ the image under about 1 ms at 6x (the GPU-kept batches above), and a
 turn inside the frame (an Asyncify wait at DrawOTag).  Not done this
 round: the ceiling stays the game's own 60 pictures a second at 6x.
 
+**The fifth round: turns inside the frame** (2026-12-13).  The page now
+gives the browser two turns a game frame when the display is above 61
+Hz.  The game's frame is shown from inside its work, at a *frame point*:
+the end of DrawOTag (`libgpu_port_set_after_otag`), or every 32 of the
+recorder's GTE projections, once the next refresh is due (main.c's
+`host_frame_point`); it is the display after the flip, so nothing waits
+on the rest of the frame.  The in-between image (the frame before to
+this one) is drawn at the vertical blank, where both records are still
+whole, and shown at the turn after it.  A turn is the animation frame
+followed by a MessageChannel message: the game resumed inside the
+animation frame's callback would hold back that frame's picture.  The
+display's rate is the 10th percentile of the last 120 animation frames'
+spacings (the median read 60 Hz whenever the thread was busy, which
+turned the in-between images off, and with them the turns that measured
+it).  And the in-between images wait while the game's vertical blanks
+come more than 5% slower than the PlayStation's (over about 16), coming
+back 2 s after it keeps its pace: the game's own speed first (the
+pictures between are only pictures).  None of it is native: the window's
+loop presents between refreshes already.
+
+The frame's own cost, natively and in the page, every picture the same
+(`--fps 120 --draw-distance 2 --hash`: the same 20482 lines) and the
+sound the same (`--wav`, with `--hq-audio` and without):
+
+- the SPU: a voice whose envelope is at 0 isn't interpolated (its sample
+  times 0); the hardware's Gaussian called straight, not through the
+  pointer; the high quality voices' sinc read from a table of all 4096
+  phases (the same floats `hq_voice` made between two of 256), from the
+  ring directly when it doesn't wrap.  The voices' loop 21% faster, the
+  high quality voices 18% (rdtsc, mission1's 4000 frames);
+- the GL renderer: the integer slopes `tri` overwrote with the precise
+  path's left out; the vertex made in place; and in the in-between
+  image's twin, when the wide picture is the one shown, the 4:3 target
+  isn't drawn;
+- the recorder: its maps' slots key, value and stamp side by side; the
+  addresses' maps (where a corner was stored, the vertices' names) laid
+  out so a model's neighbouring words fall in neighbouring slots; the
+  GTE's matrices and offsets converted once while they stay the same.
+
+At 6x (seconds 40-60, the page and the one before it run side by side,
+the machine shared with other agents):
+
+| | before | after |
+| --- | --- | --- |
+| frames/s | 46.6-47.7 | 53.2 |
+| in-between images/s | 0.4-0.5 | 0 (the game behind: they wait) |
+| without the wait for the pace: frames/s; in-between images/s | | 44.3; 23.8 |
+| one run alone (load 3.8): frames/s; in-between images/s | | 56.1; 36.0, 59.8 and 59.8 for seconds 50-60 |
+| `psxspu_tick`, `tri`, `find_vertices` a frame (profile) | 2.70, 1.37, 0.67 ms | 2.09, 1.15, 0.45 ms |
+| at 1x: in-between images/s | 21.5 | 36.6 |
+
+So the goal is met only where the game's own frame fits: 120 pictures a
+second for stretches of mission1 at 6x when the machine is quiet, but
+not throughout; each in-between costs about 2.5 ms at 6x
+(`host_interp_image`, its replay 1.5 ms and the vertices' moves 0.9), so
+with in-between images the game falls to 44-50 frames a second in the
+mission's heavy parts, and the wait for the pace turns them off there
+instead.  What is left a frame at 6x, by the profile: the SPU's ticks
+2.1 ms, the GL renderer's `tri` 1.1, the vertices' moves 0.9, the
+precise path's projections and hints (`rtp`, `host_precise_hint`,
+`w_store_1248`, `psx_gte_project`) 2.1, the recorder's (`w_store`,
+`find_vertices`, `new_vtx`) 1.1.  The precise path and the recorder each
+watch the GTE's stores: one watcher for both would save about a
+millisecond, and the GPU-kept image (above) most of the in-between's 2.5.
+Natively the round is small: `make port-bench` gave 4.67 ms a frame with
+every enhancement (`gl 3x 16:9 all`; 4.7 the round before), 0.94 for
+`gl 3x 16:9` and 1.67 for the soft renderer, the machine's other load
+moving each by more than the change (two builds run side by side
+disturb each other's GPU, and one after the other the load changed);
+the SPU's share, measured by rdtsc above, is the part that shows.
+
 
 ## WebAssembly
 
@@ -2648,8 +2719,13 @@ one picture shown twice every few seconds); a game that is behind gets a
 turn at least every 50 ms anyway.  With `--interpolate` (on by default,
 as with a window) an in-between image is drawn after each turn, as the
 native loop does between refreshes, when the display is faster than 61 Hz
-(its rate from the animation frames' spacing: SDL can't tell in a
-browser); `--fps N` caps them as natively ("Frame rate").
+(its rate the 10th percentile of the animation frames' last 120
+spacings: SDL can't tell in a browser); `--fps N` caps them as natively
+("Frame rate").  There the game's frame is shown from inside its work,
+at DrawOTag's end or its projections, at a turn of its own, and the
+in-between image at the vertical blank; a turn is the animation frame
+then a MessageChannel message, and the in-between images wait while the
+game is behind its pace ("Performance", the fifth round).
 
 **The sound in the page** is an `AudioWorklet` of the port's own
 (`port/host/audio.c`: Fuse64's, after DozerEncore's, NOTICES.md), not
@@ -3342,8 +3418,9 @@ them in full):
   background shader variants (a frame now and then, "Determinism" above); the two
   unset reads MemorySanitizer finds (harmless with locals zeroed).
 - **Performance**: in-between images on a 120 Hz display with the CPU
-  throttled 6x ("Performance", the ceiling's measurements and the three
-  things it needs).
+  throttled 6x throughout mission1, not only in its lighter stretches
+  ("Performance", the fifth round: one GTE watcher for the precise path
+  and the recorder, the GPU-kept in-between image).
 - **The page**: a second pad's buttons on the touch overlay (only pad
   1's).
 - **Enhancements**: resource packs at scale 1 and in the software

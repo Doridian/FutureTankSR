@@ -335,6 +335,25 @@ void host_video_inbetween(void) {
     }
 }
 
+/* the window's events (the picture shown already: main.c's in the game's
+   frame, the page's) */
+void host_video_events(void) {
+#ifdef PORT_HAVE_SDL
+    SDL_Event ev;
+
+    if (host_headless) {
+        return;
+    }
+    while (SDL_PollEvent(&ev)) {
+        if (ev.type == SDL_QUIT ||
+            (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_CLOSE)) {
+            quit = 1;
+        }
+        host_input_event(&ev);
+    }
+#endif
+}
+
 void host_video_frame(void) {
 #ifdef PORT_HAVE_SDL
     SDL_Event ev;

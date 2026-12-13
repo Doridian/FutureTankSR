@@ -85,7 +85,11 @@ EM_ASYNC_JS(int, web_read_fetch, (int h, double off, int n), {
 });
 
 /* the browser's turn until about `ms` from now: the next animation frame,
-   or a timer while the page is hidden (no animation frames then) */
+   or a timer while the page is hidden (no animation frames then).  The
+   game goes on in a task of its own after the frame's callbacks: resumed
+   inside one, it would hold the frame (its picture is the canvas as the
+   thread gives it back) until its next wait, and draw over the picture
+   that was to be shown in it */
 EM_ASYNC_JS(void, web_wait, (double ms), {
     await new Promise(function (r) {
         if (document.hidden)
@@ -96,13 +100,33 @@ EM_ASYNC_JS(void, web_wait, (double ms), {
                 var d = Module.__rafDt = Module.__rafDt || [];
                 if (Module.__rafLast && ts - Module.__rafLast < 40) {
                     d.push(ts - Module.__rafLast);
-                    if (d.length > 31)
+                    if (d.length > 120)
                         d.shift();
+                    if (d.length >= 31 && (d.length < 120 || (Module.__rafN = (Module.__rafN | 0) + 1) % 8 == 0)) {
+                        var q = d.slice().sort(function (a, b) { return a - b; });
+                        Module.__rafHz = Math.round(1000 / q[Math.floor(q.length / 10)]);
+                    }
                 }
                 Module.__rafLast = ts;
                 r();
             });
     });
+    if (!document.hidden)
+        await new Promise(function (r) {
+            /* (a message, not a timer: no clamp to 4 ms) */
+            var c = Module.__turnChan;
+            if (!c) {
+                c = Module.__turnChan = new MessageChannel();
+                c.port1.onmessage = function () {
+                    var f = Module.__turnNext;
+                    Module.__turnNext = null;
+                    if (f)
+                        f();
+                };
+            }
+            Module.__turnNext = r;
+            c.port2.postMessage(0);
+        });
 });
 
 /* the game wrote a memory card: to IndexedDB (shell.html, once the burst
@@ -181,19 +205,30 @@ int host_web_turn(double next) {
     return more;
 }
 
+/* one of the browser's turns, now: the picture drawn since the last is
+   shown at the next display refresh (main.c's in-between images in the
+   game's frame, "Frame rate") */
+void host_web_turn_once(void) {
+    double t0 = now_s();
+
+    web_wait_loop(0);
+    last_turn = now_s();
+    waited += last_turn - t0;
+}
+
 /* when the last of the browser's turns came, on main.c's clock */
 double host_web_turn_time(void) {
     return last_turn;
 }
 
-/* the display's refresh rate, from the animation frames' spacing (the
-   median of the last 31; SDL can't tell in a browser), 0 while unknown */
+/* the display's refresh rate, from the animation frames' spacing (SDL
+   can't tell in a browser), 0 while unknown: the tenth percentile of the
+   last 120, not the median, since a busy thread misses refreshes (the
+   spacing then a multiple of the refresh) and a median would take a 120 Hz
+   display for 60 Hz when the game is slow, turning the in-between images
+   off just when the turns inside the frame keep two refreshes a frame */
 EM_JS(int, web_display_hz, (void), {
-    var d = Module.__rafDt;
-    if (!d || d.length < 31)
-        return 0;
-    var s = d.slice().sort(function (a, b) { return a - b; });
-    return Math.round(1000 / s[15]);
+    return Module.__rafHz | 0;
 });
 
 int host_web_display_hz(void) {

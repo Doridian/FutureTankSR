@@ -29,6 +29,11 @@ void host_interp_vblank(int want);
 int host_interp_image(double phase);
 void host_interp_done(void);
 
+/* whether frames are being recorded, and how many times the display has
+   flipped (moved to another buffer) so far */
+int host_interp_recording(void);
+uint32_t host_interp_flips(void);
+
 /* the counts, at the end of the run */
 void host_interp_report(void);
 

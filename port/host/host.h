@@ -59,6 +59,8 @@ void host_exe_fill(void);
    attaches the renderer to libgpu */
 void host_video_init(void);
 void host_video_frame(void);  /* the picture to the window; events */
+void host_video_events(void); /* the window's events alone */
+void host_frame_point(void);  /* a point in the game's frame where the page may show it (main.c, interp.c) */
 void host_video_inbetween(void); /* an in-between image (interp.c) to the window */
 int host_quit_requested(void);
 uint32_t host_frame_hash(void);
@@ -209,6 +211,7 @@ int host_win32_replace(const char *from, const char *to); /* rename over `to` (M
 int host_web_file_open(const char *path, double *size); /* a .bin the player gave: its handle, 0: none */
 int host_web_file_read(int h, long off, void *buf, int n);
 int host_web_turn(double next);    /* main.c's pace: a browser's turn while `next` is ahead */
+void host_web_turn_once(void);     /* a browser's turn now (main.c's pictures inside the game's frame) */
 int host_web_display_hz(void);
 double host_web_turn_time(void);   /* when the last turn came: the refresh the picture made in it shows after */     /* the display's rate, from the animation frames (0: unknown) */
 void host_web_cards_written(void); /* a card's file changed: to IndexedDB */

@@ -1294,16 +1294,16 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
     int semi = (p->flags & PSXPRIM_SEMI) != 0 || (ex && ex->semi && (ex->ef & (EF_REPL | EF_VEC)));
     float tx[3] = {A->x, B->x, C->x}, ty[3] = {A->y, B->y, C->y};
     GlVtx *out = batch_room_tri(gl, b, p, box, semi, 3, tx, ty);
-    GlVtx t;
-    fill_common(gl, &t, p, flags);
-    t.cx = (float)core->ix, t.cy = (float)core->iy;
-    t.c0[0] = (uint8_t)core->u, t.c0[1] = (uint8_t)core->v, t.c0[2] = (uint8_t)core->r, t.c0[3] = (uint8_t)core->g;
-    t.c1[0] = (uint8_t)core->b;
+    GlVtx *t = out; /* (made in place, then copied to the other two corners) */
+    fill_common(gl, t, p, flags);
+    t->cx = (float)core->ix, t->cy = (float)core->iy;
+    t->c0[0] = (uint8_t)core->u, t->c0[1] = (uint8_t)core->v, t->c0[2] = (uint8_t)core->r, t->c0[3] = (uint8_t)core->g;
+    t->c1[0] = (uint8_t)core->b;
 #define DX(f) (int32_t)((((int64_t)(B->f - A->f) * (C->iy - B->iy) - (int64_t)(C->f - B->f) * (B->iy - A->iy)) * 4096) / denom)
 #define DY(f) (int32_t)((((int64_t)(B->ix - A->ix) * (C->f - B->f) - (int64_t)(C->ix - B->ix) * (B->f - A->f)) * 4096) / denom)
-    if (denom) {
-        t.dx[0] = DX(u), t.dx[1] = DX(v), t.dx[2] = DX(r), t.dx[3] = DX(g), t.db[0] = DX(b);
-        t.dy[0] = DY(u), t.dy[1] = DY(v), t.dy[2] = DY(r), t.dy[3] = DY(g), t.db[1] = DY(b);
+    if (denom && !precise) { /* (precise: the floating-point plane's, below) */
+        t->dx[0] = DX(u), t->dx[1] = DX(v), t->dx[2] = DX(r), t->dx[3] = DX(g), t->db[0] = DX(b);
+        t->dy[0] = DY(u), t->dy[1] = DY(v), t->dy[2] = DY(r), t->dy[3] = DY(g), t->db[1] = DY(b);
     }
 #undef DX
 #undef DY
@@ -1312,32 +1312,32 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
         {
 #define FDX(f) (int32_t)(((double)(B->f - A->f) * (C->y - B->y) - (double)(C->f - B->f) * (B->y - A->y)) * 4096 / fden)
 #define FDY(f) (int32_t)(((double)(B->x - A->x) * (C->f - B->f) - (double)(C->x - B->x) * (B->f - A->f)) * 4096 / fden)
-            t.dx[0] = FDX(u), t.dx[1] = FDX(v), t.dx[2] = FDX(r), t.dx[3] = FDX(g), t.db[0] = FDX(b);
-            t.dy[0] = FDY(u), t.dy[1] = FDY(v), t.dy[2] = FDY(r), t.dy[3] = FDY(g), t.db[1] = FDY(b);
+            t->dx[0] = FDX(u), t->dx[1] = FDX(v), t->dx[2] = FDX(r), t->dx[3] = FDX(g), t->db[0] = FDX(b);
+            t->dy[0] = FDY(u), t->dy[1] = FDY(v), t->dy[2] = FDY(r), t->dy[3] = FDY(g), t->db[1] = FDY(b);
 #undef FDX
 #undef FDY
-            t.cx = core->x, t.cy = core->y;
+            t->cx = core->x, t->cy = core->y;
         }
     }
     if (pr && (flags & VF_TEXTURED)) {
         float px[3] = {A->x, B->x, C->x}, py[3] = {A->y, B->y, C->y}, pw[3] = {A->w, B->w, C->w};
         int pu[3] = {A->u, B->u, C->u}, pv[3] = {A->v, B->v, C->v};
-        psxgl__precise_tri(gl, &t, pr, px, py, pu, pv, pw);
+        psxgl__precise_tri(gl, t, pr, px, py, pu, pv, pw);
     }
     if (ex && ex->ef && (flags & VF_TEXTURED)) { /* gl_pack.c's */
-        t.c1[2] |= (uint8_t)ex->ef;
+        t->c1[2] |= (uint8_t)ex->ef;
         if (ex->ef & (EF_SHARP | EF_XBR))
-            memcpy(t.uvb, ex->uvb, 4);
-        memcpy(t.rb, ex->rb, sizeof t.rb);
-        memcpy(t.rbox, ex->rbox, sizeof t.rbox);
-        memcpy(t.rk, ex->rk, sizeof t.rk);
+            memcpy(t->uvb, ex->uvb, 4);
+        memcpy(t->rb, ex->rb, sizeof t->rb);
+        memcpy(t->rbox, ex->rbox, sizeof t->rbox);
+        memcpy(t->rk, ex->rk, sizeof t->rk);
         if (ex->ef & EF_REPL)
             gl->st.pack_tris++;
         if (ex->ef & EF_VEC)
             gl->st.hud_tris++;
     }
+    out[1] = out[2] = *t;
     for (int i = 0; i < 3; i++) {
-        out[i] = t;
         out[i].x = v[i].x;
         out[i].y = v[i].y;
     }
@@ -1590,7 +1590,7 @@ static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) {
     }
     if (hh && hh->kind == PSXGL_HUD_SHAPE && !(p->flags & PSXPRIM_TEXTURED) && aa_poly(gl, b, p, v, n))
         return;
-    if ((b->hi || gl->wide_only) && (p->flags & PSXPRIM_TEXTURED))
+    if ((b->hi || gl->wide_only || gl->tw_skip_hi) && (p->flags & PSXPRIM_TEXTURED))
         need_texture(gl, &p->st, umin, umax, vmin, vmax);
     int flags = prim_flags(gl, p, 1);
     GlExtra ex;
@@ -1612,7 +1612,7 @@ void psxgl__poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) { poly_into(gl, b
 static void gl_polygon(void *ctx, const PsxPrim *p) {
     PsxGl *gl = ctx;
     gl->st.prims++;
-    if (!gl->wide_only)
+    if (!gl->wide_only && !gl->tw_skip_hi)
         poly_into(gl, &gl->hb, p);
     if (gl->wide)
         psxgl__wide_prim(gl, p, 0);
@@ -1666,7 +1666,7 @@ static void rect_into(PsxGl *gl, GlBatch *bt, const PsxPrim *p) {
             ul = 0, uh = 255;
         if (dv < 0 || vh > 255)
             vl = 0, vh = 255;
-        if (bt->hi)
+        if (bt->hi || gl->tw_skip_hi)
             need_texture(gl, st, ul, uh, vl, vh);
     }
     int flags = prim_flags(gl, p, 0);
@@ -1682,7 +1682,8 @@ static void gl_rect(void *ctx, const PsxPrim *p) {
     gl->st.prims++;
     if (gl->wide_only)
         return; /* (polygons only: wide.c's sky) */
-    rect_into(gl, &gl->hb, p);
+    if (!gl->tw_skip_hi)
+        rect_into(gl, &gl->hb, p);
     if (gl->wide)
         psxgl__wide_prim(gl, p, 2);
 }
@@ -1813,7 +1814,8 @@ static void gl_line(void *ctx, const PsxPrim *p) {
     gl->st.prims++;
     if (gl->wide_only)
         return;
-    line_into(gl, &gl->hb, p);
+    if (!gl->tw_skip_hi)
+        line_into(gl, &gl->hb, p);
     if (gl->wide)
         psxgl__wide_prim(gl, p, 1);
 }
@@ -2109,8 +2111,10 @@ void psxgl_twin_begin(PsxGl *gl, int x, int y, int w, int h, int disp_x, int dis
         gl->ms_dirty = 1;
     gl->disp.x = disp_x;
     gl->disp.y = disp_y;
+    /* (an in-between image of the wide picture is its screen's twin alone:
+       the 4:3 twin, which isn't shown, isn't drawn into) */
     if (gl->wide)
-        psxgl__wide_twin(gl, 1, x, y, w, h);
+        gl->tw_skip_hi = psxgl__wide_twin(gl, 1, x, y, w, h);
 }
 
 void psxgl_twin_end(PsxGl *gl) {
@@ -2119,6 +2123,7 @@ void psxgl_twin_end(PsxGl *gl) {
     flush(gl);
     if (gl->wide)
         psxgl__wide_twin(gl, 0, 0, 0, 0, 0);
+    gl->tw_skip_hi = 0;
     swap_targets(gl);
     gl->twin = 0;
     memcpy(gl->dirty, gl->tw_dirty, sizeof gl->dirty);

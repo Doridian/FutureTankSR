@@ -158,6 +158,7 @@ struct PsxGl {
     /* --interpolate's in-between images (psxgl_twin_begin): a second target
        drawn into in place of the first, and the state put back after */
     int twin;                     /* drawing into the twin */
+    int tw_skip_hi;               /* and the wide picture's screen is shown: the 4:3 twin not drawn into */
     GLuint tw_hi_tex, tw_hi_fbo, tw_ms_rb, tw_ms_fbo;
     int tw_w, tw_h, tw_msaa;
     int tw_ms_dirty;
@@ -258,6 +259,6 @@ int psxgl__wide_display_size(const PsxGl *gl, int *w, int *h);
 /* psxgl_twin_begin's (begin 1) and end's: the screens in x, y, w, h get a
    twin image drawn into in place of theirs, the others none (nothing is
    drawn into them), and no screen is made or freed until the end */
-void psxgl__wide_twin(PsxGl *gl, int begin, int x, int y, int w, int h);
+int psxgl__wide_twin(PsxGl *gl, int begin, int x, int y, int w, int h);
 
 #endif /* PORT_GPU_GL_INT_H */

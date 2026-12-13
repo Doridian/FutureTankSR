@@ -427,8 +427,17 @@ in NOTICES.md.
       with `--cpu-profile` (2026-12-13): 0.6 ms an image at 1x, about 3.6
       at 6x where 1-2.5 are left, and no browser turn inside the frame to
       show it at; it needs the frame's work cut, a GPU-kept image and a
-      turn at DrawOTag together (docs/PORT.md, "Performance").  A
-      laptop's GPU not measured (the user's to check).
+      turn at DrawOTag together (docs/PORT.md, "Performance").  *A fifth
+      round* (2026-12-13): the page's turns inside the frame (the game's
+      frame shown at DrawOTag's end, the in-between at the vertical
+      blank), the display's rate from the 10th percentile of its spacings,
+      the in-between images waiting while the game is behind; the SPU's
+      silent voices and sinc table, the recorder's maps, the twin's 4:3
+      target left out.  At 6x: 120 pictures a second in mission1's lighter
+      stretches on a quiet machine, the game's own 53 frames/s (47 before)
+      where it is heavy; at 1x 37 in-between images a second (22 before).
+      Every picture, the sound and `--state-log` the same.  A laptop's GPU
+      not measured (the user's to check).
 - [x] **Resource packs** (replacement textures, as DozerEncore's) and
       later mod support.  *Done* (docs/PORT.md, "Resource packs",
       "Mods"): the textures named by their content (a hash of the

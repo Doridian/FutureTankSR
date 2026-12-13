@@ -49,6 +49,10 @@ void libgpu_port_send_direct(const void *prim);
    primitives too.  It only looks; NULL (the default) turns it off. */
 typedef void (*LibgpuPrimWatch)(const void *prim);
 void libgpu_port_set_prim_watch(LibgpuPrimWatch hook);
+/* Called at the very end of each DrawOTag() (the draw hook's end passed:
+   the renderer between draw calls), for the host's frame loop (the page's
+   pictures inside the game's frame); NULL (the default) turns it off. */
+void libgpu_port_set_after_otag(void (*fn)(void));
 
 /* The host's hand in DrawOTag's walk (FutureTankSR's --draw-distance):
    called with each primitive (its tag) the walk is about to send, it may
