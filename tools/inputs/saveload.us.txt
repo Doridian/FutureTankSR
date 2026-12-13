@@ -1,0 +1,75 @@
+# Controller 1 for make port-check PORT_SCRIPT=saveload (us, NTSC: 60
+# frames a second), from power-on with a blank memory card in slot 1 (the
+# port's headless default, and psx_run's without $PSX_RUN_CARD1); the
+# format is tools/src/psx_run.c's, "#poke" as in missions.us.txt.
+#
+# A game saved and loaded within one run, and the pause menu's screens.
+# New game one player and the first mission (Hidden Desert Base), won by
+# the pokes at 2500 (missions.us.txt has how); CROSS held over the level's
+# movie; the results by 3400: TRIANGLE SAVE GAME, CROSS the first slot (a
+# new file, BASCUS-94902A, written by 3800), TRIANGLE back, CROSS
+# CONTINUE; the second mission (Occupied City) in play by 5150.  START at
+# 5400: the pause menu (RESUME, OPTIONS, NEW GAME, LOAD, MAP); OPTIONS
+# (5500-5700, TRIANGLE back); MAP (UP, the "PROTOTYPE CONDITION" screen
+# 5850-6050, CROSS back to the mission); START again, DOWN DOWN DOWN to
+# LOAD, CROSS: the card's saved games by 6400, CROSS on the first: "LOADING"
+# by 6600, the saved game's level (2) from its briefing by 7100, in play
+# by 7900, driven to the end.
+#
+# length: 9000
+# frames: 2500,3400,3800,5150,5450,5600,5950,6400,6600,7100,7900,9000
+#poke 2500 D_801F8548 5
+#poke 2500 D_801F8544 14
+200  - every 60 START
+900  -
+1100 - every 90 CROSS
+2200 -
+2300 UP
+2400 UP LEFT every 40 CROSS
+2500 -
+2700 CROSS
+2850 -
+3500 TRIANGLE
+3506 -
+3700 CROSS
+3706 -
+3900 TRIANGLE
+3906 -
+4050 CROSS
+4056 -
+4250 - every 90 CROSS
+5150 -
+5300 UP
+5400 START
+5406 -
+5450 DOWN
+5456 -
+5500 CROSS
+5506 -
+5700 TRIANGLE
+5706 -
+5800 UP
+5806 -
+5850 CROSS
+5856 -
+6050 CROSS
+6056 -
+6150 START
+6156 -
+6200 DOWN
+6206 -
+6240 DOWN
+6246 -
+6280 DOWN
+6286 -
+6350 CROSS
+6356 -
+6550 CROSS
+6556 -
+6800 - every 90 CROSS
+7800 -
+8000 UP
+8200 UP LEFT every 40 CROSS
+8400 UP RIGHT every 50 SQUARE
+8600 DOWN every 60 TRIANGLE
+8800 -

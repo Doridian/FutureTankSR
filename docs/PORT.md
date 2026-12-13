@@ -262,6 +262,45 @@ the vertical blank; the port's frame n ends at its n-th blank
 (`port_vblanks == n`).  The script's buttons for frame n are the ones the
 BIOS reads in the blank that starts it, as psx_run's.
 
+**Other scripts**: `PORT_SCRIPT=NAME` checks tools/inputs/NAME.<v>.txt
+instead of mission1's, in build/<v>/port-check-NAME/, for the frames its
+`# length: N` line gives.  A script's `#poke FRAME NAME[+OFFSET] VALUE`
+lines (a comment to psx_run) set the 32-bit word at a game variable
+before frame FRAME runs, on both sides: the port reads them itself, by
+the variable's name (port/host/input.c, through game_vars.py's tables),
+and the Makefile hands psx_run the link map's addresses as
+`$PSX_RUN_POKE` (tools/script_pokes.py).  `2:BUTTON` is controller 2's
+(psx_run plugs controller 2 in only for a script that presses its
+buttons).  us has three besides mission1:
+
+- `missions` (17400 frames): six missions in a row, the first five won
+  by pokes (D_801F8548 5, D_801F8544 14, what the level script's "won"
+  opcode does, as card_check.py), the level's movie left out by CROSS
+  held at its start (the emulator's MDEC rounds the movies' pictures its
+  own way, port/mdec/README.md), the results, the prototype selection,
+  the briefings and the missions in play: Hidden Desert Base, Occupied
+  City, Enemy Air Base, Canyon Run, Wastelands, Fortified City;
+- `saveload` (9000 frames): the first mission won, the game saved on a
+  blank card from its results, the second mission, the pause menu's
+  OPTIONS and MAP, then LOAD and the saved game played from its briefing;
+- `twoplayer` (5400 frames): the two-player mode, both prototype
+  selections, the arena selection (HOT TREADS), the split-screen match
+  played by both controllers.
+
+What they found: the second player's setting that D924's
+`func_80021330` returns (34B68 draws the sight in the middle of each
+half while it isn't 0) read `D_801F8590[kind]`, which the port defined
+apart from `D_801F8594[2]` (exe_data's `HOST_COUNT`), never written: it
+is `D_801F8594[kind - 1]` (GCC takes the -1 into the address, the label
+the disassembly gave), and 34B68's `D_801F8598[unk568]` the same way
+`D_801F859C[unk568 - 1]` (a count per player, 3370's).  And with a
+movie that plays (the levels' movies after a win), the port's drive,
+without seek times, streams the first frames about 25 vertical blanks
+sooner than the emulator's: the ring (32 sectors) is full while the game
+is still busy and frames 5-7 and 9 are lost, so the picture runs 3 frames
+ahead; with no frame lost every frame is the emulator's but for its MDEC
+rounding.  That is for the drive's seek times ("Left to do").
+
 Bugs this found, now fixed: B9E8's POLY_GT4 pools (0x12C00 bytes on the
 host) overran `D_801E7D08` (0x10000) into .sdata, which made the
 player's camera an unknown mode and nothing 3D was drawn (exe_data's
@@ -1949,7 +1988,8 @@ them in full):
 
 ## Left to do
 
-- **Sound and movies**: the drive's seek times; LEVELS.XA's 18900 Hz
+- **Sound and movies**: the drive's seek times (without them a level's
+  movie loses frames 5-7 and 9 of its ring, "Other scripts" above); LEVELS.XA's 18900 Hz
   channels at double speed checked against the hardware (Mednafen's rule
   drops every second sector); a "better sound" interpolation option
   (port/spu); `--no-hq-audio` with it.  The libspu waits' samples
@@ -1976,8 +2016,16 @@ them in full):
   port-check`): none of us's; eu's from 4547 (90 of 6993), the software
   renderer's edges of large polygons and of lines off the screen against
   the emulator's GPU plugin's (`gpu_replay` shows them on the emulator's
-  own commands).  Longer runs, other missions and the other scripts
-  haven't been compared.
+  own commands).  The other scripts (above, "Other scripts"): saveload's
+  8993 frames all the emulator's; twoplayer's but 4 (4833-4836: 628
+  pixels at the edges of the lower half's terrain, the same commands on
+  both sides, not looked into further); missions' to frame 8538, where
+  the heap runs out on the host (below), and with a heap twice the size
+  (scratch/missions/heap-experiment.patch, not committed) to 17153, then
+  6 frames (17154-17156, 17318-17320) of a Gouraud line run off the
+  bottom of the screen, which the port shades from its true start and the
+  emulator doesn't (the port's 90 where the line's colour is about 97,
+  the emulator's 24).  eu's scripts for these are still to write.
 - **Out-of-bounds reads UBSan reports** that read a neighbouring field on
   both (B9E8's third display buffer, 28D28's and 4B16C's `unk70[16]`
   read to 0x35, 53F38's `POLY_GT3[16]` to 17, 49BA0's index -1): each
@@ -1985,7 +2033,11 @@ them in full):
   calls through a pointer of another type, `func_800633F0`'s callees and
   3370's `func_8001BE0C`, go through thunks of the right type now.)
 - **The game's heap** (D_8010304C, 0x36DB8 words) holds structures with
-  pointers, larger on the host: it hasn't run short yet, and its
+  pointers, larger on the host: it runs short on the 64-bit host in the
+  third mission (missions.us.txt, frame 8534: 53F38's `func_80065EF4`
+  taking an `UnkStruct_80063880` off the bottom sets `unkDB6EC`, and
+  `func_800130C8` ends the mission loop with state 0x2F; twice the words
+  on the host and it plays on as the emulator's), and its
   allocations are word-aligned (the sanitizer build leaves alignment
   out).  1C4B8's one allocation of an array of pointers is sized by
   `sizeof`; others may need the same.
