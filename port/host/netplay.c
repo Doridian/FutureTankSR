@@ -26,9 +26,18 @@
  * which compares them as the peer's arrive: the first frame that differs
  * is a desync, reported (and the end of a headless run).
  *
- * Rollback isn't here: the game's loop owns the host's stack (its VSync is
- * called from deep inside it), so a frame can't be played again without
- * the stack's state, which Fuse64's fibers give it and this port hasn't.
+ * Rollback (--net-rollback W, in a -DPORT_ROLLBACK=ON build: rollback.c
+ * runs the game on a fiber and keeps snapshots at the frames' boundaries):
+ * a frame whose other player's pad hasn't come is played at once with it
+ * predicted (ns_predict: the last one known), up to W frames past the last
+ * confirmed one; past that the frame waits for it (lockstep's wait).  At
+ * each boundary (net_boundary, on the host's stack) the pads that came are
+ * checked against those the frames were played with; at the first that
+ * differs the state before that frame is restored and the frames to the
+ * present are played again with the pads now known, not shown and not
+ * heard.  Only confirmed frames (every pad real and checked) are digested
+ * into the session and written to --net-log, so the log and the digests
+ * compared are lockstep's, whichever way either peer plays.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,6 +83,24 @@ static uint8_t hello[HELLO_SIZE];
 static uint32_t frames_waited, waits_total;
 static double wait_time, last_send;
 static int desync_told;
+
+/* rollback (--net-rollback W) */
+#define RB_RING 64
+static int rb_window;
+static unsigned long rb_rollbacks, rb_replayed, rb_predicted, rb_deepest;
+#ifdef PORT_ROLLBACK
+static struct {
+    NsPad used[2];      /* the pads the frame was (last) played with */
+    int predicted;      /* the players predicted then (a mask) */
+    uint64_t digest;    /* the state's at the frame's boundary (after the frame before) */
+} rbf[RB_RING];
+static uint32_t rb_verified; /* every frame below: played with the real pads */
+static uint32_t rb_logged;   /* every frame below: digested into the session, logged */
+static uint32_t rb_present;  /* the frame played again to */
+static int rb_replaying;
+static void net_boundary(void);
+static void rb_pads(uint16_t down[2]);
+#endif
 static long test_desync;
 static int finished;
 
@@ -161,6 +188,13 @@ int host_net_option(int argc, char **argv, int *i) {
     }
     if (strcmp(a, "--net-relay") == 0) {
         nt_relay_only = 1;
+        return 1;
+    }
+    if (strcmp(a, "--net-rollback") == 0 && *i + 1 < argc) {
+        rb_window = atoi(argv[++*i]);
+        if (rb_window < 0 || rb_window > 16) {
+            port_fatal("--net-rollback %s: 0 (lockstep) to 16 frames\n", argv[*i]);
+        }
         return 1;
     }
     if (strcmp(a, "--net-log") == 0 && *i + 1 < argc) {
@@ -437,6 +471,16 @@ void host_net_init(void) {
         net_wait();
     }
     port_log("netplay: the match begins (%.2f s to connect)\n", now_s() - t0);
+    if (rb_window) {
+#ifdef PORT_ROLLBACK
+        host_rb_hook = net_boundary;
+        host_rb_slots = rb_window + 2;
+        host_state_hold();
+        port_log("netplay: rollback, up to %d frames ahead of the other player's pads\n", rb_window);
+#else
+        port_fatal("--net-rollback: not in this build (-DPORT_ROLLBACK=ON)\n");
+#endif
+    }
 }
 
 /* the frame's digest: state.c's, with both tanks (little-endian) */
@@ -485,6 +529,12 @@ void host_net_pads(uint16_t down[2]) {
     if (!ns) {
         return;
     }
+#ifdef PORT_ROLLBACK
+    if (rb_window) {
+        rb_pads(down);
+        return;
+    }
+#endif
     /* the poll at the end of vertical blank n gives frame n's pads (the
        session's frame n - 1); the frame before's digest first */
     f = port_vblanks - 1;
@@ -551,6 +601,169 @@ void host_net_pads(uint16_t down[2]) {
     }
 }
 
+#ifdef PORT_ROLLBACK
+/* a confirmed frame's line in --net-log and its digest in the session: as
+   lockstep's (frame f's pads, the digest of the state before it) */
+static void rb_confirm(uint32_t f) {
+    const NsPad *u = rbf[f % RB_RING].used;
+    uint64_t h = rbf[f % RB_RING].digest;
+    if (f > 0) {
+        ns_hash(ns, f - 1, h);
+    }
+    if (net_log) {
+        fprintf(net_log, "%u %04x %04x %016llx\n", f, u[0].buttons, u[1].buttons, (unsigned long long) h);
+    }
+    ns_played(ns, f);
+    /* (--state-log's line of vertical blank v is the state after frame v - 2) */
+    host_state_release(f + 3);
+}
+
+static int same_pads(const NsPad *a, const NsPad *b) {
+    return a[0].buttons == b[0].buttons && a[1].buttons == b[1].buttons;
+}
+
+/* each frame's boundary (rollback.c, on the host's stack), before frame b's
+   pads: the state's digest; the pads that came checked against those the
+   frames were played with, and at the first that differs the state before
+   it restored and the frames from there played again; the frames now
+   confirmed digested and logged; the state before frame b kept */
+static void net_boundary(void) {
+    uint32_t b = port_vblanks, conf, g;
+    uint64_t h = frame_digest();
+
+    if (test_desync && b >= 1 && b - 1 == (uint32_t) test_desync) {
+        h ^= 1; /* (as lockstep's: the digest of frame N wrong) */
+    }
+    rbf[b % RB_RING].digest = h;
+    if (rb_replaying) {
+        if (b < rb_present) {
+            host_rb_save(b);
+            return;
+        }
+        rb_replaying = 0;
+        host_resim = 0;
+    }
+    pump();
+    /* the last frame of the run: every pad real before it */
+    if (host_max_frames > 0 && b + 1 >= (uint32_t) host_max_frames) {
+        while (!peer_gone && ns_confirmed(ns) < b) {
+            net_wait();
+            pump();
+            if (now_s() - last_send > 0.016) {
+                send_packet();
+            }
+        }
+    }
+    conf = ns_confirmed(ns);
+    for (g = rb_verified; g < conf && g < b; g++) {
+        NsPad real[NS_MAXP];
+        ns_pads(ns, g, real);
+        if (rbf[g % RB_RING].predicted && !same_pads(real, rbf[g % RB_RING].used)) {
+            rb_rollbacks++;
+            rb_replayed += b - g;
+            if (b - g > rb_deepest) {
+                rb_deepest = b - g;
+            }
+            rb_verified = g;
+            rb_present = b;
+            rb_replaying = 1;
+            host_resim = 1;
+            host_rb_restore(g);
+            return;
+        }
+        rb_verified = g + 1;
+    }
+    while (rb_logged < rb_verified && rb_logged <= b) {
+        rb_confirm(rb_logged++);
+    }
+    host_rb_save(b);
+}
+
+/* frame f's pads (host_input_poll's, at the end of vertical blank f + 1):
+   the real ones if they're here, else predicted while the frame is less
+   than the window past the confirmed ones, else waited for */
+static void rb_pads(uint16_t down[2]) {
+    uint32_t f = port_vblanks - 1;
+    NsPad pad, out[NS_MAXP];
+    int mask;
+    double t0 = 0;
+    int waited = 0;
+
+    if (!host_resim) {
+        memset(&pad, 0, sizeof pad);
+        pad.buttons = down[0];
+        while (ns_next_local(ns) <= f + (uint32_t) opt.delay) {
+            ns_local(ns, ns_next_local(ns), pad);
+        }
+        ns_set_frame(ns, f);
+        send_packet();
+        pump();
+        /* the window full (or the run's last frame): lockstep's wait */
+        while (!peer_gone && !ns_ready(ns, f) &&
+               (f >= ns_confirmed(ns) + (uint32_t) rb_window ||
+                (host_max_frames > 0 && f + 1 >= (uint32_t) host_max_frames))) {
+            if (!waited) {
+                waited = 1;
+                t0 = now_s();
+            }
+            net_wait();
+            pump();
+            if (now_s() - last_send > 0.016) {
+                send_packet();
+            }
+            if (host_quit_requested()) {
+                exit(0);
+            }
+        }
+        if (waited) {
+            frames_waited++;
+            wait_time += now_s() - t0;
+        }
+        if (peer_gone && !ns_dropped(ns, 1 - host_net_local)) {
+            /* the other player left: its pads blank from the first it
+               didn't send (frames played with others are played again) */
+            ns_drop(ns, 1 - host_net_local, ns_have(ns, 1 - host_net_local));
+        }
+    }
+    if (ns_ready(ns, f)) {
+        ns_pads(ns, f, out);
+        mask = 0;
+    } else {
+        mask = ns_predict(ns, f, out);
+        if (!host_resim) {
+            rb_predicted++;
+        }
+    }
+    rbf[f % RB_RING].used[0] = out[0];
+    rbf[f % RB_RING].used[1] = out[1];
+    rbf[f % RB_RING].predicted = mask;
+    down[0] = out[0].buttons;
+    down[1] = out[1].buttons;
+    if (host_max_frames > 0 && f + 1 >= (uint32_t) host_max_frames && !host_resim) {
+        /* (the run ends after this frame: its line now, every pad real) */
+        while (rb_logged <= f && rb_logged < rb_verified + 1) {
+            rb_confirm(rb_logged++);
+        }
+    }
+    {
+        uint32_t df;
+        int dp;
+
+        if (!desync_told && ns_desync(ns, &df, &dp)) {
+            desync_told = 1;
+            port_log("netplay: DESYNC: frame %u's digest differs from the other player's\n", df);
+            if (host_headless) {
+                if (nt) {
+                    nt_close(nt);
+                    nt = NULL;
+                }
+                exit(4);
+            }
+        }
+    }
+}
+#endif
+
 /* at the end of a run (main.c): the other player given every pad of
    ours before leaving (it would wait for them), then the transport closed */
 void host_net_finish(void) {
@@ -562,6 +775,7 @@ void host_net_finish(void) {
         return;
     }
     finished = 1;
+    host_state_release(UINT32_MAX); /* (rollback: every frame confirmed by now) */
     while (!peer_gone && ns_acked(ns, 1 - host_net_local) < ns_next_local(ns) && now_s() - t0 < 3) {
         pump();
         if (now_s() - last_send > 0.016) {
@@ -580,6 +794,10 @@ void host_net_finish(void) {
     }
     port_log("netplay: %lu digests compared, %u frames waited for (%.2f s)%s\n", ns_compared(ns), frames_waited,
              wait_time, ns_desync(ns, &df, &dp) ? ", DESYNC" : "");
+    if (rb_window) {
+        port_log("netplay: rollback: %lu frames played with a predicted pad, %lu rollbacks, %lu frames played again "
+                 "(the deepest %lu)\n", rb_predicted, rb_rollbacks, rb_replayed, rb_deepest);
+    }
     if (net_log) {
         fclose(net_log);
         net_log = NULL;

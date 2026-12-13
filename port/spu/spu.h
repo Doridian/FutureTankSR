@@ -37,6 +37,7 @@ typedef void (*PsxSpuCdInput)(void *ctx, int16_t out[2]);
 
 PsxSpu *psxspu_create(void);
 void psxspu_destroy(PsxSpu *spu);
+size_t psxspu_state_size(void); /* (one struct, its pointers set once) */
 /* power-on: registers, voices and sound RAM all zero */
 void psxspu_reset(PsxSpu *spu);
 

@@ -97,6 +97,10 @@ void host_hints_attach(void);
 void host_state_open(const char *path);
 void host_state_dump_at(long frame);
 void host_state_frame(uint32_t frame);
+int host_state_on(void);
+void host_state_skip(void);
+void host_state_hold(void);             /* (rollback: the lines held until confirmed) */
+void host_state_release(uint32_t upto); /* the held lines of the frames below upto */
 void host_state_call(int hook, uint32_t value); /* rand(), srand() (port_timing_check) */
 void host_digest_open(const char *path); /* --digest-log (digest.c) */
 void host_digest_at(const char *list);
@@ -122,6 +126,19 @@ void host_input_key(const char *spec);
 extern int host_net_on;
 extern int host_net_local;     /* this instance's player, 0 or 1 */
 int host_net_option(int argc, char **argv, int *i);
+/* rollback.c: the game on a fiber, snapshots (-DPORT_ROLLBACK=ON) */
+int host_rb_option(int argc, char **argv, int *i);
+#ifdef PORT_ROLLBACK
+extern int host_resim, host_rb_check, host_rb_fiber, host_rb_slots;
+extern void (*host_rb_hook)(void);
+void host_rb_save(uint32_t frame);
+void host_rb_restore(uint32_t frame);
+void host_rb_yield(void);
+void host_rb_run(void (*entry)(void));
+#else
+#define host_resim 0
+#endif
+uint32_t *host_audio_frac(void);
 const char *host_net_transport(void);  /* the build's transport, for --version ("none": no --netplay) */
 void host_net_preinit(void);
 void host_net_init(void);

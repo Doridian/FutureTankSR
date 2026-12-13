@@ -55,6 +55,11 @@ static const char *bench_csv;   /* --bench-csv: every frame's times */
 
 /* the game's main (src/3370.c, as sr_main on the port) */
 int sr_main(void);
+#ifdef PORT_ROLLBACK
+static void game_main(void) {
+    sr_main();
+}
+#endif
 
 void port_log(const char *fmt, ...) {
     va_list ap;
@@ -156,6 +161,24 @@ void port_host_vblank(void) {
     const double period = 1.0 / 50.0;
 #else
     const double period = 1.0 / 59.94;
+#endif
+
+#ifdef PORT_ROLLBACK
+    /* the end of the game's frame: the host's loop (rollback.c); a frame
+       played again is neither shown nor paced, only its pads read */
+    if (host_rb_fiber) {
+        host_rb_yield();
+    }
+    if (host_resim) {
+        port_vblanks++;
+        host_input_poll();
+        if (host_rb_hook) {
+            host_state_frame(port_vblanks); /* (held: the line written again) */
+        } else {
+            host_state_skip();
+        }
+        return;
+    }
 #endif
 
     port_vblanks++;
@@ -339,6 +362,9 @@ static void usage(void) {
             "  --net-ice URL     a STUN or TURN server (stun:stun.l.google.com:19302; none: none)\n"
             "  --net-ice turn:USER:PASS@HOST:PORT  a TURN server (repeatable, with STUN's)\n"
             "  --net-relay       only through the TURN server (neither address told the other)\n"
+            "  --net-rollback W  rollback, up to W frames predicted (a -DPORT_ROLLBACK=ON build; 0: lockstep)\n"
+            "  --rollback-check D  every frame, the state D frames back restored and played again,\n"
+            "                    each frame compared (a -DPORT_ROLLBACK=ON build)\n"
             "  --net-log FILE    each frame's pads and digest\n"
             "  --net-selftest    a data channel between two peers in this process, and exit\n"
             "                    (0: the build's transport works)\n"
@@ -534,6 +560,7 @@ int main(int argc, char **argv) {
             host_skip_intro = 1;
         } else if (strcmp(a, "--no-skip-intro") == 0) {
             host_skip_intro = 0;
+        } else if (host_rb_option(argc, argv, &i)) {
         } else if (host_net_option(argc, argv, &i)) {
             /* --netplay, --net-server, --net-delay, --net-ice, --net-log (netplay.c) */
         } else if (host_cards_option(argc, argv, &i)) {
@@ -622,6 +649,11 @@ int main(int argc, char **argv) {
     }
     /* crt0: InitHeap (the game's own arena is its .data: port/psyq/libapi.c
        does nothing), then main; main's return is the end */
+#ifdef PORT_ROLLBACK
+    if (host_rb_check || host_rb_hook) {
+        host_rb_run(game_main); /* (never returns) */
+    }
+#endif
     sr_main();
     port_log("main returned at frame %u\n", port_vblanks);
     return 0;

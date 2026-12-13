@@ -74,12 +74,87 @@ Delay-based lockstep (Fuse64's `port/net/session.c`):
 With a delay of 3 frames (50 ms at 60 Hz), a round trip under about
 50 ms never waits.
 
-There is no rollback.  It would need the game's state saved at a frame's
-boundary and frames played again on demand.  But the game's loop owns the
-host's stack: VSync is called deep inside the mission loop and the
-menus, and the port has no fibers to save that stack with.
-gamevars.c's snapshot covers the game's variables, but not where the
-game's code is in its loop.
+That is lockstep, the default.  Rollback is the other way to play
+("Rollback" below): natively, in a build with `-DPORT_ROLLBACK=ON`.
+
+## Rollback
+
+`--net-rollback W` (1 to 16 frames; 0 is lockstep) plays a frame as soon
+as it is due even when the other player's pad for it hasn't come: that
+pad is predicted (the last one known, `ns_predict`), up to W frames past
+the last frame whose pads are all in.  Past that the frame waits, as in
+lockstep.  When the real pads come and one differs from the prediction,
+the state before that frame is put back and the frames from there to the
+present are played again with the pads now known, inside one host frame,
+not shown and not heard.  The model is Fuse64's (its docs/NETPLAY.md and
+port/host/rollback.c), after GGPO.
+
+**The game on a fiber.**  The game's loop owns the stack it runs on: its
+VSync() is the frame, deep inside the mission loop and the menus, and
+never returns to the host.  In a `PORT_ROLLBACK` build main.c runs the
+game's main on a fiber of its own (ucontext, a 32 MB stack), and each
+vertical blank switches back to the host's loop before anything of it
+(port/host/rollback.c).  There, between two frames, the game is
+suspended, and its whole state is:
+
+- the game's variables, the scratchpad and the GTE (gamevars.c's, as the
+  draw distance's pass takes them);
+- the libraries' variables (port/psyq, port/gte, libgpu.c, port/spu,
+  port/mdec, port/xa), which the build puts in sections of their own
+  (`sr_ldata`, `sr_lbss`: port/include/lib_sections.h), and what they
+  allocate, which comes from an arena of theirs
+  (port/psyq/lib_heap.c), taken as far as it is used;
+- the SPU (a struct on the heap whose pointers are set once);
+- the host's few the next frames read: the vertical blanks so far,
+  audio.c's fraction of a sample, state.c's digests of the frame's rand()
+  calls;
+- the fiber's context and its stack from where it was suspended to its
+  top: the game's and the libraries' locals, VSync's callers.
+
+Not in it: what is only drawn or heard (the renderers, VRAM, the sound
+played), the input sources, the files written.  The game uploads to
+VRAM and draws into it but never reads it back, so a frame played again
+draws the same into it.  A snapshot is about 4.6 MB plus the stack's
+used part, and one is kept for each frame of the window.
+
+**The match.**  At each frame's boundary (netplay.c's `net_boundary`) the
+host takes the state's digest, checks the pads that have come against
+those each frame was played with, rolls back at the first that differs,
+and keeps the state before the next frame.  Only confirmed frames (every
+pad real and checked) are digested into the session and written to
+`--net-log`: the log and the digests are lockstep's, whichever way each
+peer plays, so a rollback peer can play a lockstep one.  The run's last
+frame waits for every pad, so both logs end alike.  The sound of a frame
+is heard when it is first played: a frame played again isn't heard
+twice, so a misprediction costs a few frames of sound that the real pads
+would have made a little different.
+
+**`--rollback-check D`** proves the snapshots whole without the network:
+after every frame from the D-th, the state D frames back is restored and
+the D frames are played again, each one's state compared with the first
+time's (every byte of the parts above but the stack); the first that
+differs stops the run with its part and offset.  Frames played again
+write nothing, so `--hash` and `--state-log` must be the same files as a
+run without it.
+
+**Tested** (2026-12-12, us, x86-64; `make port-rollback-check` is the
+first):
+
+- mission1's 7800 frames with `--rollback-check 8`: 7791 rollbacks,
+  62328 frames played again, each the same as the first time; `--hash`
+  and `--state-log` (the PORT_STATE_SECTIONS build, `setarch -R`) the
+  same files as without.
+- net_check.py with `--net-rollback 8` on both peers (6000 frames,
+  unpaced, so the faster peer keeps running ahead): 59-68 rollbacks a
+  peer, up to 9 frames deep, the two `--net-log`s the same, and in the
+  state build the two players' `--state-log`s and the split screen's
+  replaying the pads the same; the desync and the refusal checks as in
+  lockstep.  A rollback host against a lockstep joiner: the logs the
+  same.
+- A snapshot copies about 4.6 MB a frame: the 6000-frame match took 16
+  s against lockstep's 4, headless and unpaced (on a machine shared with
+  other builds).  A paced match's cost a frame wasn't measured: copying
+  4.6 MB should take some 0.3-0.5 ms of the 16.7.
 
 ## Desyncs
 
@@ -228,9 +303,15 @@ other in headless Chromium:
 
 - **Two players only**, as the game has.  No spectators, and no
   lobby beyond the room's code.
-- **Lockstep**: the game waits for the slower or farther player.  A
-  player who leaves leaves a blank pad: their tank stands still, and
-  the match goes on.
+- **Lockstep by default**: the game waits for the slower or farther
+  player.  Rollback (`--net-rollback`) is native only, in a
+  `-DPORT_ROLLBACK=ON` build (Linux: ucontext and ELF's sections; not in
+  CI's packages yet), and the page stays lockstep: the browser has no
+  ucontext, and Asyncify's fibers would need their own buffers in the
+  snapshot (Fuse64's fiber_asyncify.c is the model).  Neither side slows
+  down for the other (GGPO's time sync): a peer that runs ahead predicts
+  until the window is full, then waits.  A player who leaves leaves a
+  blank pad: their tank stands still, and the match goes on.
 - **Not tested**: eu (it has no versus scripts yet), a match between two
   networks across the internet, Safari ("Internet play"), Windows and
   macOS builds with the transport on their own systems (CI runs their

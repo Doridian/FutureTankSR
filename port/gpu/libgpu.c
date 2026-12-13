@@ -143,8 +143,11 @@ static void glog_words(const u32 *w, size_t n) {
 /* VRAM, as changes from the last record (psx_run's encoding) */
 static void glog_vram_record(void) {
     enum { N = PSXGPU_VRAM_W * PSXGPU_VRAM_H };
-    static u16 cur[N];
-    static u32 out[N + N / 2 + 4];
+#ifndef PORT_NOT_STATE
+#define PORT_NOT_STATE
+#endif
+    static u16 cur[N] PORT_NOT_STATE;
+    static u32 out[N + N / 2 + 4] PORT_NOT_STATE;
     size_t n = 0, i = 0;
     PsxGpu *gp = g();
     if (soft_attached)

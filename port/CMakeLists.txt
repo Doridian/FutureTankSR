@@ -59,6 +59,7 @@ if(PORT_RELEASE AND NOT PORT_RELEASE MATCHES "^v[0-9][0-9A-Za-z.+-]*$")
 endif()
 option(PORT_SANITIZE "AddressSanitizer and UndefinedBehaviorSanitizer, for the game and the host" OFF)
 option(PORT_STATE_SECTIONS "the game's variables in sections of their own, for --state-log (port/host/state.c)" OFF)
+option(PORT_ROLLBACK "the game on a fiber, snapshots of its state and the libraries' (port/host/rollback.c; Linux)" OFF)
 
 get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 set(GEN ${CMAKE_CURRENT_BINARY_DIR}/gen)
@@ -253,6 +254,19 @@ list(APPEND PSYQ_LIBS psx_mdec)
 add_subdirectory(xa)
 list(APPEND PSYQ_LIBS psx_xa)
 add_library(sr_psyq STATIC ${PSYQ_SRCS})
+# rollback's build: the libraries' variables in sections of their own
+# (port/include/lib_sections.h; libgpu.c, not the renderers: what is only
+# drawn isn't the game's state)
+if(PORT_ROLLBACK)
+    # (and their heap, an arena there: port/psyq/lib_heap.c)
+    add_library(sr_lib_heap STATIC psyq/lib_heap.c)
+    target_compile_definitions(sr_lib_heap PRIVATE PORT_ROLLBACK)
+    foreach(t sr_psyq psx_gte psx_gpu psx_spu psx_spu_core psx_mdec psx_mdec_core psx_xa)
+        target_compile_options(${t} PRIVATE "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/include/lib_sections.h")
+        target_compile_definitions(${t} PRIVATE PORT_ROLLBACK)
+        target_link_libraries(${t} PUBLIC sr_lib_heap)
+    endforeach()
+endif()
 # libcd's drive and ring: the demuxer, the CD audio
 target_link_libraries(sr_psyq PUBLIC sr_psyq_headers psx_mdec_core psx_xa)
 target_compile_options(sr_psyq PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
@@ -270,12 +284,16 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
     host/cards.c host/discfind.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c
-    host/interp.c host/precise.c host/byteorder.c host/digest.c host/views.c host/netplay.c ${GEN}/hdtext_font.c
+    host/interp.c host/precise.c host/byteorder.c host/digest.c host/views.c host/netplay.c host/rollback.c
+    ${GEN}/hdtext_font.c
     net/session.c net/json.c net/rtc.c net/nice_detach.c
     host/pack.c host/pack_zip.c host/pack_yaml.c host/pack_stb.c
     ${GEN}/exe_fill.c ${GEN}/byteorder.c ${GEN}/digest.c ${GEN}/game_vars.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
+if(PORT_ROLLBACK)
+    target_compile_definitions(futuretanksr PRIVATE PORT_ROLLBACK)
+endif()
 target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/gte ${CMAKE_CURRENT_SOURCE_DIR}/gpu ${CMAKE_CURRENT_SOURCE_DIR}/spu)
 target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)

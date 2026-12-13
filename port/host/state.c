@@ -88,6 +88,16 @@ void host_state_call(int hook, uint32_t value) {
     net_calls = (net_calls ^ ((uint64_t) value << 8 | (uint32_t) hook)) * 0x100000001b3ull + ++net_ncalls;
 }
 
+/* the frame's calls so far, both digests' (a snapshot's: rollback.c, so a
+   frame played again counts its calls as the first time) */
+void host_state_calls_get(uint64_t v[4]) {
+    v[0] = calls_digest, v[1] = ncalls, v[2] = net_calls, v[3] = net_ncalls;
+}
+
+void host_state_calls_set(const uint64_t v[4]) {
+    calls_digest = v[0], ncalls = (uint32_t) v[1], net_calls = v[2], net_ncalls = (uint32_t) v[3];
+}
+
 /* An online match's digest of a frame (netplay.c), in any build and the
    same on every host: no pointers, so not the variables' bytes, but the
    frame's rand() and srand() calls, the GTE's registers and the caller's
@@ -119,6 +129,39 @@ uint64_t host_state_net_digest(const void *extra, size_t n) {
     return h;
 }
 
+/* An online match's rollback (netplay.c) holds the lines back until their
+   frames are confirmed: a frame played with a predicted pad may be played
+   again, and its line written again over the first (host_state_hold, then
+   host_state_release as frames are confirmed, and every line at the end) */
+#define HOLD 64
+static int hold;
+static uint32_t held_from, held_to;     /* the lines held: frames [from, to) */
+static char held[HOLD][128];
+
+/* a frame played again without its line (--rollback-check): its calls
+   counted afresh, as host_state_frame would */
+void host_state_skip(void) {
+    calls_digest = 0;
+    ncalls = 0;
+}
+
+int host_state_on(void) {
+    return state_log != NULL;
+}
+
+void host_state_hold(void) {
+    hold = 1;
+}
+
+void host_state_release(uint32_t upto) {
+    if (!state_log)
+        return;
+    if (upto > held_to)
+        upto = held_to;
+    for (; held_from < upto; held_from++)
+        fputs(held[held_from % HOLD], state_log);
+}
+
 void host_state_frame(uint32_t frame) {
     if (!state_log)
         return;
@@ -128,10 +171,20 @@ void host_state_frame(uint32_t frame) {
         regs[i] = psx_gte_read_data(g, i);
         regs[32 + i] = psx_gte_read_ctrl(g, i);
     }
-    fprintf(state_log, "%u %016llx %016llx %016llx %u %016llx\n", frame,
+    if (hold) {
+        if (held_to == 0)
+            held_from = frame;
+        if (frame + 1 > held_to)
+            held_to = frame + 1;
+        if (held_to - held_from > HOLD)
+            port_fatal("--state-log: more than %d frames unconfirmed\n", HOLD);
+    }
+    snprintf(hold ? held[frame % HOLD] : held[0], sizeof held[0], "%u %016llx %016llx %016llx %u %016llx\n", frame,
             (unsigned long long) digest(__start_sr_data, (size_t) (__stop_sr_data - __start_sr_data)),
             (unsigned long long) digest(__start_sr_bss, (size_t) (__stop_sr_bss - __start_sr_bss)),
             (unsigned long long) digest(regs, sizeof regs), ncalls, (unsigned long long) calls_digest);
+    if (!hold)
+        fputs(held[0], state_log);
     calls_digest = 0;
     ncalls = 0;
     if ((long) frame == state_dump_frame) {

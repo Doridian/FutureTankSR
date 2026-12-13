@@ -660,6 +660,36 @@ port-net-check:
 		$(BUILD_DIR)/port-net-check --version $(VERSION) --frames $(PORT_NET_FRAMES) \
 		--state-exe $(PORT_NET_STATE_BUILD)/futuretanksr $(if $(PORT_NET_TURN),--turn-exe $(PORT_NET_TURN))
 
+# Rollback's snapshots (docs/NETPLAY.md, "Rollback"): a -DPORT_ROLLBACK=ON
+# build with PORT_STATE_SECTIONS (PORT_RB_BUILD) plays mission1 with
+# --rollback-check D (after every frame the state D frames back restored
+# and the frames played again, each compared with the first time) and
+# without; under setarch -R both runs' --hash and --state-log must be the
+# same files.  Linux only (ucontext, ELF's sections).  A match with
+# rollback: net_check.py on such a build with the transport, --host-args
+# and --join-args "--net-rollback 8" (docs/NETPLAY.md, "Rollback").
+PORT_RB_BUILD  ?= build/port-rollback
+PORT_RB_DEPTH  ?= 4
+PORT_RB_FRAMES ?= 7800
+
+.PHONY: port-rollback-check
+port-rollback-check:
+	test -f $(PORT_RB_BUILD)/CMakeCache.txt || cmake -S port -B $(PORT_RB_BUILD) -G Ninja \
+		-DCMAKE_C_COMPILER=clang -DPORT_VERSION=$(VERSION) -DPORT_ROLLBACK=ON -DPORT_STATE_SECTIONS=ON \
+		-DPORT_NETPLAY=OFF
+	nice -n 10 cmake --build $(PORT_RB_BUILD)
+	mkdir -p $(BUILD_DIR)/port-rollback-check
+	for r in plain rb; do \
+		nice -n 10 setarch -R $(PORT_RB_BUILD)/futuretanksr --headless -q --no-sound --frames $(PORT_RB_FRAMES) \
+			--input tools/inputs/mission1.$(VERSION).txt --hash \
+			--state-log $(BUILD_DIR)/port-rollback-check/$$r.state \
+			$$( [ $$r = rb ] && echo --rollback-check $(PORT_RB_DEPTH) ) disc/$(VERSION)/*.cue \
+			> $(BUILD_DIR)/port-rollback-check/$$r.hash || exit 1; \
+	done
+	cmp $(BUILD_DIR)/port-rollback-check/plain.hash $(BUILD_DIR)/port-rollback-check/rb.hash
+	cmp $(BUILD_DIR)/port-rollback-check/plain.state $(BUILD_DIR)/port-rollback-check/rb.state
+	@echo "port-rollback-check: $(PORT_RB_FRAMES) frames, each played again $(PORT_RB_DEPTH) times: the same pictures and state"
+
 # The port's movies and CD audio (port/mdec/, port/xa/, their READMEs):
 # - test_mdec, test_xa (in selftest): disc-free unit tests.
 # - av-oracle-check (in selftest): port/mdec's MDEC and port/xa's decoder
