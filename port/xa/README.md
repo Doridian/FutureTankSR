@@ -69,6 +69,28 @@ sector on Steel Reign's disc uses these values.
 Every table sums to about 29,700/32,768, so XA plays about 0.85 dB
 quieter than the samples' own level, as on the console.
 
+## High quality
+
+`psx_cdaudio_set_hq(a, 1)` (the port's `--hq-audio`) resamples each XA
+sector a second time, beside the zigzag tables, and `psx_cdaudio_read_hq`
+gives both.  It is a 7-phase polyphase windowed sinc (64 taps, Kaiser
+β 8, cut at 0.92 of the lower Nyquist) on a ring of its own, stepping 6
+input samples (37800 Hz) or 3 (18900 Hz) every 7 outputs, exactly as the
+zigzag tables do, so a sector gives the same number of frames on both
+paths and the queue, the drive's drop rule and everything timed by them
+stay the hardware's.  Its gain is the tables' average (-0.86 dB), so the
+CD keeps its level against the voices.  CD-DA is 44100 Hz already and
+passes through unchanged.  The hardware's frames are the same with it on
+or off.
+
+`test_xa` measures it:
+
+| Test | zigzag | HQ |
+|---|---|---|
+| 1 kHz at 37800 Hz, level | -0.87 dB | -0.86 dB |
+| 12 kHz at 37800 Hz, its image | -79.6 dB | -95.7 dB |
+| 7 kHz at 18900 Hz, its image | -37.3 dB | -102.5 dB |
+
 ## CD-DA
 
 A red-book sector is 588 frames of little-endian 16-bit left and right
@@ -95,9 +117,22 @@ A channel that takes one sector in 16 at double speed gets 9.375 sectors
 a second. That is exactly 37,800 mono samples a second, which is right
 for the 37800 Hz sectors. It is twice what the 18900 Hz sectors play
 through. The console's CD controller holds one decoded sector: Mednafen
-skips a sector that comes before the last one has finished playing.
-The port's drive follows Mednafen, so every second sector of an 18900 Hz
-channel is dropped; how the hardware handles them is not checked yet.
+skips a sector that comes before the last one has finished playing
+(`psx/cdc.cpp`: "CD-XA skipped" while its audio buffer still plays).
+DuckStation drops too, once its FIFO holds more than 10 sectors' frames
+("Dropping XA frames").  The port's drive follows Mednafen, so every
+second sector of an 18900 Hz channel is dropped.
+
+On this disc which rule is right can't be heard.  Every 18900 Hz sector
+in LEVELS.XA, in every channel, is the same sector: 18 sound groups of
+zeros, silence.  Each of channels 1-11 is its 37800 Hz speech followed
+by this filler; channels 12-14 and 16 are filler only, channel 0 is
+silence throughout.  The game pauses the drive after the channel's
+length (the first data sector's words), before or at the filler, so a
+rule that dropped none, every second or all of them would play the same
+zeros.  So Mednafen's rule stays, settled by the evidence that both
+emulators drop and that the game never plays anything audible at
+18900 Hz.
 
 ## In the port
 

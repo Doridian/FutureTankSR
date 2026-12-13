@@ -236,8 +236,11 @@ in NOTICES.md.
       - libspu/libsnd: an SPU (ADPCM voices, envelopes, reverb) for the
         VAB and sequences; XA-ADPCM and CD-DA for the music.  (Done and
         wired in: port/spu, port/xa, the drive's clock in port/psyq's
-        libcd, the output in port/host/audio.c.  Left: the drive's seek
-        times, LEVELS.XA's 18900 Hz channels against the hardware.)
+        libcd, the output in port/host/audio.c.  The drive's seeks,
+        speed changes and reads take DuckStation's model's time; LEVELS.XA's
+        18900 Hz channels keep Mednafen's drop rule, which the disc can't
+        tell apart: they are silence.  Left: the model checked on a
+        console.)
       - libpress: an MDEC decoder for the movies.  (Done and wired in:
         port/mdec, libcd's streaming; the intro's frames are the
         emulator's, but for PCSX-ReARMed's MDEC rounding.)
@@ -321,8 +324,12 @@ in NOTICES.md.
         texturing, bilinear after the CLUT (`--filter`, off by default),
         true colour, dithering off above scale 1; the land's LOD
         T-junctions are its mesh's and stay;
-      - the 2D art scaled cleanly (an integer or sharp-bilinear scale,
-        or a resource pack's replacement).
+      - [x] **the 2D art scaled cleanly** (an integer or sharp-bilinear
+        scale, or a resource pack's replacement).  *Written* (docs/
+        PORT.md, "The 2D art"): `--2d-filter nearest|sharp|xbr`, sharp
+        bilinear by default, for the quads square to the screen with no
+        GTE hint and for pictures uploaded where they are shown; the
+        HUD's line art at a native pixel a texel stays the GPU's;
       - [x] **a longer draw distance** (`--draw-distance N|max`): the
         world drawn N times as far, the fog with it.  *Written* (docs/
         PORT.md, "Draw distance"): the view's drawing run again by the
@@ -330,9 +337,16 @@ in NOTICES.md.
         land blocks, with the game's whole state taken before and given
         back after.  `--state-log` is identical at 1, 2 and max, us and
         eu.  Up to 2.5 (the ordering table's depth); not for two players;
-      - **better sound**: the SPU's voices resampled at a higher quality
-        than its Gaussian interpolation (`--no-hq-audio` for the
-        original's), the music and XA at the host's rate.
+      - [x] **better sound** (`--hq-audio`, `--no-hq-audio` for the
+        original's): the SPU's voices resampled at a higher quality
+        than its Gaussian interpolation, the music and XA at the host's
+        rate.  *Written* (docs/PORT.md, "Better sound"): a band-limited
+        windowed sinc for the voices (pitch modulation, loops and key on
+        through the voice's ring), the reverb at full precision, XA by a
+        windowed sinc in step with the zigzag tables, the output resampled
+        to the device's rate with the SPU's clock kept at 44100; the
+        simulation's state, the frames and the drive's sector timing the
+        same with it on or off; measured in test_spu and test_xa.
 - [x] **Skipping the logos and the introductions** (`--skip-intro`, as
       DozerEncore's "Skipping the logos and the introductions"): straight
       to the title, the simulation's state the same as after them.
@@ -346,7 +360,15 @@ in NOTICES.md.
       in the browser (DozerEncore's docs/PORT.md, "Performance", took five
       rounds), with the gameplay digest unchanged.
 - [ ] **Resource packs** (replacement textures, as DozerEncore's) and
-      later mod support.
+      later mod support.  *Written* (docs/PORT.md, "Resource packs"):
+      the textures named by their content (a hash of the uploaded
+      texels, and of the CLUT), `--pack` (zips or directories with a
+      `pack.yaml`, any whole multiple of the size), the user's `packs/`,
+      the page's "Load resource pack", `--dump-textures` and
+      `port/tools/make_pack.py`; `--state-log` the same with and without
+      a pack (`make port-pack-check`).  Left: replacements that keep the
+      fog's and the lighting's CLUT shades, textures the game draws into
+      VRAM, eu's names, mod support.
 - [ ] **Multiplayer: every player sees their own full view.**  The
       game's two-player mode is split-screen on one PlayStation.  In the
       port, each player gets a view of their own, the same as

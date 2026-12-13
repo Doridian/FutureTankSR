@@ -61,6 +61,19 @@ void psxspu_set_irq_callback(PsxSpu *spu, void (*fn)(void *ctx), void *ctx);
 /* NULL: the Gaussian interpolation */
 void psxspu_set_interpolator(PsxSpu *spu, PsxSpuInterp fn, void *ctx);
 
+/* The high-quality output (README.md, "Better sound"): computed beside the
+   hardware's, which stays as it is (the game and the CD drive see the same
+   SPU either way).  On: each voice resampled by a band-limited windowed sinc
+   at its pitch, the reverb at full precision, the CD audio from the HQ CD
+   input; psxspu_tick_hq() gives both outputs (hq in 16-bit units, not
+   clamped below the main volume).  Off (the default): hq is out.  0 when
+   there is no memory for it. */
+typedef void (*PsxSpuCdInputHq)(void *ctx, float out[2]); /* out holds the hardware CD input's frame */
+int psxspu_set_hq(PsxSpu *spu, int on);
+int psxspu_hq(const PsxSpu *spu);
+void psxspu_set_cd_input_hq(PsxSpu *spu, PsxSpuCdInputHq fn, void *ctx);
+void psxspu_tick_hq(PsxSpu *spu, int16_t out[2], float hq[2]);
+
 /* sound RAM: 0x40000 halfwords in the host's byte order */
 uint16_t *psxspu_ram(PsxSpu *spu);
 

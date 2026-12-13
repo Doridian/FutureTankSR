@@ -415,7 +415,7 @@ gl-check: $(GL_REPLAY)
 	nice -n 10 $(GL_REPLAY) --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
 	nice -n 10 $(GL_REPLAY) --es --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
 
-GL_REPLAY_SRC  = port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gl_wide.c port/gpu/gl_precise.c port/gpu/gl_text.c port/gpu/text_fit.c \
+GL_REPLAY_SRC  = port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gl_wide.c port/gpu/gl_precise.c port/gpu/gl_text.c port/gpu/text_fit.c port/gpu/gl_pack.c \
 		port/gpu/gpu.c port/gpu/gpu_soft.c port/gpu/prof.c
 
 $(GL_REPLAY): $(GL_REPLAY_SRC) $(wildcard port/gpu/*.h)
@@ -518,6 +518,23 @@ PORT_BENCH_RUNS ?= 3
 port-bench: port
 	$(PYTHON) port/tools/bench.py --exe $(PORT_EXE) --version $(VERSION) --runs $(PORT_BENCH_RUNS) $(PORT_BENCH_FLAGS)
 
+# Resource packs (docs/PORT.md, "Resource packs"): the GL renderer's
+# textures dumped, a tinted pack made of them (port/tools/make_pack.py),
+# the port run with and without it; the pack must be drawn, change only
+# pictures (the sound the same) toward its tint, and leave the game's
+# state alone (--state-log, from PORT_STATE_BUILD: a PORT_STATE_SECTIONS
+# build, made here).  Everything it makes, the game's art, stays in
+# build/<v>/port-pack-check/ (tools/port_pack_check.py).
+PORT_STATE_BUILD ?= build/port-state
+
+.PHONY: port-pack-check
+port-pack-check: port
+	test -f $(PORT_STATE_BUILD)/CMakeCache.txt || cmake -S port -B $(PORT_STATE_BUILD) -G Ninja \
+		-DCMAKE_C_COMPILER=clang -DPORT_VERSION=$(VERSION) -DPORT_STATE_SECTIONS=ON
+	nice -n 10 cmake --build $(PORT_STATE_BUILD)
+	$(PYTHON) tools/port_pack_check.py $(PORT_EXE) disc/$(VERSION)/*.cue $(PORT_INPUT) $(PORT_FRAMES) \
+		$(BUILD_DIR)/port-pack-check --state-exe $(PORT_STATE_BUILD)/futuretanksr
+
 # The port's movies and CD audio (port/mdec/, port/xa/, their READMEs):
 # - test_mdec, test_xa (in selftest): disc-free unit tests.
 # - av-oracle-check (in selftest): port/mdec's MDEC and port/xa's decoder
@@ -557,7 +574,7 @@ $(MDEC_TEST): port/mdec/tests/test_mdec.c $(MDEC_DEPS)
 
 $(XA_TEST): port/xa/tests/test_xa.c $(XA_DEPS)
 	@mkdir -p $(dir $@)
-	$(CC) $(AV_CFLAGS) -fsanitize=undefined -fsanitize-trap=all -I port/xa -o $@ $< port/xa/xa.c
+	$(CC) $(AV_CFLAGS) -fsanitize=undefined -fsanitize-trap=all -I port/xa -o $@ $< port/xa/xa.c -lm
 
 $(AV_ORACLE_SRC): $(TOOLS_DIR)/get_av_oracles.sh
 	$(TOOLS_DIR)/get_av_oracles.sh
@@ -605,7 +622,7 @@ xa-check: $(XA_ORACLE)
 # port/spu's disc-free tests (the Gaussian table, decoding, key-on, libspu's
 # initialisation), likewise (port/spu/README.md)
 SPU_TEST     = build/tools/test_spu
-SPU_TEST_SRC = port/spu/tests/test_spu.c port/spu/libspu.c port/spu/spu.c
+SPU_TEST_SRC = port/spu/tests/test_spu.c port/spu/libspu.c port/spu/spu.c port/spu/resample.c
 
 $(SPU_TEST): $(SPU_TEST_SRC) $(wildcard port/spu/*.h)
 	@mkdir -p $(dir $@)

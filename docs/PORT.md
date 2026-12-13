@@ -94,6 +94,13 @@ futuretanksr [options] [DISC.cue]
                     (the default: perspective-correct, where the depths are known)
   --filter F        gl above scale 1: the world's textures nearest (the default)
                     or bilinear (after the CLUT lookup)
+  --2d-filter F     gl above scale 1: the 2D art (HUD, menus, pictures, movies) scaled
+                    sharp (the default: sharp bilinear), nearest or xbr ("The 2D art")
+  --pack PATH       gl above scale 1: a resource pack's textures (a .zip or a directory
+                    with a pack.yaml); again for more, the later ones first
+  --no-user-packs   not the packs in the user's data directory's packs/ (a window's
+                    run takes them; a headless one never does)
+  --dump-textures DIR  gl: every texture the game is seen to use, as DIR/NAME.png at exit
   --no-true-color   gl above scale 1: shading cut to 5 bits a component, as the
                     GPU does (the default: in full precision, no banding)
   --precise-stats   the precise path's counts at the end (how its vertices were found)
@@ -105,7 +112,15 @@ futuretanksr [options] [DISC.cue]
   --state-log FILE  a digest of the game's variables each frame (a
                     PORT_STATE_SECTIONS build: "Widescreen", below)
   --state-dump N    and frame N's variables beside it
-  --wav FILE        the sound to a WAV file (44100 Hz stereo, 16 bits)
+  --hq-audio        better sound: the voices resampled by a band-limited sinc, the
+                    reverb at full precision, XA by a sinc too (the default with a
+                    window; the game and the CD drive are the same either way)
+  --no-hq-audio     the SPU's own sound: Gaussian, the reverb's 16 bits, XA's zigzag
+                    (headless's default)
+  --audio-rate N    the sound device's rate with --hq-audio (default: the device's
+                    own; 44100 is the SPU's)
+  --wav FILE        the sound to a WAV file (44100 Hz stereo, 16 bits; --hq-audio's
+                    if on)
   --no-sound        no audio device (the sound is still made, for --wav)
   --card1 FILE      slot 1's memory card: a 128 KiB card image (or none, blank)
   --card2 FILE      slot 2's (none by default)
@@ -147,9 +162,10 @@ played (the HUD, the radar, the sky, the terrain, the units and the
 messages drawn by port/gpu's software renderer; the briefing's voice from
 LEVELS.XA, the CD's music track, the sound effects), the mission lost and
 started again.  The run is the port's own: without the precise
-interrupts and the drive's seek times it diverges from the emulator's
-(it reaches the intro movie about 290 frames sooner), so the emulator's
-frame numbers (the script's comments) are only a guide.
+interrupts it diverges from the emulator's (the drive's seeks and reads
+take their time, so it reaches the intro movie about 12 frames later
+than the emulator, 290 frames sooner before they did), so the
+emulator's frame numbers (the script's comments) are only a guide.
 
 With the emulator's timing (`make port-check`, below) it is frame for
 frame the emulator's: all of us's 7793 frames compared (8 to 7800) are
@@ -611,9 +627,33 @@ The CD audio reaches the SPU's CD input (`psxspu_set_cd_input`) through
 the CD controller's volumes (`CdMix`, at reset left to left and right to
 right) and `CdlMute`; the SPU's CD volume and enable are libspu's
 (`SpuSetCommonAttr`, from `SsSetSerialVol` and `SsSetSerialAttr`: the
-movies' fade out is the CD volume).  Not modelled: seek times (a read or
-a play starts one sector's time after its command), `CdlModeRept`'s
-reports, the sector buffer's overruns.
+movies' fade out is the CD volume).  The drive's CD frames are taken from
+port/xa on its clock before the host renders each sample
+(`port_cdrom_feed()`) and played `PORT_CDROM_LEAD` (256) samples later,
+so the samples libspu's waits run ahead of the host's renders (up to 128
+in mission1) never take a frame the drive hasn't got yet: before, they
+took them early and a movie's XA could run out a few samples before its
+next sector (the whole CD's sound is 5.8 ms later than before for it).
+Not modelled: `CdlModeRept`'s reports, the sector buffer's overruns, a
+pause's own time.
+
+**The drive's mechanics** (without `--timing`): a seek takes the time
+DuckStation's hardware-tested model gives it (its `GetTicksForSeek`, in
+SPU samples: reading on from where the head is, or a jump back of a few
+sectors, a sector's time; within the track's reach 50 or 100 ms without
+the sled; farther 200-900 ms by the distance, its random part replaced by
+its mean), the motor's spin-up a second, a change of speed 0.55 s to
+double and 0.83 s back to single (a seek waits for it); a read's or a
+play's first sector comes a sector's time after its seek.  `CdRead()` is
+asynchronous as on the console: its sectors reach the buffer one by one
+on the drive's clock, `CdReadSync(1)` counts them down and
+`CdReadSync(0)` waits, each poll that finds sectors left running a
+vertical blank, as the game's busy poll spans one on the console.
+`CdSearchFile()` waits for the sectors libcd reads: the volume
+descriptor and path table the first time, the directory's first sector
+when it isn't the last one's.  With `--timing` (port-check) the
+emulator's answers stand for all of it, and `CdRead()` fills its buffer
+at once, as before.
 
 **The movies** (`port/psyq/libcd_stream.c`; the player is src/48EB4.c,
 port/mdec/README.md has how it works): the ring takes the sectors the
@@ -635,19 +675,57 @@ and `$PSX_RUN_SPULOG_CD=1`, its screens and output samples, against the
 port's `--shots` and `--wav`):
 
 - the intro movie with nothing pressed: each of the emulator's frames
-  from 810 to 1230 (every 30th) is one of the port's 287-291 frames
-  earlier (the port boots faster: no BIOS, no seek times), the same
-  offset all along, so the movie keeps the emulator's pace; they differ
-  by 1 of 255 per component on average, PCSX-ReARMed's MDEC rounding
-  (port/mdec/README.md);
-- the movie's sound lines up with its frames at the same offset (287
-  frames), each second's level 0.7-0.9 dB below the emulator's (port/xa's
-  zigzag tables, psx-spx's, against PCSX-ReARMed's resampler);
+  from 450 to 1500 (every 30th) is one of the port's 11-14 frames later
+  (with the drive's mechanics; 287-291 frames earlier without them, when
+  a read took no time: the port has no BIOS, and the rest is the BIOS's
+  and the emulator's own timing), the same offset all along, so the
+  movie keeps the emulator's pace; they differ by 1 of 255 per component
+  on average, PCSX-ReARMed's MDEC rounding (port/mdec/README.md).  The
+  seeks, the speed changes and the asynchronous `CdRead()` alone took the
+  port from 289 frames earlier to 21; `CdSearchFile()`'s reads added
+  about 80 (59 later); the drive starting at single speed, as after the
+  BIOS's Init (psx-spx), rather than double, took 47 off (12 later);
+- the movie's sound lines up with its frames at the same offset, each
+  second's level 0.7-0.9 dB below the emulator's (port/xa's zigzag
+  tables, psx-spx's, against PCSX-ReARMed's resampler);
 - with mission1.us.txt the emulator plays the movie's XA, the briefing's
   37800 Hz mono LEVELS.XA channel, then track 2 (CD-DA) through the
   mission; the port plays the same sectors and track, earlier, and no XA
   or CD-DA sector is dropped.  The SPU's voices alone (without the CD)
   are heard throughout: the menus' music and the mission's effects.
+
+### Better sound
+
+`--hq-audio` (on with a window, off headless so the tests and `--wav`'s
+references keep the hardware's samples; `--no-hq-audio` for the
+original's sound; the page's settings, "Sound") plays a second mix made
+beside the hardware's, which the game never sees:
+
+- the SPU's voices through a band-limited Kaiser-windowed sinc instead
+  of the Gaussian, at the voice's own pitch after modulation, widened
+  above pitch 0x1000 so a fast voice doesn't alias; the reverb by the
+  hardware's algorithm in floats, on a float copy of sound RAM
+  (port/spu/README.md, "Better sound");
+- XA through a 64-tap windowed sinc instead of the zigzag tables, in
+  step with them: a sector gives as many frames either way
+  (port/xa/README.md, "High quality");
+- the mix taken to the device's rate (`--audio-rate N`, by default the
+  device's own: SDL's default device's, the browser's AudioContext's) by
+  port/spu/resample.c.  The SPU's clock, which runs the drive, libsnd and
+  libspu, stays 44100 samples a second; only the output is resampled.
+
+Nothing the simulation reads changes: the voices' outputs for pitch
+modulation, ENVX, the capture buffers, sound RAM, the IRQ and the CD
+drive's frames are the hardware's either way.  Checked over mission1
+(us, 7800 frames): `--state-log` (a `PORT_STATE_SECTIONS` build) and
+`--hash` identical with `--hq-audio` and `--no-hq-audio`; every sector
+the drive reads or plays at the same sample with both (a log of the
+drive's sectors, 9633 of them); with it off the output is the
+hardware's sample for sample.  `test_spu` and `test_xa` measure the
+quality (the tables in the READMEs: a 6615 Hz tone's image at pitch
+0x800 -25 dB with the Gaussian, -81 dB with HQ; the Gaussian's droop at
+8820 Hz -8.4 dB, HQ's -0.1 dB; a 30 kHz tone at pitch 0x2000 aliased at
+-5 dB, at -73 dB with HQ).  It costs about 0.1 ms a frame natively.
 
 ### Memory cards
 
@@ -1217,6 +1295,143 @@ pictures (frame 4300's hash at max).  The shots are in
 - **The sky's backdrop.**  The skyline drawn into the sky's ring now
   meets real land in front of it.
 
+### Resource packs
+
+A resource pack replaces the game's textures and pictures with the
+player's own, at any whole multiple of their size, in the GL renderer
+above scale 1. It changes only pictures (the proof is below). The idea,
+the zip reader and the YAML parser are DozerEncore's and Fuse64's
+(NOTICES.md); the textures' names are this port's own.
+
+**A pack** is a `.zip` (stored or deflated) or a directory, with a
+`pack.yaml` at its root:
+
+```yaml
+format: 1
+name: my pack                 # optional
+textures:                     # optional: NAME: path in the pack
+  t15-0123456789abcdef: menus/main.png
+```
+
+A texture not listed is looked for as `textures/NAME.png`. Each PNG is
+k times the original's width and height for a whole k (any other size
+is refused with a message). Its alpha is coverage: 0 is transparent (the
+GPU's texel 0x0000), 255 opaque, anything between blended over what is
+there. With several packs the later ones win: first the packs in the
+user's data directory's `packs/` (`$XDG_DATA_HOME/futuretanksr/packs`,
+`%APPDATA%\FutureTankSR\packs`; zips and directories in name order; a
+window's run only, never a headless one, and `--no-user-packs` leaves
+them out), then each `--pack PATH` in order. The page takes one pack
+("Load resource pack", kept in IndexedDB beside the memory card,
+`/save/pack.zip`).
+
+**The names.** A texture is named by its content, not by where a level
+put it in VRAM. Every upload (LoadImage: whole texture pages of 64x256
+halfwords for 4-bit textures or 128x256 for 8-bit ones, TIMs, the
+512x240 full-screen pictures, 4x4 halfwords and up) is a record of its
+rectangle and an FNV-1a 64 hash of its halfwords (low byte first, row by
+row, seeded with its width and height). A record lasts until VRAM under
+it changes: another upload, a fill, a copy, a primitive drawn there. A
+textured polygon whose texels (its texture page's corner plus the range
+of its u, v) lie inside one record is that record's texture:
+
+- `t4-<texels>-<clut>` and `t8-<texels>-<clut>`: a 4-bit or 8-bit
+  texture under one CLUT (the CLUT's 16 or 256 entries hashed as they
+  are when the polygon is drawn);
+- `t4-<texels>` and `t8-<texels>`: the same image under any CLUT
+  (looked for after the CLUT's own name);
+- `t15-<texels>`: a 15-bit image. A `t15` picture uploaded where it is
+  shown (the menus' backgrounds) is drawn from its replacement as it is
+  uploaded.
+
+A polygon sampling part of a texture page samples the same part of the
+page's replacement: the polygon's (u, v) is the record's texel at the
+page's offset in the record. The semi-transparency bit is the original
+texel's (or all set, or all clear, when the original's are so under
+that CLUT), so blending and the mask stay the game's.
+
+**Dumping and making packs.** `--dump-textures DIR` writes, at exit,
+every texture a polygon was seen to sample, as `DIR/NAME.png` (the texels
+sampled, through the CLUT; the rest transparent), and every picture
+uploaded into a display area (`t15`). Mission1's run dumps 201: the menus'
+pictures, the land's, units' and HUD's texture pages and their CLUTs.
+`port/tools/make_pack.py DUMP OUT.zip` makes a pack of a dump, every
+texture upscaled (`--scale 4`, Scale4x by default, `--filter nearest`;
+`--tint R,G,B,A` for a test pack; `--only t15` for some). A dump and
+what is made of it are the game's art: they belong in the player's own
+directories, never in the repository (`scratch/` is ignored).
+
+**What it costs.** The renderer's batches are unchanged (a polygon with
+part-transparent texels is batched as a semi-transparent one, as glyphs
+are). Mission1's 7800 frames at scale 4, headless, take 7.5 s of CPU
+with the sample pack (190 replacements, 4.9 million triangles and 759
+uploads drawn from them) against 5.4 s without; the pack's PNGs are
+decoded once, when first needed.
+
+**The proof.** The renderer draws from the packs; nothing goes back to
+the game. Over mission1 (us, 7800 frames, `setarch -R`, the
+PORT_STATE_SECTIONS build) `--state-log` is identical for the software
+renderer and for GL at scale 4 with `--2d-filter` nearest, sharp and
+xbr, with a Scale4x pack, and with the pack, xbr, 16:9 and
+`--dump-textures` together. `make VERSION=us port-pack-check`
+(tools/port_pack_check.py) does it from scratch: it dumps the textures,
+makes a pack of them tinted magenta, and runs the port with and without
+it; the pack's replacements must be drawn, the sound and the dump run's
+pictures must be unchanged, and so must `--state-log` (with the pack,
+and with xbr). Every changed pixel in 26 shots must move toward magenta
+(9,806,300 of 9,806,755 do; the rest, under one in 10,000, are texel
+edges further off and a red marker drawn under an animated CLUT). With
+no pack the GL renderer's pictures at scale 1 are the software
+renderer's (the same 7800 hashes), and `make gl-check`, `make
+port-check` and `make port-determinism` are unchanged.
+
+**The limits.**
+
+- **Shades of one texture.** The land's texture pages are drawn under
+  16 to 49 CLUTs each (the fog's 16 steps, the lighting), so a `t4-<texels>`
+  replacement, drawn the same under all of them, loses the fog and the
+  shading; one for each CLUT name keeps them, at the cost of many files.
+  Tinting an any-CLUT replacement by how its CLUT differs from a reference
+  CLUT is not written.
+- **Animated CLUTs** (the CLUT at 544,360 is uploaded 6003 times in
+  mission1) give a `<clut>` name for each step; an any-CLUT replacement
+  doesn't animate.
+- **What isn't a record**: textures drawn by the game into VRAM (a
+  record dies when drawn on), a polygon whose texels span two uploads,
+  and uploads under 4x4. These keep the original texels.
+- Scale 1 and the software renderer draw no replacement; eu's names
+  haven't been compared with us's.
+
+### The 2D art
+
+`--2d-filter nearest|sharp|xbr` (GL above scale 1; the default `sharp`)
+scales the game's 2D art: a textured quad square to the screen, its u
+along x and its v along y, with no precise GTE hint (so not a polygon of
+the world) and no texture window. In mission1 that is the HUD, the menus,
+the pictures and the movies (the game draws its 2D as POLY_FT4, never as
+sprites). Pictures drawn straight into VRAM by upload (the menus'
+backgrounds, the movies' strips) are scaled with it.
+
+- `nearest`: the GPU's texel for each pixel. At 4x a picture stretched
+  from 256 to 320 pixels has columns 4 and 8 pixels wide unevenly.
+- `sharp`: sharp bilinear. Each texel's run of whole pixels is kept, and
+  the bilinear weight is squeezed into the run's last pixel:
+  `(f - 0.5) * floor(S / texels a pixel) + 0.5`, clamped. A texel that is
+  a native pixel (the HUD, the menus' text) is exactly the GPU's nearest
+  texel, and a stretched picture has even columns with a one-pixel blend
+  between them. Uploads at a whole scale are as `nearest`.
+- `xbr`: xBR level 1. Each texel's corner nearest the sample is cut
+  along a diagonal where the edge rule finds one (the 4x4 neighbourhood's
+  weighted colour distances); transparent texels are weighted out. It
+  rounds the diagonals of the menus' tiles and the HUD's line art (which
+  gets a little bolder) and smooths the pictures.
+
+A quad samples only its own texels (GlExtra's `uvb`), so no filter
+reaches into a neighbour on the texture page. A replacement from a pack
+is sampled bilinearly, within the polygon's own texels too. Shots at 4x of the menus, the
+HUD and the mission with each filter, with and without the sample pack,
+are in `scratch/packs/shots/`.
+
 ## WebAssembly
 
 The same build for wasm32 with emscripten (after DozerEncore's and
@@ -1300,9 +1515,20 @@ rather than shared: no `SharedArrayBuffer`, so no COOP/COEP headers,
 which GitHub Pages can't send.  The worklet plays them from a ring of its
 own on the browser's audio thread, steering the queue's low points to 30
 ms (up to 0.5% faster or slower, Catmull-Rom, while they are more than 5
-ms off) against the drift between the page's clock and the device's;
-run dry, it plays silence until 40 ms are queued again, and past 250 ms
-(a hidden page) it drops all but 40.  A `GainNode` after it is the
+ms off) against the drift between the page's clock and the device's.
+The target rises when the game keeps the page about as long as the
+queue lasts (to the wait plus 10 ms; 20 ms more each time it runs dry),
+up to 150 ms, and falls back by 1 ms a second of playing, so a slow
+device or a load keeps more queued and a fast one keeps the latency
+low.  Run dry, it fades to silence from the last sample (no click) until
+the target and 10 ms are queued again, and past 250 ms (a hidden page)
+it drops all but that.  Measured with web_check.mjs over mission1 (the
+loads included; CPU throttled by Chromium's DevTools): unthrottled no
+underruns either way, the target settling at 32-42 ms; at 3x 32
+underruns before, 4 now; at 4x, where the game itself falls to 48
+frames a second through the mission's load, 130 before, 11 now.  With
+`--hq-audio` the buffers are at the AudioContext's own rate, resampled
+by audio.c.  A `GainNode` after it is the
 settings' volume.  The browser's autoplay rules may start the context
 suspended: the page resumes it on any key, click or touch.  Without
 `AudioWorklet` (no secure context: plain HTTP from another host than
@@ -1364,9 +1590,13 @@ the volume and the touch controls):
   vertices (`--subpixel`), perspective-correct textures
   (`--perspective`), texture filtering (`--filter`), true colour
   (`--true-color`), the draw distance (`--draw-distance`: the game's,
-  1.5, 2, 2.5), skipping the logos and the intro (`--skip-intro`);
+  1.5, 2, 2.5), skipping the logos and the intro (`--skip-intro`), the
+  2D art (`--2d-filter`: sharp, nearest, xBR), a resource pack (`--pack`:
+  "Load resource pack", one, kept in IDBFS as `/save/pack.zip` beside
+  the card; "Resource packs", above);
 - *Sound*: on or off (`--no-sound`), the volume (the worklet's gain,
-  changed as the slider moves);
+  changed as the slider moves), better sound (`--hq-audio`, on;
+  `--no-hq-audio`);
 - *Controls*: the keyboard's mapping, each button's keys set or added
   by pressing them (written as `--key BUTTON=KEY`, the DOM's key code
   turned into SDL's name for it; a key is one button's), back to the
@@ -1767,8 +1997,9 @@ CI has no disc, so there its packages only start (`--help`,
 
 ### Renderers
 
-The GL renderer's next steps: the 2D art scaled cleanly (an integer or
-sharp-bilinear scale, or replacements).
+The GL renderer's next steps: resource packs' replacements that keep
+the fog's and the lighting's CLUT shades ("Resource packs", the limits);
+replacements for textures the game draws into VRAM.
 
 ### Enhancements
 
@@ -1791,19 +2022,23 @@ them in full):
 - the PlayStation's artefacts optional: sub-pixel vertices, perspective-
   correct texturing, filtering, true colour, dithering (written: "The
   precise GTE path", above; filtering off by default);
+- the 2D art scaled cleanly, `--2d-filter` (written: "The 2D art",
+  above; sharp bilinear by default), and resource packs (written:
+  `--pack`, "Resource packs", above);
 - `--draw-distance N` (written: "Draw distance", above; off by default,
   up to 2.5) and `--skip-intro` (written: "Skipping the logos and the
   introductions", above);
-- `--no-hq-audio`.
+- `--hq-audio` (`--no-hq-audio`): better sound (written: "Better
+  sound", above).
 
 ## Left to do
 
-- **Sound and movies**: the drive's seek times; LEVELS.XA's 18900 Hz
-  channels at double speed checked against the hardware (Mednafen's rule
-  drops every second sector); a "better sound" interpolation option
-  (port/spu); `--no-hq-audio` with it.  The libspu waits' samples
-  (`LIBSPU_WAIT_SAMPLES`) take the CD audio a few samples early, so a
-  movie's XA can be a few samples short before its next sector.
+- **Sound and movies**: the drive's mechanics are DuckStation's model,
+  not measured on a console (the boot is still about 12 frames off the
+  emulator's, whose BIOS and timing are its own); LEVELS.XA's 18900 Hz
+  channels follow Mednafen's drop rule, which the disc can't tell from
+  the others (every such sector is silence: port/xa/README.md); a
+  pause's own time and the sector buffer's overruns.
 - **Memory cards**: checked against PCSX-ReARMed's HLE BIOS only (a real
   BIOS's `_card_load` on an unformatted card, the BIOS's FCREAT on a file
   that exists, a 20-character name's NUL); the card's own timing (none

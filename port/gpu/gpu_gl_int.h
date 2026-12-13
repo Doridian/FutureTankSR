@@ -32,14 +32,31 @@ typedef struct {
     uint16_t tex[4];              /* tpage_x | depth << 12, tpage_y, clut_x, clut_y */
     uint8_t tw[4];                /* texture window: mask x, y, offset x, y (units of 8) */
     float pu[3], pv[3], pw[3];    /* perspective (EF_PERSP): u w, v w and w at the core, d/dx, d/dy */
-    uint8_t uvb[4];               /* the triangle's u min, u max, v min, v max (EF_PERSP, EF_FILTER) */
+    uint8_t uvb[4];               /* the triangle's u min, u max, v min, v max (EF_PERSP, EF_FILTER, EF_SHARP, EF_XBR) */
+    int32_t rb[2];                /* EF_REPL: the atlas pixel of the page's texel (0, 0) (gl_pack.c) */
+    uint16_t rbox[4];             /* the replacement's pixels in the atlas, inclusive */
+    uint8_t rk[4];                /* its scale k, atlas layer, semi-transparency bit (0 the texel's, 1 set,
+                                     2 clear), coverage blended (1) or cut at half (0) */
 } GlVtx;
 
 /* GlVtx.c1[2]: the precise path's flags (gl_precise.c) */
 enum {
     EF_PERSP = 1 << 0,            /* texture coordinates from pu, pv / pw */
     EF_FILTER = 1 << 1,           /* bilinear, after the CLUT */
+    EF_SHARP = 1 << 2,            /* the 2D art: sharp bilinear (gl_pack.c) */
+    EF_XBR = 1 << 3,              /* the 2D art: xBR */
+    EF_REPL = 1 << 4,             /* a resource pack's replacement (rb, rbox, rk) */
 };
+
+/* what gl_pack.c adds to a polygon's triangles (gl_pack.c's psxgl__pack_prim) */
+typedef struct GlExtra {
+    int ef;                       /* EF_SHARP, EF_XBR, EF_REPL */
+    int semi;                     /* batched as a semi-transparent one (part-covered pixels) */
+    uint8_t uvb[4];
+    int32_t rb[2];
+    uint16_t rbox[4];
+    uint8_t rk[4];
+} GlExtra;
 
 typedef struct {
     int x0, y0, x1, y1;           /* inclusive */
@@ -86,6 +103,7 @@ typedef struct GlDest {
 } GlDest;
 
 typedef struct GlWide GlWide;
+typedef struct GlPack GlPack;
 
 struct PsxGl {
     int es;                       /* an ES 3.0 context (GLSL ES 3.00) */
@@ -117,6 +135,7 @@ struct PsxGl {
     uint32_t wserial[BH][BW];     /* each block's last write (wcount then) */
     uint32_t wcount;
     struct GlText *text;          /* --hd-text's atlas, or NULL */
+    struct GlPack *pack;          /* resource packs and the 2D filter (gl_pack.c) */
     unsigned dirty_gen;           /* changes when a block gets dirty */
 
     PsxDisplay disp;
@@ -152,6 +171,8 @@ typedef struct {
 
 /* gpu_gl.c's, for gl_wide.c */
 GLuint psxgl__link(PsxGl *gl, const char *vs, const char *fs);
+/* the fragment shader from n pieces, in order */
+GLuint psxgl__link_parts(PsxGl *gl, const char *vs, const char *const *fs, int n);
 extern const char *psxgl__vs_quad;
 void psxgl__make_target(GLuint *tex, GLuint *fbo, GLenum fmt, int w, int h);
 void psxgl__free_target(GLuint *tex, GLuint *fbo);
@@ -189,6 +210,22 @@ void psxgl__precise_tri(const PsxGl *gl, GlVtx *t, const PsxGlPrecise *pr, const
                         const int u[3], const int v[3], const float w[3]);
 /* the true colour's uniform (u_true) for the programs that have it */
 int psxgl__true_color(const PsxGl *gl);
+
+/* gl_pack.c's, for gpu_gl.c */
+extern const char *const psxgl__fs_pack[2]; /* the draw program's functions for EF_SHARP, EF_XBR, EF_REPL */
+int psxgl__pack_create(PsxGl *gl);
+void psxgl__pack_free(PsxGl *gl);
+void psxgl__pack_bind(PsxGl *gl);       /* the atlas to its unit (4), before a batch is drawn */
+/* a textured polygon's extras (0: none); uv its u, v range */
+int psxgl__pack_prim(PsxGl *gl, const PsxPrim *p, int umin, int umax, int vmin, int vmax, GlExtra *ex);
+/* VRAM changed: an upload (data, before sync_up), a fill, a copy's destination */
+void psxgl__pack_upload(PsxGl *gl, int x, int y, int w, int h, const uint16_t *data);
+void psxgl__pack_vram(PsxGl *gl, int x, int y, int w, int h);
+/* the target's box drawn into (mark_dirty) */
+void psxgl__pack_drawn(PsxGl *gl, int x0, int y0, int x1, int y1);
+/* an upload's piece x, y, w, h into the target from a replacement or with
+   the 2D filter: 1 if done (else gpu_gl.c's sync_up) */
+int psxgl__pack_up(PsxGl *gl, int x, int y, int w, int h);
 
 /* gl_wide.c's, for gpu_gl.c */
 void psxgl__wide_free(PsxGl *gl);

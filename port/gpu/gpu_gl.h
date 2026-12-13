@@ -140,6 +140,52 @@ typedef struct PsxGlTextShadow {
    off.  Returns 0 if the font can't be read. */
 int psxgl_text_set(PsxGl *gl, int font, const unsigned char *ttf, const PsxGlTextShadow *shadow);
 
+/* ---- resource packs and the 2D art's filter (gl_pack.c, port/gpu/README.md
+   "Resource packs"; docs/PORT.md "Resource packs") ----
+
+   A texture is named by its content as the game uploaded it: each upload
+   (LoadImage: a TIM's image, a whole texture page, a full-screen picture)
+   is a record of VRAM, hashed (FNV-1a 64 of its halfwords, row by row,
+   seeded with its size).  A textured polygon whose texels (its u, v range
+   in its texture page) lie inside one record samples that texture:
+     t4-<texels>-<clut>   4-bit, through the CLUT (FNV-1a 64 of its 16 entries)
+     t8-<texels>-<clut>   8-bit (256 entries)
+     t4-<texels>, t8-...  the same image under any CLUT (looked up second)
+     t15-<texels>         15-bit, and a picture uploaded into the display
+   (16 hex digits each), its texel (u, v) the record's texel (u + ox, v + oy)
+   where ox, oy is the texture page's corner within the record.  A
+   replacement is straight RGBA8, k times as wide and high as the record's
+   texels (a whole k >= 1); above scale 1 the polygons that sample the
+   texture sample it instead (bilinear; alpha is coverage: 0 transparent,
+   as the GPU's texel 0x0000 is, part-covered pixels blended over what is
+   there; the semi-transparency bit from the original texel, or every
+   texel's when the original's are all set or all clear), and an upload of
+   a t15 picture is drawn into the target from it. */
+typedef struct PsxGlPackHost {
+    void *ctx;
+    /* the replacement named `name` for a texture w x h texels: straight
+       RGBA8, (w k) x (h k) (*k, whole, >= 1), rows top first; NULL if none.
+       It must stay valid while the renderer exists. */
+    const uint8_t *(*find)(void *ctx, const char *name, int w, int h, int *k);
+    /* --dump-textures: the texture named `name`, w x h straight RGBA8 (the
+       texels the game's polygons sampled, the rest transparent) */
+    void (*dump)(void *ctx, const char *name, int w, int h, const uint8_t *rgba);
+} PsxGlPackHost;
+/* replace: draw the host's replacements (above scale 1); dump: record what
+   is sampled, for psxgl_pack_dump() */
+void psxgl_pack_set(PsxGl *gl, const PsxGlPackHost *host, int replace, int dump);
+/* every texture seen so far (with new texels since the last call) to the
+   host's dump() */
+void psxgl_pack_dump(PsxGl *gl);
+
+/* the 2D art above scale 1: textured quads drawn square to the screen with
+   no GTE behind them (the HUD, the menus, the pictures) and the uploads
+   shown as they are (pictures, the movies), scaled by nearest texel (the
+   GPU's), sharp bilinear (whole texels to the largest whole scale, then
+   bilinear: the default) or xBR (level 1, edges along diagonals smoothed) */
+enum { PSXGL_2D_NEAREST = 0, PSXGL_2D_SHARP = 1, PSXGL_2D_XBR = 2 };
+void psxgl_set_2d_filter(PsxGl *gl, int filter);
+
 typedef struct PsxGlStats {
     uint64_t prims, tris, draws, batches;
     uint64_t sync_blocks;        /* 16x16 blocks brought down from the target to the native image */
@@ -147,6 +193,10 @@ typedef struct PsxGlStats {
     uint64_t uploads, fills, reads, copies;
     uint64_t flush_overlap, flush_state, flush_texture, flush_vram, flush_full;
     uint64_t glyphs;             /* characters drawn from an outline font (--hd-text) */
+    uint64_t pack_tris;          /* triangles drawn from a resource pack's replacement */
+    uint64_t pack_uploads;       /* uploads drawn from one */
+    uint64_t pack_textures;      /* replacements loaded */
+    uint64_t tris_2d;            /* triangles of the 2D art filtered (--2d-filter sharp, xbr) */
 } PsxGlStats;
 
 /* Creates the renderer in the current context (GL 3.3 core or ES 3.0:

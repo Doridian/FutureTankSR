@@ -7,6 +7,15 @@
    same time on every run.  The samples go to SDL's queue (SDL_QueueAudio;
    nothing renders in the device's callback), in the page to an AudioWorklet
    of the port's own (below), and to --wav's file.
+
+   --hq-audio (the default with a window): the SPU's high-quality output
+   (port/spu, "Better sound": the voices through a band-limited sinc, the
+   reverb at full precision, XA through port/xa's sinc) is what is heard
+   and what --wav writes, at 44100 Hz; the device may run at its own rate
+   (48000 Hz, often), and the sound is resampled to it here, after
+   everything else.  The SPU's own output is made all the same, sample for
+   sample, and the SPU's clock that drives the CD drive and libsnd stays
+   44100 samples a second: the game and the drive can't tell.
    port/spu/README.md, "The host"; docs/PORT.md, "Sound". */
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +23,7 @@
 
 #include "host.h"
 #include "libspu_port.h"
+#include "resample.h"
 #include "port.h"
 #include "prof.h"
 
@@ -36,6 +46,14 @@ static uint32_t wav_frames;
 #ifdef PORT_HAVE_SDL
 static SDL_AudioDeviceID dev;
 #endif
+static int hq;                 /* --hq-audio */
+static int out_rate = RATE;    /* the device's */
+static PsxResampler *rs;       /* 44100 Hz to out_rate (port/spu/resample.c), when they differ */
+
+static int16_t to16(float v) {
+    v = v < 0 ? v - 0.5f : v + 0.5f; /* (rounded to the nearest) */
+    return (int16_t) (v < -32768.0f ? -32768 : v > 32767.0f ? 32767 : (int) v);
+}
 
 /* ---- the page's sound: an AudioWorklet (Fuse64's, the same author's) ---- */
 
@@ -53,16 +71,24 @@ static SDL_AudioDeviceID dev;
  * send), which plays them from a ring of its own:
  *
  * - The AudioContext runs at 44100 Hz where the browser allows it (the
- *   browser resamples to the device), else the worklet interpolates.
+ *   browser resamples to the device), else the worklet interpolates; with
+ *   --hq-audio it runs at the device's own rate, and audio.c resamples to
+ *   it (port/spu/resample.c) before the samples are posted.
  * - The game makes sound at the vertical blanks' rate on the page's clock
  *   and the device plays on its own, which drifts from it: the worklet
  *   steers the queue's low points (the lowest level in each 32 quanta,
  *   averaged over about a second) to 30 ms, up to 0.5% faster or slower
  *   (Catmull-Rom) while they are more than 5 ms off, the samples as they
  *   are while they aren't.
- * - Run dry (the game held up longer than the queue lasted), it plays
- *   silence until 40 ms are queued again; with more than 250 ms queued (a
- *   page that was hidden) it drops all but 40.
+ * - The target rises when the game holds the page up about as long as
+ *   the queue would last (a buffer that comes more than the target less
+ *   5 ms after the last one, within a second: to that wait plus 10 ms;
+ *   run dry: 20 ms more), up to 150 ms, and falls back by 1 ms a second
+ *   of playing: a slow device or a load keeps more queued, a fast one
+ *   keeps the latency low.
+ * - Run dry, it fades to silence from the last sample (no click) until the
+ *   target and 10 ms more are queued again; with more than 250 ms queued
+ *   (a page that was hidden) it drops all but that.
  * - A GainNode after it is the page's volume (Module.audioVolume; the
  *   settings change Module.webAudio.gain as the slider moves).
  *
@@ -80,8 +106,13 @@ EM_JS(int, web_audio_open, (int rate, double skew, double target), {
     var AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!AC || !globalThis.AudioWorkletNode || !globalThis.isSecureContext) return 0;
     var ctx;
-    try { ctx = new AC({ sampleRate: rate, latencyHint: 'interactive' }); }
-    catch (e) { ctx = new AC({ latencyHint: 'interactive' }); }
+    if (rate > 0) {
+        try { ctx = new AC({ sampleRate: rate, latencyHint: 'interactive' }); }
+        catch (e) { ctx = new AC({ latencyHint: 'interactive' }); }
+    } else {
+        ctx = new AC({ latencyHint: 'interactive' });
+        rate = ctx.sampleRate;
+    }
     if (!ctx.audioWorklet) { ctx.close(); return 0; }
     var A = Module.webAudio = { ctx: ctx, node: null };
     Module.audioContext = ctx;
@@ -97,10 +128,15 @@ EM_JS(int, web_audio_open, (int rate, double skew, double target), {
                 this.w = 0;                         /* frames written, ever */
                 this.r = 0;                         /* the read position (frames, fractional) */
                 this.base = q.srcRate / sampleRate * q.skew;    /* source frames an output frame */
-                this.target = q.srcRate * q.target;  /* the low point steered to (source frames) */
+                this.target0 = q.srcRate * q.target; /* the low point steered to (source frames) */
+                this.target = this.target0;         /* raised after a long wait, back down slowly */
+                this.targetMax = Math.max(this.target0, q.srcRate * 0.150);
+                this.decay = q.srcRate * 0.001;     /* 1 ms a second of playing */
+                this.ms = q.srcRate * 0.001;
                 this.band = q.srcRate * 0.005;
-                this.start = q.srcRate * 0.040;     /* queued before playing (again) */
-                this.max = q.srcRate * 0.250;
+                this.start = this.target + 10 * this.ms;    /* queued before playing (again) */
+                this.max = Math.max(q.srcRate * 0.250, this.target + 100 * this.ms);
+                this.last = [0, 0];                 /* the last frame played (a fade from it when dry) */
                 this.playing = false;
                 this.level = 0;                     /* the level, averaged */
                 this.low = 0;                       /* its low points, averaged */
@@ -121,8 +157,20 @@ EM_JS(int, web_audio_open, (int rate, double skew, double target), {
                     if (j === cap * 2) j = 0;
                 }
                 this.w += n;
-                if (this.lastPut >= 0 && currentTime - this.lastPut > this.maxApart) this.maxApart = currentTime - this.lastPut;
+                if (this.lastPut >= 0) {
+                    var apart = currentTime - this.lastPut;
+                    if (apart > this.maxApart) this.maxApart = apart;
+                    /* a wait longer than the queue is steered to keep: keep
+                       more from now on (a load, a slow device) */
+                    var need = apart * sampleRate * this.base + 10 * this.ms;
+                    if (apart < 1 && need > this.target + this.band) this.raise(need);   /* (not a hidden page) */
+                }
                 this.lastPut = currentTime;
+            }
+            raise(t) {
+                this.target = Math.min(t, this.targetMax);
+                this.start = this.target + 10 * this.ms;
+                this.max = Math.max(this.max, this.target + 100 * this.ms);
             }
             process(inputs, outputs) {
                 var L = outputs[0][0], R = outputs[0][1] || L, n = L.length, cap = this.cap, b = this.buf;
@@ -143,6 +191,10 @@ EM_JS(int, web_audio_open, (int rate, double skew, double target), {
                     /* the level, and its low points (each just before the
                        next buffer came), over about a second */
                     var dt = n / sampleRate;
+                    if (this.target > this.target0) {
+                        this.target = Math.max(this.target0, this.target - this.decay * dt);
+                        this.start = this.target + 10 * this.ms;
+                    }
                     this.level += (avail - this.level) * dt;
                     if (avail < this.wmin) this.wmin = avail;
                     if (avail < this.dip) this.dip = avail;
@@ -183,23 +235,29 @@ EM_JS(int, web_audio_open, (int rate, double skew, double target), {
                         }
                     }
                     for (var q = 0; q < i; q++) if (Math.abs(L[q]) > this.peak) this.peak = Math.abs(L[q]);
+                    if (i > 0) { this.last[0] = L[i - 1]; this.last[1] = R[i - 1]; }
                     if (ratio === 1.0001 && r - Math.floor(r) < n * 0.0001)
                         r = Math.floor(r);          /* (a shift of a hundredth of a sample) */
                     this.r = r;
-                    if (i < n) {                    /* run dry */
+                    if (i < n) {                    /* run dry: more kept from now on */
                         this.playing = false;
                         this.underruns++;
+                        this.raise(this.target + 20 * this.ms);
                     }
                 }
                 if (i < n) {
+                    /* silence, faded to from the last frame (no click) */
+                    var l = this.last[0], rr = this.last[1];
                     this.silent += n - i;
-                    for (; i < n; i++) { L[i] = 0; R[i] = 0; }
+                    for (; i < n; i++) { l *= 0.97; rr *= 0.97; L[i] = l; R[i] = rr; }
+                    this.last[0] = l; this.last[1] = rr;
                 }
                 if (++this.n % 64 === 0)            /* (5 times a second at 44.1 kHz) */
                     this.port.postMessage({ underruns: this.underruns, silentFrames: this.silent, trimmed: this.trimmed, written: this.w,
                                             queuedMs: this.level / (this.base * sampleRate) * 1000,
                                             lowMs: this.low / (this.base * sampleRate) * 1000, apartMs: this.maxApart * 1000,
                                             dipMs: this.dip / (this.base * sampleRate) * 1000,
+                                            targetMs: this.target / (this.base * sampleRate) * 1000,
                                             ratio: this.ratio / this.base, peak: this.peak });
                 if (this.n % 64 === 0) { this.maxApart = 0; this.dip = 1e9; this.peak = 0; }
                 return true;
@@ -218,6 +276,7 @@ EM_JS(int, web_audio_open, (int rate, double skew, double target), {
             s.peak = Math.max(s.peak || 0, d.peak); s.played = (s.played || 0) + (d.peak > 0 ? 1 : 0);
             s.apartMs = Math.max(s.apartMs || 0, d.apartMs);
             s.dipMs = Math.min(s.dipMs === undefined ? 1e9 : s.dipMs, d.dipMs);
+            s.targetMs = d.targetMs;
         };
         var gain = ctx.createGain();
         gain.gain.value = Module.audioVolume === undefined ? 1 : Module.audioVolume;
@@ -226,7 +285,7 @@ EM_JS(int, web_audio_open, (int rate, double skew, double target), {
         A.gain = gain;
         A.node = node;
     }).catch(function (e) { console.warn('audio: ' + e); });
-    return 1;
+    return rate;
 });
 
 /* a buffer (frames of host-order s16 pairs) to the worklet: none until it
@@ -278,6 +337,14 @@ void host_audio_init(const char *wav_path) {
     /* before the game's first sound call: libspu and libsnd drive this SPU */
     libspu_port_init(spu);
     psxspu_set_cd_input(spu, port_cdrom_audio, NULL);
+    hq = host_hq_audio > 0;
+    if (hq) {
+        if (!psxspu_set_hq(spu, 1)) {
+            port_fatal("out of memory for the SPU's high-quality output\n");
+        }
+        psxspu_set_cd_input_hq(spu, port_cdrom_audio_hq, NULL);
+        port_cdrom_set_hq(1);
+    }
     if (wav_path) {
         uint8_t h[44];
 
@@ -303,10 +370,16 @@ void host_audio_init(const char *wav_path) {
         e = getenv("PORT_AUDIO_TARGET");
         target = e && atof(e) > 0 ? atof(e) / 1000 : 0.030;
         e = getenv("PORT_AUDIO_SDL");
-        if ((!e || *e == '0') && (web_audio = web_audio_open(RATE, skew, target))) {
-            port_log("sound: %d Hz, an AudioWorklet\n", RATE);
+        if ((!e || *e == '0') &&
+            (web_audio = web_audio_open(hq ? (host_audio_rate ? host_audio_rate : -1) : RATE, skew, target)) > 0) {
+            out_rate = hq ? web_audio : RATE;
+            if (out_rate != RATE) {
+                rs = psx_resampler_create(RATE, out_rate);
+            }
+            port_log("sound: %d Hz, an AudioWorklet%s\n", out_rate, hq ? ", high quality" : "");
             return;
         }
+        web_audio = 0;
 #endif
 
         if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
@@ -315,20 +388,58 @@ void host_audio_init(const char *wav_path) {
         }
         memset(&want, 0, sizeof(want));
         want.freq = RATE;
+        if (hq) {
+            /* the device's own rate (SDL then has nothing to resample) */
+            want.freq = host_audio_rate;
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+            if (want.freq == 0) {
+                SDL_AudioSpec pref;
+                char *name = NULL;
+
+                if (SDL_GetDefaultAudioInfo(&name, &pref, 0) == 0 && pref.freq >= 8000) {
+                    want.freq = pref.freq;
+                }
+                SDL_free(name);
+            }
+#endif
+            if (want.freq == 0) {
+                want.freq = RATE;
+            }
+        }
         want.format = AUDIO_S16SYS;
         want.channels = 2;
-        want.samples = 1024;
-        dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+        want.samples = want.freq > 64000 ? 2048 : 1024;
+        dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, hq ? SDL_AUDIO_ALLOW_FREQUENCY_CHANGE : 0);
         if (dev == 0) {
             port_log("no sound: %s\n", SDL_GetError());
             return;
         }
+        out_rate = hq ? have.freq : RATE;
+        if (out_rate != RATE) {
+            rs = psx_resampler_create(RATE, out_rate);
+        }
+        port_log("sound: %d Hz%s\n", out_rate, hq ? ", high quality" : "");
         SDL_PauseAudioDevice(dev, 0);
     }
 #endif
 }
 
-static void output(const int16_t *buf, uint32_t frames) {
+/* (the device's frames for one vertical blank at up to 384 kHz) */
+#define OUT_MAX (FRAME_MAX * 9 + 64)
+
+static void output(const int16_t *exact, const float *hqbuf, uint32_t frames) {
+    static int16_t conv[FRAME_MAX * 2], dev_buf[OUT_MAX * 2];
+    static float rs_out[OUT_MAX * 2];
+    const int16_t *buf = exact;
+    const int16_t *dbuf;
+    uint32_t dframes = frames;
+
+    if (hq) {
+        for (uint32_t i = 0; i < frames * 2; i++) {
+            conv[i] = to16(hqbuf[i]);
+        }
+        buf = conv;
+    }
     if (wav) {
         uint8_t b[FRAME_MAX * 4];
         uint32_t i;
@@ -340,23 +451,35 @@ static void output(const int16_t *buf, uint32_t frames) {
         fwrite(b, 4, frames, wav);
         wav_frames += frames;
     }
+    dbuf = buf;
+    if (rs) {
+        dframes = (uint32_t) psx_resampler_run(rs, hqbuf, frames, rs_out, OUT_MAX);
+        for (uint32_t i = 0; i < dframes * 2; i++) {
+            dev_buf[i] = to16(rs_out[i]);
+        }
+        dbuf = dev_buf;
+    }
 #ifdef PORT_WASM_WEB
     if (web_audio) {
-        web_audio_push(buf, (int) frames);
+        web_audio_push(dbuf, (int) dframes);
         return;
     }
 #endif
 #ifdef PORT_HAVE_SDL
     /* without the pace (--fast), more is made than played: past a quarter
        of a second waiting, a frame's sound is left out rather than late */
-    if (dev != 0 && SDL_GetQueuedAudioSize(dev) < RATE * 4 / 4) {
-        SDL_QueueAudio(dev, buf, frames * 4);
+    if (dev != 0 && SDL_GetQueuedAudioSize(dev) < (Uint32) out_rate * 4 / 4) {
+        SDL_QueueAudio(dev, dbuf, dframes * 4);
     }
+#else
+    (void) dbuf;
+    (void) dframes;
 #endif
 }
 
 void port_vsync_hooks(void) {
     int16_t buf[FRAME_MAX * 2];
+    static float hqbuf[FRAME_MAX * 2];
     uint32_t frames;
     uint32_t done = 0;
 
@@ -371,10 +494,11 @@ void port_vsync_hooks(void) {
         if (n > frames - done) {
             n = frames - done;
         }
-        libspu_port_render(buf + 2 * done, n);
+        port_cdrom_feed(n); /* (the CD audio on the drive's clock, before its samples) */
+        libspu_port_render_hq(buf + 2 * done, hq ? hqbuf + 2 * done : NULL, n);
         port_cdrom_advance(n);
         done += n;
     }
-    output(buf, frames);
+    output(buf, hqbuf, frames);
     prof_leave();
 }

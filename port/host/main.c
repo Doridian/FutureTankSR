@@ -15,6 +15,7 @@
 #include "precise.h"
 #include "interp.h"
 #include "prof.h"
+#include "pack.h"
 
 #ifdef PORT_HAVE_SDL
 /* (main is ours, not SDL_main: video_gl.c and video.c call SDL_SetMainReady) */
@@ -43,6 +44,8 @@ int host_gl_msaa;
 int host_gl_dither = -1;
 uint32_t port_vblanks;
 int host_no_sound;
+int host_hq_audio = -1;
+int host_audio_rate;
 
 static int hash_frames;      /* --hash: each frame's picture hash on stdout */
 static const char *gpulog_path; /* --gpulog: what the GPU is fed (libgpu_port_log_open) */
@@ -296,6 +299,13 @@ static void usage(void) {
             "                    perspective-correct, the 3D world's)\n"
             "  --filter F        gl above scale 1: the 3D world's texels nearest (the default) or\n"
             "                    bilinear (after the CLUT)\n"
+            "  --2d-filter F     gl above scale 1: the 2D art (HUD, menus, pictures, movies) scaled\n"
+            "                    sharp (the default: sharp bilinear), nearest or xbr\n"
+            "  --pack PATH       gl above scale 1: a resource pack's textures (a .zip or a directory\n"
+            "                    with a pack.yaml); again for more, the later ones first\n"
+            "  --no-user-packs   not the packs in the user's data directory's packs/ (a window's\n"
+            "                    run takes them; a headless one never does)\n"
+            "  --dump-textures DIR  gl: every texture the game is seen to use, as DIR/NAME.png at exit\n"
             "  --no-true-color   gl above scale 1: shading cut to 5 bits a component, as the GPU\n"
             "                    does (the default: in full precision, no banding)\n"
             "  --precise-stats   the precise path's counts at the end\n"
@@ -314,7 +324,14 @@ static void usage(void) {
             "  --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro\n"
             "                    movie or logos (the default with a window, without --input)\n"
             "  --no-skip-intro   show them\n"
-            "  --wav FILE        the sound to a WAV file (44100 Hz stereo)\n"
+            "  --hq-audio        better sound: the voices resampled by a band-limited sinc, the\n"
+            "                    reverb at full precision, XA by a sinc too (the default with a\n"
+            "                    window; the game and the CD drive are the same either way)\n"
+            "  --no-hq-audio     the SPU's own sound: Gaussian, the reverb's 16 bits, XA's zigzag\n"
+            "                    (headless's default)\n"
+            "  --audio-rate N    the sound device's rate with --hq-audio (default: the device's\n"
+            "                    own; 44100 is the SPU's)\n"
+            "  --wav FILE        the sound to a WAV file (44100 Hz stereo; --hq-audio's if on)\n"
             "  --state-log FILE  a digest of the game's variables each frame (state.c)\n"
             "  --state-dump N    and frame N's variables beside it\n"
             "  --no-sound        no audio device\n"
@@ -443,6 +460,15 @@ int main(int argc, char **argv) {
             wav = argv[++i];
         } else if (strcmp(a, "--no-sound") == 0) {
             host_no_sound = 1;
+        } else if (strcmp(a, "--hq-audio") == 0) {
+            host_hq_audio = 1;
+        } else if (strcmp(a, "--no-hq-audio") == 0) {
+            host_hq_audio = 0;
+        } else if (strcmp(a, "--audio-rate") == 0 && i + 1 < argc) {
+            host_audio_rate = atoi(argv[++i]);
+            if (host_audio_rate < 8000 || host_audio_rate > 384000) {
+                port_fatal("--audio-rate %s: a rate in Hz (8000 to 384000)\n", argv[i]);
+            }
         } else if (strcmp(a, "--draw-distance") == 0 && i + 1 < argc) {
             i++;
             host_draw_distance = strcmp(argv[i], "max") == 0 ? 0 : atof(argv[i]);
@@ -463,6 +489,8 @@ int main(int argc, char **argv) {
         } else if (strcmp(a, "--bench-csv") == 0 && i + 1 < argc) {
             prof_on = 1;
             bench_csv = argv[++i];
+        } else if (host_pack_option(argc, argv, &i)) {
+            /* --pack, --no-user-packs, --dump-textures, --2d-filter (pack.c) */
         } else if (strcmp(a, "-q") == 0) {
             host_quiet = 1;
 #ifdef __APPLE__
@@ -494,6 +522,9 @@ int main(int argc, char **argv) {
     }
     if (host_skip_intro < 0) {
         host_skip_intro = !host_headless && !scripted; /* (intro.c) */
+    }
+    if (host_hq_audio < 0) {
+        host_hq_audio = !host_headless; /* (headless: the --wav references stay the hardware's) */
     }
 
     host_disc_open(disc);

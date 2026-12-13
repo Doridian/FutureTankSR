@@ -232,7 +232,7 @@ jobs:
           lipo -archs "$c/MacOS/futuretanksr" | grep -q arm64
           lipo -archs "$c/MacOS/futuretanksr" | grep -q x86_64
           otool -L "$c/MacOS/futuretanksr"
-          if otool -L "$c/MacOS/futuretanksr" | tail -n +2 | grep -v -e /System/Library/ -e /usr/lib/; then exit 1; fi
+          if otool -L "$c/MacOS/futuretanksr" | grep -v -e "(architecture " -e /System/Library/ -e /usr/lib/; then exit 1; fi
           v=0.0.0
           case "$GITHUB_REF" in refs/tags/v*) v=${GITHUB_REF_NAME#v} ;; esac
           sed "s/@VERSION@/$v/" port/res/Info.plist > "$c/Info.plist"

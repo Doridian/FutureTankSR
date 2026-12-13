@@ -38,6 +38,9 @@ void psxspu_render(PsxSpu *, int16_t *out, size_t frames);
 void psxspu_set_cd_input(PsxSpu *, PsxSpuCdInput fn, void *ctx);   /* CD-DA/XA, 44100 Hz stereo */
 void psxspu_set_irq_callback(PsxSpu *, void (*fn)(void *), void *ctx);
 void psxspu_set_interpolator(PsxSpu *, PsxSpuInterp fn, void *ctx); /* NULL: Gaussian */
+int psxspu_set_hq(PsxSpu *, int on);                               /* "Better sound", below */
+void psxspu_set_cd_input_hq(PsxSpu *, PsxSpuCdInputHq fn, void *ctx);
+void psxspu_tick_hq(PsxSpu *, int16_t out[2], float hq[2]);
 uint16_t *psxspu_ram(PsxSpu *);                                     /* 512 KiB, host-order halfwords */
 ```
 
@@ -89,8 +92,60 @@ Where the sources disagree, `spu.c` follows Mednafen and DuckStation
 
 `psxspu_set_interpolator()` replaces the Gaussian filter with any other
 four-tap one (`PsxSpuInterp`: the taps oldest first, the 12-bit phase).
-The default is the hardware's; a "better sound" option (cubic, sinc over
-more taps, …) can go there later without touching anything else.
+The default is the hardware's.  Each voice keeps its last 64 decoded
+samples (a ring of 64: the hardware needs 4, the high-quality path's
+kernel up to 33 of the past plus the block being decoded).
+
+### Better sound
+
+`psxspu_set_hq(spu, 1)` (the port's `--hq-audio`, on with a window) makes
+a second output beside the hardware's, in floats, that nothing in the SPU
+ever reads: the voices' `out` (pitch modulation's source), the capture
+buffers, ENVX, sound RAM and the IRQ are the hardware's either way, so the
+game sees the same SPU (docs/PORT.md, "Better sound", has the proof).
+`psxspu_tick_hq()` gives both; with HQ off the second is the first.
+
+- **The voices**: a Kaiser-windowed sinc (16 zero crossings each side,
+  β 7, cut at 0.90 of the band) over the voice's ring, 8 source samples
+  behind the Gaussian's point, at the voice's pitch counter's phase and
+  step after pitch modulation.  Above pitch 0x1000 (a source faster than
+  44100 Hz) the kernel widens by the step, so it band-limits to the
+  output's Nyquist rather than aliasing; the taps are normalised by their
+  sum, so the gain is 1 at any step.  At 0x1000 and below it is a 32-tap
+  table at 256 phases.  Loop points and key on need nothing of their own:
+  the decoder fills the ring as for the Gaussian, and key on clears it.
+  The envelope and volumes are the hardware's values, applied in float.
+  A silent voice (envelope 0) is skipped.
+- **The reverb**: the hardware's algorithm (the same work area addresses,
+  the same 22050 Hz half-band filters), run in floats on a float copy of
+  sound RAM that every write to the RAM also updates, so nothing is
+  rounded to 16 bits between its steps.  The work area in the SPU's own
+  RAM is still the hardware's (the game can read it).
+- **The CD input**: `psxspu_set_cd_input_hq()`'s frame, port/xa's
+  high-quality resampling (port/xa/README.md, "High quality").
+- **The output stage**: `resample.c` (`psx_resampler_*`), a Kaiser
+  windowed sinc (24 zero crossings, β 8, 512 phases) for the host to take
+  the 44100 Hz mix to the device's rate.  The SPU's clock stays 44100
+  samples a second: the drive, libsnd and libspu run on it.
+
+`test_spu` measures it (Blackman-Harris DFTs of ADPCM test tones made by
+an exhaustive encoder):
+
+| Test | Gaussian | HQ |
+|---|---|---|
+| image of a 6615 Hz tone at pitch 0x800 | -25.2 dB | -81.4 dB |
+| 8820 Hz against 1 kHz at pitch 0x800 (the Gaussian's droop) | -8.4 dB | -0.13 dB |
+| 30 kHz at pitch 0x2000, its alias at 14.1 kHz | -5.3 dB | -72.5 dB |
+| THD+N of 1001 Hz at pitch 0x1000 | -59.8 dB | -58.0 dB |
+| THD+N of 5512 Hz at pitch 0x800 | -32.5 dB | -92.8 dB |
+| 44100 to 48000 Hz: 10 kHz, its image | | 0.00 dB, -97.6 dB |
+
+At 0x1000 the two are the same samples, and HQ keeps the 4-bit ADPCM's
+noise the Gaussian's droop takes off the top octave (the 1.8 dB).  The
+test also checks that with HQ on (four voices, pitch modulation, reverb
+and the CD into it) the hardware's output, every register (ENVX among
+them) and sound RAM (the capture buffers, the reverb's work area) are
+bit for bit what they are with it off.
 
 ## libspu and libsnd
 
@@ -111,7 +166,9 @@ What the port does differently, and only that:
   event for a finished transfer is a flag; the DMA controller's registers
   have no counterpart;
 - the libraries' busy waits (`_spu_FwaitFs`) run the SPU for
-  `LIBSPU_WAIT_SAMPLES` (8) samples, kept for the host's next render;
+  `LIBSPU_WAIT_SAMPLES` (8) samples, kept for the host's next render (up
+  to 128 ahead in mission1; the CD input those take comes from libcd's
+  lead, below, so it is on the drive's clock);
 - the interrupt libsnd installs (`_SsStart`: in the game's tick mode,
   VSync through `_SsTrapIntrVSync`) is the host's call of
   `libsnd_port_tick()`;
@@ -152,7 +209,12 @@ void libsnd_port_tick(void);
   where the PlayStation's VSync interrupt would call it (before or after
   the frame's game logic, consistently).
 - **CD audio**: `psxspu_set_cd_input()` on the port's SPU once the CD-ROM
-  side gives CD-DA and XA at 44100 Hz.
+  side gives CD-DA and XA at 44100 Hz.  port/psyq/libcd.c takes each
+  sample's CD frame from port/xa on the drive's clock before the host
+  renders that sample (`port_cdrom_feed()`), and the CD input plays it
+  `PORT_CDROM_LEAD` (256) samples later, so the samples the waits run
+  ahead never take the CD's frames before the drive has them.
+- **High quality**: `libspu_port_render_hq()` gives both outputs.
 
 ## Tests
 
