@@ -587,14 +587,18 @@ port-ref-check: port
 		       ($$2 != $$5 ? "the picture" : "the game'"'"'s variables") ")"; exit }'; exit 1; }
 	@echo "$(PORT_REF): $(PORT_FRAMES) frames, every picture and the game's variables the same"
 
-port-ram-check: port $(PORT_EMU_LOG)
+port-ram-check: port $(PORT_HOOKS) | $(PSX_RUN)
 	@mkdir -p $(PORT_CHECK_DIR)/ram
-	nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) $(PORT_CHECK_DIR)/ram $(PORT_RAM_FRAMES) $(PORT_INPUT) >/dev/null
-	nice -n 10 $(PORT_EXE) --headless -q --no-sound --frames $(lastword $(subst $(comma), ,$(PORT_RAM_FRAMES))) \
-		--input $(PORT_INPUT) $(PORT_TIMING) --digest-log $(PORT_CHECK_DIR)/ram/port \
+	PSX_RUN_TRACE=$(PORT_CHECK_DIR)/ram/emu.trace PSX_RUN_HOOKS=$(PORT_HOOKS) PSX_RUN_RAM_AT=VSync \
+		PSX_RUN_POKE="$$($(PYTHON) $(TOOLS_DIR)/script_pokes.py $(PORT_INPUT) $(BUILD_DIR)/$(BASENAME).$(VERSION).map)" \
+		nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) $(PORT_CHECK_DIR)/ram $(PORT_RAM_FRAMES) $(PORT_INPUT) >/dev/null
+	nice -n 10 $(PORT_EXE) --headless -q --no-sound --frames $$(tail -n 1 $(PORT_CHECK_DIR)/ram/emu.trace | cut -d' ' -f1) \
+		--input $(PORT_INPUT) --timing $(PORT_CHECK_DIR)/ram/emu.trace --digest-log $(PORT_CHECK_DIR)/ram/port \
 		--digest-at $(PORT_RAM_FRAMES) disc/$(VERSION)/*.cue
 	status=0; for f in $(subst $(comma), ,$(PORT_RAM_FRAMES)); do \
 		printf 'frame %s: ' $$f; \
+		test $(PORT_CHECK_DIR)/ram/port.$$f.ram -nt $(PORT_CHECK_DIR)/ram/$$f.ram \
+			|| { echo "the port wrote no RAM image"; status=1; continue; }; \
 		$(PYTHON) port/tools/ram_compare.py --gen $(PORT_BUILD)/gen --mask $(PORT_CHECK_DIR)/ram/port.mask \
 			$(if $(wildcard $(PORT_RAM_KNOWN)),--allow $(PORT_RAM_KNOWN)) $(PORT_RAM_FLAGS) \
 			$(PORT_CHECK_DIR)/ram/$$f.ram $(PORT_CHECK_DIR)/ram/port.$$f.ram || status=1; \

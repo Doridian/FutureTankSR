@@ -402,6 +402,9 @@ int port_timing_call(int hook, char kind, long key, uint32_t *value) {
     cur = i + 1;
     sync_to(ev[i].frame);
     matched++;
+    if (hook == PORT_T_VSYNC && kind == 'E') {
+        host_digest_point(ev[i].frame); /* (--digest-at's dumps: psx_run's $PSX_RUN_RAM_AT) */
+    }
     if (value) {
         *value = ev[i].a;
     }

@@ -14,6 +14,13 @@
  * FILE.N.ram: 2 MiB, the bytes at their place in the PlayStation's RAM
  * (zeros elsewhere), and once FILE.mask: 0xFF where a byte of a variable
  * is (port/tools/ram_compare.py compares them with psx_run's dumps).
+ * Under --timing the dumps are taken where the game's frame is the same
+ * as the emulator's: frame N's at the game's first VSync() call that the
+ * emulator made after its frame N ended, once the port has caught up with
+ * the emulator's frame there (host_digest_point, from timing.c), as
+ * psx_run's $PSX_RUN_RAM_AT=VSync does: at the end of a vertical blank
+ * the port has done the frame's work up to its next library call, the
+ * emulator only as much as its CPU got through by then.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -181,32 +188,52 @@ static void write_file(const char *path, const void *b, size_t n) {
 
 int host_digest_on(void) { return dlog != NULL; }
 
-void host_digest_frame(uint32_t frame, uint32_t picture) {
+/* frame's RAM image (and the mask, the first time) */
+static void dump(uint32_t frame) {
     static int mask_written;
-    int i, dump = 0;
+    unsigned char *ram = calloc(RAM_SIZE, 1), *mask = mask_written ? NULL : calloc(RAM_SIZE, 1);
+    char path[1024];
+
+    gather(ram, mask);
+    snprintf(path, sizeof path, "%s.%u.ram", dpath, frame);
+    write_file(path, ram, RAM_SIZE);
+    if (mask) {
+        snprintf(path, sizeof path, "%s.mask", dpath);
+        write_file(path, mask, RAM_SIZE);
+        mask_written = 1;
+    }
+    free(ram);
+    free(mask);
+}
+
+/* (timing.c) the game's VSync() call that the emulator made in `frame`,
+   the port caught up with it: the dumps of the frames before */
+void host_digest_point(uint32_t frame) {
+    int i;
 
     if (!dlog) {
         return;
     }
     for (i = 0; i < ndump; i++) {
-        dump |= dump_at[i] == (long) frame;
-    }
-    if (dump) {
-        unsigned char *ram = calloc(RAM_SIZE, 1), *mask = mask_written ? NULL : calloc(RAM_SIZE, 1);
-        char path[1024];
-        gather(ram, mask);
-        snprintf(path, sizeof path, "%s.%u.ram", dpath, frame);
-        write_file(path, ram, RAM_SIZE);
-        if (mask) {
-            snprintf(path, sizeof path, "%s.mask", dpath);
-            write_file(path, mask, RAM_SIZE);
-            mask_written = 1;
+        if (dump_at[i] > 0 && dump_at[i] < (long) frame) {
+            dump((uint32_t) dump_at[i]);
+            dump_at[i] = -dump_at[i]; /* (done) */
         }
-        free(ram);
-        free(mask);
-    } else {
-        gather(NULL, NULL);
     }
+}
+
+void host_digest_frame(uint32_t frame, uint32_t picture) {
+    int i;
+
+    if (!dlog) {
+        return;
+    }
+    for (i = 0; i < ndump && !port_timing_active(); i++) {
+        if (dump_at[i] == (long) frame) {
+            dump(frame);
+        }
+    }
+    gather(NULL, NULL);
     fprintf(dlog, "%u %08x %016llx\n", frame, picture, (unsigned long long) hash(canon, canon_size));
     fflush(dlog);
 }
