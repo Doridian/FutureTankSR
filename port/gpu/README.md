@@ -407,7 +407,11 @@ software renderer follows psx-spx and Mednafen.  What the replay shows:
   off-screen) and some steep ones its colours are not the ones stepped
   from one end to the other (a whole stretch in the far end's colour).
   The software renderer keeps the hardware's rule (Mednafen's); `--who`
-  shows each case.
+  shows each case.  `tools/src/gpu_oracle.c` draws the recording with
+  Mednafen's GPU too: over eu's 7000 frames it draws all 599 pixels as
+  the software renderer does, and differs from the emulator nowhere else
+  (docs/PORT.md, "Checking the port against the emulator": port-check's
+  list of the emulator's known pixels).
 
 The game never uses rectangles, 15-bit textures, mode 3 (B+F/4), the mask
 bit, VRAM-to-VRAM copies or polylines on this path; those rules are
