@@ -117,6 +117,17 @@ void host_net_finish(void);
 void port_timing_load(const char *path);
 void port_timing_list(FILE *o);
 
+/* mods.c: --mod PATH (1 when argv[*i] is one, *i moved past its value);
+   after the disc is open, the mods read and their files put in the
+   disc's (host_mods_sector: a mod's sector at lba, NULL if none;
+   host_mods_file: a file the disc's directory has at *lba, a mod's lba
+   and size in its place); the mods' digest (0: none) */
+int host_mods_option(int argc, char **argv, int *i);
+void host_mods_open(void);
+uint64_t host_mods_digest(void);
+const uint8_t *host_mods_sector(uint32_t lba);
+void host_mods_file(uint32_t *lba, uint32_t *size);
+
 /* cards.c: the memory cards' files; --card1/--card2 (1 when argv[*i] is
    one, *i moved past its value) */
 int host_cards_option(int argc, char **argv, int *i);

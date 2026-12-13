@@ -310,6 +310,9 @@ static void usage(void) {
             "                    sharp (the default: sharp bilinear), nearest or xbr\n"
             "  --pack PATH       gl above scale 1: a resource pack's textures (a .zip or a directory\n"
             "                    with a pack.yaml); again for more, the later ones first\n"
+            "  --mod PATH        a mod: the disc's files replaced by those in PATH (a .zip or a\n"
+            "                    directory with a mod.yaml, by their paths on the disc); again\n"
+            "                    for more, the later ones first\n"
             "  --no-user-packs   not the packs in the user's data directory's packs/ (a window's\n"
             "                    run takes them; a headless one never does)\n"
             "  --dump-textures DIR  gl: every texture the game is seen to use, as DIR/NAME.png at exit\n"
@@ -536,6 +539,8 @@ int main(int argc, char **argv) {
             host_quiet = 1;
 #ifdef __APPLE__
         } else if (strncmp(a, "-psn_", 5) == 0) {
+        } else if (host_mods_option(argc, argv, &i)) {
+            /* --mod (mods.c) */
             /* (Finder's process serial number, given to an app the first
                time it is opened after a download) */
 #endif
@@ -584,6 +589,7 @@ int main(int argc, char **argv) {
     host_audio_init(wav); /* the SPU, before the game's first sound call */
     host_cards_init();
     host_distance_init();
+    host_mods_open();
     host_views_init();
     host_net_init(); /* (an online match: the other player found) */
     if (timing_path) {

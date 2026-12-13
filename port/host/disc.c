@@ -177,8 +177,16 @@ int port_disc_read_raw(uint32_t lba, void *buf, uint32_t n) {
 
     for (i = 0; i < n; i++) {
         long off;
-        Track *tr = track_of(lba + i, &off);
+        Track *tr;
+        const uint8_t *m = host_mods_sector(lba + i);
 
+        if (m) {
+            /* (a mod's file: mods.c) */
+            memcpy(dst, m, RAW);
+            dst += RAW;
+            continue;
+        }
+        tr = track_of(lba + i, &off);
         if (!tr || !bin_read(tr, off, dst)) {
             return 0;
         }
@@ -195,7 +203,13 @@ int port_disc_read(uint32_t lba, void *buf, uint32_t n) {
     for (i = 0; i < n; i++) {
         long off;
         Track *tr = track_of(lba + i, &off);
+        const uint8_t *m = host_mods_sector(lba + i);
 
+        if (m) {
+            memcpy(dst, m + (m[15] == 1 ? 16 : 24), 2048);
+            dst += 2048;
+            continue;
+        }
         if (!tr || tr->audio || !port_disc_read_raw(lba + i, raw, 1)) {
             return 0;
         }
@@ -300,6 +314,7 @@ int port_disc_find(const char *name, uint32_t *lba, uint32_t *size) {
     }
     *lba = tracks[1].start + extent;
     *size = sz;
+    host_mods_file(lba, size); /* (a mod's in its place: mods.c) */
     return 1;
 }
 

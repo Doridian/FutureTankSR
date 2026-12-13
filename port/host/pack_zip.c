@@ -69,13 +69,14 @@ static uint8_t *read_file(const char *path, size_t *len) {
     return b;
 }
 
-/* a directory with a pack.yaml (stat() can fail in a 32-bit build, on a
-   file system with 64-bit inode numbers) */
-static int is_dir(const char *path) {
-    size_t n = strlen(path);
-    char *y = malloc(n + 11);
+/* a directory with the marker (pack.yaml, mod.yaml) (stat() can fail in a
+   32-bit build, on a file system with 64-bit inode numbers) */
+static int is_dir(const char *path, const char *marker) {
+    size_t n = strlen(path), m = strlen(marker);
+    char *y = malloc(n + m + 2);
     memcpy(y, path, n);
-    memcpy(y + n, "/pack.yaml", 11);
+    y[n] = '/';
+    memcpy(y + n + 1, marker, m + 1);
     FILE *f = fopen(y, "rb");
     free(y);
     if (f)
@@ -84,16 +85,21 @@ static int is_dir(const char *path) {
 }
 
 pack_files *pack_open(const char *path, char *err, size_t errlen) {
+    return pack_open_marker(path, "pack.yaml", err, errlen);
+}
+
+pack_files *pack_open_marker(const char *path, const char *marker, char *err, size_t errlen) {
+    size_t ml = strlen(marker);
     pack_files *f = calloc(1, sizeof *f);
-    if (is_dir(path)) {
+    if (is_dir(path, marker)) {
         size_t n = strlen(path);
         f->dir = malloc(n + 2);
         memcpy(f->dir, path, n);
         if (n == 0 || path[n - 1] != '/')
             f->dir[n++] = '/';
         f->dir[n] = 0;
-        if (!pack_has(f, "pack.yaml")) {
-            snprintf(err, errlen, "%s has no pack.yaml", path);
+        if (!pack_has(f, marker)) {
+            snprintf(err, errlen, "%s has no %s", path, marker);
             pack_close(f);
             return NULL;
         }
@@ -164,17 +170,17 @@ pack_files *pack_open(const char *path, char *err, size_t errlen) {
             pack_close(f);
             return NULL;
         }
-        /* the root: the shallowest pack.yaml */
+        /* the root: the shallowest marker */
         size_t nl = strlen(e->name);
-        if ((nl == 9 || (nl > 9 && e->name[nl - 10] == '/')) && strcmp(e->name + nl - 9, "pack.yaml") == 0 &&
-            (!root || nl - 9 < root_len)) {
+        if ((nl == ml || (nl > ml && e->name[nl - ml - 1] == '/')) && strcmp(e->name + nl - ml, marker) == 0 &&
+            (!root || nl - ml < root_len)) {
             root = e->name;
-            root_len = nl - 9;
+            root_len = nl - ml;
         }
         f->n++;
     }
     if (!root) {
-        snprintf(err, errlen, "%s has no pack.yaml", path);
+        snprintf(err, errlen, "%s has no %s", path, marker);
         pack_close(f);
         return NULL;
     }
