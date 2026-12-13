@@ -84,7 +84,9 @@ static const char *FS_WDISP =
     "void main() {\n"
     "    vec4 h = texelFetch(u_img, ivec2(int(gl_FragCoord.x), u_size.y - 1 - int(gl_FragCoord.y)), 0);\n"
     "    uvec3 c5 = uvec3(h.rgb * 1023.0 + 0.5) >> 5;\n"
-    "    o_col = vec4(u_true != 0 ? min(h.rgb * (1023.0 * 33.0 / 32640.0), 1.0) : vec3((c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
+    /* (the true colour's 8 bits rounded here, not by the export: gpu_gl.c's FS_DRAW) */
+    "    uvec3 k = min((uvec3(h.rgb * 1023.0 + 0.5) * 33u + 64u) >> 7, 255u);\n"
+    "    o_col = vec4(vec3(u_true != 0 ? k : (c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
     "}\n";
 
 static const char *FS_WFILL =
@@ -431,8 +433,8 @@ void psxgl__wide_flush(PsxGl *gl) {
             s->b.open = 0;
             continue;
         }
-        GlDest d = {s->ms_fbo ? s->ms_fbo : s->fbo, s->copy_fbo, s->copy_tex, s->iw * S, s->h * S, s->x - s->off,
-                    s->y, s->ms_fbo ? &s->ms_dirty : NULL};
+        GlDest d = {s->ms_fbo ? s->ms_fbo : s->fbo, s->ms_fbo ? 0 : s->tex, s->copy_fbo, s->copy_tex, s->iw * S,
+                    s->h * S, s->x - s->off, s->y, s->ms_fbo ? &s->ms_dirty : NULL};
         psxgl__flush_batch(gl, &s->b, &d);
     }
 }
@@ -576,10 +578,7 @@ int psxgl__wide_display(PsxGl *gl, int *wp, int *hp) {
     psxgl_flush(gl);
     screen_resolve(s, S);
     int w = s->iw * S, h = s->h * S;
-    psxgl__out_size(gl, w, h);
-    glBindFramebuffer(GL_FRAMEBUFFER, gl->out_fbo);
-    glViewport(0, 0, w, h);
-    glDisable(GL_SCISSOR_TEST);
+    psxgl__out_begin(gl, w, h);
     glDisable(GL_BLEND);
     glUseProgram(wd->prog_disp);
     psxgl__set_vsize(wd->prog_disp, (float)w, (float)h);

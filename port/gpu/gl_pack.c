@@ -266,7 +266,7 @@ static const char FS_UPX[] =
     "    uint te, tn; float wn;\n"
     "    pk_xbr(e, n - vec2(e), float(u_scale), te, tn, wn);\n"
     "    vec3 c = mix(vec3(uvec3(te, te >> 5, te >> 10) & 31u), vec3(uvec3(tn, tn >> 5, tn >> 10) & 31u), wn);\n"
-    "    o_col = vec4(c * (32.0 / 1023.0), float(te >> 15));\n"
+    "    o_col = vec4(floor(c * 32.0 + 0.5) / 1023.0, float(te >> 15));\n"
     "}\n";
 
 /* a replacement's picture over the upload (composed over black), the
@@ -280,7 +280,7 @@ static const char FS_RUP[] =
     "    vec2 ap = clamp(vec2(u_ent.xy) + n * float(u_ent.z), vec2(u_ent.xy) + 0.5, vec2(u_ent.xy) + sz - 0.5);\n"
     "    vec4 c = texture(u_repl, vec3(ap / vec2(textureSize(u_repl, 0).xy), float(u_ent.w)));\n"
     "    uint t = vr(hp / u_scale);\n"
-    "    o_col = vec4(c.rgb * (31.0 * 32.0 / 1023.0), float(t >> 15));\n"
+    "    o_col = vec4(floor(c.rgb * (31.0 * 32.0) + 0.5) / 1023.0, float(t >> 15));\n"
     "}\n";
 
 /* ------------------------------------------------------------------ */

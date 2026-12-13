@@ -582,42 +582,83 @@ What else was tried, mission1.us, us:
   seeds are the same in every frame, with either renderer;
 - `PORT_AUTO_VAR_INIT=pattern` and `=uninitialized`: the same pictures as
   the default `zero`;
-- MemorySanitizer (`-fsanitize=memory`, PORT_SDL and PORT_GL off): reads
-  of unset stack in two places, neither of which changes what is drawn (the
-  runs above): 4B16C's `func_800628CC` updates the box of a text
-  (`unk20`-`unk2C` of `UnkStruct_80062DA0`) that `func_800626F0`'s
-  callers never set first (`func_80062DA0` doesn't: on the PlayStation it
-  starts as what the stack held), and the GTE's `ldv` reads an SVECTOR's
-  `pad`, which the register drops (259C4's `func_80037164`, 34B68's
-  `func_8004F540` and others leave it unset).
+- MemorySanitizer: below.
+
+**MemorySanitizer** (by hand: `cmake -S port -B build/port-msan -G Ninja
+-DCMAKE_C_COMPILER=clang -DPORT_VERSION=us -DPORT_SDL=OFF -DPORT_GL=OFF
+-DPORT_AUTO_VAR_INIT=uninitialized "-DCMAKE_C_FLAGS=-fsanitize=memory
+-fsanitize-recover=memory -fsanitize-memory-track-origins=2"
+-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=memory`, run with
+`MSAN_OPTIONS=halt_on_error=0`) reports nothing over us's mission1,
+missions, saveload, twoplayer and versus, their pictures the plain
+build's.  It found three reads of unset memory, none of which reached a
+picture or a variable; each is set or left alone now, so the port no
+longer leans on `-ftrivial-auto-var-init=zero` for them:
+
+- 4B16C's `func_800628CC` widens a text's box (`unk20` to `unk26` of
+  `UnkStruct_80062DA0`) with every character, and `func_80062DA0` doesn't
+  set it first: a cursor on the stack (4B16C's and 34B68's eleven) starts
+  with what the stack held on the PlayStation.  Only `func_80062DDC`'s box
+  is ever read (`func_80062DFC`), so that never shows: on the port such a
+  cursor is declared `TEXT_ON_STACK` (game/text.h), zeroes.  The menus'
+  cursor in 8E34's `UnkStruct_8001AED4`, not on the stack, is as it was.
+- 3370's front end, a saved game's results (state 24): `func_8005B4AC`
+  fills a saved game on the stack but for the items held (`unk1D8`),
+  which it reads, clearing those whose spawn points have objects out.
+  Nothing reads them after (`func_8005BCE0` takes `D_801014A4`'s), so what
+  the PlayStation's stack held there never shows either: the port clears
+  the saved game first.
+- The GTE's `ldv` read an SVECTOR's `pad`, which the register drops (VZ
+  is the low half): 259C4's `func_80037164`, 34B68's `func_8004F540` and
+  others leave it unset.  The port's `ldv` no longer reads it.
 
 What did differ from run to run was the GL renderer on an RX 7900 XTX
-(radeonsi, and zink on RADV too; Mesa 26.3.2), with or without ASLR
-(`setarch -R`): about every other run of mission1 at scale 2, one frame's
-picture, a different frame each run (its simulation, `--state-log`'s GTE
-and `rand()`, the same).  Drawing the display twice in a row gave two
-pictures 4 to 16 pixels apart, a 2x2-native-pixel tile of the target as
-it was before the frame's last draws into it; the second was right.
-`glFinish()` before the display hid it at 4:3 but not at 16:9 (the wide
-screens sample the target mid-frame), `glFlush()` and
-`glTextureBarrier()` at each framebuffer change didn't, and no draw has a
-texture both bound to a unit its program samples and attached to its
-framebuffer.  With AMD's delta colour compression off (`AMD_DEBUG=nodcc`,
-`RADV_DEBUG=nodcc`) and with llvmpipe every run is the same, so it is the
-driver's handling of compressed targets, not the port's; the check runs
-GL with it off.
+(radeonsi, Mesa 26.3.2): about every other run of mission1 at scale 2,
+one frame's picture, a different frame each run.  The check ran GL with
+`AMD_DEBUG=nodcc,nooptvariant` for it; it doesn't now: 16 runs at once,
+four times over, are all the same and the same as with them (and 12 at
+4:3).  Three
+things, found by keeping a run's pictures against a `nodcc,nooptvariant`
+run's and looking at the frames that differed:
 
-The precise GTE path's floating point (sub-pixel vertices, perspective,
-the true colour: on by default above scale 1) brought a second one: with
-the machine busy (a dozen runs at once), one frame in three runs of
-fourteen (1461 most often: 2 pixels a unit of green apart) differed,
-`setarch -R` or not, `--no-subpixel --no-perspective --no-true-color`
-never.  radeonsi compiles an optimised variant of a shader in the
-background and draws with the first one until it is ready, and the two
-round the precise path's arithmetic apart; with `AMD_DEBUG=nooptvariant`
-fourteen runs at once are the same.  The check runs GL with
-`AMD_DEBUG=nodcc,nooptvariant`.  (On the port's side, GLSL's `precise`
-would pin that arithmetic, but GLSL 3.30 and ES 3.00 haven't it.)
+- **The colour's export.**  radeonsi has the fragment shader hand an
+  `RGB10_A2` target's colour over as half floats, which the CB rounds to
+  10 bits.  The shader's first variant converts to half floats rounding
+  toward zero (`v_cvt_pk_rtz_f16_f32`, in its epilogue); the monolithic
+  variant it compiles in the background folds the last multiplication
+  into `v_fma_mix`, which rounds to nearest.  Where the colour isn't 5
+  bits (the true colour, above scale 1) the two give 10-bit values a unit
+  apart, so a frame drawn before the variant was ready differed (frame
+  1463: 4 pixels a unit of green apart; `AMD_DEBUG=mono` draws as the
+  late variant).  The shaders round to the target's steps themselves now
+  (FS_DRAW's true colour, gl_pack.c's xBR and replacement uploads, the 8
+  bits of the display's true colour), and a step's value comes through
+  either rounding unchanged: `AMD_DEBUG=nooptvariant` and `=mono` give
+  the same pictures.  (GLSL's `precise`, from ARB_gpu_shader5, didn't
+  help: the rounding is the export's, not the arithmetic's.)
+- **Pass 2's copy.**  A frame now and then had a 4x2-pixel block (at the
+  block's alignment) of a target as it was before the batch's last
+  draws: pass 2 had blended with a copy of the target (the blit of
+  pass 1's box) that wasn't all there yet.  `glFinish()` after the blit
+  made every run the same; `glTextureBarrier()`, `glMemoryBarrier()`,
+  `glWaitSync()`, `AMD_DEBUG=forcegfxblit` or `forcecomputeblit`, and
+  the copy drawn with a shader in place of the blit didn't.  So it is
+  the driver's (with delta colour compression: never with `nodcc`), and
+  the port no longer copies where it needn't: with a texture barrier
+  (GL 4.5, ARB_ or NV_texture_barrier) pass 2 reads the image it draws
+  into, after `glTextureBarrier()`, which that extension allows as each
+  pixel of pass 2 is written once.  OpenGL ES (WebGL), macOS's 4.1 and
+  `--msaa` (the blit resolves) still copy.
+- **Drawing the display over the last one.**  The display is drawn into
+  `out` (RGBA8) with one quad over the whole of it, and now and then a
+  4x2 block of `out` kept the previous picture: on such a frame the image
+  it was drawn from, read back twice, was every run's, and drawing the
+  display again at once gave the right picture.  `glFinish()`,
+  `glMemoryBarrier()` or `glTextureBarrier()` before the draw, `out` as
+  `RGB10_A2`, or `out` read back through a copy didn't change it, and
+  with `nodcc` it never happened: the driver's again.  The port clears
+  `out` before each display (`psxgl__out_begin`, a fast clear), as the
+  pillarboxed 4:3 display always did, and then it never does.
 
 ### References
 
@@ -3428,10 +3469,7 @@ them in full):
   the allow list's entries (the looping sounds' voices, libsnd's choice
   by the SPU's envelopes: the emulator's ENVX is dfsound's late one,
   "References" above, so it stays; the level's heap measures, in even
-  words on the port); the GL
-  renderer's pictures on radeonsi with delta colour compression and its
-  background shader variants (a frame now and then, "Determinism" above); the two
-  unset reads MemorySanitizer finds (harmless with locals zeroed).
+  words on the port).
 - **Performance**: in-between images on a 120 Hz display with the CPU
   throttled 6x ("Performance", the ceiling's measurements and the three
   things it needs).

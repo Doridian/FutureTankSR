@@ -354,7 +354,11 @@ static const char *FS_DRAW =
     "        }\n"
     "    }\n"
     "    if ((fl & 16u) != 0u) bit15 = 1u;\n"
-    "    o_col = vec4((tc ? cf : vec3(c5r, c5g, c5b)) * (32.0 / 1023.0), float(bit15));\n"
+    /* the target's 10 bits rounded here, not left to the colour's export
+       (radeonsi's half floats, rounded toward zero or to nearest as the
+       variant of the shader has it: docs/PORT.md, "Determinism") */
+    "    vec3 o10 = tc ? floor(cf * 32.0 + 0.5) : vec3(c5r, c5g, c5b) * 32.0;\n"
+    "    o_col = vec4(o10 / 1023.0, float(bit15));\n"
     "}\n";
 
 /* the quads the other programs draw: native positions */
@@ -442,7 +446,9 @@ static const char *FS_DISP =
     "    ivec2 q = u_org * u_scale + p;\n"
     "    vec4 h = texelFetch(u_hi, ivec2(q.x % hs.x, q.y % hs.y), 0);\n"
     "    uvec3 c5 = uvec3(h.rgb * 1023.0 + 0.5) >> 5;\n"
-    "    o_col = vec4(u_true != 0 ? min(h.rgb * (1023.0 * 33.0 / 32640.0), 1.0) : vec3((c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
+    /* (the true colour's 8 bits rounded here, not by the export: FS_DRAW) */
+    "    uvec3 k = min((uvec3(h.rgb * 1023.0 + 0.5) * 33u + 64u) >> 7, 255u);\n"
+    "    o_col = vec4(vec3(u_true != 0 ? k : (c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
     "}\n";
 
 static GLuint compile(PsxGl *gl, GLenum type, const char *const *src, int n) {
@@ -936,19 +942,29 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
     glDrawArrays(GL_TRIANGLES, 0, b->nv);
     gl->st.draws++;
     if (b->semi) {
-        /* the semi-transparent primitives' box as pass 1 left it, for the
-           shader to blend with: they don't overlap each other, so each
-           pixel of pass 2 is written once */
-        Box u = b->su;
-        glDisable(GL_SCISSOR_TEST);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, d->fbo);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, d->copy_fbo);
-        glBlitFramebuffer(u.x0 * s, u.y0 * s, (u.x1 + 1) * s, (u.y1 + 1) * s, u.x0 * s, u.y0 * s, (u.x1 + 1) * s,
-                          (u.y1 + 1) * s, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-        glBindFramebuffer(GL_FRAMEBUFFER, d->fbo);
-        glEnable(GL_SCISSOR_TEST);
+        /* the image as pass 1 left it, for the shader to blend with: the
+           semi-transparent primitives don't overlap each other, so each
+           pixel of pass 2 is written once, and with a texture barrier
+           pass 2 may read the image it draws into (ARB_texture_barrier's
+           rule); else the primitives' box copied.  (The copy, a blit, was
+           read before it was done now and then on radeonsi with delta
+           colour compression: docs/PORT.md, "Determinism".) */
+        GLuint dst = d->copy_tex;
+        if (gl->tex_barrier && d->tex) {
+            glTextureBarrier();
+            dst = d->tex;
+        } else {
+            Box u = b->su;
+            glDisable(GL_SCISSOR_TEST);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, d->fbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, d->copy_fbo);
+            glBlitFramebuffer(u.x0 * s, u.y0 * s, (u.x1 + 1) * s, (u.y1 + 1) * s, u.x0 * s, u.y0 * s,
+                              (u.x1 + 1) * s, (u.y1 + 1) * s, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_FRAMEBUFFER, d->fbo);
+            glEnable(GL_SCISSOR_TEST);
+        }
         glActiveTexture(GL_TEXTURE2);
-        glBindTexture(GL_TEXTURE_2D, d->copy_tex);
+        glBindTexture(GL_TEXTURE_2D, dst);
         glUniform1i(gl->u_draw_pass, 2);
         blend_state(b, 2);
         glDepthFunc(GL_GREATER);
@@ -972,7 +988,8 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
 }
 
 static void flush_hi(PsxGl *gl) {
-    GlDest d = {draw_fbo(gl), gl->thi_fbo, gl->thi_tex, gl->hw, gl->hh, 0, 0, gl->ms_fbo ? &gl->ms_dirty : NULL};
+    GlDest d = {draw_fbo(gl), gl->ms_fbo ? 0 : gl->hi_tex, gl->thi_fbo, gl->thi_tex, gl->hw, gl->hh, 0, 0,
+                gl->ms_fbo ? &gl->ms_dirty : NULL};
     psxgl__flush_batch(gl, &gl->hb, &d);
 }
 
@@ -2153,6 +2170,10 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
         free(gl);
         return NULL;
     }
+#ifndef __APPLE__
+    gl->tex_barrier = !gl->es && (epoxy_gl_version() >= 45 || epoxy_has_gl_extension("GL_ARB_texture_barrier") ||
+                                  epoxy_has_gl_extension("GL_NV_texture_barrier"));
+#endif
 #endif
     int hb_ok = psxgl__batch_init(&gl->hb);
     gl->hb.hi = 1;
@@ -2400,7 +2421,14 @@ int psxgl_display_size(const PsxGl *gl, int *w, int *h) {
     return display_size(gl, w, h);
 }
 
-void psxgl__out_size(PsxGl *gl, int w, int h) {
+/* out at w x h, bound and cleared to black, for the display's draw.  The
+   clear isn't only for the sides: drawing the display over the last one
+   left, a whole-target quad, gave a 4x2 block of the old picture now and
+   then on radeonsi with delta colour compression (an RX 7900 XTX, Mesa
+   26.3: the image drawn from the same, glFinish(), glMemoryBarrier() or
+   glTextureBarrier() before the draw or not); over a clear, never
+   (docs/PORT.md, "Determinism") */
+void psxgl__out_begin(PsxGl *gl, int w, int h) {
     if (!gl->out_fbo || gl->out_w != w || gl->out_h != h) {
         psxgl__free_target(&gl->out_tex, &gl->out_fbo);
         psxgl__make_target(&gl->out_tex, &gl->out_fbo, GL_RGBA8, w, h);
@@ -2409,6 +2437,11 @@ void psxgl__out_size(PsxGl *gl, int w, int h) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         gl->out_w = w, gl->out_h = h;
     }
+    float black[4] = {0, 0, 0, 1};
+    glBindFramebuffer(GL_FRAMEBUFFER, gl->out_fbo);
+    glViewport(0, 0, w, h);
+    glDisable(GL_SCISSOR_TEST);
+    glClearBufferfv(GL_COLOR, 0, black);
 }
 
 /* the display into out, top row at out's top, pad pixels in from each side
@@ -2425,15 +2458,8 @@ int psxgl__display_into(PsxGl *gl, int pad, int *wp, int *hp) {
         sync_down(gl, gl->disp.x, gl->disp.y, (nw * 3 + 1) / 2 + 1, nh);
     else
         psxgl__resolve(gl);
-    psxgl__out_size(gl, w + 2 * pad, h);
-    glBindFramebuffer(GL_FRAMEBUFFER, gl->out_fbo);
-    glViewport(0, 0, w + 2 * pad, h);
-    glDisable(GL_SCISSOR_TEST);
+    psxgl__out_begin(gl, w + 2 * pad, h);
     glDisable(GL_BLEND);
-    if (pad) {
-        float black[4] = {0, 0, 0, 1};
-        glClearBufferfv(GL_COLOR, 0, black);
-    }
     glUseProgram(gl->prog_disp);
     psxgl__set_vsize(gl->prog_disp, (float)(w + 2 * pad), (float)h);
     glUniform1i(gl->u_disp_scale, gl->scale);
