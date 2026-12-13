@@ -1159,3 +1159,13 @@ s32 func_8001B130(UnkStruct_8001AED4 *menu, s32 i) {
     } while ((r = func_8001A68C(menu, i)) < 0);
     return r;
 }
+
+#ifdef TARGET_PC
+/* The items' string lists, named here so that the port's copy of the
+   executable's data (port/tools/exe_data.py) defines them as what they are,
+   arrays of pointers, each resolved to the host's string: data no C names
+   is copied as bytes, 4-byte pointers a 64-bit host would read as 8. */
+char **const port_8E34_strings[] = {
+    D_8008FF04, D_8008FF28, D_8009025C, D_80090270, D_800902F4, D_8009030C, D_801F8668, D_801F8694,
+};
+#endif

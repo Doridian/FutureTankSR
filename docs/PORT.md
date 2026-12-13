@@ -117,6 +117,8 @@ futuretanksr [options] [DISC.cue]
   --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro
                     movie or logos (the default with a window, without --input)
   --no-skip-intro   show them
+  --debug-menu      the game's own debug menu in place of the main menu, once
+                    ("Skipping the logos and the introductions")
   --state-log FILE  a digest of the game's variables each frame (a
                     PORT_STATE_SECTIONS build: "Widescreen", below)
   --state-dump N    and frame N's variables beside it
@@ -724,8 +726,14 @@ the game's bytes, so `port/tools/exe_data.py` (run by the build) writes:
 
 At startup `port/host/exefill.c` reads the disc's executable (SYSTEM.CNF's
 boot file), checks the checksum and fills the variables; LIBGTE's tables
-(ratan2's) come from it too.  us: 108 variables, 85 KB, 141 pointers;
-eu: 109, 85 KB, 141.  Where the executable's data ends (what follows is
+(ratan2's) come from it too.  us: 143 variables, 86 KB, 198 pointers;
+eu: 144, 86 KB, 198.  Data the C names only to have it typed counts too:
+8E34's `port_8E34_strings` (under `TARGET_PC`) names the debug menus'
+lists of strings (8E34.h's `D_8008FF04` ... `D_801F8694`, each as long as
+the link's label), which the items' `unkC` point at, so they are arrays
+of `char *` resolved one by one, not 4-byte words a 64-bit host would
+read as 8 (eu's names for them: tools/vermap.py maps data that only data
+points at).  Where the executable's data ends (what follows is
 the .sbss and .bss: zeros) is the link's `main_bss_VRAM`, each
 version's own; of the link's names for one address the C's is the one a
 pointer resolves to (eu's link also has `D_801F8E84_eu`, us's
@@ -1629,6 +1637,19 @@ is left out by the game's own way of leaving it out, through one
 not run (eu); `D_801F88FA` set, as CROSS held at the movie's start sets
 it; and `func_80014A0C` returning as its pad test returns.  The menu then
 loads the demo level and shows its form as it does after the logos.
+
+`--debug-menu` (never on by default) opens the game's own debug menu
+once, where the main menu would show (8E34's `func_800194E8`: "Super
+Shields", "Split Screen", "Super Tank", "Test Sound", "Show Vehicles",
+"Compile", "Load Level", "Build All", "Test Movie"), as the front end
+opens it from state 0x19 when `func_8002BCB8` is true: 3370 asks
+`port_debug_menu()` under `TARGET_PC` after the menu's display set-up,
+and sets `D_801014CE` 0xE3 and the state.  It changes the game's course,
+so a run with it is a run of its own.  Its values come from the string
+lists the port now types ("The executable's data": "TOP/BOTTOM",
+"INTRO", the sound test's "BFXLEVEL0", "BFSPLASMA", "BFSMACHINEGUN"), in
+us and eu; with `--hd-text` every line of it, the title, the items and
+their values, is the outline font's (docs/FONTS.md).
 
 The proof (`scratch/distance/proof_intro*`, a PORT_STATE_SECTIONS build
 under `setarch -R`): a run with `--skip-intro` against one with START
@@ -3106,7 +3127,7 @@ them in full):
   (written: `--scale`, `--msaa`, above);
 - `--hd-text [FONT]` (`--no-hd-text`): the game's text from an outline
   font fitted to its bitmap fonts' metrics (written, above; the debug
-  menu's text not yet seen);
+  menus' text too, `--debug-menu`);
 - the PlayStation's artefacts optional: sub-pixel vertices, perspective-
   correct texturing, filtering, true colour, dithering (written: "The
   precise GTE path", above; filtering off by default);
@@ -3148,14 +3169,6 @@ them in full):
   (155,111-180,115) with the game's commands the same word for word, and
   at 17100 three objects' stamps one apart (`D_800B803C`, `D_800D1074`)
   and one of `D_800C7B64`'s at another place: not looked into yet.
-- **The debug menus' string tables** (8E34's lists' `unkC`: `D_8008FF04`,
-  `D_8008FF28`, `D_8009025C`, `D_80090270`, `D_800902F4`, `D_8009030C`,
-  `D_801F8668`, `D_801F8694`): arrays of `char *` no C declares, which
-  exe_data copies as bytes, 4-byte pointers that a 64-bit host reads as 8;
-  the debug menu and the sound test would read wild pointers for those
-  values (not reached by the scripts).  exe_data types such data by the
-  type of the pointer that reaches it only when that type has no pointers
-  (the pads' button tables, for a big-endian host).
 - **The game's heap**: twice the PlayStation's words on the port ("The
   sanitizers' reports", above): with the PlayStation's it ran short on the
   64-bit host in the third mission (missions.us.txt, frame 8534: 53F38's

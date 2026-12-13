@@ -330,7 +330,7 @@ in NOTICES.md.
         techno sans) from Rajdhani Bold (OFL), recognized from the port's
         side by their image's CLUT, page and cells, fitted per glyph to
         the bitmap's ink box and weight, font 2's baked-in drop shadow
-        kept; the debug menu's text not yet seen;
+        kept; the debug menus' text too (`--debug-menu`);
       - **the PlayStation's artefacts optional**: sub-pixel vertices (no
         wobble, from the precise GTE path), perspective-correct
         texturing, no affine seams or T-junction cracks, optional

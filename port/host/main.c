@@ -382,6 +382,7 @@ static void usage(void) {
             "  --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro\n"
             "                    movie or logos (the default with a window, without --input)\n"
             "  --no-skip-intro   show them\n"
+            "  --debug-menu      the game's debug menu in place of the main menu, once\n"
             "  --hq-audio        better sound: the voices resampled by a band-limited sinc, the\n"
             "                    reverb at full precision, XA by a sinc too (the default with a\n"
             "                    window; the game and the CD drive are the same either way)\n"
@@ -582,6 +583,8 @@ int main(int argc, char **argv) {
             host_skip_intro = 1;
         } else if (strcmp(a, "--no-skip-intro") == 0) {
             host_skip_intro = 0;
+        } else if (strcmp(a, "--debug-menu") == 0) {
+            host_debug_menu = 1;
         } else if (host_rb_option(argc, argv, &i)) {
         } else if (host_net_option(argc, argv, &i)) {
             /* --netplay, --net-server, --net-delay, --net-ice, --net-log (netplay.c) */

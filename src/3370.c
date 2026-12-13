@@ -1747,6 +1747,15 @@ void func_80015388(void) {
                 break;
             }
             func_8002A4A8();
+#ifdef TARGET_PC
+            if (port_debug_menu()) {
+                /* --debug-menu: state 0x19 (what the main menu's item -2
+                   gives, below), with what makes func_8002BCB8 true */
+                D_801014CE = 0xE3;
+                D_801F8544 = 0x19;
+                break;
+            }
+#endif
             form = func_8006213C(&D_801DF20C, 1);
             if (form == NULL) {
                 break;

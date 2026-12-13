@@ -26,6 +26,7 @@ extern int host_hq_audio;      /* --hq-audio (1), --no-hq-audio (0): audio.c */
 extern int host_audio_rate;    /* --audio-rate N (0: the device's) */
 extern const char *host_aspect; /* --aspect (NULL: window with a window, 4:3 headless); --no-widescreen 4:3 */
 extern int host_hud_centre;    /* --hud centre */
+extern int host_debug_menu;    /* --debug-menu: intro.c */
 extern int host_skip_intro;    /* --skip-intro (1), --no-skip-intro (0): intro.c */
 extern double host_draw_distance; /* --draw-distance N (0: max): distance.c */
 

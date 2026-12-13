@@ -69,6 +69,9 @@ void port_wide_gte(int save);
    menu, 1 (eu's anti-piracy screen), 2 (the intro movie, at boot) or 3
    (the logos), by the game's own ways of leaving each out.  Only asks. */
 int port_skip_intro(int what);
+/* --debug-menu (port/host/intro.c): 1 once, at the main menu, for the
+   front end to open its debug menu (func_800194E8) instead.  Only asks. */
+int port_debug_menu(void);
 /* --draw-distance (port/host/distance.c; docs/PORT.md, "Draw distance"):
    259C4's func_80037164 asks first, and when this returns 1 the host has
    drawn the view (the game's own run of it, then its pass that draws
