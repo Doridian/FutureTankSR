@@ -1310,15 +1310,24 @@ the side's hint ahead of hdtext.c's glyph in the hint chain
 (`PsxHint.next`).
 
 **Culling.**  What the game draws of the world is decided by angles and
-distances, not by the screen's edges, and none of it is widened (each
-decision is the simulation's or its map's state):
+distances, not by the screen's edges, and none of it is widened in the
+game's run (each decision is the simulation's or its map's state):
 - the land (259C4's `func_80035BA8`): a fan of cells from 0x40 units
   behind the eye, 45 degrees on each side (0x355 of 0x1000 looking down),
   0xC00 units out (0x733 with `D_801F8578` >= 2).  At 16:9 (41.6 degrees)
   the fan covers the whole picture to the full distance.  At 21:9 (49.4)
-  the outer 4.4 degrees on each side have land only within about 0x250
-  units of the eye (where the fan's edge crosses them); past that the
-  dome shows through, as a band at the sides' horizon;
+  the outer 4.4 degrees on each side would have land only within about
+  0x250 units of the eye (where the fan's edge crosses them), the dome
+  showing through past that.  So a picture wider than the fan (half its
+  angle over 0x1F8, about 2:1) gets the land from `--draw-distance`'s
+  pass ("Draw distance", below) at the game's own 0xC00: the view drawn
+  again on the game's state, saved and given back, with the host's land
+  rows, at least 60 degrees on each side and 4 more than the picture's
+  half (32:9's 60.6), whose cells' fog, CLUT and light the pass's
+  `func_800352C0` computes as the game would for cells in its fan, all of
+  it put back after (distance.c's `fan_short`).  The models' tests are the
+  game's (the distance is 0xC00), so only the land at the sides is new
+  (mission1's frame 5700 at 21:9: 1112 pixels, at the horizon's ends);
 - models (34B68's units, things, wrecks): by distance alone (0xC00), all
   of them in every direction;
 - the sky's dome (`func_80045D74`): every face, culled only by its
@@ -1356,7 +1365,8 @@ setarch -R build/port-state/futuretanksr --headless --frames 7800 \
 
 mission1's 7800 frames (the menus, the briefing, the mission played and
 lost; 59263 `rand()` calls) give the same log, line for line, at 4:3,
-16:9, 21:9 and with the software renderer.
+16:9, 21:9 and with the software renderer; at 21:9 that is with the
+land's widened pass in every frame of the 3D view.
 
 ### Frame rate
 
@@ -3127,11 +3137,6 @@ them in full):
   alignment out, and a host that traps on unaligned 8-byte loads would
   need them 8-aligned (the wrappers in each file round the sizes their own
   way).
-- **Widescreen**: the land's fan (259C4's `func_80035BA8`) short of
-  21:9's outer 4.4 degrees past about 0x250 units; widening it means
-  drawing cells the game's map state hasn't prepared (their fog, CLUT and
-  light are kept in the cells), so it needs that state computed on the
-  host's side.
 - **eu**: runs mission1.eu.txt to its end, the emulator's frame for frame
   but for the emulator's own wrong pixels (`make port-check`, above).
 - **Determinism**: the game's variables against the emulator's RAM

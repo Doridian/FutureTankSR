@@ -90,6 +90,7 @@ double host_gl_bench(void);       /* --bench: the GL renderer's counts this fram
 double host_aspect_parse(const char *s);
 struct PsxGl;
 void host_wide_attach(struct PsxGl *gl);
+double host_wide_aspect(void); /* the wide picture's aspect now (4:3 when it is off) */
 /* libgpu's hint hook: --hd-text's glyphs and the HUD's sides, chained */
 void host_hints_attach(void);
 

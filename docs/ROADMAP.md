@@ -310,8 +310,9 @@ in NOTICES.md.
         values left as they are: the lock-on reads them), the HUD
         anchored to the edges, menus, the briefing, TIMs and movies
         pillarboxed, the sky's ring extended; the simulation's state the
-        same at 4:3, 16:9 and 21:9 (`--state-log`).  Left: the land's
-        fan past 45 degrees for 21:9 (docs/PORT.md, "Widescreen");
+        same at 4:3, 16:9 and 21:9 (`--state-log`); the land's fan
+        widened past its 45 degrees for pictures wider than 2:1 by the
+        draw distance's pass on saved state (docs/PORT.md, "Widescreen");
       - **higher resolution**: the renderer at the window's resolution,
         with multisampling (`PORT_GL_MSAA`);
       - **real fonts in place of the bitmap ones** (`--hd-text [FONT]`):

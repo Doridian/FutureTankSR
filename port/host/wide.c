@@ -319,6 +319,9 @@ void host_wide_attach(PsxGl *gl) {
     host_hints_attach();
     libgpu_port_set_draw_hook(draw_hook);
 }
+
+double host_wide_aspect(void) { return wide_on && wide_gl ? psxgl_aspect(wide_gl) : 4.0 / 3.0; }
 #else
 void host_hints_attach(void) {}
+double host_wide_aspect(void) { return 4.0 / 3.0; }
 #endif
