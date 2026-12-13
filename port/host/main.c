@@ -358,6 +358,12 @@ static void usage(void) {
             "  --no-sound        no audio device\n"
             "  --card1 FILE      slot 1's memory card: a 128 KiB image (or none, blank)\n"
             "  --card2 FILE      slot 2's (none by default)\n"
+            "  --card-timing     the cards' own time: a frame a vertical blank (the default:\n"
+            "                    the host file's speed; the game shows nothing while it waits)\n"
+            "  --card-event N,SLOT,SPEC  at frame N, slot 1's or 2's card taken out (out, none),\n"
+            "                    put back (in) or replaced (blank, FILE); N,swap: the two swapped\n"
+            "                    (with a window: F9, F10 a slot's card out and in, F11 swap,\n"
+            "                    a card file dropped on the window to slot 1, Shift: slot 2)\n"
             "  --bench           each frame's CPU time by part, the GPU's, draw calls, at the end\n"
             "  --bench-from N    the report from frame N on (--bench)\n"
             "  --bench-csv FILE  and every frame's to FILE\n"
@@ -533,14 +539,14 @@ int main(int argc, char **argv) {
         } else if (strcmp(a, "--bench-csv") == 0 && i + 1 < argc) {
             prof_on = 1;
             bench_csv = argv[++i];
+        } else if (host_mods_option(argc, argv, &i)) {
+            /* --mod (mods.c) */
         } else if (host_pack_option(argc, argv, &i)) {
             /* --pack, --no-user-packs, --dump-textures, --2d-filter (pack.c) */
         } else if (strcmp(a, "-q") == 0) {
             host_quiet = 1;
 #ifdef __APPLE__
         } else if (strncmp(a, "-psn_", 5) == 0) {
-        } else if (host_mods_option(argc, argv, &i)) {
-            /* --mod (mods.c) */
             /* (Finder's process serial number, given to an app the first
                time it is opened after a download) */
 #endif
@@ -583,13 +589,13 @@ int main(int argc, char **argv) {
                    PORT_VERSION_NAME);
     }
     port_log("FutureTankSR: %s, %s's disc (%s)\n", disc, port_disc_version(), port_disc_exe_name());
+    host_mods_open();
     host_exe_fill();
     host_video_init(); /* (and the renderer) */
     hdtext_attach();
     host_audio_init(wav); /* the SPU, before the game's first sound call */
     host_cards_init();
     host_distance_init();
-    host_mods_open();
     host_views_init();
     host_net_init(); /* (an online match: the other player found) */
     if (timing_path) {

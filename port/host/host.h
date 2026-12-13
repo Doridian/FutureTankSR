@@ -132,6 +132,12 @@ void host_mods_file(uint32_t *lba, uint32_t *size);
    one, *i moved past its value) */
 int host_cards_option(int argc, char **argv, int *i);
 void host_cards_init(void);
+/* a card changed while running (slot 0 or 1, spec out, in, none, blank or
+   a file; slot -1: the two swapped), at the next frame's start
+   (host_cards_frame, from input.c's poll) */
+void host_card_change(int slot, const char *spec);
+void host_cards_frame(void);
+int host_card_present(int slot);
 /* the player's data directory (malloc'd, no trailing separator; NULL: none):
    $XDG_DATA_HOME/futuretanksr or ~/.local/share/futuretanksr,
    %APPDATA%\FutureTankSR, ~/Library/Application Support/FutureTankSR */

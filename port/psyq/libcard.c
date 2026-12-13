@@ -9,12 +9,26 @@
    delivers it once the card has answered: the software events (SwCARD,
    _card_info and _card_load's) or the hardware ones (HwCARD, _card_read and
    _card_write's), EvSpIOE when done, EvSpTIMOUT with no card, EvSpERROR for
-   a frame past the card's end, EvSpNEW for a new card (below).  No time
-   passes: the port's card is as fast as the host's file, where the
-   PlayStation's takes some milliseconds a frame (lag frames there).
+   a frame past the card's end, EvSpNEW for a new card (below).  By
+   default no time passes: the port's card is as fast as the host's file.
 
-   The new card: a card's FLAG bit is set when it is inserted (here, at
-   startup) and cleared by its first write.  While it is set, _card_info,
+   --card-timing: the card's own time, simply and deterministically.  The
+   kernel's driver moves one frame (128 bytes) a vertical blank (psx-spx:
+   a faster kernel's "allows to transfer more than one sector per frame"):
+   the frame's 140 bytes at the kernel's 250 kHz, about 1500 cycles a
+   byte to the next one's interrupt, and a Sony card's 31000 more after a
+   read command's 7th byte, are 7 ms of the frame's 16.7; DuckStation's
+   ACK delay, 170 cycles a byte, is inside that.  So each operation's event
+   comes at the vertical blank after the last one's (one after the call
+   with the card idle): TestEvent waits for it, running the frames between
+   (port_card_wait), as the game's busy loop waits on the PlayStation;
+   the BIOS's files take a frame for each frame they read or write
+   (port_card_busy).  The game shows nothing while it waits (its screen
+   stands still, there as here), so the default is the host file's speed.
+
+   The new card: a card's FLAG bit is set when it is inserted (at startup,
+   or put in while running: port_card_changed) and cleared by its first
+   write.  While it is set, _card_info,
    _card_read and _card_write end in EvSpNEW, unless _new_card() came just
    before (it lets the next operation through).  _card_load ends in
    EvSpNEW when the card isn't formatted (its first frame isn't "MC"). */
@@ -28,6 +42,75 @@
 
 static int card_new[2] = { 1, 1 }; /* the FLAG bit: inserted, not yet written */
 static int skip_new;               /* _new_card(): the next operation ignores it */
+
+int port_card_timing; /* --card-timing (cards.c) */
+
+/* the events on their way (--card-timing), each due at a vertical blank */
+#define MAX_DEFERRED 8
+static struct {
+    u32 desc, spec, due;
+} deferred[MAX_DEFERRED];
+static int ndeferred;
+static u32 card_free; /* the vertical blank the card is free from */
+
+void port_idle(void);
+
+static int timed(void) {
+    return port_card_timing && !port_timing_following();
+}
+
+/* an operation's event: now, or at the vertical blank after the card's
+   last one */
+static void deliver(u32 desc, u32 spec) {
+    if (!timed() || ndeferred == MAX_DEFERRED) {
+        DeliverEvent(desc, spec);
+        return;
+    }
+    if ((s32) (card_free - port_vblanks) < 0) {
+        card_free = port_vblanks;
+    }
+    card_free++;
+    deferred[ndeferred].desc = desc;
+    deferred[ndeferred].spec = spec;
+    deferred[ndeferred].due = card_free;
+    ndeferred++;
+}
+
+void port_card_wait(void) {
+    int i, n = 0;
+
+    if (ndeferred == 0) {
+        return;
+    }
+    while ((s32) (port_vblanks - deferred[0].due) < 0) {
+        port_idle();
+    }
+    for (i = 0; i < ndeferred; i++) {
+        if ((s32) (port_vblanks - deferred[i].due) >= 0) {
+            DeliverEvent(deferred[i].desc, deferred[i].spec);
+        } else {
+            deferred[n++] = deferred[i];
+        }
+    }
+    ndeferred = n;
+}
+
+void port_card_busy(int frames) {
+    if (!timed()) {
+        return;
+    }
+    port_card_wait();
+    while (frames-- > 0) {
+        port_idle();
+    }
+}
+
+void port_card_changed(int slot) {
+    if (slot == 0 || slot == 1) {
+        card_new[slot] = 1;
+        port_bu_changed(slot);
+    }
+}
 
 /* the slot of a channel, -1 when nothing can be there */
 int port_card_slot(s32 chan) {
@@ -87,7 +170,7 @@ void _bu_init(void) {
 
 /* whether a card is there (a read that stops after the card's ID) */
 s32 _card_info(s32 chan) {
-    DeliverEvent(SwCARD, status(port_card_slot(chan), 1));
+    deliver(SwCARD, status(port_card_slot(chan), 1));
     return 1;
 }
 
@@ -104,7 +187,7 @@ s32 _card_load(s32 chan) {
             ev = EvSpNEW;
         }
     }
-    DeliverEvent(SwCARD, ev);
+    deliver(SwCARD, ev);
     return 1;
 }
 
@@ -121,7 +204,7 @@ s32 _card_read(s32 chan, s32 block, u8 *buf) {
             memcpy(buf, f, CARD_FRAME_SIZE);
         }
     }
-    DeliverEvent(HwCARD, ev);
+    deliver(HwCARD, ev);
     return 1;
 }
 
@@ -144,7 +227,7 @@ s32 _card_write(s32 chan, s32 block, u8 *buf) {
             card_new[slot] = 0; /* a write clears the FLAG bit */
         }
     }
-    DeliverEvent(HwCARD, ev);
+    deliver(HwCARD, ev);
     return 1;
 }
 
@@ -158,10 +241,11 @@ void _new_card(void) {
     skip_new = 1;
 }
 
-/* bit 0: ready for the next operation (always: each finishes in its call) */
+/* bit 0: ready for the next operation (--card-timing: once the last
+   one's event has come) */
 s32 _card_status(s32 drv) {
     (void) drv;
-    return 1;
+    return ndeferred == 0;
 }
 
 /* LIBCARD's FORMAT.OBJ: a frame written and read back until its checksum

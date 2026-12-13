@@ -118,6 +118,9 @@ s32 TestEvent(s32 event) {
         events[i].pending = 0;
         return (s32) v;
     }
+    if (!events[i].pending) {
+        port_card_wait(); /* (--card-timing: the card's event, once due) */
+    }
     if (events[i].pending) {
         events[i].pending = 0;
         return 1;

@@ -18,6 +18,13 @@ loaded in the other, both ways (docs/PORT.md, "Memory cards").
 4. Each loads the other's card with tools/inputs/load.<v>.txt: the saved
    game's level (D_801014A4.unk2C, from main RAM in the emulator, gdb in
    the port) must be the one saved.
+5. The port alone, the save script with its pokes as #poke lines, the
+   cards changed while running (--card-event, cards.c) and timed
+   (--card-timing, libcard.c): slot 1's card taken out before the save
+   (the game says NO MEMORY CARD: nothing saved), taken out and put back
+   (saved: the game sees the new card), the slots swapped with the card in
+   slot 2 (saved on it), and the save with the card's time (the same card
+   as without, the game's frames later).
 
 Needs the port built for VERSION, gdb, and psx_run with its core (make
 build/tools/psx_run).  The cards and screens are kept with --keep.
@@ -115,6 +122,53 @@ def compare(a, b):
     return bad
 
 
+def hotplug(args, version, save, work, win_frame, frames):
+    script = os.path.join(work, "save-poke.txt")
+    with open(script, "w") as f:
+        f.write(open(os.path.join(ROOT, save)).read())
+        f.write(f"#poke {win_frame} D_801F8548 5\n#poke {win_frame} D_801F8544 14\n")
+    out_at = win_frame + 500  # (the results' screen; the save list after)
+    runs = {
+        "plain": ["--card1", "plain.mcd"],
+        "out": ["--card1", "out.mcd", "--card-event", f"{out_at},1,out"],
+        "outin": ["--card1", "outin.mcd", "--card-event", f"{out_at},1,out",
+                  "--card-event", f"{out_at + 300},1,in"],
+        "swap": ["--card1", "none", "--card2", "swap.mcd", "--card-event", f"{out_at},swap"],
+        "timed": ["--card1", "timed.mcd", "--card-timing"],
+    }
+    procs = {}
+    for name, extra in runs.items():
+        mcd = os.path.join(work, name + ".mcd")
+        if os.path.exists(mcd):
+            os.remove(mcd)
+        cmd = ["nice", "-n", "10", os.path.abspath(args.port), "--headless", "--frames", str(frames),
+               "--input", script, "--no-sound", "--digest-log", name + ".log"] + extra + \
+              [os.path.join(ROOT, CUES[version])]
+        procs[name] = subprocess.Popen(cmd, cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for name, p in procs.items():
+        out = p.communicate()[0]
+        if p.returncode != 0 or "stopped at frame" not in out:
+            sys.exit(f"card_check: the port's {name} run failed:\n{out}")
+    card = {n: open(os.path.join(work, n + ".mcd"), "rb").read() for n in runs}
+    saved = {n: any(c[i * 128] == 0x51 for i in range(1, 16)) for n, c in card.items()}
+    want = {"plain": True, "out": False, "outin": True, "swap": True, "timed": True}
+    bad = [n for n in runs if saved[n] != want[n]]
+    if bad:
+        sys.exit("card_check: cards changed while running: " +
+                 ", ".join(f"{n} {'saved' if saved[n] else 'not saved'}" for n in bad))
+    if card["timed"] != card["plain"]:
+        sys.exit("card_check: --card-timing saved another card")
+
+    def frames_of(name):
+        return [ln.split()[1] for ln in open(os.path.join(work, name + ".log")) if ln.strip()]
+    a, b = frames_of("plain"), frames_of("timed")
+    first = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), None)
+    if first is None:
+        sys.exit("card_check: --card-timing changed no frame")
+    print(f"card_check: a card taken out before the save: nothing saved; taken out and put back, "
+          f"and swapped into slot 1: saved; --card-timing: the same card, its waits from frame {first + 1}")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("version", choices=["us", "eu"])
@@ -172,6 +226,9 @@ def main():
               f"the emulator the port's at level {emu_level}")
         if port_level != level or emu_level != level:
             sys.exit("card_check: FAILED")
+
+        # 5: cards changed while running, the card's time
+        hotplug(args, v, save, work, WIN_FRAME, SAVE_FRAMES)
         print("card_check: OK")
     finally:
         if not args.keep:
