@@ -12,6 +12,7 @@
 #include "hdtext.h"
 #include "precise.h"
 #include "interp.h"
+#include "pack.h"
 #include "libgpu_port.h"
 
 #if defined(PORT_HAVE_SDL) && defined(PORT_HAVE_GL)
@@ -125,6 +126,8 @@ int host_gl_init(void) {
             hdtext_on = 0;
         }
     }
+    /* resource packs, --dump-textures, --2d-filter (pack.c) */
+    host_pack_attach(gl);
     PsxRenderer r = psxgl_renderer(gl);
     /* --interpolate: each frame's primitives recorded for the in-between
        images (interp.c) */

@@ -14,6 +14,7 @@
 #include "hdtext.h"
 #include "precise.h"
 #include "interp.h"
+#include "pack.h"
 
 #ifdef PORT_HAVE_SDL
 /* (main is ours, not SDL_main: video_gl.c and video.c call SDL_SetMainReady) */
@@ -279,6 +280,13 @@ static void usage(void) {
             "                    perspective-correct, the 3D world's)\n"
             "  --filter F        gl above scale 1: the 3D world's texels nearest (the default) or\n"
             "                    bilinear (after the CLUT)\n"
+            "  --2d-filter F     gl above scale 1: the 2D art (HUD, menus, pictures, movies) scaled\n"
+            "                    sharp (the default: sharp bilinear), nearest or xbr\n"
+            "  --pack PATH       gl above scale 1: a resource pack's textures (a .zip or a directory\n"
+            "                    with a pack.yaml); again for more, the later ones first\n"
+            "  --no-user-packs   not the packs in the user's data directory's packs/ (a window's\n"
+            "                    run takes them; a headless one never does)\n"
+            "  --dump-textures DIR  gl: every texture the game is seen to use, as DIR/NAME.png at exit\n"
             "  --no-true-color   gl above scale 1: shading cut to 5 bits a component, as the GPU\n"
             "                    does (the default: in full precision, no banding)\n"
             "  --precise-stats   the precise path's counts at the end\n"
@@ -451,6 +459,8 @@ int main(int argc, char **argv) {
             host_skip_intro = 0;
         } else if (host_cards_option(argc, argv, &i)) {
             /* --card1, --card2 (cards.c) */
+        } else if (host_pack_option(argc, argv, &i)) {
+            /* --pack, --no-user-packs, --dump-textures, --2d-filter (pack.c) */
         } else if (strcmp(a, "-q") == 0) {
             host_quiet = 1;
 #ifdef __APPLE__

@@ -78,6 +78,9 @@ static const char *VS_DRAW =
     "layout(location = 10) in vec3 a_pv;\n"
     "layout(location = 11) in vec3 a_pw;\n"
     "layout(location = 12) in uvec4 a_uvb;\n"
+    "layout(location = 13) in ivec2 a_rb;\n"
+    "layout(location = 14) in uvec4 a_rbox;\n"
+    "layout(location = 15) in uvec4 a_rk;\n"
     "uniform float u_vscale;\n"
     "uniform vec2 u_size;\n"
     "flat out vec2 v_core;\n"
@@ -86,15 +89,19 @@ static const char *VS_DRAW =
     "flat out ivec2 v_db;\n"
     "flat out vec3 v_pu, v_pv, v_pw;\n"
     "flat out uvec4 v_uvb;\n"
+    "flat out ivec2 v_rb;\n"
+    "flat out uvec4 v_rbox, v_rk;\n"
     "void main() {\n"
     "    vec2 w = a_pos * u_vscale + 0.5;\n"
     "    gl_Position = vec4(w / u_size * 2.0 - 1.0, 0.0, 1.0);\n"
     "    v_core = a_core; v_c0 = a_c0; v_c1 = a_c1; v_tex = a_tex; v_tw = a_tw;\n"
     "    v_dx = a_dx; v_dy = a_dy; v_db = a_db;\n"
     "    v_pu = a_pu; v_pv = a_pv; v_pw = a_pw; v_uvb = a_uvb;\n"
+    "    v_rb = a_rb; v_rbox = a_rbox; v_rk = a_rk;\n"
     "}\n";
 
-static const char *FS_DRAW =
+/* (its head: then gl_pack.c's functions, psxgl__fs_pack, then FS_DRAW's main) */
+static const char *FS_DRAW_HEAD =
     "uniform highp usampler2D u_vram;\n"
     "uniform highp sampler2D u_dst;\n"   /* pass 2: the target as pass 1 left it */
     "uniform highp sampler2D u_glyphs;\n" /* --hd-text's atlas */
@@ -111,6 +118,8 @@ static const char *FS_DRAW =
     "flat in ivec2 v_db;\n"
     "flat in vec3 v_pu, v_pv, v_pw;\n"
     "flat in uvec4 v_uvb;\n"
+    "flat in ivec2 v_rb;\n"
+    "flat in uvec4 v_rbox, v_rk;\n"
     "layout(location = 0) out vec4 o_col;\n"
     "uint vr(int x, int y) { return texelFetch(u_vram, ivec2(x & 1023, y & 511), 0).r; }\n"
     "int to5(int v, int d) { return clamp(v + d, 0, 255) >> 3; }\n"
@@ -132,7 +141,9 @@ static const char *FS_DRAW =
     "    }\n"
     "    return vr(tx + int(u), ty);\n"
     "}\n"
-    "vec3 rgb5(uint t) { return vec3(uvec3(t, t >> 5, t >> 10) & 31u); }\n"
+    "vec3 rgb5(uint t) { return vec3(uvec3(t, t >> 5, t >> 10) & 31u); }\n";
+
+static const char *FS_DRAW =
     "void main() {\n"
     "    uint fl = v_c1.y, ef = v_c1.z;\n"
     "    ivec2 hp = ivec2(gl_FragCoord.xy);\n"
@@ -141,6 +152,7 @@ static const char *FS_DRAW =
     "    bool tc = false;\n"     /* the true colour: fc, cf */
     "    vec3 fc = vec3(0.0);\n" /* the colour unrounded (0..255) */
     "    vec2 uvf = vec2(0.0);\n" /* filtering: the sample's texture coordinates */
+    "    vec2 uvc = vec2(0.0);\n" /* gl_pack.c's (2D filters, replacements): at the sub-pixel's centre */
     "    if (u_scale == 1 || (fl & 32u) != 0u) {\n"
     /* the software renderer's arithmetic: 12 fraction bits, 12 of padding */
     "        np = u_scale == 1 ? hp : hp / u_scale;\n"
@@ -167,7 +179,7 @@ static const char *FS_DRAW =
     /* the precise path's texture coordinates (gl_precise.c): perspective-
        correct, within the triangle's range; filtering samples at the
        sub-pixel's centre */
-    "        if (ef != 0u) {\n"
+    "        if ((ef & 3u) != 0u) {\n"
     "            vec2 pc = (ef & 2u) != 0u ? p + bu : p;\n"
     "            if ((ef & 1u) != 0u) {\n"
     "                float w = v_pw.x + v_pw.y * pc.x + v_pw.z * pc.y;\n"
@@ -178,6 +190,15 @@ static const char *FS_DRAW =
     "            if ((ef & 2u) == 0u) {\n"
     "                uvec2 iu = uvec2(clamp(uvf + bu, vec2(v_uvb.xz), vec2(v_uvb.yw) + 0.999));\n"
     "                u = iu.x; v = iu.y;\n"
+    "            }\n"
+    "        }\n"
+    "        if ((ef & 28u) != 0u) {\n"
+    "            vec2 pc = p + bu;\n"
+    "            if ((ef & 1u) != 0u) {\n"
+    "                float w = v_pw.x + v_pw.y * pc.x + v_pw.z * pc.y;\n"
+    "                uvc = vec2(v_pu.x + v_pu.y * pc.x + v_pu.z * pc.y, v_pv.x + v_pv.y * pc.x + v_pv.z * pc.y) / w;\n"
+    "            } else {\n"
+    "                uvc = vec2(v_c0.xy) + dx.xy * pc.x + dy.xy * pc.y;\n"
     "            }\n"
     "        }\n"
     "    }\n"
@@ -192,7 +213,9 @@ static const char *FS_DRAW =
     "    if ((fl & 1u) != 0u) {\n"
     "        uint t;\n"
     "        vec3 tf;\n"         /* the texel's components (filtered: unrounded) */
-    "        bool filt = (ef & 2u) != 0u && !glyph;\n"
+    "        bool repl = (ef & 16u) != 0u && !glyph;\n"
+    "        bool filt = (ef & 6u) != 0u && !glyph && !repl;\n"
+    "        bool xb = (ef & 8u) != 0u && !glyph && !repl;\n"
     /* --hd-text: the glyph's coverage at the pixel's centre (its atlas
        image is kf texels a native pixel from the quad's corner: red the
        ink's, green its shadow's), the ink texel's colour */
@@ -203,13 +226,35 @@ static const char *FS_DRAW =
     "            cov = cs.r; gsh = cs.g * (1.0 - cs.r);\n"
     "            if (cov + gsh < 0.5 / 255.0) discard;\n"
     "            t = v_tw.x | (v_tw.y << 8u);\n"
+    /* a resource pack's replacement (gl_pack.c): its alpha the coverage,
+       the semi-transparency bit the original texel's or the texture's */
+    "        } else if (repl) {\n"
+    "            vec4 rc = pk_repl(uvc);\n"
+    "            cov = rc.a;\n"
+    "            if (v_rk.w == 0u) { if (cov < 0.5) discard; cov = 1.0; }\n" /* (alpha 0 or 1: an edge at half) */
+    "            if (cov < 0.5 / 255.0) discard;\n"
+    "            tf = rc.rgb / cov * 31.0;\n"
+    "            uint sb = v_rk.z == 1u ? 1u : v_rk.z == 2u ? 0u : texel(u, v) >> 15;\n"
+    "            t = (sb << 15) | 1u;\n"
+    /* xBR (the 2D art): the texel, or the edge's across its corner, by weight */
+    "        } else if (xb) {\n"
+    "            uint te, tn; float wn;\n"
+    "            ivec2 e = ivec2(floor(uvc));\n"
+    "            vec2 pp = pk_ppt();\n"
+    "            pk_xbr(e, uvc - vec2(e), min(pp.x, pp.y), te, tn, wn);\n"
+    "            vec2 wo = vec2(1.0 - wn, wn) * vec2(notEqual(uvec2(te, tn), uvec2(0u)));\n"
+    "            float al = wo.x + wo.y;\n"
+    "            if (al < 0.5) discard;\n"
+    "            tf = (rgb5(te) * wo.x + rgb5(tn) * wo.y) / al;\n"
+    "            t = (float(te >> 15) * wo.x + float(tn >> 15) * wo.y) / al >= 0.5 ? 0x8000u : 1u;\n"
     "        } else if (filt) {\n"
     /* bilinear: the four texels around the sample, each through the window
        and the CLUT, within the triangle's range; transparent texels (0)
        weigh nothing, and outweighing the rest make the pixel transparent;
        the semi-transparency bit is the weightier side's */
-    "            vec2 s = uvf - 0.5;\n"
+    "            vec2 s = ((ef & 4u) != 0u ? uvc : uvf) - 0.5;\n"
     "            vec2 f0 = floor(s), fr = s - f0;\n"
+    "            if ((ef & 4u) != 0u) fr = pk_sharp(fr);\n"
     "            ivec2 lo = ivec2(v_uvb.xz), hi = ivec2(v_uvb.yw);\n"
     "            uvec2 a = uvec2(clamp(ivec2(f0), lo, hi)), c = uvec2(clamp(ivec2(f0) + 1, lo, hi));\n"
     "            uvec4 tt = uvec4(texel(a.x, a.y), texel(c.x, a.y), texel(a.x, c.y), texel(c.x, c.y));\n"
@@ -224,7 +269,7 @@ static const char *FS_DRAW =
     "            t = texel(u, v);\n"
     "        }\n"
     "        if (t == 0u) discard;\n"
-    "        if (!filt) tf = rgb5(t);\n"
+    "        if (!filt && !xb && !repl) tf = rgb5(t);\n"
     "        bit15 = t >> 15;\n"
     "        semi = semi && bit15 != 0u;\n"
     "        int tr = int(tf.r + 0.5), tg = int(tf.g + 0.5), tb = int(tf.b + 0.5);\n"
@@ -256,17 +301,19 @@ static const char *FS_DRAW =
     /* a glyph's edge (part coverage) is blended in pass 2 like a semi-
        transparent pixel: the GPU's colour (blended, if semi-transparent),
        then that much of it over what is there */
-    "    bool edge = glyph && cov < 0.998;\n"
+    "    bool edge = (glyph || (ef & 16u) != 0u) && cov < 0.998;\n"
     "    if ((semi || edge) != (u_pass == 2)) discard;\n"
     "    if (semi || edge) {\n"
     "        vec4 dc = texelFetch(u_dst, hp, 0);\n"
     "        if (u_mask_check != 0 && dc.a > 0.5) discard;\n"
     "        if (tc) {\n"
     "            vec3 bf = dc.rgb * (1023.0 / 32.0), of;\n"
-    "            if (u_abr == 0) of = (bf + cf) * 0.5;\n"
+    "            if (!semi) of = cf;\n"
+    "            else if (u_abr == 0) of = (bf + cf) * 0.5;\n"
     "            else if (u_abr == 1) of = bf + cf;\n"
     "            else if (u_abr == 2) of = bf - cf;\n"
     "            else of = bf + cf * 0.25;\n"
+    "            if (edge) of = bf + (of - bf) * cov;\n"
     "            cf = clamp(of, 0.0, 1023.0 / 32.0);\n"
     "        } else {\n"
     "        ivec3 bg = ivec3(uvec3(dc.rgb * 1023.0 + 0.5) >> 5), fg = ivec3(c5r, c5g, c5b), o;\n"
@@ -372,11 +419,14 @@ static const char *FS_DISP =
     "    o_col = vec4(u_true != 0 ? min(h.rgb * (1023.0 * 33.0 / 32640.0), 1.0) : vec3((c5 << 3) | (c5 >> 2)) / 255.0, 1.0);\n"
     "}\n";
 
-static GLuint compile(PsxGl *gl, GLenum type, const char *src) {
-    const char *head = gl->es ? "#version 300 es\nprecision highp float;\nprecision highp int;\n" : "#version 330 core\n";
-    const char *srcs[2] = {head, src};
+static GLuint compile(PsxGl *gl, GLenum type, const char *const *src, int n) {
+    const char *head = gl->es ? "#version 300 es\nprecision highp float;\nprecision highp int;\n"
+                                "precision highp sampler2DArray;\n" : "#version 330 core\n";
+    const char *srcs[8] = {head};
+    for (int i = 0; i < n && i < 7; i++)
+        srcs[i + 1] = src[i];
     GLuint s = glCreateShader(type);
-    glShaderSource(s, 2, srcs, NULL);
+    glShaderSource(s, n + 1, srcs, NULL);
     glCompileShader(s);
     GLint ok = 0;
     glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
@@ -390,8 +440,10 @@ static GLuint compile(PsxGl *gl, GLenum type, const char *src) {
     return s;
 }
 
-GLuint psxgl__link(PsxGl *gl, const char *vs, const char *fs) {
-    GLuint v = compile(gl, GL_VERTEX_SHADER, vs), f = compile(gl, GL_FRAGMENT_SHADER, fs);
+GLuint psxgl__link(PsxGl *gl, const char *vs, const char *fs) { return psxgl__link_parts(gl, vs, &fs, 1); }
+
+GLuint psxgl__link_parts(PsxGl *gl, const char *vs, const char *const *fs, int n) {
+    GLuint v = compile(gl, GL_VERTEX_SHADER, &vs, 1), f = compile(gl, GL_FRAGMENT_SHADER, fs, n);
     if (!v || !f)
         return 0;
     GLuint p = glCreateProgram();
@@ -540,6 +592,7 @@ static void mark_dirty(PsxGl *gl, Box b) {
         return;
     int bx0 = b.x0 / BLK, bx1 = b.x1 / BLK;
     uint64_t m = (bx1 == 63 ? ~0ull : ((1ull << (bx1 + 1)) - 1)) & ~((1ull << bx0) - 1);
+    psxgl__pack_drawn(gl, b.x0, b.y0, b.x1, b.y1);
     gl->wcount++;
     for (int by = b.y0 / BLK; by <= b.y1 / BLK; by++) {
         if ((gl->dirty[by] & m) != m)
@@ -731,6 +784,7 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, gltext_texture(gl->text));
     }
+    psxgl__pack_bind(gl);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, gl->vram_tex);
     glBindVertexArray(gl->vao);
@@ -920,7 +974,7 @@ typedef struct {
    its plane; precise: its vertices' x, y are sub-pixel (gl_precise.c), pr
    its precise hint (perspective, filtering) or NULL */
 static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int flags, int precise,
-                const PsxGlPrecise *pr) {
+                const PsxGlPrecise *pr, const GlExtra *ex) {
     TV v[3] = {a, bb, c};
     unsigned cv;
     if (v[1].ix <= v[0].ix)
@@ -972,7 +1026,7 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
     }
     if (!clip_box(&p->st, &box))
         return;
-    int semi = (p->flags & PSXPRIM_SEMI) != 0;
+    int semi = (p->flags & PSXPRIM_SEMI) != 0 || (ex && ex->semi && (ex->ef & EF_REPL));
     GlVtx *out = batch_room(gl, b, p, box, semi, 3);
     GlVtx t;
     fill_common(&t, p, flags);
@@ -1003,6 +1057,16 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
         float px[3] = {A->x, B->x, C->x}, py[3] = {A->y, B->y, C->y}, pw[3] = {A->w, B->w, C->w};
         int pu[3] = {A->u, B->u, C->u}, pv[3] = {A->v, B->v, C->v};
         psxgl__precise_tri(gl, &t, pr, px, py, pu, pv, pw);
+    }
+    if (ex && ex->ef && (flags & VF_TEXTURED)) { /* gl_pack.c's */
+        t.c1[2] |= (uint8_t)ex->ef;
+        if (ex->ef & (EF_SHARP | EF_XBR))
+            memcpy(t.uvb, ex->uvb, 4);
+        memcpy(t.rb, ex->rb, sizeof t.rb);
+        memcpy(t.rbox, ex->rbox, sizeof t.rbox);
+        memcpy(t.rk, ex->rk, sizeof t.rk);
+        if (ex->ef & EF_REPL)
+            gl->st.pack_tris++;
     }
     for (int i = 0; i < 3; i++) {
         out[i] = t;
@@ -1109,9 +1173,11 @@ static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) {
     if ((b->hi || gl->wide_only) && (p->flags & PSXPRIM_TEXTURED))
         need_texture(gl, &p->st, umin, umax, vmin, vmax);
     int flags = prim_flags(gl, p, 1);
-    tri(gl, b, p, v[0], v[1], v[2], flags, precise, pr);
+    GlExtra ex;
+    int has_ex = (p->flags & PSXPRIM_TEXTURED) && psxgl__pack_prim(gl, p, umin, umax, vmin, vmax, &ex);
+    tri(gl, b, p, v[0], v[1], v[2], flags, precise, pr, has_ex ? &ex : NULL);
     if (n == 4)
-        tri(gl, b, p, v[1], v[2], v[3], flags, precise, pr);
+        tri(gl, b, p, v[1], v[2], v[3], flags, precise, pr, has_ex ? &ex : NULL);
 }
 
 void psxgl__poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) { poly_into(gl, b, p); }
@@ -1344,6 +1410,7 @@ static void gl_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
     }
     gl->st.fills++;
     gl->st.flush_vram++;
+    psxgl__pack_vram(gl, x, y, w, h);
     static Quads q;
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
@@ -1431,6 +1498,7 @@ static void gl_vram_write(void *ctx, int x, int y, int w, int h, const uint16_t 
                 merged[i] = data[i] | mask_set;
         data = merged;
     }
+    psxgl__pack_upload(gl, x, y, w, h, data);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, gl->vram_tex);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
@@ -1444,7 +1512,8 @@ static void gl_vram_write(void *ctx, int x, int y, int w, int h, const uint16_t 
     glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
     glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
     FOR_PIECES(x, y, w, h, {
-        sync_up(gl, px, py, pw, ph);
+        if (!psxgl__pack_up(gl, px, py, pw, ph)) /* (a replacement, or the 2D filter's xBR) */
+            sync_up(gl, px, py, pw, ph);
         clean_covered(gl, px, py, pw, ph);
         touch(gl, px, py, pw, ph);
         if (gl->wide)
@@ -1512,6 +1581,7 @@ static void gl_vram_copy(void *ctx, int sx, int sy, int dx, int dy, int w, int h
     if (gl->ms_fbo)
         gl->ms_dirty = 1;
     /* the destination's blocks: what was dirty in the source is now in both */
+    psxgl__pack_vram(gl, dx, dy, w, h);
     clean_covered(gl, dx, dy, w, h);
     touch(gl, dx, dy, w, h);
     if (gl->wide)
@@ -1645,7 +1715,8 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
 #endif
     gl->hb.v = malloc(sizeof(GlVtx) * MAX_VERTS);
     gl->hb.hi = 1;
-    gl->prog_draw = psxgl__link(gl, VS_DRAW, FS_DRAW);
+    const char *fs_draw[4] = {FS_DRAW_HEAD, psxgl__fs_pack[0], psxgl__fs_pack[1], FS_DRAW};
+    gl->prog_draw = psxgl__link_parts(gl, VS_DRAW, fs_draw, 4);
     gl->prog_down = psxgl__link(gl, psxgl__vs_quad, FS_DOWN);
     gl->prog_up = psxgl__link(gl, psxgl__vs_quad, FS_UP);
     gl->prog_disp = psxgl__link(gl, psxgl__vs_quad, FS_DISP);
@@ -1663,6 +1734,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_vram"), 0);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_dst"), 2);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_glyphs"), 3);
+    glUniform1i(glGetUniformLocation(gl->prog_draw, "u_repl"), 4);
     gl->u_draw_mask_check = glGetUniformLocation(gl->prog_draw, "u_mask_check");
     gl->u_draw_scale = glGetUniformLocation(gl->prog_draw, "u_scale");
     gl->u_draw_vscale = glGetUniformLocation(gl->prog_draw, "u_vscale");
@@ -1723,6 +1795,12 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     glVertexAttribPointer(11, 3, GL_FLOAT, GL_FALSE, sz, (void *)offsetof(GlVtx, pw));
     glEnableVertexAttribArray(12);
     glVertexAttribIPointer(12, 4, GL_UNSIGNED_BYTE, sz, (void *)offsetof(GlVtx, uvb));
+    glEnableVertexAttribArray(13);
+    glVertexAttribIPointer(13, 2, GL_INT, sz, (void *)offsetof(GlVtx, rb));
+    glEnableVertexAttribArray(14);
+    glVertexAttribIPointer(14, 4, GL_UNSIGNED_SHORT, sz, (void *)offsetof(GlVtx, rbox));
+    glEnableVertexAttribArray(15);
+    glVertexAttribIPointer(15, 4, GL_UNSIGNED_BYTE, sz, (void *)offsetof(GlVtx, rk));
     glGenVertexArrays(1, &gl->qvao);
     glGenBuffers(1, &gl->qvbo);
     glBindVertexArray(gl->qvao);
@@ -1751,6 +1829,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
         glClearBufferfv(GL_COLOR, 0, black);
     }
     gl->disp = (PsxDisplay){0, 0, 0x200, 0xC00, 0x10, 0x100, 0, 1};
+    psxgl__pack_create(gl);
     GLenum e = glGetError();
     if (e != GL_NO_ERROR)
         fprintf(stderr, "gpu_gl: GL error 0x%x while setting up\n", e);
@@ -1761,6 +1840,7 @@ void psxgl_destroy(PsxGl *gl) {
     if (!gl)
         return;
     gltext_free(gl->text);
+    psxgl__pack_free(gl);
     free_twin(gl);
     if (gl->prog_twin)
         glDeleteProgram(gl->prog_twin);

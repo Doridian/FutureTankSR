@@ -22,6 +22,8 @@
 //   --secs S          how long to play (default 30)
 //   --args "..."      the port's options (?args=), after the page's settings
 //   --set id=v,...    the page's settings (scale=2,aspect=16:9,hdtext=0,...)
+//   --pack ZIP        a resource pack through the page's "Load resource pack"
+//                     (kept in the browser's storage, as the disc)
 //   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt): written
 //                     into the page's files and passed as --input
 //   --keys "S:KEY..." keys pressed at S seconds after Play ("8:Enter,9.5:x")
@@ -167,6 +169,11 @@ if (opt['settings-shot']) {
   const dlg = await page.$('#settings');
   await dlg.screenshot({ path: opt['settings-shot'].replace(/(\.png)?$/, '_dialog.png') });
   await page.keyboard.press('Escape');
+}
+if (opt.pack) {
+  await page.setInputFiles('#packpick', path.resolve(opt.pack));
+  await page.waitForFunction(() => !document.getElementById('packforget').hidden, null, { timeout: 60000 });
+  console.log('pack: ' + await page.textContent('#packname'));
 }
 if (opt.input) {
   const text = fs.readFileSync(opt.input, 'utf8');

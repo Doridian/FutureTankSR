@@ -242,6 +242,24 @@ glyph's brightest texel as the GPU would, and blends part-covered pixels
 in pass 2 (so a glyph quad is batched as a semi-transparent one).  At
 scale 1, and in the software renderer, hints are ignored.
 
+**Resource packs and the 2D art** (`gl_pack.c`, docs/PORT.md "Resource
+packs" and "The 2D art"): `psxgl_pack_set()` gives the renderer a host
+(`PsxGlPackHost`: `find(name, w, h, &k)` a replacement's premultiplied
+RGBA, k times the texture's size; `dump(name, w, h, rgba)`).  Each
+upload is a record (its rectangle, an FNV-1a 64 hash of its halfwords),
+dropped when VRAM under it changes; a textured polygon whose texels lie
+in one record is named `t4-<texels>-<clut>`, `t4-<texels>` (any CLUT),
+`t8-...` or `t15-<texels>`, and above scale 1 samples its replacement
+from an RGBA8 2D-array atlas (unit 4; GlVtx's `rb`, `rbox`, `rk`: the
+atlas origin of the polygon's (0, 0), the box of its texels, the scale,
+layer, semi-transparency bit and whether it blends part-covered pixels).
+An upload with a `t15` replacement is drawn from it into the target.
+`psxgl_set_2d_filter()`: the 2D art (textured quads square to the screen,
+u along x and v along y, no precise hint, no texture window) sampled
+nearest, sharp-bilinearly (the default) or by xBR level 1, within the
+quad's texels (GlExtra's `uvb`); uploads drawn into the target get xBR
+too (`prog_upx`).  None of it at scale 1 (gl-check's picture).
+
 **What it costs**: mission1's 2.39 million primitives in 179,000
 batches, two draws for those with semi-transparency; at scale 1 the
 port's 7800 headless frames take 4.0 s of CPU against the software
