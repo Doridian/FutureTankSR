@@ -446,16 +446,18 @@ in NOTICES.md.
         the same;
       - `--windows 2`: each player's view in a window of its own, from one
         simulation, the state log the split screen's;
-      - rollback natively (`--net-rollback W`, a `-DPORT_ROLLBACK=ON`
-        build: the game on a fiber, snapshots of its state and the
-        libraries'; `--rollback-check`), lockstep kept as the default and
-        the fallback;
+      - rollback (`--net-rollback W`, a `-DPORT_ROLLBACK=ON` build: the
+        game on a fiber, snapshots of its state and the libraries';
+        `--rollback-check`), lockstep kept as the default and the
+        fallback; on the page (Emscripten's fibers, the page's waits on
+        the host's loop) and in CI's packages (Windows' and macOS's
+        switch the port's own, `--rollback-selftest` in every job);
       - STUN by default, TURN servers and `--net-relay`, natively and on
         the page, which was played in Firefox;
       - the transport in CI's packages.
 
-      Left: eu's versus scripts, rollback on the page and in the packages,
-      a match between two networks across the internet, and Safari.
+      Left: eu's versus scripts, a match between two networks across the
+      internet, and Safari.
 
 ## Phase 7 — WebAssembly and packages
 

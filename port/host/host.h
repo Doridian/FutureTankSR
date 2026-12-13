@@ -136,6 +136,9 @@ extern int host_net_local;     /* this instance's player, 0 or 1 */
 int host_net_option(int argc, char **argv, int *i);
 /* rollback.c: the game on a fiber, snapshots (-DPORT_ROLLBACK=ON) */
 int host_rb_option(int argc, char **argv, int *i);
+/* fn(arg) on the host's loop (the game's fiber switched away meanwhile);
+   a plain call outside rollback's fiber */
+void host_rb_on_loop(void (*fn)(void *), void *arg);
 #ifdef PORT_ROLLBACK
 extern int host_resim, host_rb_check, host_rb_fiber, host_rb_slots;
 extern void (*host_rb_hook)(void);
@@ -143,6 +146,7 @@ void host_rb_save(uint32_t frame);
 void host_rb_restore(uint32_t frame);
 void host_rb_yield(void);
 void host_rb_run(void (*entry)(void));
+void host_rb_report(void);
 #else
 #define host_resim 0
 #endif

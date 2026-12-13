@@ -10,6 +10,14 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+/* (the host's: its output to the device, not the game's state, so not
+   from rollback's arena, port/include/lib_sections.h: a frame played
+   again isn't heard, and the resampler's history isn't put back) */
+#ifdef PORT_ROLLBACK
+#undef calloc
+#undef free
+#endif
+
 #define TAPS   (2 * PSX_RESAMPLER_ZEROS)
 #define PHASES 512
 #define HIST   128 /* (a power of two above TAPS + 1) */

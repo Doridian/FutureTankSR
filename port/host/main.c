@@ -217,6 +217,9 @@ void port_host_vblank(void) {
         host_interp_report();
         host_distance_report();
         host_heap_report();
+#ifdef PORT_ROLLBACK
+        host_rb_report();
+#endif
         prof_frame(host_gl_bench());
         prof_report(bench_from, bench_csv);
         host_views_report();
@@ -373,6 +376,8 @@ static void usage(void) {
             "  --net-rollback W  rollback, up to W frames predicted (a -DPORT_ROLLBACK=ON build; 0: lockstep)\n"
             "  --rollback-check D  every frame, the state D frames back restored and played again,\n"
             "                    each frame compared (a -DPORT_ROLLBACK=ON build)\n"
+            "  --rollback-selftest  rollback's switch and snapshot of a stack, without the disc,\n"
+            "                    and exit (0: they work; a -DPORT_ROLLBACK=ON build)\n"
             "  --net-log FILE    each frame's pads and digest\n"
             "  --net-selftest    a data channel between two peers in this process, and exit\n"
             "                    (0: the build's transport works)\n"

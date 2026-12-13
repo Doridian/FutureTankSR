@@ -83,7 +83,9 @@ With a delay of 3 frames (50 ms at 60 Hz), a round trip under about
 50 ms never waits.
 
 That is lockstep, the default.  Rollback is the other way to play
-("Rollback" below): natively, in a build with `-DPORT_ROLLBACK=ON`.
+("Rollback" below), in a build with `-DPORT_ROLLBACK=ON` (CI's packages
+and the page are), natively and on the page ("Rollback (frames)" in its
+form).
 
 ## Rollback
 
@@ -100,10 +102,16 @@ port/host/rollback.c), after GGPO.
 **The game on a fiber.**  The game's loop owns the stack it runs on: its
 VSync() is the frame, deep inside the mission loop and the menus, and
 never returns to the host.  In a `PORT_ROLLBACK` build main.c runs the
-game's main on a fiber of its own (ucontext, a 32 MB stack), and each
-vertical blank switches back to the host's loop before anything of it
-(port/host/rollback.c).  There, between two frames, the game is
-suspended, and its whole state is:
+game's main on a fiber of its own (a 32 MB stack; 8 MB in WebAssembly),
+and each vertical blank switches back to the host's loop before
+anything of it (port/host/rollback.c).  The switch is ucontext on Linux;
+on Windows and macOS a switch of the port's own (`port/host/rb_ctx.c`,
+Fuse64's `fiber_ctx.c`: the callee-saved registers pushed on the stack,
+the stack pointer kept in a variable, Windows' stack bounds in its TEB
+switched too), since a Windows fiber's registers are in a block of the
+system's that a snapshot can't put back, and macOS has deprecated
+ucontext; in WebAssembly Emscripten's fibers on Asyncify.  There,
+between two frames, the game is suspended, and its whole state is:
 
 - the game's variables, the scratchpad and the GTE (gamevars.c's, as the
   draw distance's pass takes them);
@@ -117,8 +125,31 @@ suspended, and its whole state is:
   audio.c's fraction of a sample, state.c's digests of the frame's rand()
   calls;
 - the fiber's context and its stack from where it was suspended to its
-  top: the game's and the libraries' locals, VSync's callers.
+  top: the game's and the libraries' locals, VSync's callers; in
+  WebAssembly also its Asyncify buffer as far as it is filled (the wasm
+  frames' locals, which aren't in linear memory).
 
+The libraries' sections are found by the object format: ELF's and
+WebAssembly's linkers give `__start_` and `__stop_` symbols, Mach-O's
+`section$start$` and `section$end$`, and COFF's linkers sort a
+section's parts named `sr_lbss$a`, `$m` and `$z` and merge them, so the
+variables go in the `$m` parts, between markers of rollback.c's.
+clang's WebAssembly backend ignores `#pragma clang section`, so in that
+build `port/tools/wasm_sections.py`, the libraries' compiler launcher,
+has the compiler write LLVM's IR, gives each variable the pragma marked
+its section explicitly (zero ones the bss's, as ELF's backend chooses),
+and compiles the IR to the object.  What a library allocates for the
+host rather than the game (the output's resampler, `--hq-audio` at
+the device's rate, whose history moves only in frames that are heard)
+comes from the system's heap, not the arena.
+
+**On the page** a wait for the browser (the next animation frame, a
+piece of the disc's file) unwinds the stack to the browser's event loop
+and rewinds it after; Emscripten does that only from the loop's own
+context, not a fiber's (the rewind starts again from the export that
+was running).  So the game's two waits go to the loop
+(`host_rb_on_loop`, web.c): the fiber switches to the loop with the
+call, the loop makes it and switches back.
 Not in it: what is only drawn or heard (the renderers, VRAM, the sound
 played), the input sources, the files written.  The game uploads to
 VRAM and draws into it but never reads it back, so a frame played again
@@ -136,6 +167,14 @@ frame waits for every pad, so both logs end alike.  The sound of a frame
 is heard when it is first played: a frame played again isn't heard
 twice, so a misprediction costs a few frames of sound that the real pads
 would have made a little different.
+
+**`--rollback-selftest`** checks a build without the disc (CI runs it on
+every package): a "game" with ten doubles and a hash live across its
+yields runs on the fiber, its stack and context are taken after 40
+steps, 40 more run, the stack below the snapshot is scribbled over, the
+snapshot is put back and the 40 steps played again, which must give the
+same values; and one of the libraries' variables must be inside their
+section.
 
 **`--rollback-check D`** proves the snapshots whole without the network:
 after every frame from the D-th, the state D frames back is restored and
@@ -163,6 +202,33 @@ first):
   s against lockstep's 4, headless and unpaced (on a machine shared with
   other builds).  A paced match's cost a frame wasn't measured: copying
   4.6 MB should take some 0.3-0.5 ms of the 16.7.
+
+Tested again on 2026-12-13 (us) with the switches and formats of the
+other systems:
+
+- `make port-rollback-check`, and the same with `-DPORT_RB_CTX` (the
+  port's own switch on Linux): 7800 frames, each played again 4 times,
+  `--hash` and `--state-log` the same files as without.
+- WebAssembly under node (`emcmake cmake ... -DPORT_ROLLBACK=ON`: the
+  game on Emscripten's fibers): mission1's 7800 frames with
+  `--rollback-check 4`, 31180 frames played again, each the same, and
+  `--hash` the native build's file.
+- Windows (the zig build, `port/tools/cross-win64.cmake`, under wine):
+  the same 7800 frames with `--rollback-check 4`, each the same and
+  `--hash` the native build's (the Win64 switch, COFF's sections).
+- macOS (the zig build for arm64): links, the libraries' sections where
+  they should be (zerofill, `section$start$`); it can't run here, so CI's
+  macOS job runs `--rollback-selftest`.
+- `--rollback-selftest` passes with ucontext, the port's own switch on
+  Linux and Windows, and Emscripten's fibers under node.
+- The page (headless Chromium, SwiftShader, `--args "--rollback-check
+  4"`): 8428 frames of mission1's script, each played again 4 times and
+  the same as the first time, the pictures the page's own without it.
+  This found the output's resampler in the libraries' arena (above).
+- A match between the page (joining, `--set netrollback=8`) and a native
+  peer hosting with `--net-rollback 8`, both paced, 3000 frames: 2999
+  digests compared without a desync, the native peer 110 rollbacks and
+  990 frames played again, up to 9 deep.
 
 ## Desyncs
 
@@ -316,13 +382,11 @@ other in headless Chromium:
 - **Two players only**, as the game has.  No spectators, and no
   lobby beyond the room's code.
 - **Lockstep by default**: the game waits for the slower or farther
-  player.  Rollback (`--net-rollback`) is native only, in a
-  `-DPORT_ROLLBACK=ON` build (Linux: ucontext and ELF's sections; not in
-  CI's packages yet), and the page stays lockstep: the browser has no
-  ucontext, and Asyncify's fibers would need their own buffers in the
-  snapshot (Fuse64's fiber_asyncify.c is the model).  Neither side slows
-  down for the other (GGPO's time sync): a peer that runs ahead predicts
-  until the window is full, then waits.  A player who leaves leaves a
+  player.  Rollback (`--net-rollback`, the page's "Rollback (frames)") is
+  in `-DPORT_ROLLBACK=ON` builds, which CI's packages and the page are;
+  the macOS build's switch has run only in CI's self-test.  Neither side
+  slows down for the other (GGPO's time sync): a peer that runs ahead
+  predicts until the window is full, then waits.  A player who leaves leaves a
   blank pad: their tank stands still, and the match goes on.
 - **Not tested**: a match between two
   networks across the internet, Safari ("Internet play"), Windows and

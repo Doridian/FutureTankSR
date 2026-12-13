@@ -2503,7 +2503,8 @@ files.  Binaryen's inlining of one-caller functions is capped as in
 DozerEncore (an unwind walks every frame on the stack).  The
 instrumentation costs about 5% (node, 7800 frames: 16.3 s with it, 15.5
 without, native 13.2), so there is no remove list.  Under node nothing
-waits, and Asyncify is left out.
+waits, and Asyncify is left out, but in a `PORT_ROLLBACK` build, whose
+game runs on Emscripten's fibers (docs/NETPLAY.md, "Rollback").
 
 **The page's waits** (`port/host/web.c`): main.c's pace is the browser's
 turns, each the next animation frame (a timer while the page is hidden),
@@ -2833,6 +2834,13 @@ executable.
   job on the .exe, and the macOS job on the app (and under Rosetta where
   the runner has it).  The Linux job also checks with `ldd` that neither
   libssl, libcrypto nor libstdc++ is needed of the system.
+- **Rollback** (docs/NETPLAY.md, "Rollback"): every package and the page
+  are built with `-DPORT_ROLLBACK=ON`, and each job runs
+  `--rollback-selftest` on its build (the page's: node's build of the
+  same module): the switch to the game's fiber and back (ucontext on
+  Linux, `port/host/rb_ctx.c`'s own on Windows and macOS, Emscripten's
+  fibers in WebAssembly), a stack and context taken and put back as a
+  snapshot does, and the libraries' sections holding their variables.
 
 Checked here (2026-12-12): the appimage job's steps in its container
 (`port/tools/ci/linux.Containerfile`, now with `libssl-dev` and `git`),

@@ -682,7 +682,9 @@ port-net-check:
 # --rollback-check D (after every frame the state D frames back restored
 # and the frames played again, each compared with the first time) and
 # without; under setarch -R both runs' --hash and --state-log must be the
-# same files.  Linux only (ucontext, ELF's sections).  A match with
+# same files, after --rollback-selftest (the switch, a stack put back, the
+# libraries' sections).  Linux (setarch); other systems' switches and
+# sections: docs/NETPLAY.md, "Rollback".  A match with
 # rollback: net_check.py on such a build with the transport, --host-args
 # and --join-args "--net-rollback 8" (docs/NETPLAY.md, "Rollback").
 PORT_RB_BUILD  ?= build/port-rollback
@@ -695,6 +697,7 @@ port-rollback-check:
 		-DCMAKE_C_COMPILER=clang -DPORT_VERSION=$(VERSION) -DPORT_ROLLBACK=ON -DPORT_STATE_SECTIONS=ON \
 		-DPORT_NETPLAY=OFF
 	nice -n 10 cmake --build $(PORT_RB_BUILD)
+	nice -n 10 $(PORT_RB_BUILD)/futuretanksr --rollback-selftest
 	mkdir -p $(BUILD_DIR)/port-rollback-check
 	for r in plain rb; do \
 		nice -n 10 setarch -R $(PORT_RB_BUILD)/futuretanksr --headless -q --no-sound --frames $(PORT_RB_FRAMES) \

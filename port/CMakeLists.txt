@@ -59,7 +59,7 @@ if(PORT_RELEASE AND NOT PORT_RELEASE MATCHES "^v[0-9][0-9A-Za-z.+-]*$")
 endif()
 option(PORT_SANITIZE "AddressSanitizer and UndefinedBehaviorSanitizer, for the game and the host" OFF)
 option(PORT_STATE_SECTIONS "the game's variables in sections of their own, for --state-log (port/host/state.c)" OFF)
-option(PORT_ROLLBACK "the game on a fiber, snapshots of its state and the libraries' (port/host/rollback.c; Linux)" OFF)
+option(PORT_ROLLBACK "the game on a fiber, snapshots of its state and the libraries' (port/host/rollback.c; WebAssembly: with Asyncify)" OFF)
 
 get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 set(GEN ${CMAKE_CURRENT_BINARY_DIR}/gen)
@@ -266,6 +266,14 @@ if(PORT_ROLLBACK)
         target_compile_definitions(${t} PRIVATE PORT_ROLLBACK)
         target_link_libraries(${t} PUBLIC sr_lib_heap)
     endforeach()
+    # (WebAssembly's backend ignores the pragma: tools/wasm_sections.py gives
+    # each of its variables the section, through LLVM's IR)
+    if(EMSCRIPTEN)
+        foreach(t sr_lib_heap sr_psyq psx_gte psx_gpu psx_spu psx_spu_core psx_mdec psx_mdec_core psx_xa)
+            set_target_properties(${t} PROPERTIES C_COMPILER_LAUNCHER
+                "${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/tools/wasm_sections.py")
+        endforeach()
+    endif()
 endif()
 # libcd's drive and ring: the demuxer, the CD audio
 target_link_libraries(sr_psyq PUBLIC sr_psyq_headers psx_mdec_core psx_xa)
@@ -284,7 +292,7 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
     host/cards.c host/discfind.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c
-    host/interp.c host/precise.c host/byteorder.c host/digest.c host/views.c host/netplay.c host/rollback.c
+    host/interp.c host/precise.c host/byteorder.c host/digest.c host/views.c host/netplay.c host/rollback.c host/rb_ctx.c
     ${GEN}/hdtext_font.c
     net/session.c net/json.c net/rtc.c net/nice_detach.c
     host/pack.c host/pack_zip.c host/pack_yaml.c host/pack_stb.c host/mods.c
@@ -370,7 +378,8 @@ if(EMSCRIPTEN)
     # Asyncify unwinds it at each wait to give the browser its turn; under
     # node nothing waits, and it is left out (PORT_ASYNCIFY).
     target_sources(futuretanksr PRIVATE host/web.c)
-    if(PORT_WASM_TARGET STREQUAL "web")
+    # (rollback's fiber is Emscripten's, on Asyncify: node's build too)
+    if(PORT_WASM_TARGET STREQUAL "web" OR PORT_ROLLBACK)
         set(PORT_ASYNCIFY_DEFAULT ON)
     else()
         set(PORT_ASYNCIFY_DEFAULT OFF)
@@ -379,6 +388,9 @@ if(EMSCRIPTEN)
         ${PORT_ASYNCIFY_DEFAULT})
     target_link_options(futuretanksr PRIVATE -O2 -sINITIAL_MEMORY=64MB -sALLOW_MEMORY_GROWTH=1
         -sSTACK_SIZE=8MB --profiling-funcs)
+    if(PORT_ROLLBACK AND NOT PORT_ASYNCIFY)
+        message(FATAL_ERROR "PORT_ROLLBACK on WebAssembly runs the game on Emscripten's fibers: PORT_ASYNCIFY=ON")
+    endif()
     if(PORT_ASYNCIFY)
         # (Binaryen's inlining of one-caller functions capped, as DozerEncore
         # does: an unwind walks every frame on the stack.  No remove list:
