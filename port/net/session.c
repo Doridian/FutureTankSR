@@ -185,7 +185,7 @@ void ns_hash(NetSession *s, uint32_t frame, uint64_t hash) {
         if (p == s->local || !s->theirs[p][frame % NS_RING].valid || s->theirs[p][frame % NS_RING].frame != frame)
             continue;
         compare(s, p, frame, s->theirs[p][frame % NS_RING].h);
-        s->theirs[p][frame % NS_RING].valid = 0;
+        s->theirs[p][frame % NS_RING].valid = 2;     /* (compared: not again; FutureTankSR: was 0, which compared a resent hash again) */
     }
 }
 

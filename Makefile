@@ -523,6 +523,34 @@ port-pack-check: port
 	$(PYTHON) tools/port_pack_check.py $(PORT_EXE) disc/$(VERSION)/*.cue $(PORT_INPUT) $(PORT_FRAMES) \
 		$(BUILD_DIR)/port-pack-check --state-exe $(PORT_STATE_BUILD)/futuretanksr
 
+# Online matches (docs/NETPLAY.md, "The checks"): two instances of a build
+# with the transport (PORT_NET_BUILD, -DPORT_NETPLAY=ON: CMake finds
+# libdatachannel, PORT_NET_CMAKE_FLAGS can name it, e.g.
+# -DCMAKE_PREFIX_PATH=..., or -DPORT_NETPLAY=FETCH builds it) play
+# tools/inputs/versus.<v>.txt against versus2.<v>.txt over 127.0.0.1
+# through port/tools/signal_server.py; their --net-logs must be the same,
+# and a PORT_STATE_SECTIONS build's (PORT_NET_STATE_BUILD) two players'
+# --state-logs and the split screen's replaying the match's pads too
+# (port/tools/net_check.py, into build/<v>/port-net-check/).  us only: eu
+# has no versus scripts yet.
+PORT_NET_BUILD       ?= build/port-net
+PORT_NET_STATE_BUILD ?= build/port-net-state
+PORT_NET_FRAMES      ?= 3000
+PORT_NET_CMAKE_FLAGS ?=
+
+.PHONY: port-net-check
+port-net-check:
+	test -f $(PORT_NET_BUILD)/CMakeCache.txt || cmake -S port -B $(PORT_NET_BUILD) -G Ninja \
+		-DCMAKE_C_COMPILER=clang -DPORT_VERSION=$(VERSION) -DPORT_NETPLAY=ON $(PORT_NET_CMAKE_FLAGS)
+	test -f $(PORT_NET_STATE_BUILD)/CMakeCache.txt || cmake -S port -B $(PORT_NET_STATE_BUILD) -G Ninja \
+		-DCMAKE_C_COMPILER=clang -DPORT_VERSION=$(VERSION) -DPORT_NETPLAY=ON -DPORT_STATE_SECTIONS=ON \
+		$(PORT_NET_CMAKE_FLAGS)
+	nice -n 10 cmake --build $(PORT_NET_BUILD)
+	nice -n 10 cmake --build $(PORT_NET_STATE_BUILD)
+	$(PYTHON) port/tools/net_check.py $(PORT_NET_BUILD)/futuretanksr disc/$(VERSION)/*.cue \
+		$(BUILD_DIR)/port-net-check --version $(VERSION) --frames $(PORT_NET_FRAMES) \
+		--state-exe $(PORT_NET_STATE_BUILD)/futuretanksr
+
 # The port's movies and CD audio (port/mdec/, port/xa/, their READMEs):
 # - test_mdec, test_xa (in selftest): disc-free unit tests.
 # - av-oracle-check (in selftest): port/mdec's MDEC and port/xa's decoder

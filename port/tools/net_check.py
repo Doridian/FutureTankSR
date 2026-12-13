@@ -20,6 +20,11 @@ pads, and what each played compared.
   in the game's split screen: the three state logs must be the same, line
   for line: the game each player's instance played, whatever it showed,
   is the split screen's.
+- Then a desync, made on purpose (PORT_NET_TEST_DESYNC=400 on the host:
+  its digest of frame 400 wrong): both must report it and stop (exit
+  status 4).
+- Then a peer with another --net-delay: both must refuse the match (exit
+  status 1, the reason in their logs), the transport closed first.
 - --shots N: a picture of each one's view every N frames from the match's
   start (OUTDIR/host, OUTDIR/join).
 Exit status 0 when everything is the same.
@@ -50,7 +55,7 @@ def start_server(outdir):
     sys.exit('net_check: the signaling server did not start')
 
 
-def match(exe, disc, outdir, tag, a, port, setarch):
+def match(exe, disc, outdir, tag, a, port, setarch, env_role=None):
     """the two peers, their exit codes and outputs"""
     procs = []
     for role, script, extra in (('host', 'versus', a.host_args), ('join', 'versus2', a.join_args)):
@@ -68,7 +73,11 @@ def match(exe, disc, outdir, tag, a, port, setarch):
             cmd += ['--shots', d, '--shot-every', str(a.shots), '--shot-from', str(a.shot_from)]
         cmd += shlex.split(extra) + [disc]
         out = open(os.path.join(outdir, '%s%s.out' % (role, tag)), 'w')
-        procs.append((role, subprocess.Popen(['nice', '-n', '10'] + cmd, stdout=out, stderr=subprocess.STDOUT)))
+        env = dict(os.environ)
+        if role != env_role:
+            env.pop('PORT_NET_TEST_DESYNC', None)
+        procs.append((role, subprocess.Popen(['nice', '-n', '10'] + cmd, stdout=out, stderr=subprocess.STDOUT,
+                                             env=env)))
     res = {}
     for role, p in procs:
         try:
@@ -131,6 +140,27 @@ def main():
                 print('state logs (player 1\'s view, player 2\'s view, the split screen replaying the pads): %s'
                       % ('the same' if same else 'DIFFER'))
                 ok = ok and same
+        # a desync: the host's digest of frame 400 made wrong: both must see it
+        # and stop (exit status 4)
+        d = argparse.Namespace(**vars(a))
+        d.frames, d.shots = 600, 0
+        os.environ['PORT_NET_TEST_DESYNC'] = '400'
+        res = match(a.exe, a.disc, a.outdir, '.d', d, port, False, env_role='host')
+        del os.environ['PORT_NET_TEST_DESYNC']
+        outs = [open(os.path.join(a.outdir, '%s.d.out' % k)).read() for k in ('host', 'join')]
+        seen = all(res[k] == 4 for k in ('host', 'join')) and all("DESYNC: frame 400's" in o for o in outs)
+        print('a wrong digest at frame 400: %s (exits %s, %s)' % ('both stop there' if seen else 'NOT SEEN',
+                                                                  res['host'], res['join']))
+        ok = ok and seen
+        # a peer with another input delay: both refuse the match, cleanly
+        r = argparse.Namespace(**vars(a))
+        r.frames, r.shots, r.join_args = 300, 0, a.join_args + ' --net-delay %d' % (a.delay + 1)
+        res = match(a.exe, a.disc, a.outdir, '.r', r, port, False)
+        outs = [open(os.path.join(a.outdir, '%s.r.out' % k)).read() for k in ('host', 'join')]
+        refused = all(res[k] == 1 for k in ('host', 'join')) and all('another input delay' in o for o in outs)
+        print('another input delay: %s (exits %s, %s)' % ('both refuse' if refused else 'NOT REFUSED',
+                                                          res['host'], res['join']))
+        ok = ok and refused
     finally:
         srv.kill()
     print('net_check: %s' % ('ok' if ok else 'FAILED'))

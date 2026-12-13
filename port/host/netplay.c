@@ -74,6 +74,7 @@ static uint8_t hello[HELLO_SIZE];
 static uint32_t frames_waited, waits_total;
 static double wait_time, last_send;
 static int desync_told;
+static long test_desync;
 static int finished;
 
 uint64_t host_state_net_digest(const void *extra, size_t n);
@@ -233,6 +234,23 @@ static const char *hello_check(const uint8_t *h) {
     return NULL;
 }
 
+/* the match given up: the transport closed first (its threads, left
+   running into exit(), crashed it), after a moment for what was just sent */
+static void net_fatal(const char *msg) {
+    char m[256];
+    double t0 = now_s();
+
+    snprintf(m, sizeof m, "%s", msg);
+    while (now_s() - t0 < 0.2) {
+        net_wait();
+    }
+    if (nt) {
+        nt_close(nt);
+        nt = NULL;
+    }
+    port_fatal("netplay: %s\n", m);
+}
+
 static void send_packet(void) {
     uint8_t buf[NS_PACKET_MAX];
     size_t n;
@@ -272,15 +290,18 @@ static void pump(void) {
                 const char *why = hello_check((const uint8_t *) ev.data);
 
                 if (why) {
+                    char m[128];
+
                     nt_send(nt, peer_link, "FTSN", 4);
-                    port_fatal("netplay: the other player has %s\n", why);
+                    snprintf(m, sizeof m, "the other player has %s", why);
+                    net_fatal(m);
                 }
                 if (!got_hello) {
                     nt_send(nt, peer_link, hello, sizeof hello);
                 }
                 got_hello = 1;
             } else if (ev.size == 4 && memcmp(ev.data, "FTSN", 4) == 0) {
-                port_fatal("netplay: the other player refused the match (see its log)\n");
+                net_fatal("the other player refused the match (see its log)");
             } else if (ns) {
                 ns_receive(ns, 1 - host_net_local, (const uint8_t *) ev.data, ev.size);
             }
@@ -294,7 +315,10 @@ static void pump(void) {
             break;
         case NT_EV_ERROR:
             if (peer_link < 0 || !got_hello) {
-                port_fatal("netplay: the signaling server: %s\n", ev.data ? ev.data : "failed");
+                char m[192];
+
+                snprintf(m, sizeof m, "the signaling server: %s", ev.data ? (const char *) ev.data : "failed");
+                net_fatal(m);
             }
             break;
         }
@@ -356,6 +380,7 @@ void host_net_init(void) {
              room_url(), host_net_local + 1, opt.delay);
     printf("netplay: room %s\n", opt.code);
     fflush(stdout);
+    test_desync = getenv("PORT_NET_TEST_DESYNC") ? atol(getenv("PORT_NET_TEST_DESYNC")) : 0;
     nt = nt_open(room_url(), ice, nice, opt.rtc_log);
     if (!nt) {
         port_fatal("netplay: can't open %s\n", room_url());
@@ -374,7 +399,7 @@ void host_net_init(void) {
             last_hello = now_s();
         }
         if (peer_gone) {
-            port_fatal("netplay: the other player left before the match\n");
+            net_fatal("the other player left before the match");
         }
         if (host_quit_requested()) {
             exit(0);
@@ -434,6 +459,9 @@ void host_net_pads(uint16_t down[2]) {
        session's frame n - 1); the frame before's digest first */
     f = port_vblanks - 1;
     h = frame_digest();
+    if (test_desync && f - 1 == (uint32_t) test_desync) {
+        h ^= 1; /* (PORT_NET_TEST_DESYNC=N: this peer's digest of frame N wrong, for net_check.py) */
+    }
     if (f > 0) {
         ns_hash(ns, f - 1, h);
     }
@@ -483,6 +511,10 @@ void host_net_pads(uint16_t down[2]) {
             desync_told = 1;
             port_log("netplay: DESYNC: frame %u's digest differs from the other player's\n", df);
             if (host_headless) {
+                if (nt) {
+                    nt_close(nt);
+                    nt = NULL;
+                }
                 exit(4);
             }
         }
