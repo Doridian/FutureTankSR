@@ -6,13 +6,19 @@
      format: 1                  (required)
      name: My textures          (optional, for the log)
      textures:                  (optional: a texture's PNG elsewhere than
-       t4-0123456789abcdef-...: menus/title.png      textures/NAME.png)
+       t4-0123456789abcdef-...: menus/title.png      textures/NAME.png,
+       t4-fedcba9876543210: {file: land/a.png, ref: land/a.ref.png})
 
    and the PNGs, textures/NAME.png, NAME a texture's name as gl_pack.c
    makes it from what the game uploaded (t4-<texels>-<clut>, t4-<texels>,
    t8-..., t15-<texels>).  A PNG is the texture k times as wide and high
    (any whole k), RGBA (or anything stb_image reads as such); alpha is
-   coverage, 0 transparent.  --dump-textures DIR writes every texture the
+   coverage, 0 transparent.  An any-CLUT texture's (t4-<texels>, t8-...)
+   may have its reference image beside it, textures/NAME.ref.png (or the
+   manifest's ref:): the texture as the replacement was painted against,
+   the original's size (the dump's picture); the replacement is then drawn
+   relative to the colours each polygon's CLUT gives the texels (the fog,
+   the lighting, animated CLUTs: gl_pack.c's rel_make).  --dump-textures DIR writes every texture the
    game is seen to use there under those names, the size of the original:
    the starting point for a pack (port/tools/make_pack.py makes one of a
    dump).
@@ -238,26 +244,38 @@ static void open_user_packs(void) {
 
 /* ---- the renderer's callbacks ---------------------------------------------- */
 
+/* the file of NAME's `what` (NULL: its PNG, else "ref") in pack i: the
+   manifest's (NAME: FILE, or NAME: {file: FILE, ref: FILE}), else
+   textures/NAME.png or textures/NAME.ref.png */
+static void file_of(int i, const char *name, const char *what, char *file, size_t n) {
+    ynode *m = ymap(packs[i].textures, name);
+
+    if (m && m->type == Y_MAP)
+        m = ymap(m, what ? what : "file");
+    else if (what)
+        m = NULL;
+    if (m && m->type == Y_SCALAR)
+        snprintf(file, n, "%s", m->str);
+    else
+        snprintf(file, n, "textures/%s%s%s.png", name, what ? "." : "", what ? what : "");
+}
+
 static const uint8_t *find(void *ctx, const char *name, int w, int h, int *k) {
     char file[300];
 
     (void) ctx;
     for (int i = 0; i < nimgs; i++)
-        if (!strcmp(imgs[i].name, name)) {
+        if (imgs[i].name && !strcmp(imgs[i].name, name)) {
             *k = imgs[i].k;
             return imgs[i].rgba;
         }
     for (int i = npacks - 1; i >= 0; i--) {
-        ynode *m = ymap(packs[i].textures, name);
         size_t len;
         uint8_t *png;
         int pw, ph, comp;
         uint8_t *rgba;
 
-        if (m && m->type == Y_SCALAR)
-            snprintf(file, sizeof file, "%s", m->str);
-        else
-            snprintf(file, sizeof file, "textures/%s.png", name);
+        file_of(i, name, NULL, file, sizeof file);
         png = pack_read(packs[i].f, file, &len);
         if (!png)
             continue;
@@ -281,6 +299,46 @@ static const uint8_t *find(void *ctx, const char *name, int w, int h, int *k) {
         imgs[nimgs].rgba = rgba;
         imgs[nimgs].k = pw / w;
         *k = pw / w;
+        return imgs[nimgs++].rgba;
+    }
+    return NULL;
+}
+
+/* an any-CLUT replacement's reference image: from the pack that has its
+   PNG (the last one), NAME.ref.png beside it (or the manifest's ref:), the
+   original's size: the texture as the replacement was painted against
+   (the dump's picture) */
+static const uint8_t *find_ref(void *ctx, const char *name, int w, int h) {
+    char file[300];
+
+    (void) ctx;
+    for (int i = npacks - 1; i >= 0; i--) {
+        size_t len;
+        uint8_t *png, *rgba;
+        int pw, ph, comp;
+
+        file_of(i, name, NULL, file, sizeof file);
+        if (!pack_has(packs[i].f, file))
+            continue;
+        file_of(i, name, "ref", file, sizeof file);
+        png = pack_read(packs[i].f, file, &len);
+        if (!png)
+            return NULL;
+        rgba = stbi_load_from_memory(png, (int) len, &pw, &ph, &comp, 4);
+        free(png);
+        if (!rgba || pw != w || ph != h) {
+            port_log("pack: %s: %s isn't the texture's reference image (%dx%d)\n", packs[i].path, file, w, h);
+            if (rgba)
+                stbi_image_free(rgba);
+            return NULL;
+        }
+        if (nimgs == cap_imgs) {
+            cap_imgs = cap_imgs ? 2 * cap_imgs : 64;
+            imgs = realloc(imgs, (size_t) cap_imgs * sizeof *imgs);
+        }
+        imgs[nimgs].name = NULL; /* (not a replacement find() returns) */
+        imgs[nimgs].rgba = rgba;
+        imgs[nimgs].k = 1;
         return imgs[nimgs++].rgba;
     }
     return NULL;
@@ -336,7 +394,7 @@ static void pack_at_exit(void) {
 }
 
 void host_pack_attach(struct PsxGl *gl) {
-    static const PsxGlPackHost host = {NULL, find, dump};
+    static const PsxGlPackHost host = {NULL, find, dump, find_ref};
 
     psxgl_set_2d_filter(gl, filter2d >= 0 ? filter2d : PSXGL_2D_SHARP);
     if (user_packs && !host_headless)
@@ -357,5 +415,6 @@ void host_pack_attach(struct PsxGl *gl) {
     (void) gl;
     (void) find;
     (void) dump;
+    (void) find_ref;
 }
 #endif

@@ -18,6 +18,14 @@
  * that samples a sub-rectangle of a texture page samples that part of the
  * page's replacement.
  *
+ * An any-CLUT replacement with a reference image (the texture as it was
+ * painted against: the dump's picture) is drawn relative to the colours the
+ * polygon's CLUT gives its texels (rel_make: the fog's steps, the
+ * lighting's, an animated CLUT's, a texture page's CLUTs for its other
+ * pictures): each replacement's pixel is the GPU's texel now plus a gain
+ * times its difference from the reference, the gain fitted over the
+ * polygon's texels (exactly the fog's and the light's affine map).
+ *
  * Replacements live in an atlas, a 2D array texture (RGBA8, premultiplied,
  * bilinear), placed in shelves the first time a polygon needs them; a
  * polygon carries its replacement's atlas origin, box, scale and layer
@@ -36,7 +44,8 @@
  *
  * --dump-textures: every texture a polygon samples is kept as it is seen
  * (the texels sampled, through the CLUT, the rest transparent; under any
- * CLUT, each texel as its last sampler's CLUT made it), and every picture
+ * CLUT, each texel as the CLUT with the most contrast over a polygon's texels
+ * made it: the least fog, the most light), and every picture
  * uploaded into a display area, for the host's dump() (PNGs named so).
  *
  * The 2D art: a textured quad square to the screen, its u along x and v
@@ -59,6 +68,8 @@
 #define CACHE_SLOTS 4096           /* power of two */
 #define MAX_DUMP_BOXES 32
 #define NAME_LEN 48
+#define REL_ROWS 2048              /* the CLUT relations' rows (any-CLUT replacements with a reference image) */
+#define REL_W 2                    /* a row: the gain and the reference's layer, the two entries' atlas corners */
 
 typedef struct {
     int x, y, w, h;                /* VRAM halfwords */
@@ -72,12 +83,15 @@ typedef struct {
     uint32_t *sat;                 /* (w + 1) x (h + 1): the texels with a pixel part-transparent (alpha
                                       neither 0 nor 255), summed */
     int placed, layer, ax, ay;
+    int refent;                    /* an any-CLUT replacement's reference image: its entry (k 1), or -1 */
+    const uint8_t *refpx;          /* the image, straight RGBA8, w x h (the host's) */
 } Ent;
 
 typedef struct {
     uint64_t key;                  /* 0: free */
     int ent;                       /* -1: no replacement */
     uint8_t stp;                   /* 0 the texel's bit, 1 all set, 2 all clear */
+    uint16_t rel;                  /* the CLUT relation's row + 1 (0: drawn as it is) */
 } Slot;
 
 typedef struct {
@@ -91,6 +105,10 @@ typedef struct {
     uint32_t boxes[MAX_DUMP_BOXES][2]; /* boxes filled already: (x0 | y0 << 16), (x1 | y1 << 16) */
     int nbox, next;
     int dirty;
+    /* an any-CLUT texture: each texel as the CLUT with the most contrast
+       over the polygon's texels drew it (the least fog, the most light) */
+    float *score;
+    uint64_t box_clut[MAX_DUMP_BOXES]; /* the CLUT of each box */
 } Dump;
 
 struct GlPack {
@@ -111,6 +129,8 @@ struct GlPack {
     Ent *ents;
     int nent, cap_ent;
     GLuint atlas, dummy;
+    GLuint rel_tex, rel_dummy;     /* the CLUT relations (RGBA32F, REL_W x REL_ROWS) */
+    int nrel;
     int size, layers, max_layers;
     int *layer_y;                  /* each layer's next free row for a new shelf */
     Shelf *shelves;
@@ -183,6 +203,40 @@ static const char FS_PACK_DRAW[] =
     "    vec2 ap = vec2(v_rb) + uvc * float(v_rk.x);\n"
     "    ap = clamp(ap, vec2(v_rbox.xy) + 0.5, vec2(v_rbox.zw) + 0.5);\n"
     "    return texture(u_repl, vec3(ap / vec2(textureSize(u_repl, 0).xy), float(v_rk.y)));\n"
+    "}\n"
+    /* an any-CLUT replacement under a CLUT that draws its texels otherwise
+       than its reference image (rel_make): each of the four replacement's
+       pixels around the sample is mapped as the texel under it changed,
+       the GPU's texel now plus the gain times the replacement's difference
+       from the reference (the texel transparent now: transparent; opaque
+       now where the reference's is transparent: the texel), then blended as
+       the bilinear filter would; the colour (5-bit units) and coverage.
+       The relation's row: the gain and the reference's layer, the
+       replacement's atlas corner and the reference's. */
+    "uniform highp sampler2D u_rel;\n"
+    "vec4 pk_repl_rel(vec2 uvc) {\n"
+    "    int row = int(v_rk.w >> 1u) - 1, kk = int(v_rk.x);\n"
+    "    vec4 r0 = texelFetch(u_rel, ivec2(0, row), 0), r1 = texelFetch(u_rel, ivec2(1, row), 0);\n"
+    "    ivec2 eo = ivec2(r1.xy), ro = ivec2(r1.zw);\n"
+    "    vec2 ap = vec2(v_rb) + uvc * float(kk);\n"
+    "    ap = clamp(ap, vec2(v_rbox.xy) + 0.5, vec2(v_rbox.zw) + 0.5) - 0.5;\n"
+    "    ivec2 p0 = ivec2(floor(ap));\n"
+    "    vec2 fr = ap - vec2(p0);\n"
+    "    vec4 acc = vec4(0.0);\n"
+    "    for (int j = 0; j < 4; j++) {\n"
+    "        ivec2 o = ivec2(j & 1, j >> 1);\n"
+    "        ivec2 p = clamp(p0 + o, ivec2(v_rbox.xy), ivec2(v_rbox.zw));\n"
+    "        float w = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y);\n"
+    "        vec4 c = texelFetch(u_repl, ivec3(p, int(v_rk.y)), 0);\n"
+    "        uvec2 t = uvec2((p - v_rb) / kk);\n"
+    "        uint cu = texel(t.x, t.y);\n"
+    "        vec4 rf = texelFetch(u_repl, ivec3(ro + (p - eo) / kk, int(r0.a)), 0);\n"
+    "        float a = cu == 0u ? 0.0 : rf.a < 0.5 ? 1.0 : c.a;\n"
+    "        vec3 m = rgb5(cu);\n"
+    "        if (rf.a >= 0.5 && c.a > 0.0) m += r0.rgb * (c.rgb / c.a - rf.rgb) * 31.0;\n"
+    "        acc += vec4(clamp(m, 0.0, 31.0) * a, a) * w;\n"
+    "    }\n"
+    "    return vec4(acc.a > 0.0 ? acc.rgb / acc.a : vec3(0.0), acc.a);\n"
     "}\n";
 
 
@@ -433,20 +487,14 @@ static int place(PsxGl *gl, GlPack *k, Ent *e) {
     glBindTexture(GL_TEXTURE_2D_ARRAY, k->atlas);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, e->ax, e->ay, e->layer, pw, ph, 1, GL_RGBA, GL_UNSIGNED_BYTE, e->px);
-    gl->st.pack_textures++;
+    if (!strstr(e->name, ".ref")) /* (not a reference image) */
+        gl->st.pack_textures++;
     return 1;
 }
 
-/* the entry for name (the host's replacement, w x h texels): its index,
-   or -1 */
-static int ent_for(GlPack *k, const char *name, int w, int h) {
-    for (int i = 0; i < k->nent; i++)
-        if (!strcmp(k->ents[i].name, name))
-            return k->ents[i].w == w && k->ents[i].h == h ? i : -1;
-    int kk = 0;
-    const uint8_t *src = k->host.find ? k->host.find(k->host.ctx, name, w, h, &kk) : NULL;
-    if (!src || kk < 1)
-        return -1;
+/* a new entry: name's picture src (straight RGBA8, w kk x h kk); its
+   index, or -1 if the atlas can't hold it */
+static int ent_make(GlPack *k, const char *name, int w, int h, const uint8_t *src, int kk) {
     /* too large for the atlas: fewer pixels a texel (an average of each
        box of the original's) */
     int k2 = kk;
@@ -493,12 +541,125 @@ static int ent_for(GlPack *k, const char *name, int w, int h) {
     memset(e, 0, sizeof *e);
     snprintf(e->name, sizeof e->name, "%s", name);
     e->w = w, e->h = h, e->k = k2, e->px = px, e->sat = sat;
+    e->refent = -1;
     return k->nent++;
+}
+
+/* the entry for name (the host's replacement, w x h texels): its index,
+   or -1; an any-CLUT name's reference image too, if the pack has one */
+static int ent_for(GlPack *k, const char *name, int w, int h) {
+    for (int i = 0; i < k->nent; i++)
+        if (!strcmp(k->ents[i].name, name))
+            return k->ents[i].w == w && k->ents[i].h == h ? i : -1;
+    int kk = 0;
+    const uint8_t *src = k->host.find ? k->host.find(k->host.ctx, name, w, h, &kk) : NULL;
+    if (!src || kk < 1)
+        return -1;
+    int e = ent_make(k, name, w, h, src, kk);
+    const uint8_t *ref;
+    if (e >= 0 && (!strncmp(name, "t4-", 3) || !strncmp(name, "t8-", 3)) && !strchr(name + 3, '-') &&
+        k->host.find_ref && (ref = k->host.find_ref(k->host.ctx, name, w, h)) != NULL) {
+        char rn[NAME_LEN];
+        snprintf(rn, sizeof rn, "%s.ref", name);
+        int r = ent_make(k, rn, w, h, ref, 1);
+        if (r >= 0)
+            k->ents[e].refent = r, k->ents[e].refpx = ref;
+    }
+    return e;
+}
+
+/* ------------------------------------------------------------------ */
+/* CLUT relations: an any-CLUT replacement with a reference image (the
+   texture as the pack's author saw it: the dump's, each texel through the
+   CLUT with the most contrast it was drawn under) under the CLUT a polygon
+   has.  The game's CLUTs of one texture are mostly the reference's colours
+   under an affine map per channel (the fog's steps blend toward the fog's
+   colour, the lighting scales them): cur = gain ref + bias.  The gain is
+   fitted by least squares over the polygon's texels (the first polygon's
+   under that CLUT), and the pixel is cur(t) + gain (hd - ref(t)), t the
+   texel under it, hd the replacement's colour: exactly gain hd + bias
+   where the map holds (the fog, the light), and where it doesn't (an
+   animated CLUT's steps, a texture page's CLUTs for its other pictures)
+   the texel's own colour now, with the replacement's detail around the
+   reference's colour on top.  Under the reference's colours it is hd. */
+
+static void rel_alloc(GlPack *k) {
+    glGenTextures(1, &k->rel_tex);
+    glActiveTexture(GL_TEXTURE5);
+    glBindTexture(GL_TEXTURE_2D, k->rel_tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, REL_W, REL_ROWS, 0, GL_RGBA, GL_FLOAT, NULL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
+
+/* the relation of entry ei's reference image to record r's texels x0..x1,
+   y0..y1 (depth d) under the CLUT at cx, cy: its row + 1, or 0 when the
+   polygon draws the replacement as it is (the texels are the reference's
+   colours, or there is no reference or no room) */
+static int rel_make(PsxGl *gl, GlPack *k, int ei, const Rec *r, int d, int cx, int cy, int x0, int y0, int x1,
+                    int y1) {
+    const Ent *e = &k->ents[ei];
+    if (e->refent < 0)
+        return 0;
+    double sw = 0, sr[3] = {0, 0, 0}, sc[3] = {0, 0, 0}, srr[3] = {0, 0, 0}, src[3] = {0, 0, 0};
+    int same = 1;
+    for (int y = y0; y <= y1; y++)
+        for (int x = x0; x <= x1; x++) {
+            const uint8_t *rp = &e->refpx[((size_t)y * e->w + x) * 4];
+            uint16_t t = rec_texel(k, r, d, cx, cy, x, y);
+            if (!t || !rp[3]) {
+                same &= !t == !rp[3];
+                continue;
+            }
+            sw++;
+            for (int c = 0; c < 3; c++) {
+                double a = rp[c] >> 3, b = (t >> (5 * c)) & 31;
+                same &= a == b;
+                sr[c] += a, sc[c] += b, srr[c] += a * a, src[c] += a * b;
+            }
+        }
+    if (same)
+        return 0;
+    /* (one gain for the three channels, as the fog and the light have it:
+       the slope over all of them, steadier over a few texels; a texture of
+       one colour gets the ratio of the two) */
+    double vr = 0, cv = 0, mr = 0, mc = 0, gain = 1.0;
+    for (int c = 0; c < 3 && sw > 0; c++) {
+        double r0 = sr[c] / sw, c0 = sc[c] / sw;
+        vr += srr[c] / sw - r0 * r0, cv += src[c] / sw - r0 * c0, mr += r0, mc += c0;
+    }
+    if (sw > 0)
+        gain = vr > 0.75 ? cv / vr : mr > 1.5 ? mc / mr : 1.0;
+    gain = gain < 0 ? 0 : gain > 2 ? 2 : gain;
+    float g[3] = {(float)gain, (float)gain, (float)gain};
+    /* (both in the atlas: the row holds their places, which never move) */
+    if (!place(gl, k, &k->ents[ei]) || !place(gl, k, &k->ents[e->refent]))
+        return 0;
+    if (!k->rel_tex)
+        rel_alloc(k);
+    if (k->nrel == REL_ROWS) {
+        /* (full: what is queued is drawn first, then every row is free) */
+        psxgl_flush(gl);
+        k->nrel = 0;
+        memset(k->slots, 0, sizeof k->slots);
+    }
+    e = &k->ents[ei];
+    const Ent *re = &k->ents[e->refent];
+    float row[REL_W][4] = {{g[0], g[1], g[2], (float)re->layer},
+                           {(float)e->ax, (float)e->ay, (float)re->ax, (float)re->ay}};
+    glActiveTexture(GL_TEXTURE5);
+    glBindTexture(GL_TEXTURE_2D, k->rel_tex);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, k->nrel, REL_W, 1, GL_RGBA, GL_FLOAT, row);
+    gl->st.pack_rels++;
+    return ++k->nrel;
 }
 
 /* the replacement and semi-transparency rule for a record seen at depth d
    through a CLUT (its hash ch): the cache's slot */
-static const Slot *lookup(GlPack *k, const Rec *r, int d, int cx, int cy, uint64_t ch) {
+static const Slot *lookup(PsxGl *gl, GlPack *k, const Rec *r, int d, int cx, int cy, uint64_t ch, const int box[4]) {
     uint64_t key = mix64(r->hash ^ mix64(ch + (uint64_t)d * 0x9E3779B97F4A7C15ull)) | 1;
     unsigned i = (unsigned)key & (CACHE_SLOTS - 1);
     for (int n = 0; n < CACHE_SLOTS; n++, i = (i + 1) & (CACHE_SLOTS - 1)) {
@@ -511,10 +672,12 @@ static const Slot *lookup(GlPack *k, const Rec *r, int d, int cx, int cy, uint64
         int tw = r->w << sh, th = r->h;
         char name[NAME_LEN];
         name_of(name, d, r->hash, 1, ch);
-        int e = ent_for(k, name, tw, th);
+        int e = ent_for(k, name, tw, th), rel = 0;
         if (e < 0 && d < 2) {
             name_of(name, d, r->hash, 0, 0);
             e = ent_for(k, name, tw, th);
+            if (e >= 0)
+                rel = rel_make(gl, k, e, r, d, cx, cy, box[0], box[1], box[2], box[3]);
         }
         /* the semi-transparency bits of the texels that aren't transparent */
         int set = 0, clear = 0;
@@ -528,11 +691,12 @@ static const Slot *lookup(GlPack *k, const Rec *r, int d, int cx, int cy, uint64
         s->key = key;
         s->ent = e;
         s->stp = set && clear ? 0 : set ? 1 : 2;
+        s->rel = (uint16_t)rel;
         return s;
     }
     /* (full: start again) */
     memset(k->slots, 0, sizeof k->slots);
-    return lookup(k, r, d, cx, cy, ch);
+    return lookup(gl, k, r, d, cx, cy, ch, box);
 }
 
 /* ------------------------------------------------------------------ */
@@ -555,9 +719,8 @@ static Dump *dump_get(GlPack *k, const char *name, int w, int h) {
 }
 
 /* the texels x0..x1, y0..y1 of record r (depth d, through the CLUT) into
-   the dump; overwrite: again if seen before (the any-CLUT image) */
-static void dump_box(GlPack *k, Dump *dp, const Rec *r, int d, int cx, int cy, int x0, int y0, int x1, int y1,
-                     int overwrite) {
+   the dump */
+static void dump_box(GlPack *k, Dump *dp, const Rec *r, int d, int cx, int cy, int x0, int y0, int x1, int y1) {
     uint32_t a = (uint32_t)x0 | (uint32_t)y0 << 16, b = (uint32_t)x1 | (uint32_t)y1 << 16;
     for (int i = 0; i < dp->nbox; i++)
         if (dp->boxes[i][0] == a && dp->boxes[i][1] == b)
@@ -571,8 +734,57 @@ static void dump_box(GlPack *k, Dump *dp, const Rec *r, int d, int cx, int cy, i
             uint8_t *o = &dp->rgba[((size_t)y * dp->w + x) * 4];
             uint8_t c[4];
             texel_rgba(rec_texel(k, r, d, cx, cy, x, y), c);
-            if (overwrite || memcmp(o, c, 4)) {
+            if (memcmp(o, c, 4)) {
                 memcpy(o, c, 4);
+                dp->dirty = 1;
+            }
+        }
+}
+
+/* the any-CLUT texture's texels x0..x1, y0..y1 of record r (depth d) seen
+   under the CLUT at cx, cy (hash ch): each texel as the CLUT with the most
+   contrast over the texels of a polygon that sampled it drew it (the
+   variance of their colours, the transparent ones left out) */
+static void dump_any(GlPack *k, Dump *dp, const Rec *r, int d, int cx, int cy, uint64_t ch, int x0, int y0, int x1,
+                     int y1) {
+    uint32_t a = (uint32_t)x0 | (uint32_t)y0 << 16, b = (uint32_t)x1 | (uint32_t)y1 << 16;
+    for (int i = 0; i < dp->nbox; i++)
+        if (dp->boxes[i][0] == a && dp->boxes[i][1] == b && dp->box_clut[i] == ch)
+            return;
+    dp->boxes[dp->next][0] = a, dp->boxes[dp->next][1] = b, dp->box_clut[dp->next] = ch;
+    dp->next = (dp->next + 1) % MAX_DUMP_BOXES;
+    if (dp->nbox < MAX_DUMP_BOXES)
+        dp->nbox++;
+    if (!dp->score) {
+        dp->score = malloc((size_t)dp->w * dp->h * sizeof *dp->score);
+        for (size_t i = 0; i < (size_t)dp->w * dp->h; i++)
+            dp->score[i] = -1.0f;
+    }
+    double sw = 0, s[3] = {0, 0, 0}, ss[3] = {0, 0, 0};
+    for (int y = y0; y <= y1; y++)
+        for (int x = x0; x <= x1; x++) {
+            uint16_t t = rec_texel(k, r, d, cx, cy, x, y);
+            if (!t)
+                continue;
+            sw++;
+            for (int c = 0; c < 3; c++) {
+                double v = (t >> (5 * c)) & 31;
+                s[c] += v, ss[c] += v * v;
+            }
+        }
+    float sc = 0;
+    for (int c = 0; c < 3 && sw > 0; c++)
+        sc += (float)(ss[c] / sw - (s[c] / sw) * (s[c] / sw));
+    for (int y = y0; y <= y1; y++)
+        for (int x = x0; x <= x1; x++) {
+            size_t o = (size_t)y * dp->w + x;
+            if (sc <= dp->score[o])
+                continue;
+            dp->score[o] = sc;
+            uint8_t c[4];
+            texel_rgba(rec_texel(k, r, d, cx, cy, x, y), c);
+            if (memcmp(&dp->rgba[o * 4], c, 4)) {
+                memcpy(&dp->rgba[o * 4], c, 4);
                 dp->dirty = 1;
             }
         }
@@ -652,17 +864,18 @@ int psxgl__pack_prim(PsxGl *gl, const PsxPrim *p, int umin, int umax, int vmin, 
         name_of(name, d, r->hash, 1, ch);
         Dump *dp = dump_get(k, name, tw, r->h);
         if (dp)
-            dump_box(k, dp, r, d, st->clut_x, st->clut_y, umin + ox, vmin + oy, umax + ox, vmax + oy, 0);
+            dump_box(k, dp, r, d, st->clut_x, st->clut_y, umin + ox, vmin + oy, umax + ox, vmax + oy);
         if (d < 2) {
             name_of(name, d, r->hash, 0, 0);
             dp = dump_get(k, name, tw, r->h);
             if (dp)
-                dump_box(k, dp, r, d, st->clut_x, st->clut_y, umin + ox, vmin + oy, umax + ox, vmax + oy, 1);
+                dump_any(k, dp, r, d, st->clut_x, st->clut_y, ch, umin + ox, vmin + oy, umax + ox, vmax + oy);
         }
     }
     if (!k->replace || gl->scale == 1)
         return ex->ef != 0;
-    const Slot *s = lookup(k, r, d, st->clut_x, st->clut_y, ch);
+    int box[4] = {umin + ox, vmin + oy, umax + ox, vmax + oy};
+    const Slot *s = lookup(gl, k, r, d, st->clut_x, st->clut_y, ch, box);
     if (s->ent < 0)
         return ex->ef != 0;
     Ent *e = &k->ents[s->ent];
@@ -677,7 +890,8 @@ int psxgl__pack_prim(PsxGl *gl, const PsxPrim *p, int umin, int umax, int vmin, 
     ex->rb[0] = e->ax + ox * e->k, ex->rb[1] = e->ay + oy * e->k;
     ex->rbox[0] = (uint16_t)(e->ax + bx0 * e->k), ex->rbox[1] = (uint16_t)(e->ay + by0 * e->k);
     ex->rbox[2] = (uint16_t)(e->ax + bx1 * e->k - 1), ex->rbox[3] = (uint16_t)(e->ay + by1 * e->k - 1);
-    ex->rk[0] = (uint8_t)e->k, ex->rk[1] = (uint8_t)e->layer, ex->rk[2] = s->stp, ex->rk[3] = (uint8_t)ex->semi;
+    ex->rk[0] = (uint16_t)e->k, ex->rk[1] = (uint16_t)e->layer, ex->rk[2] = s->stp;
+    ex->rk[3] = (uint16_t)(ex->semi | s->rel << 1);
     return 1;
 }
 
@@ -719,10 +933,11 @@ void psxgl__pack_upload(PsxGl *gl, int x, int y, int w, int h, const uint16_t *d
         name_of(name, 2, hs, 0, 0);
         Dump *dp = dump_get(k, name, w, h);
         if (dp)
-            dump_box(k, dp, r, 2, 0, 0, 0, 0, w - 1, h - 1, 0);
+            dump_box(k, dp, r, 2, 0, 0, 0, 0, w - 1, h - 1);
     }
     if (k->replace && gl->scale > 1 && w >= 16 && h >= 16) {
-        const Slot *s = lookup(k, r, 2, 0, 0, 0);
+        int box[4] = {0, 0, w - 1, h - 1};
+        const Slot *s = lookup(gl, k, r, 2, 0, 0, 0, box);
         if (s->ent >= 0 && place(gl, k, &k->ents[s->ent])) {
             k->up_ent = s->ent;
             k->up_x = x, k->up_y = y, k->up_w = w, k->up_h = h;
@@ -796,6 +1011,8 @@ void psxgl__pack_bind(PsxGl *gl) {
         return;
     glActiveTexture(GL_TEXTURE4);
     glBindTexture(GL_TEXTURE_2D_ARRAY, k->atlas ? k->atlas : k->dummy);
+    glActiveTexture(GL_TEXTURE5);
+    glBindTexture(GL_TEXTURE_2D, k->rel_tex ? k->rel_tex : k->rel_dummy);
 }
 
 /* ------------------------------------------------------------------ */
@@ -820,6 +1037,13 @@ int psxgl__pack_create(PsxGl *gl) {
     glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, 1, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, z);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glGenTextures(1, &k->rel_dummy);
+    glActiveTexture(GL_TEXTURE5);
+    glBindTexture(GL_TEXTURE_2D, k->rel_dummy);
+    float zf[4] = {0, 0, 0, 0};
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, 1, 1, 0, GL_RGBA, GL_FLOAT, zf);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     const char *upx[3] = {FS_UP_HEAD, XBR_GLSL, FS_UPX};
     const char *rup[2] = {FS_UP_HEAD, FS_RUP};
     k->prog_upx = psxgl__link_parts(gl, psxgl__vs_quad, upx, 3);
@@ -842,8 +1066,10 @@ void psxgl__pack_free(PsxGl *gl) {
         free(k->ents[i].px);
         free(k->ents[i].sat);
     }
-    for (int i = 0; i < k->ndump; i++)
+    for (int i = 0; i < k->ndump; i++) {
         free(k->dumps[i].rgba);
+        free(k->dumps[i].score);
+    }
     free(k->ents);
     free(k->dumps);
     free(k->shelves);
@@ -853,6 +1079,10 @@ void psxgl__pack_free(PsxGl *gl) {
         glDeleteTextures(1, &k->atlas);
     if (k->dummy)
         glDeleteTextures(1, &k->dummy);
+    if (k->rel_tex)
+        glDeleteTextures(1, &k->rel_tex);
+    if (k->rel_dummy)
+        glDeleteTextures(1, &k->rel_dummy);
     if (k->prog_upx)
         glDeleteProgram(k->prog_upx);
     if (k->prog_rup)
