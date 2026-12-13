@@ -461,6 +461,10 @@ $(TEXT_FIT_TEST): port/gpu/tests/test_text_fit.c port/gpu/text_fit.c port/gpu/te
 # the file from the emulator's recording with tools/src/gpu_oracle.c,
 # port-exceptions-check says it is still that and that Mednafen draws no
 # pixel the port draws differently from the emulator as the emulator does.
+# port/tools/emu_exceptions/<script>.timing.txt (written by hand, with
+# port_check --emit-exceptions, and its reason) are the pixels where the
+# game's own commands differ by a race of the emulator's CPU time with the
+# vertical blank inside a function, which the port's timing can't follow.
 # PORT_SCRIPT names another script of tools/inputs
 # (PORT_SCRIPT=missions checks tools/inputs/missions.<v>.txt in
 # build/<v>/port-check-missions/), for as many frames as its "# length: N"
@@ -478,7 +482,9 @@ PORT_TRACE      = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).trace
 PORT_HOOKS      = $(PORT_CHECK_DIR)/hooks.txt
 PORT_TIMING    ?= --timing $(PORT_TRACE)
 PORT_EXC_FILE   = port/tools/emu_exceptions/$(basename $(notdir $(PORT_INPUT))).txt
-PORT_EXCEPTIONS = $(if $(wildcard $(PORT_EXC_FILE)),--exceptions $(PORT_EXC_FILE))
+PORT_EXC_TIMING = $(PORT_EXC_FILE:.txt=.timing.txt)
+PORT_EXCEPTIONS = $(if $(wildcard $(PORT_EXC_FILE)),--exceptions $(PORT_EXC_FILE)) \
+		  $(if $(wildcard $(PORT_EXC_TIMING)),--exceptions $(PORT_EXC_TIMING))
 GPU_ORACLE      = build/tools/gpu_oracle
 GPU_ORACLE_MED  = $(AV_ORACLES)/mednafen/src/psx
 
