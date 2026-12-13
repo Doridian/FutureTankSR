@@ -774,7 +774,7 @@ void func_80014254(void) {
 void func_8001428C(void) {
     func_80017C84(&D_8008E6AC);
     func_8005A96C(&D_801DED1C);
-    D_8010304C.unk0 = 0x36DB8;
+    D_8010304C.unk0 = HEAP_WORDS;
     D_8008EBC8.unk0 = 0x100;
     D_8008EBC4 = SCRATCHPAD;
     D_80103040.unk8 = D_801E7D08;
