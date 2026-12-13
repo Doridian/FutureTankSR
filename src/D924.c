@@ -1387,7 +1387,9 @@ s32 func_80021330(UnkStruct_800219C4 *unit) {
     if (D_801F8538 < unit->unk290) {
         return 3;
     }
-    return D_801F8590[kind];
+    /* (kind 1 or 2: the player's; GCC takes the -1 into the address, the
+       label D_801F8590 the disassembly gave it) */
+    return D_801F8594[kind - 1];
 }
 
 void func_80021380(UnkStruct_800219C4 *unit, SVECTOR *out, s16 *arg2, s32 i, UnkStruct_80043310 *view) {

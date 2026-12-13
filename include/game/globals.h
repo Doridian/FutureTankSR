@@ -45,7 +45,7 @@ extern s32 D_801F8578; /* the number of players, 1 or 2 ('%' in 1C4B8's file nam
 extern s32 D_801F857C; /* the player whose messages are shown; the vehicle being loaded (49BA0, 28D28, 34B68) */
 extern s32 D_801F8580; /* selects B9E8's func_8001C3DC's pool sizes ('@' in 1C4B8's file names' patterns) */
 extern s32 D_801F8588; /* the player whose items are counted ('#' in 1C4B8's file names' patterns, 4B16C) */
-extern s32 D_801F8598[]; /* by a unit's unk568 (34B68's func_800541AC: a number in a message) */
+extern s32 D_801F859C[2]; /* per player, a count (3370), by a unit's unk568 - 1 (34B68's func_800541AC: a number in a message) */
 extern UnkStruct_801F85A4 *D_801F85A4; /* the images (34B68, D924) */
 /* set with the drawing environment (B9E8): D_801F85D8 0xF0, 0x76 or 0x78,
    D_801F85DC 0x200 or 0xFC, as high and as wide as the part drawn into,
