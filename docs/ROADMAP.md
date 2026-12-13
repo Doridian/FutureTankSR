@@ -369,7 +369,7 @@ in NOTICES.md.
       a pack (`make port-pack-check`).  Left: replacements that keep the
       fog's and the lighting's CLUT shades, textures the game draws into
       VRAM, eu's names, mod support.
-- [ ] **Multiplayer: every player sees their own full view.**  The
+- [x] **Multiplayer: every player sees their own full view.**  The
       game's two-player mode is split-screen on one PlayStation.  In the
       port, each player gets a view of their own, the same as
       single-player's (the whole window, the single-player HUD and
@@ -377,7 +377,17 @@ in NOTICES.md.
       stays only for local multiplayer: two players at one machine,
       as on the PlayStation.  The simulation stays the game's, the same
       for every player (deterministic, phase 6's checks), so only what
-      is drawn and heard differs per player.
+      is drawn and heard differs per player.  Done (docs/PORT.md,
+      "Multiplayer"; docs/NETPLAY.md): `--view N` draws player N's view
+      again after the split screen's, the state given back (`--state-log`
+      the same for split, 1 and 2 over the versus scripts' 6000 frames);
+      the game doesn't pan per player, so the sound is its own mix.
+      Online matches: `--netplay host|join CODE` and the page's "Online
+      match", delay-based lockstep over WebRTC (libdatachannel natively,
+      the browser's on the page), per-frame digests compared, `make
+      port-net-check`.  Left: eu's versus scripts, `--draw-distance` in a
+      player's view, two windows from one simulation, rollback (the game's
+      loop owns the host's stack).
 
 ## Phase 7 — WebAssembly and packages
 
@@ -425,9 +435,8 @@ in NOTICES.md.
 
 ## Out of scope, for now
 
-- How the players' instances talk to each other (online play, as Fuse64
-  has, or a LAN): a question for after the port plays.  The goal it
-  serves is phase 6's: each player gets their own full view, and
-  split-screen is only for local play.
+- More than delay-based lockstep for online matches: rollback (the game's
+  loop would have to give the host its stack back at each frame), a
+  lobby, spectators, matches across the internet tested (STUN, TURN).
 - Other releases (a Japanese one, demos, prototypes): none in this
   directory.

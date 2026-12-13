@@ -34,6 +34,7 @@ extracted and built for `PORT_VERSION`, else `port/snapshot/<v>`; `ON`,
 `OFF`), `PORT_SDL` (on: a window and input
 through SDL2; off: headless only), `PORT_STATIC` (SDL2 and libepoxy
 linked statically: the default on Windows, below "Windows"),
+`PORT_NETPLAY` (`AUTO`, the default: online matches through libdatachannel when CMake finds it; `ON`, `FETCH`, `OFF`: docs/NETPLAY.md),
 `PORT_RELEASE` (a tag's name, `v1.2.3`, which `--help` and `--version`
 print: CI's packages on a tag) and `PORT_SANITIZE` (AddressSanitizer
 and UndefinedBehaviorSanitizer, for the game's C and the host alike);
@@ -1287,7 +1288,8 @@ pictures (frame 4300's hash at max).  The shots are in
 - **The land is all there.**  The map is 64 by 64 cells, all loaded,
   and the rows are clamped to it, so the edge of the level shows where
   the game never let it.
-- **Two players.**  The split screen keeps the game's 0x733.
+- **Two players.**  The split screen keeps the game's 0x733, and each
+  player's own view ("Multiplayer") has no pass of its own yet.
 - **The cost.**  Each frame's view is drawn twice, and the pass's
   primitives (18 million over mission1 at max) replace the game's.
   Headless with the software renderer, mission1's 7200 frames take 14.6 s
@@ -1431,6 +1433,120 @@ reaches into a neighbour on the texture page. A replacement from a pack
 is sampled bilinearly, within the polygon's own texels too. Shots at 4x of the menus, the
 HUD and the mission with each filter, with and without the sample pack,
 are in `scratch/packs/shots/`.
+
+### Multiplayer
+
+Steel Reign's two-player game is a split screen on one PlayStation.
+The port keeps that screen by default, and adds two things:
+
+- `--view N`: player N's own full view of the same game.
+- `--netplay`: an online match, in which each player's instance shows
+  its own player's view.  docs/NETPLAY.md covers it.
+
+```
+futuretanksr --input2 tools/inputs/versus2.us.txt --input tools/inputs/versus.us.txt DISC.cue  # the split screen
+futuretanksr --view 1 DISC.cue      # player 1's view, the whole window (controller 1 and 2 as usual)
+futuretanksr --view 2 DISC.cue      # player 2's
+futuretanksr --netplay host DISC.cue / --netplay join CODE DISC.cue
+```
+
+**The game's two-player mode.**
+
+- **The menus.**  `D_801F8578` is the number of players.  The main
+  menu's state 7, option 1 (New game, two players), leads to state 0xA:
+  the prototype selection (form 0x15) with two cursors, controller 1's
+  and controller 2's.  State 0xB is the arena selection.  Both pads are
+  always plugged in (port/psyq/libapi.c), and controller 1 drives tank 0,
+  controller 2 tank 1.
+- **The split.**  The split's type is `D_80085CA0[level]`, set to 2 for
+  the arenas and changeable in the pause menu's options (form 0x34,
+  item 0x17).  B9E8 has a pair of functions per type, one for each
+  player's part of the screen:
+  - Type 0: top and bottom halves (`func_8001B468`, `func_8001B4EC`).
+  - Type 1: side by side (`func_8001B570`, `func_8001B5F4`).
+  - Type 2: four parts.  Each player's view takes one quarter
+    (`func_8001B678`, `func_8001B6FC`), and that player's map, radar and
+    weapons the quarter beside it (`func_8001B780`, `func_8001B804`, with
+    ordering tables of their own).
+
+  Each function sets a drawing environment, the GTE's offset, the
+  part's height and width (`D_801F85D8`, `D_801F85DC`) and the
+  projection's scale (`D_8008EE2C`).  `func_8001B888` and `func_8001B930`
+  link the parts' tables behind their DR_ENVs.
+- **The mission loop.**  In 3370's `func_800130C8`, the two-player
+  branch draws each player's view (259C4's `func_80037164`) and HUD
+  (34B68's `func_800547B8`, `func_80055514`) into that player's part.
+  The one-player branch draws player 0 with the whole screen's scale.
+- **The camera.**  33060's `func_80043310` follows each tank lower and
+  flatter with two players (height -0x80 and pitch 0x71, against one
+  player's -0xE0 and 0xAA).  The default camera with two players is the
+  cockpit's.
+- **What else two players change.**  The land's draw distance (259C4:
+  0x733 instead of the level's), the culling of far objects (34B68:
+  one player only), the radar (one player's shows the mission's targets,
+  two players' the other tank) and the messages.
+- **The sound** isn't panned per player: `func_8005A1CC` ignores its pan
+  arguments, and the volumes are fixed.  Each player's view therefore
+  plays the game's own mix.
+
+**Each player's own view** (`port/host/views.c`, hooked after the
+two-player branch's drawing in 3370.c):
+
+1. The split screen is drawn as the game draws it.  The drawing keeps
+   state the simulation reads (the projected points the lock-on takes,
+   the pools, the land's blocks, rand()), so it can't be skipped.
+2. `port_own_view()` saves the whole game's state (gamevars.c, as "Draw
+   distance" does).
+3. It draws the local player's view again as one player's game would.
+   `D_801F8578` is set to 1, with the whole screen's size, scale and GTE
+   offset.  `func_80043310` makes the camera again with one player's
+   height and pitch, unless the player chose the cockpit (camera mode
+   4).  Then `func_80037164` and the HUD draw as the one-player branch
+   calls them, into the host's own ordering table, pools and land blocks
+   (distance.c's pass set-up).
+4. Everything is given back: the state, the random seed, and the GPU's
+   commands out of the timing log.
+5. The ordering table's walk then sends the pass's table instead of the
+   game's linked tables.
+
+The picture is one player's full view, with the one-player HUD and
+camera.  The simulation goes on from the split screen's state, the same
+whichever view an instance shows.
+
+The radar is the one exception that keeps the two-player game's
+contents: it shows the other tank, where one player's game marks its
+targets (34B68's `RADAR_PLAYERS`).
+
+**The proof.**
+
+- **Same state.**  `tools/inputs/versus.us.txt` (controller 1) and
+  `versus2.us.txt` (controller 2) go through the menus to a match on
+  Ramp Romp, where the two tanks drive at each other, fire and change
+  weapons and cameras for 6000 frames.  With the state build
+  (`PORT_STATE_SECTIONS`, `setarch -R`), `--view split`, `--view 1` and
+  `--view 2` give the same `--state-log`, byte for byte.
+- **Nothing kept.**  With `PORT_VIEW_CHECK=1`, every frame compares the
+  state given back with the state saved before the pass.
+- **Online.**  In a match (docs/NETPLAY.md), each player's state log is
+  the split screen's replaying the match's pads.
+- **The cost.**  Headless, the 6000 frames take 9.8 s with a player's
+  view against 7.6 s for the split screen: about half a millisecond for
+  each of the match's 4274 frames.
+
+Pictures of both players' views and of the split screen are in the main
+checkout's `scratch/mp/` (not in git).
+
+**Limits.**
+
+- **No draw distance.**  `--draw-distance` has no pass in a player's
+  own view.
+- **The lock-on** aims from the split screen's projections, which is
+  the game's own behaviour, not the full view's.
+- **One window per instance.**  Two windows from one simulation, one
+  for each player at one machine, aren't written.  Two players at one
+  machine have the split screen, as on the PlayStation.
+- **Not checked on eu.**  eu has no versus scripts yet.  Its screen is
+  0x100 lines high, and views.c takes that into account.
 
 ## WebAssembly
 
@@ -1763,7 +1879,10 @@ files of the `web` job, served as they are (one thread, no special
 headers: "WebAssembly"). The player brings their own disc, US
 (SCUS-94902) or European (SCES-01023), as the page asks; it is kept in
 the browser's storage, never uploaded, and the page loads the module of
-its version.
+its version.  Its "Online match" section plays the two-player game
+against another page or a native build (docs/NETPLAY.md); CI's page has
+the browser's WebRTC built in (a `web` build's `PORT_NETPLAY` is the
+browser's unless `OFF`).
 CI has no disc to scan the page's files for its bytes, so it checks the
 site's files are only the page's (no emscripten preload package, no file
 of the disc's names, nothing larger than the module could be); the scan
