@@ -17,7 +17,8 @@
    `none` (no card in the slot) or `blank` (a formatted card that is kept
    in memory only).  With a window, slot 1 defaults to card1.mcd in the
    user's data directory ($XDG_DATA_HOME/futuretanksr, else
-   ~/.local/share/futuretanksr; %APPDATA%\FutureTankSR on Windows) and slot 2
+   ~/.local/share/futuretanksr; %APPDATA%\FutureTankSR on Windows,
+   ~/Library/Application Support/FutureTankSR on macOS) and slot 2
    to none; headless runs default to a blank card in slot 1 and none in
    slot 2, as tools/src/psx_run.c runs the emulator, so that a test run
    never depends on the user's saves. */
@@ -28,7 +29,6 @@
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <direct.h>
-#include <io.h>
 #else
 #include <unistd.h>
 #endif
@@ -88,7 +88,7 @@ static void format_blank(uint8_t *m) {
     }
 }
 
-static void make_dirs(const char *path) {
+void host_make_dirs(const char *path) {
     char buf[1024];
     char *p;
 
@@ -108,13 +108,23 @@ static void make_dirs(const char *path) {
     }
 }
 
-static char *default_path(void) {
+char *host_data_dir(void) {
     const char *base = NULL;
     const char *sub = "futuretanksr";
+#ifndef _WIN32
     char buf[1024];
+#endif
 
 #ifdef _WIN32
     base = getenv("APPDATA");
+    sub = "FutureTankSR";
+#elif defined(__APPLE__)
+    const char *home = getenv("HOME");
+
+    if (home && *home) {
+        snprintf(buf, sizeof(buf), "%s/Library/Application Support", home);
+        base = buf;
+    }
     sub = "FutureTankSR";
 #else
     const char *xdg = getenv("XDG_DATA_HOME");
@@ -133,9 +143,21 @@ static char *default_path(void) {
     {
         char path[1100];
 
-        snprintf(path, sizeof(path), "%s/%s/card1.mcd", base, sub);
+        snprintf(path, sizeof(path), "%s/%s", base, sub);
         return strdup(path);
     }
+}
+
+static char *default_path(void) {
+    char *dir = host_data_dir();
+    char path[1200];
+
+    if (!dir) {
+        return NULL;
+    }
+    snprintf(path, sizeof(path), "%s/card1.mcd", dir);
+    free(dir);
+    return strdup(path);
 }
 
 void port_card_flush(int slot) {
@@ -154,16 +176,18 @@ void port_card_flush(int slot) {
     }
     ok = fwrite(cards[slot].header, 1, cards[slot].header_len, f) == cards[slot].header_len &&
          fwrite(cards[slot].image, 1, CARD_SIZE, f) == CARD_SIZE && fflush(f) == 0;
-#ifndef _WIN32
+#ifdef _WIN32
+    ok = ok && host_win32_sync(f);
+#else
     ok = ok && fsync(fileno(f)) == 0;
 #endif
     ok = fclose(f) == 0 && ok;
+    /* (Windows' rename doesn't replace a file: MoveFileEx, win32.c) */
 #ifdef _WIN32
-    if (ok) {
-        remove(cards[slot].path); /* Windows' rename doesn't replace */
-    }
-#endif
+    if (!ok || !host_win32_replace(tmp, cards[slot].path)) {
+#else
     if (!ok || rename(tmp, cards[slot].path) != 0) {
+#endif
         port_log("card %d: %s: %s (not saved)\n", slot + 1, cards[slot].path, strerror(errno));
         remove(tmp);
     }
@@ -182,7 +206,7 @@ static void load(int slot, const char *path) {
         if (errno != ENOENT) {
             port_fatal("card %d: %s: %s\n", slot + 1, path, strerror(errno));
         }
-        make_dirs(path);
+        host_make_dirs(path);
         format_blank(cards[slot].image);
         port_log("card %d: %s (new, formatted)\n", slot + 1, path);
         port_card_flush(slot);

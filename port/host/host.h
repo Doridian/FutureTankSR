@@ -36,6 +36,8 @@ void host_audio_init(const char *wav_path);
 
 /* disc.c */
 void host_disc_open(const char *path);
+int host_disc_try(const char *path);
+const char *host_disc_error(void);
 uint8_t *host_disc_load(const char *name, uint32_t *size);
 
 /* exefill.c: the executable's data the C declares and the asm defined
@@ -77,6 +79,8 @@ void host_input_event(const void *sdl_event);
 void host_input_poll(void);
 /* --input: controller 1 from a script (tools/src/psx_run.c's format) */
 void host_input_script(const char *path);
+/* --key BUTTON=KEY: the keyboard's mapping (SDL's key names) */
+void host_input_key(const char *spec);
 
 /* timing.c: --timing, the emulator's timing (psx_run's $PSX_RUN_TRACE);
    --timing-hooks lists the hooks for psx_run (the PlayStation's symbol,
@@ -88,14 +92,36 @@ void port_timing_list(FILE *o);
    one, *i moved past its value) */
 int host_cards_option(int argc, char **argv, int *i);
 void host_cards_init(void);
+/* the player's data directory (malloc'd, no trailing separator; NULL: none):
+   $XDG_DATA_HOME/futuretanksr or ~/.local/share/futuretanksr,
+   %APPDATA%\FutureTankSR, ~/Library/Application Support/FutureTankSR */
+char *host_data_dir(void);
+void host_make_dirs(const char *path); /* each directory above the file `path` */
+
+/* discfind.c: the disc when none is given (a package started from its
+   icon): the one picked before, or the system's file dialog; NULL headless
+   or without SDL.  host_error_box: a fatal message in a box too, with a
+   window */
+const char *host_find_disc(void);
+void host_error_box(const char *msg);
+
+#ifdef _WIN32
+/* win32.c: Windows' side (docs/PORT.md, "Windows") */
+void host_win32_console(void);  /* the console let go when it is only ours (started from Explorer) */
+int host_win32_sync(FILE *f);   /* the file's data to the disk (fsync's) */
+int host_win32_replace(const char *from, const char *to); /* rename over `to` (MoveFileEx) */
+#endif
 
 #ifdef PORT_WASM_WEB
 /* web.c: the page's side (the WebAssembly build in a browser) */
 int host_web_file_open(const char *path, double *size); /* a .bin the player gave: its handle, 0: none */
 int host_web_file_read(int h, long off, void *buf, int n);
 int host_web_turn(double next);    /* main.c's pace: a browser's turn while `next` is ahead */
-int host_web_display_hz(void);     /* the display's rate, from the animation frames (0: unknown) */
+int host_web_display_hz(void);
+double host_web_turn_time(void);   /* when the last turn came: the refresh the picture made in it shows after */     /* the display's rate, from the animation frames (0: unknown) */
 void host_web_cards_written(void); /* a card's file changed: to IndexedDB */
+void host_web_inbetween_shown(void); /* main.c presented an in-between image (counted for the page's tests) */
+uint16_t host_web_touch_buttons(void); /* the page's on-screen buttons held (pad bits, active high) */
 #endif
 
 #endif /* HOST_H */

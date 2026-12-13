@@ -13,6 +13,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#ifdef _WIN32
+/* (MinGW's strings.h has no bzero) */
+#define bzero(p, n) memset((p), 0, (n))
+#endif
 #define rand port_bios_rand
 #define srand port_bios_srand
 s32 rand(void);

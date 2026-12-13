@@ -21,9 +21,18 @@
 #include "gte.h"
 #include "gte_macros.h"
 
-/* (in a build with -DPORT_STATE_SECTIONS=ON) */
+/* (in a build with -DPORT_STATE_SECTIONS=ON; Mach-O has no weak undefined
+   symbols, nor these names: none on macOS) */
+#ifdef __APPLE__
+static char *no_sections;
+#define __start_sr_data no_sections
+#define __stop_sr_data no_sections
+#define __start_sr_bss no_sections
+#define __stop_sr_bss no_sections
+#else
 extern char __start_sr_data[] __attribute__((weak)), __stop_sr_data[] __attribute__((weak));
 extern char __start_sr_bss[] __attribute__((weak)), __stop_sr_bss[] __attribute__((weak));
+#endif
 
 static FILE *state_log;
 static const char *state_path;

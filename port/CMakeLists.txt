@@ -47,7 +47,16 @@ if(EMSCRIPTEN)
         set(PORT_SDL ON CACHE BOOL "" FORCE)
     endif()
 endif()
-option(PORT_GL "the OpenGL renderer (--renderer gl: libepoxy, with PORT_SDL)" ON)
+option(PORT_GL "the OpenGL renderer (--renderer gl: libepoxy, macOS's framework, with PORT_SDL)" ON)
+# SDL2 and libepoxy linked into the executable, which is then one file (the
+# default on Windows, where there is no system SDL2: docs/PORT.md, "Windows")
+option(PORT_STATIC "SDL2 and libepoxy linked statically" ${WIN32})
+# the release, a tag's name (v1.2.3), for --help (CI: on a tag; docs/PORT.md,
+# "Packages")
+set(PORT_RELEASE "" CACHE STRING "the release's tag (v1.2.3), or empty")
+if(PORT_RELEASE AND NOT PORT_RELEASE MATCHES "^v[0-9][0-9A-Za-z.+-]*$")
+    message(FATAL_ERROR "PORT_RELEASE is a tag's name (v1.2.3), not ${PORT_RELEASE}")
+endif()
 option(PORT_SANITIZE "AddressSanitizer and UndefinedBehaviorSanitizer, for the game and the host" OFF)
 option(PORT_STATE_SECTIONS "the game's variables in sections of their own, for --state-log (port/host/state.c)" OFF)
 
@@ -124,10 +133,23 @@ foreach(src ${GAME_SRCS})
     get_filename_component(name ${src} NAME)
     list(APPEND GAME_TUS ${GEN}/tu/${name})
 endforeach()
+# (the clang that reads the C: the compiler, unless a cross toolchain names
+# the host's and the target's triple, port/tools/cross-zig.cmake)
+set(PORT_AST_CLANG ${CMAKE_C_COMPILER} CACHE FILEPATH "the clang exe_data.py reads the C with")
+set(PORT_AST_TARGET "" CACHE STRING "the host's triple for exe_data.py's layouts, when it isn't PORT_AST_CLANG's default")
+set(EXE_DATA_TARGET)
+if(PORT_AST_TARGET)
+    set(EXE_DATA_TARGET --host-target ${PORT_AST_TARGET})
+endif()
+# (macOS: the SDK CMake gives its own compiles, for the clang exe_data.py runs)
+set(EXE_DATA_ENV)
+if(APPLE AND IS_ABSOLUTE "${CMAKE_OSX_SYSROOT}")
+    set(EXE_DATA_ENV ${CMAKE_COMMAND} -E env SDKROOT=${CMAKE_OSX_SYSROOT})
+endif()
 add_custom_command(
     OUTPUT ${GAME_TUS} ${GEN}/exe_fill.c ${GEN}/port_aliases.h
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py --root ${ROOT}
-        --version ${PORT_VERSION} --gen ${GEN} --clang ${CMAKE_C_COMPILER} ${EXE_DATA_INPUT}
+    COMMAND ${EXE_DATA_ENV} ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py --root ${ROOT}
+        --version ${PORT_VERSION} --gen ${GEN} --clang ${PORT_AST_CLANG} ${EXE_DATA_TARGET} ${EXE_DATA_INPUT}
         --port-include ${CMAKE_CURRENT_SOURCE_DIR}/include --port-include ${CMAKE_CURRENT_SOURCE_DIR}/gte
     DEPENDS ${GAME_SRCS} ${GAME_HEADERS} ${EXE_DATA_DEPENDS} ${CMAKE_CURRENT_SOURCE_DIR}/tools/exe_data.py
         ${CMAKE_CURRENT_SOURCE_DIR}/gte/gte_macros.h
@@ -157,14 +179,19 @@ endif()
 # it defines (port/tools/game_vars.py: the host takes and gives back the
 # game's whole state, port/host/gamevars.c)
 set(GAME_VARS_TUS)
+# (the clang exe_data.py reads the C with, and its target: above)
+set(GAME_VARS_TARGET)
+if(PORT_AST_TARGET)
+    set(GAME_VARS_TARGET --flag=--target=${PORT_AST_TARGET})
+endif()
 foreach(tu ${GAME_TUS})
     get_filename_component(name ${tu} NAME)
     list(APPEND GAME_VARS_TUS ${GEN}/vars/${name})
 endforeach()
 add_custom_command(
     OUTPUT ${GAME_VARS_TUS} ${GEN}/game_vars.c
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/game_vars.py --gen ${GEN}
-        --clang ${CMAKE_C_COMPILER} --flag=-std=gnu89 --flag=-fsigned-char --flag=-DTARGET_PC
+    COMMAND ${EXE_DATA_ENV} ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/game_vars.py --gen ${GEN}
+        --clang ${PORT_AST_CLANG} ${GAME_VARS_TARGET} --flag=-std=gnu89 --flag=-fsigned-char --flag=-DTARGET_PC
         --flag=-D${PORT_VERSION_DEFINE}=1 --flag=-DNON_MATCHING --flag=-DPORT_ALIASES
         --flag=-I${ROOT}/include --flag=-I${CMAKE_CURRENT_SOURCE_DIR}/include
         --flag=-I${CMAKE_CURRENT_SOURCE_DIR}/gte --flag=-include --flag=${GEN}/port_aliases.h
@@ -236,7 +263,8 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
     VERBATIM)
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
-    host/cards.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c host/interp.c host/precise.c ${GEN}/hdtext_font.c
+    host/cards.c host/discfind.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c
+    host/interp.c host/precise.c ${GEN}/hdtext_font.c
     host/pack.c host/pack_zip.c host/pack_yaml.c host/pack_stb.c
     ${GEN}/exe_fill.c ${GEN}/game_vars.c
     $<TARGET_OBJECTS:sr_game>)
@@ -249,8 +277,32 @@ set_source_files_properties(host/hdtext.c host/interp.c host/precise.c PROPERTIE
 # distance.c calls the game's drawing functions, with its names for parts of others
 set_source_files_properties(host/distance.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include
     COMPILE_OPTIONS "-include;${GEN}/port_aliases.h" OBJECT_DEPENDS ${GEN}/port_aliases.h)
-# the game's C and the libraries call each other both ways
-target_link_libraries(futuretanksr PRIVATE -Wl,--start-group sr_psyq ${PSYQ_LIBS} -Wl,--end-group)
+# the game's C and the libraries call each other both ways (Apple's ld
+# searches every archive again by itself, and has no --start-group)
+if(APPLE)
+    target_link_libraries(futuretanksr PRIVATE sr_psyq ${PSYQ_LIBS})
+else()
+    target_link_libraries(futuretanksr PRIVATE -Wl,--start-group sr_psyq ${PSYQ_LIBS} -Wl,--end-group)
+endif()
+if(PORT_RELEASE)
+    set_property(SOURCE host/main.c APPEND PROPERTY COMPILE_DEFINITIONS PORT_RELEASE_NAME="${PORT_RELEASE}")
+endif()
+if(WIN32)
+    # Windows (docs/PORT.md, "Windows"): host/win32.c (the console, the
+    # card's replacement, the data directory); one file, nothing of MinGW's
+    # runtime as a DLL (clock_gettime and nanosleep are winpthreads',
+    # linked in); no link time in the headers, so a build is the same file
+    # every time
+    target_sources(futuretanksr PRIVATE host/win32.c)
+    target_link_options(futuretanksr PRIVATE -static)
+    if(NOT CMAKE_C_COMPILER_TARGET MATCHES "windows-gnu$")
+        # (not zig's: its MinGW has them in its own runtime, and its linker
+        # no --no-insert-timestamp)
+        target_link_options(futuretanksr PRIVATE -Wl,--no-insert-timestamp)
+        target_link_libraries(futuretanksr PRIVATE -l:libwinpthread.a)
+    endif()
+    target_link_libraries(futuretanksr PRIVATE comdlg32)
+endif()
 # the port's run against an emulator's, frame by frame (make port-check,
 # port/tools/port_check.c)
 add_executable(port_check tools/port_check.c)
@@ -262,7 +314,12 @@ if(PORT_SDL)
         # (emscripten's SDL2 port: -sUSE_SDL=2, below)
     else()
         find_package(SDL2 REQUIRED)
-        if(TARGET SDL2::SDL2)
+        if(PORT_STATIC)
+            if(NOT TARGET SDL2::SDL2-static)
+                message(FATAL_ERROR "PORT_STATIC needs SDL2's static library (SDL2::SDL2-static)")
+            endif()
+            target_link_libraries(futuretanksr PRIVATE SDL2::SDL2-static)
+        elseif(TARGET SDL2::SDL2)
             target_link_libraries(futuretanksr PRIVATE SDL2::SDL2)
         else()
             target_include_directories(futuretanksr PRIVATE ${SDL2_INCLUDE_DIRS})
@@ -272,7 +329,7 @@ if(PORT_SDL)
     # the GL renderer (port/gpu/gpu_gl.c), its context from SDL
     if(PORT_GL)
         if(NOT TARGET psx_gpu_gl)
-            message(FATAL_ERROR "PORT_GL needs libepoxy (pkg-config epoxy); -DPORT_GL=OFF builds without it")
+            message(FATAL_ERROR "PORT_GL needs libepoxy (pkg-config epoxy; on macOS the system's OpenGL); -DPORT_GL=OFF builds without it")
         endif()
         target_compile_definitions(futuretanksr PRIVATE PORT_HAVE_GL)
         target_link_libraries(futuretanksr PRIVATE psx_gpu_gl)
@@ -318,7 +375,10 @@ if(EMSCRIPTEN)
             -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
             -sEXPORTED_RUNTIME_METHODS=callMain,FS,IDBFS,ENV
             --shell-file ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
-        set_target_properties(futuretanksr PROPERTIES SUFFIX ".html")
+        # futuretanksr-<v>.html, .js, .wasm: the page loads the module of
+        # the disc's version, so both versions' sit beside one page
+        # (docs/PORT.md, "WebAssembly")
+        set_target_properties(futuretanksr PROPERTIES SUFFIX ".html" OUTPUT_NAME futuretanksr-${PORT_VERSION})
         set_property(TARGET futuretanksr APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
     endif()
 endif()

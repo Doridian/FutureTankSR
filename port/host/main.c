@@ -17,7 +17,17 @@
 #include "pack.h"
 
 #ifdef PORT_HAVE_SDL
+/* (main is ours, not SDL_main: video_gl.c and video.c call SDL_SetMainReady) */
+#define SDL_MAIN_HANDLED
 #include <SDL.h>
+#endif
+
+/* the release (-DPORT_RELEASE=v1.2.3 on a tag: CI's packages), for --help
+   and --version */
+#ifdef PORT_RELEASE_NAME
+#define RELEASE PORT_RELEASE_NAME
+#else
+#define RELEASE "(no release)"
 #endif
 
 int host_headless;
@@ -54,11 +64,17 @@ void port_log(const char *fmt, ...) {
 
 void port_fatal(const char *fmt, ...) {
     va_list ap;
+    char msg[2048];
 
-    fprintf(stderr, "futuretanksr: ");
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    vsnprintf(msg, sizeof(msg), fmt, ap);
     va_end(ap);
+    fprintf(stderr, "futuretanksr: %s", msg);
+    /* with a window, in a box too: a package started from its icon has no
+       terminal (discfind.c) */
+    if (!host_headless) {
+        host_error_box(msg);
+    }
     exit(1);
 }
 
@@ -164,8 +180,11 @@ void port_host_vblank(void) {
     }
     if (!host_no_pace) {
         int hz = host_interp_active() && !host_headless ? host_gl_display_hz() : 0;
-
-        double t = now_s();
+        /* --fps N with a window: at most N pictures a second, the game's
+           own and the in-between ones together (each refresh's otherwise);
+           a picture may come half a refresh early */
+        double gap = interp_fps > 0 ? 1.0 / interp_fps : 0;
+        double t = now_s(), shown = t;
 
         if (next == 0 || t > next + 0.25) {
             next = t;
@@ -174,16 +193,23 @@ void port_host_vblank(void) {
 #ifdef PORT_WASM_WEB
         /* the browser's turns (web.c: animation frames) until the next
            vertical blank; with --interpolate an in-between image after each,
-           as below (shown at the next refresh) */
+           as below (shown at the next refresh).  The picture just made goes
+           up at the refresh after the turn it was made in: --fps's cap
+           counts from that turn */
+        if (t - host_web_turn_time() < period) {
+            shown = host_web_turn_time();
+        }
         while (host_web_turn(next)) {
             hz = host_interp_active() ? host_web_display_hz() : 0;
             t = now_s();
-            if (hz > 61 && next - t > 0.5 / hz) {
+            if (hz > 61 && next - t > 0.5 / hz && t - shown >= gap - 0.5 / hz) {
                 double phase = 1.0 - (next - t - 1.0 / hz) / period;
 
                 if (phase > 0.0 && phase < 1.0 && host_interp_image(phase)) {
                     host_gl_present();
                     host_interp_done();
+                    host_web_inbetween_shown();
+                    shown = t;
                 }
             }
         }
@@ -197,10 +223,16 @@ void port_host_vblank(void) {
                waits for it) */
             if (hz > 61 && next - t > 0.5 / hz) {
                 double phase = 1.0 - (next - t - 1.0 / hz) / period;
+                double wait = shown + gap - 0.5 / hz - t; /* (--fps's cap) */
 
-                if (phase > 0.0 && phase < 1.0 && host_interp_image(phase)) {
+                if (wait > 0) {
+                    if (wait < next - t) {
+                        ts.tv_nsec = (long) (wait * 1e9);
+                    }
+                } else if (phase > 0.0 && phase < 1.0 && host_interp_image(phase)) {
                     host_gl_present();
                     host_interp_done();
+                    shown = now_s();
                     continue;
                 }
             }
@@ -212,8 +244,10 @@ void port_host_vblank(void) {
 
 static void usage(void) {
     fprintf(stderr,
-            "FutureTankSR (" PORT_VERSION_NAME "), a port of Steel Reign\n"
-            "usage: futuretanksr [options] DISC.cue\n"
+            "FutureTankSR " RELEASE " (" PORT_VERSION_NAME "), a port of Steel Reign\n"
+            "usage: futuretanksr [options] [DISC.cue]\n"
+            "  (with a window and no DISC: the disc picked before, or a file dialog asks)\n"
+            "  --version         the release and the version, and exit\n"
             "  --headless        no window (the default without SDL)\n"
             "  --frames N        stop after N frames (vertical blanks)\n"
             "  --fast            don't keep the PlayStation's pace (headless's default)\n"
@@ -223,6 +257,8 @@ static void usage(void) {
             "  --shot-every N\n"
             "  --shot-from N     no shots before frame N\n"
             "  --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)\n"
+            "  --key BUTTON=KEY  a key for a button of pad 1 (CROSS=Space, L1=Left Shift: SDL's\n"
+            "                    key names, none); the first for a button replaces its keys\n"
             "  --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)\n"
             "  --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE: docs/PORT.md)\n"
             "  --timing-hooks    list the calls --timing follows, for psx_run, and exit\n"
@@ -255,7 +291,8 @@ static void usage(void) {
             "  --interpolate     gl: in-between images between the game's frames, up to the\n"
             "                    display's refresh (the default with a window)\n"
             "  --no-interpolate  gl: only the game's frames\n"
-            "  --fps N           headless --interpolate: N images a second (shots, --hash)\n"
+            "  --fps N           headless --interpolate: N images a second (shots, --hash);\n"
+            "                    with a window: at most N a second (the display's refresh)\n"
             "  --aspect A        gl: the picture's shape, window (the default with a window), 4:3\n"
             "                    (headless's), 16:9, 21:9, W:H: wider shows more of the world\n"
             "  --no-widescreen   gl: 4:3 (as --aspect 4:3)\n"
@@ -291,6 +328,9 @@ int main(int argc, char **argv) {
 
         if (strcmp(a, "--headless") == 0) {
             host_headless = 1;
+        } else if (strcmp(a, "--version") == 0) {
+            printf("FutureTankSR %s (%s), a port of Steel Reign\n", RELEASE, PORT_VERSION_NAME);
+            return 0;
         } else if (strcmp(a, "--frames") == 0 && i + 1 < argc) {
             host_max_frames = atol(argv[++i]);
         } else if (strcmp(a, "--fast") == 0) {
@@ -304,6 +344,8 @@ int main(int argc, char **argv) {
         } else if (strcmp(a, "--input") == 0 && i + 1 < argc) {
             host_input_script(argv[++i]);
             scripted = 1;
+        } else if (strcmp(a, "--key") == 0 && i + 1 < argc) {
+            host_input_key(argv[++i]);
         } else if (strcmp(a, "--shot-from") == 0 && i + 1 < argc) {
             host_shot_from = atol(argv[++i]);
         } else if (strcmp(a, "--interpolate") == 0) {
@@ -403,6 +445,11 @@ int main(int argc, char **argv) {
             /* --pack, --no-user-packs, --dump-textures, --2d-filter (pack.c) */
         } else if (strcmp(a, "-q") == 0) {
             host_quiet = 1;
+#ifdef __APPLE__
+        } else if (strncmp(a, "-psn_", 5) == 0) {
+            /* (Finder's process serial number, given to an app the first
+               time it is opened after a download) */
+#endif
         } else if (a[0] == '-') {
             usage();
         } else if (!disc) {
@@ -410,6 +457,13 @@ int main(int argc, char **argv) {
         } else {
             usage();
         }
+    }
+#ifdef _WIN32
+    host_win32_console();
+#endif
+    if (!disc) {
+        /* a package started from its icon (discfind.c) */
+        disc = host_find_disc();
     }
     if (!disc) {
         usage();

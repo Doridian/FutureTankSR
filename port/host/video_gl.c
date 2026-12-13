@@ -17,11 +17,7 @@
 
 #if defined(PORT_HAVE_SDL) && defined(PORT_HAVE_GL)
 #include <SDL.h>
-#ifdef __EMSCRIPTEN__
-#include <GLES3/gl3.h> /* (WebGL 2: the renderer's OpenGL ES 3.0 path) */
-#else
-#include <epoxy/gl.h>
-#endif
+#include "gl_api.h" /* (libepoxy, macOS's framework, WebGL 2) */
 
 #include "gpu_gl.h"
 

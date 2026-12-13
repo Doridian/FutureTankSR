@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=FutureTankSR
+Comment=A PC port of Steel Reign (needs your own disc image)
+Exec=futuretanksr %f
+Icon=futuretanksr
+Categories=Game;
+Terminal=false

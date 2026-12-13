@@ -4,11 +4,7 @@
 #ifndef PORT_GPU_GL_INT_H
 #define PORT_GPU_GL_INT_H
 
-#ifdef __EMSCRIPTEN__
-#include <GLES3/gl3.h>
-#else
-#include <epoxy/gl.h>
-#endif
+#include "gl_api.h"
 
 #include "gpu_gl.h"
 

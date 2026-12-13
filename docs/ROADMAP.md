@@ -384,17 +384,34 @@ in NOTICES.md.
       node's and the page's pictures equal to native's over mission1, 60
       frames/s in headless Chromium with every enhancement on.  Deployed
       to GitHub Pages by CI from the snapshot (docs/PORT.md, "The
-      snapshot", "The page"): the port builds without the disc.  Left:
-      the software renderer chosen by itself where WebGL 2 is the CPU's,
-      an AudioWorklet for the sound, a real laptop's numbers, eu's page.
+      snapshot", "The page"): the port builds without the disc.  The page
+      takes either disc (the us or the eu module loaded by the disc's
+      SYSTEM.CNF), plays its sound through an AudioWorklet of its own,
+      chooses the software renderer by itself where WebGL 2 is missing or
+      the CPU's (with a note, and a setting to override), has every option
+      in its settings (Display, Enhancements, Sound, Controls: the keys
+      rebound, `--key`), on-screen buttons on touch screens, and in-between
+      frames above 60 Hz (seen with Chromium's animation frames unlimited).
+      Left: a real laptop's numbers (the CPU's and the GPU's share).
 - [ ] Packages built by CI on every push and attached to `v*` releases:
       an AppImage for Linux (x86-64, arm64), an `.exe` for Windows, an app
       for macOS, and a zip of the page.  None of them carries any of the
       disc's data: the port reads everything from the player's disc.
-      *Started*: `.github/workflows/build.yml` builds Linux x86-64 (us,
-      eu) and the page's zip from the snapshot on every push and attaches
-      them to `v*` releases; the AppImage, Windows and macOS packages are
-      left (docs/PORT.md, "Packages").
+      *Written* (docs/PORT.md, "Packages", "Windows", "macOS"):
+      `.github/workflows/build.yml` builds, for us and eu, the AppImages
+      (x86-64 and arm64, on Ubuntu 22.04: `port/tools/appimage.py`), the
+      Windows zip (MSYS2 CLANG64, one static `.exe`), the macOS dmg (a
+      universal app, SDL2 linked in, OpenGL from the system's framework,
+      signed ad hoc) and the page's zip, from the snapshot on every push,
+      and attaches them to `v*` releases; started from its icon, a
+      package asks for the disc (`port/host/discfind.c`).  Checked here:
+      both AppImages built in CI's environment (a container; arm64 under
+      qemu) and the Windows `.exe` (zig, with MSYS2's SDL2 and libepoxy)
+      under wine play mission1 with the same hashes as Linux x86-64, and
+      `disc_free_check.py --disc` finds nothing in any of them or in the
+      macOS Mach-Os (zig).  Left: CI's first run of the windows and macos
+      jobs (not yet pushed), the app on a real Mac, the GL renderer on
+      Windows (wine here gives no GL context), notarization.
 
 ## Out of scope, for now
 

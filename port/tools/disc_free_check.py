@@ -13,10 +13,10 @@ Without the disc (CI):
                    addresses (every word a pointer's, NULL or inside
                    the executable's RAM) and one checksum, nothing else.
   --page DIR       the page's site (what is deployed): only the page's
-                   files (futuretanksr.html or index.html, .js, .wasm; no
-                   emscripten package of preloaded files), no file of the
-                   disc's names, and none larger than the page's module
-                   could be.
+                   files (index.html, futuretanksr-us and -eu's .html, .js
+                   and .wasm; no emscripten package of preloaded files), no
+                   file of the disc's names, and none larger than the
+                   page's module could be.
 
 With the disc (--disc, the extract's assets/disc/files, or --exe and
 --assets): every FILE (or every file under DIR, the snapshot and a build
@@ -43,7 +43,7 @@ MIN_DISTINCT = 6
 RAM = (0x80000000, 0x80200000)
 # the page's module is about 2 MB; a disc's file is far larger
 PAGE_MAX = 32 << 20
-PAGE_FILES = re.compile(r'^(index\.html|futuretanksr\.(html|js|wasm))$')
+PAGE_FILES = re.compile(r'^(index\.html|futuretanksr-(us|eu)\.(html|js|wasm))$')
 
 problems = []
 

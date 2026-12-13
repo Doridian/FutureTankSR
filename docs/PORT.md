@@ -32,7 +32,10 @@ libepoxy and `PORT_SDL`), `PORT_VERSION` (`us`, the default, or `eu`),
 `PORT_SNAPSHOT` (`AUTO`, the default: the extract when the tree is
 extracted and built for `PORT_VERSION`, else `port/snapshot/<v>`; `ON`,
 `OFF`), `PORT_SDL` (on: a window and input
-through SDL2; off: headless only) and `PORT_SANITIZE` (AddressSanitizer
+through SDL2; off: headless only), `PORT_STATIC` (SDL2 and libepoxy
+linked statically: the default on Windows, below "Windows"),
+`PORT_RELEASE` (a tag's name, `v1.2.3`, which `--help` and `--version`
+print: CI's packages on a tag) and `PORT_SANITIZE` (AddressSanitizer
 and UndefinedBehaviorSanitizer, for the game's C and the host alike);
 `PORT_AUTO_VAR_INIT` is `-ftrivial-auto-var-init`'s value (`zero`, the
 default: locals start zeroed; `pattern` or `uninitialized` to see whether
@@ -48,7 +51,9 @@ version from its name (SCUS_949.02 is us, SCES_010.23 eu) and refuses a
 disc of the other version than it was built for.
 
 ```
-futuretanksr [options] DISC.cue
+futuretanksr [options] [DISC.cue]
+  (with a window and no DISC: the disc picked before, or a file dialog asks)
+  --version         the release and the version, and exit
   --headless        no window (the default without SDL)
   --frames N        stop after N frames (vertical blanks)
   --fast            don't keep the PlayStation's pace (headless's default)
@@ -58,6 +63,8 @@ futuretanksr [options] DISC.cue
   --shot-every N
   --shot-from N     no shots before frame N
   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)
+  --key BUTTON=KEY  a key for a button of pad 1 (CROSS=Space, L1=Left Shift: SDL's
+                    key names; none); the first for a button replaces its keys
   --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)
   --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE, below)
   --timing-hooks    list the calls --timing follows, for psx_run, and exit
@@ -79,7 +86,8 @@ futuretanksr [options] DISC.cue
   --interpolate     gl: in-between pictures between the game's frames, up to the
                     display's refresh (the default with a window: "Frame rate")
   --no-interpolate  gl: only the game's frames
-  --fps N           headless --interpolate: N pictures a second (shots, --hash)
+  --fps N           headless --interpolate: N pictures a second (shots, --hash);
+                    with a window: at most N a second (the display's refresh)
   --no-subpixel     gl above scale 1: vertices at the GTE's whole pixels (the
                     default: where the projection really is, "The precise GTE path")
   --no-perspective  gl above scale 1: textures mapped affinely, as the GPU does
@@ -114,13 +122,18 @@ futuretanksr [options] DISC.cue
 The memory cards are card image files (below, "Memory cards"): with a
 window, slot 1's is `card1.mcd` in the user's data directory
 (`$XDG_DATA_HOME/futuretanksr`, else `~/.local/share/futuretanksr`;
-`%APPDATA%\FutureTankSR` on Windows) unless `--card1` names another;
+`%APPDATA%\FutureTankSR` on Windows, `~/Library/Application
+Support/FutureTankSR` on macOS) unless `--card1` names another;
 headless, slot 1 holds a blank card that isn't kept (as psx_run's
 emulator runs), so a test never depends on the user's saves.
 
 With a window: the arrow keys, X or Space (cross), C (circle), Z
 (square), S (triangle), Q W A D (L1 R1 L2 R2), Return (start), Right
-Shift or Backspace (select), and SDL's game controllers.
+Shift or Backspace (select), and SDL's game controllers.  `--key
+BUTTON=KEY` binds others (port/host/input.c): the first for a button
+replaces its keys, the next add to them (up to 4), `none` leaves it
+without; KEY is SDL's name for the key (`SDL_GetScancodeFromName`: X,
+Space, Return, Left Shift, Keypad 8...).  The page's settings write them.
 
 `--input` takes the scripts `make shift-check` plays in the emulator
 (tools/inputs/, tools/src/psx_run.c has the format), so a headless run
@@ -494,7 +507,7 @@ alone, with the same `--hash` over mission1 for both versions, and the
 page plays from it in headless Chromium (web_check.mjs, the us disc: the
 executable's data filled, 60 frames/s). `disc_free_check.py --disc` finds
 nothing of the disc's in the snapshots, the native binary or the page's
-three files. A test declaration of an asm variable in src/ fails the check
+files. A test declaration of an asm variable in src/ fails the check
 and the build ("no answer for whether the 0xCC bytes at 0x75904 are
 zeros").
 
@@ -738,7 +751,8 @@ headless an offscreen one, and the renderer), `hdtext.c` (`--hd-text`:
 the game's characters recognized for the GL renderer, docs/FONTS.md), `input.c` (keyboard,
 controllers, `--input`'s scripts), `cards.c` (the memory cards' files),
 `wide.c` (widescreen's options and hooks, below), `state.c`
-(`--state-log`), `web.c` (the page's side of the WebAssembly build: the
+(`--state-log`), `discfind.c` (the disc when none is given: "Packages"),
+`win32.c` (Windows' side: "Windows"), `web.c` (the page's side of the WebAssembly build: the
 disc from the browser's storage, the frame's wait; "WebAssembly").
 
 ### The renderers
@@ -957,7 +971,10 @@ docs/PORT.md, "Frame rate"), redone for this game's renderer
 (59.94 or 50 Hz); between two vertical blanks, while a display refresh's
 time is left, an in-between picture is presented with vsync, at the phase
 it will be shown (the display's refresh from SDL's display mode; at 60 Hz
-or less, none).  Headless, `--fps N` draws N pictures a second of the
+or less, none).  With `--fps N` there are at most N pictures a second,
+the game's own and the in-between ones together, each on a refresh (120
+on a 240 Hz display: every second refresh); the page's settings offer
+90, 120 and 144.  Headless, `--fps N` draws N pictures a second of the
 PlayStation's clock (60000/1001 vertical blanks a second for us, 50 for
 eu): `--shots` writes them as NNNNNN_K.bmp beside the frame's NNNNNN.bmp,
 `--hash` as lines `N.K hash`, and `--shot-from N` starts the shots at
@@ -1360,7 +1377,15 @@ node build/port-wasm/futuretanksr.js --headless --frames 7800 --hash \
     --input tools/inputs/mission1.us.txt "disc/us/Steel Reign (USA).cue"
 
 emcmake cmake -S port -B build/port-web -G Ninja -DPORT_WASM_TARGET=web
-cmake --build build/port-web   # futuretanksr.html, .js, .wasm: serve the three
+cmake --build build/port-web   # futuretanksr-us.html, .js, .wasm: serve the three
+
+# the page for either disc, as CI deploys it: both versions' modules, one page
+for v in us eu; do
+    emcmake cmake -S port -B build/web-$v -G Ninja -DPORT_WASM_TARGET=web -DPORT_VERSION=$v
+    cmake --build build/web-$v
+done
+mkdir -p build/site && cp build/web-us/futuretanksr-us.{js,wasm} build/web-eu/futuretanksr-eu.{js,wasm} build/site/
+cp build/web-us/futuretanksr-us.html build/site/index.html
 ```
 
 **The build.**  CMake's `EMSCRIPTEN` branch (`port/CMakeLists.txt`)
@@ -1407,10 +1432,26 @@ turn at least every 50 ms anyway.  With `--interpolate` (on by default,
 as with a window) an in-between image is drawn after each turn, as the
 native loop does between refreshes, when the display is faster than 61 Hz
 (its rate from the animation frames' spacing: SDL can't tell in a
-browser).  The sound is SDL's WebAudio (a `ScriptProcessorNode`, whose
-callback runs on the page's thread between the turns) fed by
-`SDL_QueueAudio` as natively; the page resumes a suspended `AudioContext`
-on any key or click.
+browser); `--fps N` caps them as natively ("Frame rate").
+
+**The sound in the page** is an `AudioWorklet` of the port's own
+(`port/host/audio.c`: Fuse64's, after DozerEncore's, NOTICES.md), not
+SDL's WebAudio, whose deprecated `ScriptProcessorNode` runs its callback
+on the page's one thread, which the game holds between its turns.  Each
+vertical blank's samples (735 or 882 at 44100 Hz, the same deterministic
+ones `--wav` writes) are posted to the worklet, the buffer transferred
+rather than shared: no `SharedArrayBuffer`, so no COOP/COEP headers,
+which GitHub Pages can't send.  The worklet plays them from a ring of its
+own on the browser's audio thread, steering the queue's low points to 30
+ms (up to 0.5% faster or slower, Catmull-Rom, while they are more than 5
+ms off) against the drift between the page's clock and the device's;
+run dry, it plays silence until 40 ms are queued again, and past 250 ms
+(a hidden page) it drops all but 40.  A `GainNode` after it is the
+settings' volume.  The browser's autoplay rules may start the context
+suspended: the page resumes it on any key, click or touch.  Without
+`AudioWorklet` (no secure context: plain HTTP from another host than
+localhost) the sound goes through SDL as before (`?env=PORT_AUDIO_SDL=1`
+forces that).
 
 **The disc in the page.**  disc.c opens and reads the .bin files through
 `bin_open` and `bin_read`; in the page those are the player's files, kept
@@ -1429,20 +1470,82 @@ central directory read by the page, each entry inflated by the browser's
 664 MB of us's); its files kept in IndexedDB (`futuretanksr-disc`), so
 the next visit only needs "Play" ("Forget the disc" clears it); the
 memory card `card1.mcd` in IDBFS at `/save`, synced to IndexedDB half a
-second after the game writes it (`port_card_flush` tells web.c); the
-options as settings kept in `localStorage`: the resolution (`--scale`:
-the window's, 1-4), the shape (`--aspect`: the window's, 4:3, 16:9,
-21:9), the HUD (`--hud`), anti-aliasing (`--msaa`), in-between frames
-(`--interpolate`), high-res text (`--hd-text`), dithering; one resource
-pack ("Load resource pack": kept in IDBFS as `/save/pack.zip`, passed as
-`--pack`; "Resource packs", above); `?args=` adds
-options (`?args=--renderer%20soft`), `?env=` environment.  The canvas
-fills the page above its panel; SDL makes its pixels the display's for
-that size, and the page passes any change of its stage (the panel, full
-screen) on as a resize.  A Full screen button; SDL's keyboard (the
-port's mapping, above) and the browser's gamepads (SDL's game
-controllers).  The build output has nothing of the game: the three files
-and the player's disc.
+second after the game writes it (`port_card_flush` tells web.c), one
+card for both versions as a real one is.  `?args=` adds options
+(`?args=--renderer%20soft`), `?env=` environment.  The canvas fills the
+page above its panel; SDL makes its pixels the display's for that size,
+and the page passes any change of its stage (the panel, full screen) on
+as a resize.  A Full screen button.  The build output has nothing of the
+game: the page, the two modules and the player's disc.
+
+**Either disc.**  The page reads the disc's version before it loads any
+of the game, as disc.c does (the data track's ISO 9660 volume, the root
+directory's SYSTEM.CNF, its BOOT line: SCUS_949.02 us, SCES_010.23 eu;
+a disc of another game is refused before it is kept), and loads that
+version's module, `futuretanksr-us.js` or `futuretanksr-eu.js` (and its
+.wasm), which CMake names after `PORT_VERSION` in a web build; another
+disc of the other version reloads the page.  emcc's `{{{ SCRIPT }}}` tag
+is left inert in a `<template>`.  Two modules rather than one that
+carries both versions: the version is the C's `VERSION_US`/`VERSION_EU`
+(`#if`s in the game's C and the host's, the executable's data filled per
+version, PAL's 50 Hz), so one module would mean compiling the game twice
+into one link under different names or turning every `#if` into a
+branch, for no gain to the player, who downloads only their disc's
+module (2.2 MB, as before); the page's file is the same for both.
+
+**The settings** (the Settings button, a dialog; kept in
+`localStorage`; each the default a window has, so every enhancement on
+but the draw distance; they take effect when the game starts, but for
+the volume and the touch controls):
+
+- *Display*: the renderer (automatic, accelerated or software), the
+  resolution (`--scale`: the window's, 1-4), the shape (`--aspect`: the
+  window's, 4:3, 16:9, 21:9), the HUD (`--hud`), anti-aliasing
+  (`--msaa`), dithering, in-between frames (`--interpolate`) and the
+  frames a second at most (`--fps`: the display's refresh, 90, 120,
+  144);
+- *Enhancements*: high-resolution text (`--hd-text`), sub-pixel
+  vertices (`--subpixel`), perspective-correct textures
+  (`--perspective`), texture filtering (`--filter`), true colour
+  (`--true-color`), the draw distance (`--draw-distance`: the game's,
+  1.5, 2, 2.5), skipping the logos and the intro (`--skip-intro`), the
+  2D art (`--2d-filter`: sharp, nearest, xBR), a resource pack (`--pack`:
+  "Load resource pack", one, kept in IDBFS as `/save/pack.zip` beside
+  the card; "Resource packs", above);
+- *Sound*: on or off (`--no-sound`), the volume (the worklet's gain,
+  changed as the slider moves);
+- *Controls*: the keyboard's mapping, each button's keys set or added
+  by pressing them (written as `--key BUTTON=KEY`, the DOM's key code
+  turned into SDL's name for it; a key is one button's), back to the
+  defaults with one button; the gamepads (SDL's game controllers, pads 1
+  and 2, standard layout) explained and listed once the browser shows
+  them; the on-screen buttons.
+
+The options of the accelerated renderer are greyed out with the
+software one.  The panel's line under the picture shows the current
+keys.
+
+**The renderer by itself.**  At load the page asks for a WebGL 2
+context twice, once with `failIfMajorPerformanceCaveat` (which the
+browser refuses where it would draw on the CPU), and reads its
+renderer's name (`WEBGL_debug_renderer_info`'s unmasked renderer, else
+`RENDERER`): no WebGL 2, a name that says the CPU draws it (SwiftShader,
+llvmpipe, softpipe, lavapipe, Microsoft Basic Render, "software"), or a
+context refused for its performance, and "automatic" is the software
+renderer (`--renderer soft`: the PlayStation's picture through SDL's 2D
+renderer, which falls back to a canvas without WebGL), with a note on
+the page saying why and that the setting chooses the accelerated one
+anyway.  SwiftShader's WebGL 2 managed 13 frames/s in the prototype
+selection at the window's scale; the software renderer keeps 60.
+
+**Touch.**  On a touch screen (`(pointer: coarse)`, or always or never
+as the settings say) the page lays pad 1's buttons over the picture: a
+d-pad, the four face buttons, L1 L2 R1 R2, Select and Start, held by
+any number of fingers and followed as a finger slides from one to the
+next (pointer events, the touch's capture let go).  web.c reads their
+bits (`Module.touchButtons`) at each vertical blank with the keyboard
+(input.c), so they are input like any other.  The siblings' pages have
+no touch controls; these are the page's own.
 
 **How it was checked** (us, 2026-12-12; `port/tools/web_check.mjs`
 plays the page in headless Chromium through playwright-core, gives it
@@ -1462,6 +1565,58 @@ renderer's batches and draws a frame):
   through the movie, the menus, the prototype selection and the briefing
   into the first mission with the keyboard (screenshots: the main
   checkout's scratch/web/).
+
+And the finished page (P20, 2026-12-12, both versions; Chromium 159;
+web_check.mjs also prints the sound worklet's counts and the in-between
+images a second; screenshots of the settings and of play in the main
+checkout's scratch/page/):
+
+- the page against native, both versions: the site (index.html and both
+  modules, built from the snapshot) given the us disc's .cue and .bin
+  files gives mission1's 7800 picture hashes (`--renderer soft`) equal
+  to native's (`setarch -R`, a new card as the page's); given the eu
+  disc's, its 6993 equal to native's with `--renderer soft` and with the
+  GL renderer on the GPU's WebGL 2 at scale 1, 4:3, with dithering.  The
+  page loaded the eu module by itself from the eu disc's SYSTEM.CNF, and
+  the eu Redump .zip plays the same way (50 frames/s, the anti-piracy
+  screen skipped, into the briefing).
+- the sound: the worklet runs (its context `running`, also under
+  Chromium's default autoplay rule: pressing Play is the activation),
+  plays what the game makes (44100 frames a second written, its loudest
+  sample 0.2 in the menus, 0.3-0.4 by the prototype selection, up to 1.0
+  in the mission) with 30-80 ms queued, and runs dry 0-3 times in a 40 s run (when the game's
+  thread is held: a load), 6 times in 75 s with the thread 50-95% busy
+  drawing in-between images as fast as the browser asks.
+- the renderer by itself: SwiftShader (web_check's default) is seen as
+  the CPU's, and "automatic" runs the software renderer, at 60 frames/s
+  over all of mission1 (the game's thread 1.2-4.8 ms a frame), the
+  prototype selection included, where SwiftShader's WebGL 2 managed 13;
+  with `--disable-webgl2` (no WebGL 2 at all) it does the same and says
+  so; on the GPU it is the accelerated renderer.
+- the settings: each option reaches the command line (the page logs it),
+  a rebound key works and the old one doesn't (`{"CROSS":["K"]}`: X no
+  longer selects, K does), a value the select doesn't have falls back to
+  its default.
+- touch: the on-screen buttons (`--set touchmode=on`, pressed with the
+  mouse's pointer as a finger's: `--taps`) set their bits while held,
+  and take the menus to the prototype selection.
+- in-between frames above 60 Hz: headless Chromium's animation frames
+  are 60 a second even with `--disable-gpu-vsync
+  --disable-frame-rate-limit` while the page draws nothing between (an
+  extra frame comes at once after each, then the next a vertical blank
+  later), so two measures: with those flags, once in-between images are
+  drawn the browser asks for more, and the page presents 300-650 of them
+  a second over the mission while the game keeps 60.0 frames a second;
+  with web_check's `--raf-hz N` (the animation frames on a timer's beat of
+  N, a display of N Hz), 144 Hz gives 66 in-between images a second and
+  240 Hz 60 (each costing about 4 ms of the thread there: WebGL's
+  presentation outside the browser's own frames), and `--fps 120` on 240
+  Hz exactly 60 in-between images and 60 of the game's.  The simulation
+  is untouched either way (its frames 60.0 a second; the hashes above
+  have no in-between images, as natively).
+- `disc_free_check.py --page` on the site (its five files only) and
+  `--disc` with each version's extract (the us and the eu disc's runs):
+  none of the disc's bytes in any of them.
 
 **Performance** (headless Chromium 158, the machine's GPU through ANGLE on
 Vulkan, a Radeon RX 7900 XTX; mission1's script, 60 s to 130 s):
@@ -1485,31 +1640,34 @@ thirds of the frame to spare, so an ordinary laptop's CPU keeps up; its
 GPU's share (the fill at the window's resolution) wasn't measured here.
 SwiftShader (Chromium's CPU WebGL) keeps 60 in the menus but falls to
 13 frames/s in the prototype selection at the window's scale: there the
-page should use the software renderer (`?args=--renderer%20soft`), which
-the page doesn't yet choose by itself.
+page uses the software renderer by itself ("The renderer by itself").
 
-Left to do: choosing the software renderer where WebGL 2 is
-the CPU's; the sound through an `AudioWorklet` of the port's own, as
-DozerEncore's and Fuse64's, in place of SDL's deprecated
-`ScriptProcessorNode`; in-between frames on a display above 60 Hz seen in
-a browser (headless Chromium's frames are 60 Hz); touch input; eu in the
-page (built and run the same way, not yet tried; the deployed page is
-us's, and an eu disc is refused there); the CPU's and GPU's share on a
-real laptop.
+Left to do: the CPU's and GPU's share on a real laptop, and in-between
+frames on a real display above 60 Hz (headless Chromium can't make its
+animation frames faster than 60 without drawing: above); the touch
+controls on a real phone or tablet (checked with the mouse's pointer
+only); a second pad's buttons on the touch overlay (only pad 1's).
 
 ## The page and packages
 
 `.github/workflows/build.yml` (after Fuse64's and DozerEncore's), on
-every push and pull request, builds from the snapshot alone (no disc,
-none in any artifact):
+every push and pull request, builds every package from the snapshot
+alone (no disc, none in any artifact), each for us and eu:
 
 | job | runner | what |
 |---|---|---|
 | `snapshot` | `ubuntu-24.04` | `snapshot.py --check` (both versions' snapshots current against the C, no disc: "The snapshot") and `disc_free_check.py --snapshot` on each |
-| `linux` | `ubuntu-24.04`, us and eu | clang and lld, SDL2 and libepoxy from apt (libepoxy's pkg-config file wants `libx11-dev`), `PORT_SNAPSHOT=ON`; checked to have SDL and GL and to start (`--help`); port/gpu's, spu's, mdec's and xa's tests; `futuretanksr-<v>-linux-x86_64.tar.gz` (the binary, LICENSE, NOTICES.md) |
-| `web` | `ubuntu-24.04`, emsdk `EMSDK_VERSION` (6.0.12) | the page, us's (`PORT_WASM_TARGET=web`): `futuretanksr-web.zip`, and on `main` the Pages artifact (`futuretanksr.html` also as `index.html`, `.js`, `.wasm`), checked by `disc_free_check.py --page` to hold only those files |
+| `appimage` | `ubuntu-22.04` (x86-64), `ubuntu-22.04-arm` (aarch64); us and eu | apt.llvm.org's clang 18 and lld (22.04's clang 14 is too old), SDL2 and libepoxy from apt, `PORT_SNAPSHOT=ON`; checked to have SDL and GL and to start (`--version`, and the AppImage's `--help`); port/gpu's, spu's, mdec's and xa's tests (us); `appimage.py`: `futuretanksr-<v>-linux-<arch>.AppImage` ("Packages") |
+| `windows` | `windows-latest`, MSYS2 CLANG64; us and eu | `PORT_STATIC` (SDL2 and libepoxy linked in), checked to need no CLANG64 DLL and to start (`--help`, `--version`): `futuretanksr-<v>-windows-x86_64.zip` (the `.exe`, LICENSE, NOTICES.md, `port/res/README.txt` on giving it the disc, and `licenses/`: SDL2's, libepoxy's, winpthreads', Rajdhani's OFL) ("Windows") |
+| `macos` | `macos-latest` (arm64); us and eu | SDL2 2.32.10 built from source, static and universal, the port universal (arm64 and x86-64) with OpenGL from the system's framework; the app (`Info.plist`, the icon by `sips` and `iconutil`, the licenses in `Contents/Resources/licenses`), signed ad hoc, checked to hold both architectures, to need only the system's libraries and to start (`--help`, `--version`, x86-64's through Rosetta where the runner has it): `futuretanksr-<v>-macos.dmg` ("macOS") |
+| `web` | `ubuntu-24.04`, emsdk `EMSDK_VERSION` (6.0.12) | the page (`PORT_WASM_TARGET=web`), us's and eu's modules: `futuretanksr-web.zip` (the page's files, LICENSE, NOTICES.md, Rajdhani's OFL), and on `main` the Pages artifact (`index.html`, `futuretanksr-us.js`, `.wasm`, `futuretanksr-eu.js`, `.wasm`), checked by `disc_free_check.py --page` to hold only those files |
 | `pages` | | on a push to `main`, once `snapshot` and `web` pass: deploys the page to GitHub Pages (`actions/deploy-pages`; the repository's Pages source is GitHub Actions) |
-| `release` | | on a `v*` tag, once the others pass: creates the tag's release if there is none (`gh release create --verify-tag --generate-notes`) and uploads every artifact to it (`--clobber`) |
+| `release` | | on a `v*` tag, once the others pass: creates the tag's release if there is none (`gh release create --verify-tag --generate-notes`) and uploads every package to it (`--clobber`): the four AppImages, the two Windows zips, the two dmgs and the page's zip |
+
+On a tag every build gets `-DPORT_RELEASE=<tag>` (CMake checks it is a
+tag's name), which `--help` and `--version` print (`FutureTankSR v0.1.0
+(us), a port of Steel Reign`); other builds say `(no release)`. A
+release is a tag: `git tag v0.1.0 && git push origin v0.1.0`.
 
 `ci.yml` (the decompilation's tools and the libraries' WebAssembly tests,
 without a disc) is unchanged. The actions are pinned to major versions as
@@ -1517,10 +1675,12 @@ in the siblings (Renovate keeps them current).
 
 ### The page
 
-<https://doridian.github.io/FutureTankSR/> is `main`'s page: the three
+<https://doridian.github.io/FutureTankSR/> is `main`'s page: the five
 files of the `web` job, served as they are (one thread, no special
-headers: "WebAssembly"). The player brings their own US disc (SCUS-94902)
-as the page asks; it is kept in the browser's storage, never uploaded.
+headers: "WebAssembly"). The player brings their own disc, US
+(SCUS-94902) or European (SCES-01023), as the page asks; it is kept in
+the browser's storage, never uploaded, and the page loads the module of
+its version.
 CI has no disc to scan the page's files for its bytes, so it checks the
 site's files are only the page's (no emscripten preload package, no file
 of the disc's names, nothing larger than the module could be); the scan
@@ -1529,16 +1689,226 @@ the page built from the snapshot ("The snapshot": nothing found).
 
 ### Packages
 
-Left to do (phase 7's second item), after Fuse64's "Releases" and
-DozerEncore's "Packages": an AppImage for Linux x86-64 and arm64 (an
-`appimage.py` with linuxdeploy, on the oldest supported Ubuntu, for
-glibc), a Windows `.exe` (MSYS2 CLANG64 with SDL2 and libepoxy linked in:
-a `PORT_STATIC` option, and the host's POSIX calls, cards.c's directories
-among them, made portable first), a macOS app in a dmg (SDL2 built from
-source and linked in, libepoxy bundled with dylibbundler, an Info.plist
-and an icon), and `PORT_RELEASE` (the tag's name in `--help`). Until then
-the `linux` job's tarballs (a binary that needs the system's SDL2 and
-libepoxy) and the page's zip are what a release carries.
+Each package plays one version (its name says which), carries none of
+the disc's bytes, and asks for the player's disc the first time:
+
+- **Linux**: an AppImage, x86-64 and arm64 (`futuretanksr-<v>-linux-<arch>.AppImage`).
+- **Windows**: a zip with one `futuretanksr.exe` (x86-64), the licenses
+  and a README on giving it the disc (`futuretanksr-<v>-windows-x86_64.zip`).
+- **macOS**: the app in a dmg, universal: arm64 and x86-64
+  (`futuretanksr-<v>-macos.dmg`).
+- **The page**: its three files in a zip (`futuretanksr-web.zip`, us's),
+  to serve anywhere ("The page").
+
+**The disc** (`port/host/discfind.c`, Fuse64's `romfind.c`): a package
+is started from its icon, with no arguments. With no disc on the command
+line and a window to come, the port takes the disc it was given before
+(`disc-path.<v>.txt` in the data directory: `~/.local/share/futuretanksr`,
+`%APPDATA%\FutureTankSR`, `~/Library/Application Support/FutureTankSR`),
+or asks with the system's file dialog (Windows' open dialog, osascript's
+`choose file` on macOS, zenity or kdialog on Linux), or, with none of
+those, a window of its own that takes the `.cue` dropped on it (what it
+wants in its title). A disc is taken only if it is Steel Reign's of the
+build's version (disc.c's `host_disc_try`: the cue sheet, its bins,
+SYSTEM.CNF's executable); another is refused with a message box and it
+asks again. With a window, a fatal error is also shown in a message box.
+Headless runs, and runs given a disc, are as before. Checked on Linux
+with a scripted zenity (the disc taken and kept, the next run taking it
+without a dialog, the card in the same directory) and on Windows under
+wine (a kept path with backslashes: the cue's bins found beside it, the
+card created in `%APPDATA%\FutureTankSR`).
+
+`port/res/README.txt` (in the Windows zip, the dmg and the AppImage's
+`usr/share/doc/futuretanksr`) tells the player what to give it: the
+Redump image's `.cue` and its `.bin` files, of the package's version.
+
+**The AppImage** (`port/tools/appimage.py BUILD`, after Fuse64's):
+linuxdeploy makes the AppDir from the executable,
+`port/res/futuretanksr.desktop` and `futuretanksr.png` (the port's own
+icon, drawn by `port/tools/make_icon.py`), with LICENSE, NOTICES.md,
+Rajdhani's `OFL.txt` and the README in `usr/share/doc/futuretanksr`;
+SDL2 and libepoxy and what they link go in, libGL and the system's base
+libraries stay the host's (linuxdeploy's exclude list; where SDL2 is
+sdl2-compat, `libSDL3.so.0` is added by hand). The script refuses a
+cross, headless, GL-less, sanitized or `PORT_STATE_SECTIONS` build;
+where the extract is, it runs `disc_free_check.py --disc` on the
+executable before linuxdeploy and on the AppDir's copy after it (its
+patchelf and strip rewrite the file), then runs the AppImage, extracted,
+with `--help` and, given `--disc`, 600 frames headless. linuxdeploy is
+`--linuxdeploy`, `$LINUXDEPLOY`, the PATH's, or its continuous release
+fetched once into `~/.cache/futuretanksr`; it runs extracted
+(`APPIMAGE_EXTRACT_AND_RUN`), so building needs no FUSE. Where the
+kernel hands AppImages to a runner that isn't there (a container on a
+host with appimage-run), the script runs a copy without the magic bytes.
+The AppImage needs the glibc it was built against or a newer one, so
+CI builds it on Ubuntu 22.04; `port/tools/ci/linux.Containerfile` is
+that job's environment, for trying it here:
+
+```
+podman build -t futuretanksr-ci-linux -f port/tools/ci/linux.Containerfile port/tools/ci
+podman run --rm -v $PWD:$PWD -w $PWD -e APPIMAGE_EXTRACT_AND_RUN=1 futuretanksr-ci-linux sh -c \
+    'cmake -S port -B build/ci -G Ninja -DPORT_SNAPSHOT=ON -DCMAKE_C_COMPILER=clang \
+         -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld && cmake --build build/ci &&
+     python3 port/tools/appimage.py build/ci --disc "disc/us/Steel Reign (USA).cue"'
+```
+
+(`podman build --arch arm64` for arm64's, run under qemu-user through
+binfmt_misc.)
+
+Checked here (2026-12-12, us): both AppImages built in the container
+(x86-64, and arm64 under qemu: clang 18, Ubuntu 22.04), 5.1 MB and 4.9
+MB with SDL2, libepoxy and their libraries inside; `disc_free_check.py
+--disc` nothing in either executable before and after linuxdeploy, in
+the AppDirs or in the AppImage files; the x86-64 AppImage on this
+machine's newer glibc and the arm64 AppDir in its container both play
+mission1's 7800 frames (`--hash`) the same as the native build.
+
+### Windows
+
+```
+cmake -S port -B build/port-win64 -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/tools/cross-win64.cmake
+cmake --build build/port-win64
+wine build/port-win64/futuretanksr.exe --headless --hash --frames 7800 \
+    --input tools/inputs/mission1.us.txt "disc/us/Steel Reign (USA).cue"
+```
+
+CI's package is built on Windows itself, in MSYS2's CLANG64 environment
+(clang, lld, MSYS2's python for exe_data.py, its SDL2 and libepoxy):
+`PORT_STATIC`, on by default on Windows, links SDL2's static library
+(`SDL2::SDL2-static`) and libepoxy's (`libepoxy.a`, its declarations
+`EPOXY_PUBLIC=extern`), the link is `-static` with winpthreads'
+`clock_gettime` and `nanosleep` linked in and no timestamp, so the
+`.exe` is one file that needs only Windows' own DLLs (the UCRT's
+`api-ms-win-crt-*` among them: Windows 10 and later have it).
+What Windows changes in the port:
+
+- `port/host/win32.c`: the console. The `.exe` is a console program, so
+  that `--help`, the log and `--hash` reach a terminal; started from
+  Explorer it gets a console of its own, which it lets go
+  (`FreeConsole`) once it has a window to play in. A memory card's
+  write is synced (`_commit`) and renamed over the card in one step
+  (`MoveFileEx`, `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH`):
+  Windows' `rename` doesn't replace a file.
+- The data directory is `%APPDATA%\FutureTankSR` (cards.c's
+  `host_data_dir`), the dialog Windows' open dialog (comdlg32), and a
+  `.cue`'s bins are found beside it whichever separator its path has.
+- Names: Psy-Q's `EnterCriticalSection` and `ExitCriticalSection` are
+  kernel32's too, so on the port they are `port_bios_*`
+  (include/psyq/libapi.h, as the BIOS's `open`, `read`... already
+  were); MinGW has no `bzero` (include/psyq/libc.h: `memset`).
+- LLP64 (`long` 4 bytes, pointers 8) changes nothing: the game's C
+  holds no pointer in an integer (`-Werror=pointer-to-int-cast`), and the
+  generated C is the same as Linux's.
+- exe_data.py writes its `#include`s with forward slashes (Windows'
+  backslashes are escapes in a C string).
+- Paths are the ANSI code page's (SDL's `main` isn't used:
+  `SDL_MAIN_HANDLED`): a disc in a folder whose name the code page can't
+  spell isn't found.
+
+`port/tools/cross-win64.cmake` builds the same C with zig cc
+(`x86_64-windows-gnu`, MinGW-w64's runtime as zig carries it) from
+Linux: headless by default (no SDL), or with MSYS2's own SDL2 and
+libepoxy, unpacked from their packages, as CI links them:
+
+```
+# mingw-w64-clang-x86_64-SDL2-*.pkg.tar.zst and -libepoxy-*, from mirror.msys2.org/mingw/clang64,
+# unpacked into $R (tar --zstd -xf ... -C $R)
+env -u PKG_CONFIG_PATH PKG_CONFIG_LIBDIR=$R/clang64/lib/pkgconfig PKG_CONFIG_SYSROOT_DIR=$R \
+    cmake -S port -B build/port-win64-sdl -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/tools/cross-win64.cmake \
+    -DPORT_TARGET_ROOT=$R/clang64 -DSDL2_DIR=$R/clang64/lib/cmake/SDL2 -DPORT_SDL=ON -DPORT_GL=ON
+cmake --build build/port-win64-sdl
+```
+
+Checked here (2026-12-12) under nixpkgs' 64-bit wine 11 (the system's is
+32-bit: `nix-shell -p wineWow64Packages.stable`): the headless zig build
+plays mission1's 7800 frames with the same `--hash` as Linux x86-64, us
+and eu; the SDL2 and libepoxy build (4.4 MB, one file, only Windows'
+DLLs) the same headless, and in a window (Xvfb) the same frames as
+Linux's window with the software renderer. wine here gives no OpenGL
+context (its EGL can't start in the nix shell), so the GL renderer on
+Windows is CI's build's and not seen running; the port fell back to the
+software renderer as it should. `disc_free_check.py --disc` finds
+nothing in either `.exe`. Not tried: the dialog itself (wine's open
+dialog in Xvfb, with no one to click), Windows proper.
+
+### macOS
+
+CI's `macos` job makes `FutureTankSR.app` in a dmg, as DozerEncore's and
+Fuse64's: `port/res/Info.plist` (`@VERSION@` the tag's, macOS 11 or
+later), the icon made from `futuretanksr.png` by `sips` and `iconutil`,
+SDL2 built from source and linked in (`PORT_STATIC`; Homebrew's `sdl2`
+is sdl2-compat, which loads SDL3 at run time, and one architecture's),
+the licenses in `Contents/Resources/licenses`, signed ad hoc, not
+notarized (Gatekeeper asks the first time: right-click, Open). The
+executable is universal (`CMAKE_OSX_ARCHITECTURES=arm64;x86_64`) and
+needs nothing but the system's libraries and frameworks: there is no
+dylib to bundle. What macOS changes in the port:
+
+- **OpenGL** (`port/gpu/gl_api.h`): the framework's own functions, not
+  libepoxy's. macOS's core profile is 4.1: the window asks for 3.3 core,
+  forward-compatible (video_gl.c), which macOS answers with 4.1, and
+  the renderer's `#version 330 core` shaders and every function it calls
+  (OpenGL 3.3's at most) are in it; gl_api.h gives `epoxy_gl_version()`
+  from `GL_VERSION`. No headless GL (macOS has no EGL): headless is the
+  software renderer.
+- **Names**: Mach-O's symbols begin with an underscore, so game/pad.h's
+  asm label is `ASM_NAME("D_8008E6AC")` (include/common.h: the host's
+  `__USER_LABEL_PREFIX__`), exe_data.py takes `_D_...` as the variable's
+  own mangled name, and a variable whose data goes past its type takes
+  its name by an asm label (Mach-O has no aliases).
+- `--state-log`'s sections (`__start_sr_data`...) aren't there: Mach-O
+  has no weak undefined symbols (state.c).
+- exe_data.py's PlayStation layouts are i386's (`--target=i386-unknown-linux-gnu
+  -m32 -malign-double`) whatever the host: `-m32` alone is armv4t's for
+  Apple's clang on arm64 (and armv7's on arm64 Linux: CI's arm64
+  AppImage). CMake gives exe_data.py's clang the SDK (`SDKROOT`) when
+  `CMAKE_OSX_SYSROOT` names one.
+- The data directory is `~/Library/Application Support/FutureTankSR`, the
+  dialog osascript's `choose file`; Finder's `-psn_...` argument (an app
+  opened the first time after a download) is ignored.
+
+**Not run on a Mac yet.** Checked from Linux (2026-12-12) with zig 0.17
+(`port/tools/cross-macos.cmake`: zig carries macOS's libc headers and
+libSystem's stubs): the headless build links for `aarch64-macos` and
+`x86_64-macos` (`-DPORT_ZIG_TARGET=x86_64-macos.11.0`), its generated C
+the same as Linux's, and `disc_free_check.py --disc` finds nothing in
+either Mach-O; with SDL2's headers and an `OpenGL/gl3.h` standing in for
+the framework's (Khronos' `glcorearb.h` with its prototypes), every host
+and renderer file compiles for `aarch64-macos` with `PORT_HAVE_SDL` and
+`PORT_HAVE_GL`. Not checked: Apple's clang running exe_data.py, ld64, the
+app, its window, GL context, sound and dialog: CI's job is the first
+build on a Mac, and its `--help` and `--version` the first run.
+
+```
+cmake -S port -B build/port-macos -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/tools/cross-macos.cmake
+cmake --build build/port-macos
+```
+
+### Cross builds
+
+`port/tools/cross-<target>.cmake` (`win64`, `aarch64`, `macos`) build
+the port with zig cc (Fuse64's `cross-zig.cmake`; zig is `$ZIG`, the
+PATH's, or `~/.local/opt/zig/zig`): static, headless executables
+(`aarch64-linux-musl` for arm64 Linux) that wine and qemu-aarch64 run
+here. exe_data.py and game_vars.py read the C with the host's clang
+(`PORT_AST_CLANG`: zig cc is two words to CMake), as the host's C: the
+generated C (`gen/tu`, `gen/exe_fill.c`) is the same for each of these
+targets as for Linux x86-64, byte for byte (LP64's layouts are theirs,
+and the game's C has none that Windows' 4-byte `long` changes);
+`PORT_AST_TARGET` passes a triple where a target's headers are at hand.
+No library or pkg-config file of the host's is looked at (libm is in
+zig's libc).
+
+**Determinism across hosts** (2026-12-12): mission1's 7800 frames
+(`--headless --hash`, `tools/inputs/mission1.<v>.txt`) give the same
+picture hashes, every frame, on Linux x86-64 (clang 21), Windows x86-64
+(zig, under wine; and the SDL2 build), Linux aarch64 (zig's musl build
+under qemu-aarch64, and CI's AppImage build: clang 18 on Ubuntu 22.04
+arm64, run in its container under qemu) and the x86-64 AppImage (clang
+18, Ubuntu 22.04): us's hash file sha1 `85e914c8...`; eu's `a622d6fb...`
+(native, wine and zig's aarch64).
+CI has no disc, so there its packages only start (`--help`,
+`--version`).
 
 ## Planned
 
