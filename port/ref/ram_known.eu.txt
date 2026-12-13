@@ -15,3 +15,16 @@
 # that loop off and set its volume, and the pictures are the emulator's
 # (port-check).
 D_801DE73C +0x8:2%0x14
+
+# 28D28's heap measures of the level's parts (the words each took off the
+# bottom of D_8010304C, for 8E34's Memory Usage menus): the port allocates
+# in even words (game/heap.h's heap_words_pc, so that every block is
+# 8-aligned), so a part of an odd number of words measures one more for
+# each such allocation.  Only the measures: nothing reads them but the
+# debug menu.
+D_801F85F4
+D_801F85FC
+D_801F8604
+D_801F860C
+D_801F8610
+D_801F8614

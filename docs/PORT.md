@@ -651,7 +651,10 @@ checkpoints, missions', saveload's, twoplayer's and versus's all equal
 but for the allow list's one entry, the voices of the looping sound
 effects (`D_801DE73C[].unk8`: libsnd chooses a voice by the voices'
 envelopes, dfsound's in the emulator, the hardware's in the port,
-port/spu/README.md).  What differed before, and why:
+port/spu/README.md).  Since 2026-12-13 also 28D28's heap measures of the
+level's parts (`D_801F85F4`...`D_801F8614`, only the debug menu reads
+them): the port allocates in even words, so that every block is 8-aligned
+("The sanitizers' reports", the heap).  What differed before, and why:
 
 - the second controller: the emulator's run has none plugged in (the
   BIOS's buffer 0xFF 0xFF); the port gave a digital pad with nothing
@@ -3222,8 +3225,9 @@ them in full):
   and one of `D_800C7B64`'s at another place: not looked into yet.
 - **Determinism**: the game's variables against the emulator's RAM
   (`make port-ram-check`) agree in every script of us's and eu's but for
-  the allow list's one entry (the looping sounds' voices, libsnd's choice
-  by the SPU's envelopes) and eu's missions at 17100 (above); the GL
+  the allow list's entries (the looping sounds' voices, libsnd's choice
+  by the SPU's envelopes; the level's heap measures, in even words on the
+  port) and eu's missions at 17100 (above); the GL
   renderer's pictures on radeonsi with delta colour compression and its
   background shader variants (a frame now and then, "Determinism" above); the two
   unset reads MemorySanitizer finds (harmless with locals zeroed).
