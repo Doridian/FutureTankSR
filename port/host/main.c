@@ -16,7 +16,17 @@
 #include "interp.h"
 
 #ifdef PORT_HAVE_SDL
+/* (main is ours, not SDL_main: video_gl.c and video.c call SDL_SetMainReady) */
+#define SDL_MAIN_HANDLED
 #include <SDL.h>
+#endif
+
+/* the release (-DPORT_RELEASE=v1.2.3 on a tag: CI's packages), for --help
+   and --version */
+#ifdef PORT_RELEASE_NAME
+#define RELEASE PORT_RELEASE_NAME
+#else
+#define RELEASE "(no release)"
 #endif
 
 int host_headless;
@@ -53,11 +63,17 @@ void port_log(const char *fmt, ...) {
 
 void port_fatal(const char *fmt, ...) {
     va_list ap;
+    char msg[2048];
 
-    fprintf(stderr, "futuretanksr: ");
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    vsnprintf(msg, sizeof(msg), fmt, ap);
     va_end(ap);
+    fprintf(stderr, "futuretanksr: %s", msg);
+    /* with a window, in a box too: a package started from its icon has no
+       terminal (discfind.c) */
+    if (!host_headless) {
+        host_error_box(msg);
+    }
     exit(1);
 }
 
@@ -227,8 +243,10 @@ void port_host_vblank(void) {
 
 static void usage(void) {
     fprintf(stderr,
-            "FutureTankSR (" PORT_VERSION_NAME "), a port of Steel Reign\n"
-            "usage: futuretanksr [options] DISC.cue\n"
+            "FutureTankSR " RELEASE " (" PORT_VERSION_NAME "), a port of Steel Reign\n"
+            "usage: futuretanksr [options] [DISC.cue]\n"
+            "  (with a window and no DISC: the disc picked before, or a file dialog asks)\n"
+            "  --version         the release and the version, and exit\n"
             "  --headless        no window (the default without SDL)\n"
             "  --frames N        stop after N frames (vertical blanks)\n"
             "  --fast            don't keep the PlayStation's pace (headless's default)\n"
@@ -302,6 +320,9 @@ int main(int argc, char **argv) {
 
         if (strcmp(a, "--headless") == 0) {
             host_headless = 1;
+        } else if (strcmp(a, "--version") == 0) {
+            printf("FutureTankSR %s (%s), a port of Steel Reign\n", RELEASE, PORT_VERSION_NAME);
+            return 0;
         } else if (strcmp(a, "--frames") == 0 && i + 1 < argc) {
             host_max_frames = atol(argv[++i]);
         } else if (strcmp(a, "--fast") == 0) {
@@ -414,6 +435,11 @@ int main(int argc, char **argv) {
             /* --card1, --card2 (cards.c) */
         } else if (strcmp(a, "-q") == 0) {
             host_quiet = 1;
+#ifdef __APPLE__
+        } else if (strncmp(a, "-psn_", 5) == 0) {
+            /* (Finder's process serial number, given to an app the first
+               time it is opened after a download) */
+#endif
         } else if (a[0] == '-') {
             usage();
         } else if (!disc) {
@@ -421,6 +447,13 @@ int main(int argc, char **argv) {
         } else {
             usage();
         }
+    }
+#ifdef _WIN32
+    host_win32_console();
+#endif
+    if (!disc) {
+        /* a package started from its icon (discfind.c) */
+        disc = host_find_disc();
     }
     if (!disc) {
         usage();

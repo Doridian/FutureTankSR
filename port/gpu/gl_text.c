@@ -12,11 +12,7 @@
  */
 #include "gl_text.h"
 
-#ifdef __EMSCRIPTEN__
-#include <GLES3/gl3.h>
-#else
-#include <epoxy/gl.h>
-#endif
+#include "gl_api.h"
 
 #include <stdlib.h>
 #include <string.h>

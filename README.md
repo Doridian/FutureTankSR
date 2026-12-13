@@ -6,7 +6,9 @@ A matching decompilation of Chantemar Creations' *Steel Reign*
 images. None of the game's code or data is in this repository.
 
 Play it in the browser: <https://doridian.github.io/FutureTankSR/>
-(bring your own US disc image; docs/PORT.md, "The page").
+(bring your own US disc image; docs/PORT.md, "The page"). Packages for
+Linux (AppImage, x86-64 and arm64), Windows and macOS are built by CI and
+attached to each release (docs/PORT.md, "Packages").
 
 Stage 2 is done: both releases' discs rebuild byte for byte, the data
 track from its files and the executable from disassembled code, cut into

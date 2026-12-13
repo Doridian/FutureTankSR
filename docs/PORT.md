@@ -32,7 +32,10 @@ libepoxy and `PORT_SDL`), `PORT_VERSION` (`us`, the default, or `eu`),
 `PORT_SNAPSHOT` (`AUTO`, the default: the extract when the tree is
 extracted and built for `PORT_VERSION`, else `port/snapshot/<v>`; `ON`,
 `OFF`), `PORT_SDL` (on: a window and input
-through SDL2; off: headless only) and `PORT_SANITIZE` (AddressSanitizer
+through SDL2; off: headless only), `PORT_STATIC` (SDL2 and libepoxy
+linked statically: the default on Windows, below "Windows"),
+`PORT_RELEASE` (a tag's name, `v1.2.3`, which `--help` and `--version`
+print: CI's packages on a tag) and `PORT_SANITIZE` (AddressSanitizer
 and UndefinedBehaviorSanitizer, for the game's C and the host alike);
 `PORT_AUTO_VAR_INIT` is `-ftrivial-auto-var-init`'s value (`zero`, the
 default: locals start zeroed; `pattern` or `uninitialized` to see whether
@@ -48,7 +51,9 @@ version from its name (SCUS_949.02 is us, SCES_010.23 eu) and refuses a
 disc of the other version than it was built for.
 
 ```
-futuretanksr [options] DISC.cue
+futuretanksr [options] [DISC.cue]
+  (with a window and no DISC: the disc picked before, or a file dialog asks)
+  --version         the release and the version, and exit
   --headless        no window (the default without SDL)
   --frames N        stop after N frames (vertical blanks)
   --fast            don't keep the PlayStation's pace (headless's default)
@@ -110,7 +115,8 @@ futuretanksr [options] DISC.cue
 The memory cards are card image files (below, "Memory cards"): with a
 window, slot 1's is `card1.mcd` in the user's data directory
 (`$XDG_DATA_HOME/futuretanksr`, else `~/.local/share/futuretanksr`;
-`%APPDATA%\FutureTankSR` on Windows) unless `--card1` names another;
+`%APPDATA%\FutureTankSR` on Windows, `~/Library/Application
+Support/FutureTankSR` on macOS) unless `--card1` names another;
 headless, slot 1 holds a blank card that isn't kept (as psx_run's
 emulator runs), so a test never depends on the user's saves.
 
@@ -738,7 +744,8 @@ headless an offscreen one, and the renderer), `hdtext.c` (`--hd-text`:
 the game's characters recognized for the GL renderer, docs/FONTS.md), `input.c` (keyboard,
 controllers, `--input`'s scripts), `cards.c` (the memory cards' files),
 `wide.c` (widescreen's options and hooks, below), `state.c`
-(`--state-log`), `web.c` (the page's side of the WebAssembly build: the
+(`--state-log`), `discfind.c` (the disc when none is given: "Packages"),
+`win32.c` (Windows' side: "Windows"), `web.c` (the page's side of the WebAssembly build: the
 disc from the browser's storage, the frame's wait; "WebAssembly").
 
 ### The renderers
@@ -1497,16 +1504,23 @@ only); a second pad's buttons on the touch overlay (only pad 1's).
 ## The page and packages
 
 `.github/workflows/build.yml` (after Fuse64's and DozerEncore's), on
-every push and pull request, builds from the snapshot alone (no disc,
-none in any artifact):
+every push and pull request, builds every package from the snapshot
+alone (no disc, none in any artifact), each for us and eu:
 
 | job | runner | what |
 |---|---|---|
 | `snapshot` | `ubuntu-24.04` | `snapshot.py --check` (both versions' snapshots current against the C, no disc: "The snapshot") and `disc_free_check.py --snapshot` on each |
-| `linux` | `ubuntu-24.04`, us and eu | clang and lld, SDL2 and libepoxy from apt (libepoxy's pkg-config file wants `libx11-dev`), `PORT_SNAPSHOT=ON`; checked to have SDL and GL and to start (`--help`); port/gpu's, spu's, mdec's and xa's tests; `futuretanksr-<v>-linux-x86_64.tar.gz` (the binary, LICENSE, NOTICES.md) |
-| `web` | `ubuntu-24.04`, emsdk `EMSDK_VERSION` (6.0.12) | the page (`PORT_WASM_TARGET=web`), us's and eu's modules: `futuretanksr-web.zip`, and on `main` the Pages artifact (`index.html`, `futuretanksr-us.js`, `.wasm`, `futuretanksr-eu.js`, `.wasm`), checked by `disc_free_check.py --page` to hold only those files |
+| `appimage` | `ubuntu-22.04` (x86-64), `ubuntu-22.04-arm` (aarch64); us and eu | apt.llvm.org's clang 18 and lld (22.04's clang 14 is too old), SDL2 and libepoxy from apt, `PORT_SNAPSHOT=ON`; checked to have SDL and GL and to start (`--version`, and the AppImage's `--help`); port/gpu's, spu's, mdec's and xa's tests (us); `appimage.py`: `futuretanksr-<v>-linux-<arch>.AppImage` ("Packages") |
+| `windows` | `windows-latest`, MSYS2 CLANG64; us and eu | `PORT_STATIC` (SDL2 and libepoxy linked in), checked to need no CLANG64 DLL and to start (`--help`, `--version`): `futuretanksr-<v>-windows-x86_64.zip` (the `.exe`, LICENSE, NOTICES.md, `port/res/README.txt` on giving it the disc, and `licenses/`: SDL2's, libepoxy's, winpthreads', Rajdhani's OFL) ("Windows") |
+| `macos` | `macos-latest` (arm64); us and eu | SDL2 2.32.10 built from source, static and universal, the port universal (arm64 and x86-64) with OpenGL from the system's framework; the app (`Info.plist`, the icon by `sips` and `iconutil`, the licenses in `Contents/Resources/licenses`), signed ad hoc, checked to hold both architectures, to need only the system's libraries and to start (`--help`, `--version`, x86-64's through Rosetta where the runner has it): `futuretanksr-<v>-macos.dmg` ("macOS") |
+| `web` | `ubuntu-24.04`, emsdk `EMSDK_VERSION` (6.0.12) | the page (`PORT_WASM_TARGET=web`), us's and eu's modules: `futuretanksr-web.zip` (the page's files, LICENSE, NOTICES.md, Rajdhani's OFL), and on `main` the Pages artifact (`index.html`, `futuretanksr-us.js`, `.wasm`, `futuretanksr-eu.js`, `.wasm`), checked by `disc_free_check.py --page` to hold only those files |
 | `pages` | | on a push to `main`, once `snapshot` and `web` pass: deploys the page to GitHub Pages (`actions/deploy-pages`; the repository's Pages source is GitHub Actions) |
-| `release` | | on a `v*` tag, once the others pass: creates the tag's release if there is none (`gh release create --verify-tag --generate-notes`) and uploads every artifact to it (`--clobber`) |
+| `release` | | on a `v*` tag, once the others pass: creates the tag's release if there is none (`gh release create --verify-tag --generate-notes`) and uploads every package to it (`--clobber`): the four AppImages, the two Windows zips, the two dmgs and the page's zip |
+
+On a tag every build gets `-DPORT_RELEASE=<tag>` (CMake checks it is a
+tag's name), which `--help` and `--version` print (`FutureTankSR v0.1.0
+(us), a port of Steel Reign`); other builds say `(no release)`. A
+release is a tag: `git tag v0.1.0 && git push origin v0.1.0`.
 
 `ci.yml` (the decompilation's tools and the libraries' WebAssembly tests,
 without a disc) is unchanged. The actions are pinned to major versions as
@@ -1528,16 +1542,226 @@ the page built from the snapshot ("The snapshot": nothing found).
 
 ### Packages
 
-Left to do (phase 7's second item), after Fuse64's "Releases" and
-DozerEncore's "Packages": an AppImage for Linux x86-64 and arm64 (an
-`appimage.py` with linuxdeploy, on the oldest supported Ubuntu, for
-glibc), a Windows `.exe` (MSYS2 CLANG64 with SDL2 and libepoxy linked in:
-a `PORT_STATIC` option, and the host's POSIX calls, cards.c's directories
-among them, made portable first), a macOS app in a dmg (SDL2 built from
-source and linked in, libepoxy bundled with dylibbundler, an Info.plist
-and an icon), and `PORT_RELEASE` (the tag's name in `--help`). Until then
-the `linux` job's tarballs (a binary that needs the system's SDL2 and
-libepoxy) and the page's zip are what a release carries.
+Each package plays one version (its name says which), carries none of
+the disc's bytes, and asks for the player's disc the first time:
+
+- **Linux**: an AppImage, x86-64 and arm64 (`futuretanksr-<v>-linux-<arch>.AppImage`).
+- **Windows**: a zip with one `futuretanksr.exe` (x86-64), the licenses
+  and a README on giving it the disc (`futuretanksr-<v>-windows-x86_64.zip`).
+- **macOS**: the app in a dmg, universal: arm64 and x86-64
+  (`futuretanksr-<v>-macos.dmg`).
+- **The page**: its three files in a zip (`futuretanksr-web.zip`, us's),
+  to serve anywhere ("The page").
+
+**The disc** (`port/host/discfind.c`, Fuse64's `romfind.c`): a package
+is started from its icon, with no arguments. With no disc on the command
+line and a window to come, the port takes the disc it was given before
+(`disc-path.<v>.txt` in the data directory: `~/.local/share/futuretanksr`,
+`%APPDATA%\FutureTankSR`, `~/Library/Application Support/FutureTankSR`),
+or asks with the system's file dialog (Windows' open dialog, osascript's
+`choose file` on macOS, zenity or kdialog on Linux), or, with none of
+those, a window of its own that takes the `.cue` dropped on it (what it
+wants in its title). A disc is taken only if it is Steel Reign's of the
+build's version (disc.c's `host_disc_try`: the cue sheet, its bins,
+SYSTEM.CNF's executable); another is refused with a message box and it
+asks again. With a window, a fatal error is also shown in a message box.
+Headless runs, and runs given a disc, are as before. Checked on Linux
+with a scripted zenity (the disc taken and kept, the next run taking it
+without a dialog, the card in the same directory) and on Windows under
+wine (a kept path with backslashes: the cue's bins found beside it, the
+card created in `%APPDATA%\FutureTankSR`).
+
+`port/res/README.txt` (in the Windows zip, the dmg and the AppImage's
+`usr/share/doc/futuretanksr`) tells the player what to give it: the
+Redump image's `.cue` and its `.bin` files, of the package's version.
+
+**The AppImage** (`port/tools/appimage.py BUILD`, after Fuse64's):
+linuxdeploy makes the AppDir from the executable,
+`port/res/futuretanksr.desktop` and `futuretanksr.png` (the port's own
+icon, drawn by `port/tools/make_icon.py`), with LICENSE, NOTICES.md,
+Rajdhani's `OFL.txt` and the README in `usr/share/doc/futuretanksr`;
+SDL2 and libepoxy and what they link go in, libGL and the system's base
+libraries stay the host's (linuxdeploy's exclude list; where SDL2 is
+sdl2-compat, `libSDL3.so.0` is added by hand). The script refuses a
+cross, headless, GL-less, sanitized or `PORT_STATE_SECTIONS` build;
+where the extract is, it runs `disc_free_check.py --disc` on the
+executable before linuxdeploy and on the AppDir's copy after it (its
+patchelf and strip rewrite the file), then runs the AppImage, extracted,
+with `--help` and, given `--disc`, 600 frames headless. linuxdeploy is
+`--linuxdeploy`, `$LINUXDEPLOY`, the PATH's, or its continuous release
+fetched once into `~/.cache/futuretanksr`; it runs extracted
+(`APPIMAGE_EXTRACT_AND_RUN`), so building needs no FUSE. Where the
+kernel hands AppImages to a runner that isn't there (a container on a
+host with appimage-run), the script runs a copy without the magic bytes.
+The AppImage needs the glibc it was built against or a newer one, so
+CI builds it on Ubuntu 22.04; `port/tools/ci/linux.Containerfile` is
+that job's environment, for trying it here:
+
+```
+podman build -t futuretanksr-ci-linux -f port/tools/ci/linux.Containerfile port/tools/ci
+podman run --rm -v $PWD:$PWD -w $PWD -e APPIMAGE_EXTRACT_AND_RUN=1 futuretanksr-ci-linux sh -c \
+    'cmake -S port -B build/ci -G Ninja -DPORT_SNAPSHOT=ON -DCMAKE_C_COMPILER=clang \
+         -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld && cmake --build build/ci &&
+     python3 port/tools/appimage.py build/ci --disc "disc/us/Steel Reign (USA).cue"'
+```
+
+(`podman build --arch arm64` for arm64's, run under qemu-user through
+binfmt_misc.)
+
+Checked here (2026-12-12, us): both AppImages built in the container
+(x86-64, and arm64 under qemu: clang 18, Ubuntu 22.04), 5.1 MB and 4.9
+MB with SDL2, libepoxy and their libraries inside; `disc_free_check.py
+--disc` nothing in either executable before and after linuxdeploy, in
+the AppDirs or in the AppImage files; the x86-64 AppImage on this
+machine's newer glibc and the arm64 AppDir in its container both play
+mission1's 7800 frames (`--hash`) the same as the native build.
+
+### Windows
+
+```
+cmake -S port -B build/port-win64 -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/tools/cross-win64.cmake
+cmake --build build/port-win64
+wine build/port-win64/futuretanksr.exe --headless --hash --frames 7800 \
+    --input tools/inputs/mission1.us.txt "disc/us/Steel Reign (USA).cue"
+```
+
+CI's package is built on Windows itself, in MSYS2's CLANG64 environment
+(clang, lld, MSYS2's python for exe_data.py, its SDL2 and libepoxy):
+`PORT_STATIC`, on by default on Windows, links SDL2's static library
+(`SDL2::SDL2-static`) and libepoxy's (`libepoxy.a`, its declarations
+`EPOXY_PUBLIC=extern`), the link is `-static` with winpthreads'
+`clock_gettime` and `nanosleep` linked in and no timestamp, so the
+`.exe` is one file that needs only Windows' own DLLs (the UCRT's
+`api-ms-win-crt-*` among them: Windows 10 and later have it).
+What Windows changes in the port:
+
+- `port/host/win32.c`: the console. The `.exe` is a console program, so
+  that `--help`, the log and `--hash` reach a terminal; started from
+  Explorer it gets a console of its own, which it lets go
+  (`FreeConsole`) once it has a window to play in. A memory card's
+  write is synced (`_commit`) and renamed over the card in one step
+  (`MoveFileEx`, `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH`):
+  Windows' `rename` doesn't replace a file.
+- The data directory is `%APPDATA%\FutureTankSR` (cards.c's
+  `host_data_dir`), the dialog Windows' open dialog (comdlg32), and a
+  `.cue`'s bins are found beside it whichever separator its path has.
+- Names: Psy-Q's `EnterCriticalSection` and `ExitCriticalSection` are
+  kernel32's too, so on the port they are `port_bios_*`
+  (include/psyq/libapi.h, as the BIOS's `open`, `read`... already
+  were); MinGW has no `bzero` (include/psyq/libc.h: `memset`).
+- LLP64 (`long` 4 bytes, pointers 8) changes nothing: the game's C
+  holds no pointer in an integer (`-Werror=pointer-to-int-cast`), and the
+  generated C is the same as Linux's.
+- exe_data.py writes its `#include`s with forward slashes (Windows'
+  backslashes are escapes in a C string).
+- Paths are the ANSI code page's (SDL's `main` isn't used:
+  `SDL_MAIN_HANDLED`): a disc in a folder whose name the code page can't
+  spell isn't found.
+
+`port/tools/cross-win64.cmake` builds the same C with zig cc
+(`x86_64-windows-gnu`, MinGW-w64's runtime as zig carries it) from
+Linux: headless by default (no SDL), or with MSYS2's own SDL2 and
+libepoxy, unpacked from their packages, as CI links them:
+
+```
+# mingw-w64-clang-x86_64-SDL2-*.pkg.tar.zst and -libepoxy-*, from mirror.msys2.org/mingw/clang64,
+# unpacked into $R (tar --zstd -xf ... -C $R)
+env -u PKG_CONFIG_PATH PKG_CONFIG_LIBDIR=$R/clang64/lib/pkgconfig PKG_CONFIG_SYSROOT_DIR=$R \
+    cmake -S port -B build/port-win64-sdl -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/tools/cross-win64.cmake \
+    -DPORT_TARGET_ROOT=$R/clang64 -DSDL2_DIR=$R/clang64/lib/cmake/SDL2 -DPORT_SDL=ON -DPORT_GL=ON
+cmake --build build/port-win64-sdl
+```
+
+Checked here (2026-12-12) under nixpkgs' 64-bit wine 11 (the system's is
+32-bit: `nix-shell -p wineWow64Packages.stable`): the headless zig build
+plays mission1's 7800 frames with the same `--hash` as Linux x86-64, us
+and eu; the SDL2 and libepoxy build (4.4 MB, one file, only Windows'
+DLLs) the same headless, and in a window (Xvfb) the same frames as
+Linux's window with the software renderer. wine here gives no OpenGL
+context (its EGL can't start in the nix shell), so the GL renderer on
+Windows is CI's build's and not seen running; the port fell back to the
+software renderer as it should. `disc_free_check.py --disc` finds
+nothing in either `.exe`. Not tried: the dialog itself (wine's open
+dialog in Xvfb, with no one to click), Windows proper.
+
+### macOS
+
+CI's `macos` job makes `FutureTankSR.app` in a dmg, as DozerEncore's and
+Fuse64's: `port/res/Info.plist` (`@VERSION@` the tag's, macOS 11 or
+later), the icon made from `futuretanksr.png` by `sips` and `iconutil`,
+SDL2 built from source and linked in (`PORT_STATIC`; Homebrew's `sdl2`
+is sdl2-compat, which loads SDL3 at run time, and one architecture's),
+the licenses in `Contents/Resources/licenses`, signed ad hoc, not
+notarized (Gatekeeper asks the first time: right-click, Open). The
+executable is universal (`CMAKE_OSX_ARCHITECTURES=arm64;x86_64`) and
+needs nothing but the system's libraries and frameworks: there is no
+dylib to bundle. What macOS changes in the port:
+
+- **OpenGL** (`port/gpu/gl_api.h`): the framework's own functions, not
+  libepoxy's. macOS's core profile is 4.1: the window asks for 3.3 core,
+  forward-compatible (video_gl.c), which macOS answers with 4.1, and
+  the renderer's `#version 330 core` shaders and every function it calls
+  (OpenGL 3.3's at most) are in it; gl_api.h gives `epoxy_gl_version()`
+  from `GL_VERSION`. No headless GL (macOS has no EGL): headless is the
+  software renderer.
+- **Names**: Mach-O's symbols begin with an underscore, so game/pad.h's
+  asm label is `ASM_NAME("D_8008E6AC")` (include/common.h: the host's
+  `__USER_LABEL_PREFIX__`), exe_data.py takes `_D_...` as the variable's
+  own mangled name, and a variable whose data goes past its type takes
+  its name by an asm label (Mach-O has no aliases).
+- `--state-log`'s sections (`__start_sr_data`...) aren't there: Mach-O
+  has no weak undefined symbols (state.c).
+- exe_data.py's PlayStation layouts are i386's (`--target=i386-unknown-linux-gnu
+  -m32 -malign-double`) whatever the host: `-m32` alone is armv4t's for
+  Apple's clang on arm64 (and armv7's on arm64 Linux: CI's arm64
+  AppImage). CMake gives exe_data.py's clang the SDK (`SDKROOT`) when
+  `CMAKE_OSX_SYSROOT` names one.
+- The data directory is `~/Library/Application Support/FutureTankSR`, the
+  dialog osascript's `choose file`; Finder's `-psn_...` argument (an app
+  opened the first time after a download) is ignored.
+
+**Not run on a Mac yet.** Checked from Linux (2026-12-12) with zig 0.17
+(`port/tools/cross-macos.cmake`: zig carries macOS's libc headers and
+libSystem's stubs): the headless build links for `aarch64-macos` and
+`x86_64-macos` (`-DPORT_ZIG_TARGET=x86_64-macos.11.0`), its generated C
+the same as Linux's, and `disc_free_check.py --disc` finds nothing in
+either Mach-O; with SDL2's headers and an `OpenGL/gl3.h` standing in for
+the framework's (Khronos' `glcorearb.h` with its prototypes), every host
+and renderer file compiles for `aarch64-macos` with `PORT_HAVE_SDL` and
+`PORT_HAVE_GL`. Not checked: Apple's clang running exe_data.py, ld64, the
+app, its window, GL context, sound and dialog: CI's job is the first
+build on a Mac, and its `--help` and `--version` the first run.
+
+```
+cmake -S port -B build/port-macos -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/tools/cross-macos.cmake
+cmake --build build/port-macos
+```
+
+### Cross builds
+
+`port/tools/cross-<target>.cmake` (`win64`, `aarch64`, `macos`) build
+the port with zig cc (Fuse64's `cross-zig.cmake`; zig is `$ZIG`, the
+PATH's, or `~/.local/opt/zig/zig`): static, headless executables
+(`aarch64-linux-musl` for arm64 Linux) that wine and qemu-aarch64 run
+here. exe_data.py and game_vars.py read the C with the host's clang
+(`PORT_AST_CLANG`: zig cc is two words to CMake), as the host's C: the
+generated C (`gen/tu`, `gen/exe_fill.c`) is the same for each of these
+targets as for Linux x86-64, byte for byte (LP64's layouts are theirs,
+and the game's C has none that Windows' 4-byte `long` changes);
+`PORT_AST_TARGET` passes a triple where a target's headers are at hand.
+No library or pkg-config file of the host's is looked at (libm is in
+zig's libc).
+
+**Determinism across hosts** (2026-12-12): mission1's 7800 frames
+(`--headless --hash`, `tools/inputs/mission1.<v>.txt`) give the same
+picture hashes, every frame, on Linux x86-64 (clang 21), Windows x86-64
+(zig, under wine; and the SDL2 build), Linux aarch64 (zig's musl build
+under qemu-aarch64, and CI's AppImage build: clang 18 on Ubuntu 22.04
+arm64, run in its container under qemu) and the x86-64 AppImage (clang
+18, Ubuntu 22.04): us's hash file sha1 `85e914c8...`; eu's `a622d6fb...`
+(native, wine and zig's aarch64).
+CI has no disc, so there its packages only start (`--help`,
+`--version`).
 
 ## Planned
 
