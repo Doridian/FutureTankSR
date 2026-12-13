@@ -159,6 +159,10 @@ int host_net_option(int argc, char **argv, int *i) {
         opt.ice[opt.nice++] = argv[++*i];
         return 1;
     }
+    if (strcmp(a, "--net-relay") == 0) {
+        nt_relay_only = 1;
+        return 1;
+    }
     if (strcmp(a, "--net-log") == 0 && *i + 1 < argc) {
         opt.log_path = argv[++*i];
         return 1;
@@ -376,12 +380,19 @@ void host_net_init(void) {
     }
     if (nice == 0) {
         ice[nice++] = "stun:stun.l.google.com:19302";
-    } else {
-        for (int k = 0; k < nice; k++) {
-            ice[k] = strcmp(opt.ice[k], "none") == 0 ? NULL : opt.ice[k];
+        if (nt_relay_only) {
+            port_fatal("--net-relay: a TURN server (--net-ice turn:USER:PASS@HOST:PORT)\n");
         }
-        if (nice == 1 && !ice[0]) {
-            nice = 0;
+    } else {
+        /* (none: no server; with others, they alone) */
+        nice = 0;
+        for (int k = 0; k < opt.nice; k++) {
+            if (strcmp(opt.ice[k], "none") != 0) {
+                ice[nice++] = opt.ice[k];
+            }
+        }
+        if (nt_relay_only && nice == 0) {
+            port_fatal("--net-relay: a TURN server (--net-ice turn:USER:PASS@HOST:PORT)\n");
         }
     }
     hello_make();
@@ -391,6 +402,12 @@ void host_net_init(void) {
     }
     port_log("netplay: %s room %s (%s), player %d, input delay %d\n", opt.host ? "hosting" : "joining", opt.code,
              room_url(), host_net_local + 1, opt.delay);
+    for (int k = 0; k < nice; k++) {
+        /* (a TURN server's password left out) */
+        const char *at = strchr(ice[k], '@');
+        port_log("netplay: ICE server %s%s%s\n", strncmp(ice[k], "turn", 4) == 0 && at ? "turn(s):...@" : "",
+                 strncmp(ice[k], "turn", 4) == 0 && at ? at + 1 : ice[k], nt_relay_only ? " (relayed only)" : "");
+    }
     printf("netplay: room %s\n", opt.code);
     fflush(stdout);
     test_desync = getenv("PORT_NET_TEST_DESYNC") ? atol(getenv("PORT_NET_TEST_DESYNC")) : 0;

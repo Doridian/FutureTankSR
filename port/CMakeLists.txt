@@ -458,6 +458,12 @@ elseif(NOT EMSCRIPTEN AND PORT_NETPLAY STREQUAL "FETCH")
     elseif(WIN32)
         target_link_libraries(futuretanksr PRIVATE ws2_32 crypt32 bcrypt iphlpapi)
     endif()
+    # a TURN server for trying --net-ice turn: and --net-relay here (libjuice's
+    # own; docs/NETPLAY.md, "Internet play"), built only when asked for
+    if(NOT WIN32)
+        add_executable(futuretanksr_turn EXCLUDE_FROM_ALL tools/turn_server.c)
+        target_link_libraries(futuretanksr_turn PRIVATE LibJuice::LibJuiceStatic)
+    endif()
     # the licenses a package carries with it (NOTICES.md): BUILD/licenses
     # (OpenSSL's is the package's own: CI copies it there)
     foreach(lic libdatachannel:LICENSE libjuice:deps/libjuice/LICENSE usrsctp:deps/usrsctp/LICENSE.md

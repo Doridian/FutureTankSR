@@ -107,6 +107,7 @@ def main():
     ap.add_argument('--shots', type=int, default=0)
     ap.add_argument('--shot-from', type=int, default=1500)
     ap.add_argument('--timeout', type=float, default=900)
+    ap.add_argument('--turn-exe', help='a TURN server (futuretanksr_turn): a match only through it too')
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
     ok = True
@@ -140,6 +141,31 @@ def main():
                 print('state logs (player 1\'s view, player 2\'s view, the split screen replaying the pads): %s'
                       % ('the same' if same else 'DIFFER'))
                 ok = ok and same
+        # through a TURN server only (--net-relay): no host candidates, the
+        # packets relayed by futuretanksr_turn (libjuice's server) on 127.0.0.1
+        if a.turn_exe:
+            turn = subprocess.Popen([a.turn_exe, '3479', 'p28', 'secret'], stdout=subprocess.PIPE, text=True)
+            line = turn.stdout.readline().strip()
+            t = argparse.Namespace(**vars(a))
+            t.frames, t.shots = min(a.frames, 1500), 0
+            relay = ' --net-ice turn:p28:secret@127.0.0.1:3479 --net-relay --net-rtc-log 6'
+            t.host_args, t.join_args = a.host_args + relay, a.join_args + relay
+            t0 = time.time()
+            res = match(a.exe, a.disc, a.outdir, '.t', t, port, False)
+            dt = time.time() - t0
+            turn.terminate()
+            turn.wait()
+            logs = [os.path.join(a.outdir, '%s.t.net' % r) for r in ('host', 'join')]
+            outs = [open(os.path.join(a.outdir, '%s.t.out' % r)).read() for r in ('host', 'join')]
+            same = all(os.path.exists(p) for p in logs) and filecmp.cmp(logs[0], logs[1], shallow=False)
+            # (each peer's candidates given to the other: relayed ones only)
+            issued = [[ln for ln in o.splitlines() if 'Issuing local candidate' in ln] for o in outs]
+            relayed = all(c and all('typ relay' in ln for ln in c) for c in issued)
+            ok_t = same and relayed and all(res[r] == 0 for r in ('host', 'join'))
+            print('through TURN only (%s): %d frames in %.1f s, exits %s, %s: %s; the --net-logs %s; candidates %s'
+                  % (line, t.frames, dt, res['host'], res['join'], 'ok' if ok_t else 'FAILED',
+                     'the same' if same else 'DIFFER', 'relayed only' if relayed else 'NOT ONLY RELAYED'))
+            ok = ok and ok_t
         # a desync: the host's digest of frame 400 made wrong: both must see it
         # and stop (exit status 4)
         d = argparse.Namespace(**vars(a))

@@ -337,6 +337,8 @@ static void usage(void) {
             "  --net-server URL  the signaling server (matchbox's protocol; ws://127.0.0.1:3536)\n"
             "  --net-delay N     the input delay in frames (3); both players' must be the same\n"
             "  --net-ice URL     a STUN or TURN server (stun:stun.l.google.com:19302; none: none)\n"
+            "  --net-ice turn:USER:PASS@HOST:PORT  a TURN server (repeatable, with STUN's)\n"
+            "  --net-relay       only through the TURN server (neither address told the other)\n"
             "  --net-log FILE    each frame's pads and digest\n"
             "  --net-selftest    a data channel between two peers in this process, and exit\n"
             "                    (0: the build's transport works)\n"

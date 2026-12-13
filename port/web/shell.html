@@ -117,6 +117,11 @@
     <div class="row"><span>Signaling server</span><input type="text" id="netserver" size="26"
       value="ws://127.0.0.1:3536" spellcheck="false"></div>
     <div class="row"><span>Input delay (frames)</span><input type="text" id="netdelay" size="3" value="3"></div>
+    <div class="row"><span>STUN/TURN servers</span><input type="text" id="netice" size="26"
+      placeholder="stun:stun.l.google.com:19302" spellcheck="false"
+      title="space-separated: stun:HOST:PORT, turn:USER:PASS@HOST:PORT (empty: Google's public STUN server)"></div>
+    <div class="row"><span>Only through TURN</span><input type="checkbox" id="netrelay"
+      title="neither player's address is given to the other (needs a TURN server above)"></div>
     <div class="row"><span></span><span><button id="nethost">Host</button><button id="netjoin">Join</button></span></div>
     <p class="hint">Each player runs the game with their own disc and sees their own tank's view;
       only the controllers' buttons cross the network (WebRTC).  The host is player 1 and gives the
@@ -772,6 +777,9 @@
     keep('netroom', 'room');
     keep('netserver', 'server');
     keep('netdelay', 'delay');
+    keep('netice', 'ice');
+    if (q.get('relay') === '1' || localStorage.getItem('futuretanksr.netrelay') === '1') $('netrelay').checked = true;
+    $('netrelay').onchange = function () { localStorage.setItem('futuretanksr.netrelay', $('netrelay').checked ? '1' : '0'); };
     if (q.get('room')) $('net').open = true;
     var go = function (role) {
       if (!ready || !disc || disc.error) { status('Choose the disc first'); return; }
@@ -783,7 +791,9 @@
       if (role === 'join' && !$('netroom').value.trim()) { status('The host\'s room code first'); return; }
       netRole = role;
       var link = location.origin + location.pathname + '?room=' + encodeURIComponent($('netroom').value.trim()) +
-        '&server=' + encodeURIComponent($('netserver').value.trim());
+        '&server=' + encodeURIComponent($('netserver').value.trim()) +
+        ($('netice').value.trim() ? '&ice=' + encodeURIComponent($('netice').value.trim()) : '') +
+        ($('netrelay').checked ? '&relay=1' : '');
       $('netlink').textContent = 'For player 2: ' + link;
       start();
     };
@@ -799,6 +809,8 @@
     if (netRole) {
       args.push('--netplay', netRole, $('netroom').value.trim(), '--net-server', $('netserver').value.trim(),
                 '--net-delay', String(parseInt($('netdelay').value, 10) || 0));
+      $('netice').value.trim().split(/\s+/).filter(Boolean).forEach(function (u) { args.push('--net-ice', u); });
+      if ($('netrelay').checked) args.push('--net-relay');
       status('Online match: room ' + $('netroom').value.trim() + ', waiting for the other player...');
     }
     return args;

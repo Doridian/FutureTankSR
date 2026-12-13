@@ -11,7 +11,7 @@
 #include "rtc/rtc.h"
 
 /* rtc_web.js's */
-int rtcw_pc_new(const char *ice);
+int rtcw_pc_new(const char *ice, int relay);
 int rtcw_dc_new(int pc, const char *label, int ordered, int max_retransmits);
 int rtcw_ws_new(const char *url);
 
@@ -30,7 +30,7 @@ int rtcCreatePeerConnection(const rtcConfiguration *config) {
         strcat(ice, config->iceServers[i]);
         strcat(ice, "\n");
     }
-    pc = rtcw_pc_new(ice);
+    pc = rtcw_pc_new(ice, config->iceTransportPolicy == RTC_TRANSPORT_POLICY_RELAY);
     free(ice);
     return pc;
 }

@@ -643,6 +643,9 @@ PORT_NET_BUILD       ?= build/port-net
 PORT_NET_STATE_BUILD ?= build/port-net-state
 PORT_NET_FRAMES      ?= 3000
 PORT_NET_CMAKE_FLAGS ?=
+# PORT_NET_TURN: a TURN server (a PORT_NETPLAY=FETCH build's futuretanksr_turn,
+# `cmake --build BUILD --target futuretanksr_turn`): a match only through it too
+PORT_NET_TURN        ?=
 
 .PHONY: port-net-check
 port-net-check:
@@ -655,7 +658,7 @@ port-net-check:
 	nice -n 10 cmake --build $(PORT_NET_STATE_BUILD)
 	$(PYTHON) port/tools/net_check.py $(PORT_NET_BUILD)/futuretanksr disc/$(VERSION)/*.cue \
 		$(BUILD_DIR)/port-net-check --version $(VERSION) --frames $(PORT_NET_FRAMES) \
-		--state-exe $(PORT_NET_STATE_BUILD)/futuretanksr
+		--state-exe $(PORT_NET_STATE_BUILD)/futuretanksr $(if $(PORT_NET_TURN),--turn-exe $(PORT_NET_TURN))
 
 # The port's movies and CD audio (port/mdec/, port/xa/, their READMEs):
 # - test_mdec, test_xa (in selftest): disc-free unit tests.

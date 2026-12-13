@@ -39,6 +39,10 @@ typedef struct {
 /* the room's url (ws://host:port/room), the ICE servers (stun:..., turn:...),
    libdatachannel's log level (0 none ... 6 verbose) */
 NetTransport *nt_open(const char *url, const char *const *ice, int nice, int log_level);
+/* set before nt_open: only relayed candidates, through a TURN server (no
+   host or server-reflexive ones: neither peer's address is given to the
+   other) */
+extern int nt_relay_only;
 void nt_close(NetTransport *t);
 /* the next event (NT_EV_NONE: none waiting) */
 int nt_poll(NetTransport *t, NtEvent *ev);

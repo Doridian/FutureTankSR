@@ -25,7 +25,8 @@ place, and player 2 the second.
 | `--netplay join CODE` | join the host's room, as player 2 |
 | `--net-server URL` | the signaling server, `ws://` or `wss://` (default `ws://127.0.0.1:3536`); the room is `URL/futuretanksr-<version>-<CODE>` |
 | `--net-delay N` | the input delay, in frames (default 3); both players' must be the same |
-| `--net-ice URL` | a STUN or TURN server, repeatable (default `stun:stun.l.google.com:19302`; `none`: host candidates only) |
+| `--net-ice URL` | a STUN or TURN server, repeatable (default `stun:stun.l.google.com:19302`; `none`: host candidates only); a TURN server is `turn:USER:PASS@HOST:PORT` (or `turns:`) |
+| `--net-relay` | only relayed candidates, through the TURN server given with `--net-ice` (neither player's address is given to the other) |
 | `--net-log FILE` | each frame's two pads and digest (`frame pad1 pad2 digest`) |
 | `--net-rtc-log` | libdatachannel's own log |
 | `--pads FILE` | no match: both pads replayed from a match's `--net-log` |
@@ -125,9 +126,64 @@ game's code is in its loop.
 - **Mixed matches**: a page and a native build can play each other.
 
 The page's "Online match" section has the room code, the server and the
-input delay, and Host and Join buttons.  `?room=CODE&server=URL` in the
-address fills it in, and the page shows that address for player 2 once
-it hosts.  A page served over https needs a `wss://` server.
+input delay, the STUN/TURN servers (space-separated, as `--net-ice`;
+empty is the default STUN server) and "Only through TURN" (`--net-relay`),
+and Host and Join buttons.  `?room=CODE&server=URL&ice=...&relay=1` in
+the address fills it in, and the page shows that address for player 2
+once it hosts.  A page served over https needs a `wss://` server.
+
+## Internet play
+
+Each peer gathers its candidates (ICE): its own addresses ("host"), the
+address a STUN server sees it at ("srflx", the router's outside address),
+and with a TURN server an address on that server that relays its packets
+("relay").  The peers try the pairs and keep the first that works.
+
+- **STUN by default**: Google's public `stun:stun.l.google.com:19302`,
+  unless `--net-ice` names others (each given replaces the default; `none`
+  leaves only the host's own addresses, for a LAN).  Two players behind
+  ordinary home routers (endpoint-independent mapping) connect directly
+  this way.
+- **TURN** for what STUN can't cross (symmetric NATs, carrier-grade NAT,
+  firewalls that only let a relay through): `--net-ice
+  turn:USER:PASS@HOST:PORT`, alongside the STUN server or alone.  The
+  port has no TURN server of its own on the internet: a player runs one
+  (coturn, eturnal, or libjuice's) or uses a service's.  The log names
+  each ICE server, a TURN server's password left out.
+- **`--net-relay`**: only relayed candidates are given to the other peer,
+  so neither learns the other's address (the browser's
+  `iceTransportPolicy: "relay"`, libdatachannel's
+  `RTC_TRANSPORT_POLICY_RELAY`).  Without a TURN server it stops.
+- `port/tools/turn_server.c` (`futuretanksr_turn`, built on request in a
+  `PORT_NETPLAY=FETCH` build: `cmake --build BUILD --target
+  futuretanksr_turn`) is libjuice's own STUN and TURN server, for trying
+  these here; not for the internet.
+
+**Tested** (2026-12-12, us, x86-64; libdatachannel 0.24.1 fetched, with
+libjuice; Firefox 151 from Playwright):
+
+- Native against native with the default STUN server: each peer gathered
+  its host candidates and one server-reflexive candidate from Google's
+  server, and the 900-frame match's two `--net-log`s were the same.
+- Native against native relayed only through `futuretanksr_turn` on
+  127.0.0.1 (`make port-net-check PORT_NET_TURN=...`'s "through TURN
+  only"): each peer gave the other relayed candidates only, and the
+  1500-frame match's two `--net-log`s were the same.
+- The page in Firefox (`web_check.mjs --browser firefox`, the software
+  renderer: headless Firefox has no WebGL here) joining a native host:
+  1500 frames, every digest compared, no desync, with the default STUN
+  server, and again relayed only on both sides through
+  `futuretanksr_turn` on the machine's LAN address (Firefox leaves out
+  loopback addresses, so a TURN server on 127.0.0.1 can't be reached
+  from it).
+
+**Not tested**: two machines on different networks across the
+internet (only one machine here: the STUN server's answer was real,
+but both peers were behind the same NAT), a public TURN service, and
+Safari: Playwright's WebKit (WPE) can't open an EGL display on this
+machine, and WebKit on Linux isn't Safari anyway.  Safari has had
+`RTCPeerConnection` and data channels since 11, and the page uses
+nothing beyond them.
 
 ## The checks
 
@@ -144,6 +200,7 @@ signal_server.py:
 | match, state | the same match with the state build under `setarch -R`: both players' `--state-log`s and the split screen's (a third run replaying the match's pads with `--pads`) are the same, line for line |
 | desync | `PORT_NET_TEST_DESYNC=400` on the host makes its digest of frame 400 wrong: both peers report frame 400 and stop (exit status 4) |
 | refusal | a joiner with another `--net-delay`: both refuse the match (exit status 1, the reason in their logs) |
+| through TURN only | with `PORT_NET_TURN=BUILD/futuretanksr_turn`: a 1500-frame match with `--net-relay` through it on 127.0.0.1; each peer gives the other relayed candidates only, and the two `--net-log`s are the same |
 
 Run on 2026-12-12 (us, x86-64, libdatachannel 0.25.0 with libnice):
 
@@ -174,6 +231,7 @@ other in headless Chromium:
 - **Lockstep**: the game waits for the slower or farther player.  A
   player who leaves leaves a blank pad: their tank stands still, and
   the match goes on.
-- **Not tested**: eu (it has no versus scripts yet), a match across the
-  internet (STUN, TURN), Firefox and Safari, Windows and macOS builds
-  with the transport.
+- **Not tested**: eu (it has no versus scripts yet), a match between two
+  networks across the internet, Safari ("Internet play"), Windows and
+  macOS builds with the transport on their own systems (CI runs their
+  `--net-selftest`).

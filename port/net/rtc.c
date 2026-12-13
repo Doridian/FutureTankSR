@@ -69,6 +69,7 @@ struct NetTransport {
 };
 
 static NetTransport *g;         /* (one transport in a process: the callbacks find it here) */
+int nt_relay_only;              /* only relayed candidates (TURN): rtc.h */
 
 static double now_s(void) {
     struct timespec t;
@@ -273,6 +274,8 @@ static Link *new_link(NetTransport *t, const char *id, int offerer) {
     memset(&c, 0, sizeof c);
     c.iceServers = t->ice;
     c.iceServersCount = t->nice;
+    if (nt_relay_only)
+        c.iceTransportPolicy = RTC_TRANSPORT_POLICY_RELAY;
     l->pc = rtcCreatePeerConnection(&c);
     if (l->pc < 0) {
         port_log("netplay: can't make a peer connection\n");
@@ -745,6 +748,8 @@ int nt_selftest(double timeout_s) { (void)timeout_s; return -1; }
 #else /* no transport: --netplay says so (port/host/netplay.c) */
 
 #include "rtc.h"
+
+int nt_relay_only;
 
 NetTransport *nt_open(const char *url, const char *const *ice, int nice, int log_level) {
     (void)url, (void)ice, (void)nice, (void)log_level;
