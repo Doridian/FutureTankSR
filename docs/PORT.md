@@ -393,6 +393,17 @@ buttons).  us has three besides mission1:
   selections, the arena selection (HOT TREADS), the split-screen match
   played by both controllers.
 
+eu has the same three (missions.eu.txt 17100 frames, saveload.eu.txt
+8700, twoplayer.eu.txt 5400): us's on eu's frames, the menu 100 frames
+later and the missions 300 earlier, each checkpoint looked at in the
+emulator; and versus.eu.txt with versus2.eu.txt for `port-net-check`.
+What eu's found: the briefing's wait (49BA0's `func_8005A458`) idled
+before its first poll of the pad, so a press that came the frame after
+it started had no poll that saw the button up, and was lost (now it
+polls first, as the PlayStation's loop does at once); a vertical blank
+coming inside the pools' reset (`func_800219C4`'s mark); the emulator's
+movie sectors, which the port's drive took sooner (below).
+
 What they found: the second player's setting that D924's
 `func_80021330` returns (34B68 draws the sight in the middle of each
 half while it isn't 0) read `D_801F8590[kind]`, which the port defined
@@ -2903,16 +2914,16 @@ them in full):
   port-check`): none of us's or eu's over mission1, but for the 599
   pixels of eu's tracers the emulator's GPU plugin draws wrong (Mednafen's
   GPU draws them as the port: `port/tools/emu_exceptions/mission1.eu.txt`).
-  The other scripts (above, "Other scripts"), us: saveload's 8993 frames
-  all the emulator's; twoplayer's but 4 (4833-4836: 628 pixels at the
-  edges of the lower half's terrain, the same commands on both sides, not
-  looked into further); missions' to frame 8538 with the PlayStation's
-  heap size, where the heap ran out on the host (below), and with twice
-  the words (now the port's) to 17153, then 6 frames (17154-17156,
-  17318-17320) of a Gouraud line run off the bottom of the screen, which
-  the port shades from its true start and the emulator doesn't (the
-  port's 90 where the line's colour is about 97, the emulator's 24).
-  eu's scripts for these are still to write.
+  The other scripts (above, "Other scripts"): us's saveload, twoplayer
+  and missions and eu's saveload, twoplayer and missions pass, with
+  their exception files (port/tools/emu_exceptions/: the emulator's GPU
+  plugin's wrong pixels, which Mednafen's GPU draws as the port, and
+  twoplayer's `.timing.txt`, the second player's terrain light that the
+  vertical blank's interrupt changes inside 53F38's loop in the
+  emulator), but for eu's missions from 16989: 3 frames of 85 pixels
+  (155,111-180,115) with the game's commands the same word for word, and
+  at 17100 three objects' stamps one apart (`D_800B803C`, `D_800D1074`)
+  and one of `D_800C7B64`'s at another place: not looked into yet.
 - **The debug menus' string tables** (8E34's lists' `unkC`: `D_8008FF04`,
   `D_8008FF28`, `D_8009025C`, `D_80090270`, `D_800902F4`, `D_8009030C`,
   `D_801F8668`, `D_801F8694`): arrays of `char *` no C declares, which
@@ -2938,10 +2949,9 @@ them in full):
 - **eu**: runs mission1.eu.txt to its end, the emulator's frame for frame
   but for the emulator's own wrong pixels (`make port-check`, above).
 - **Determinism**: the game's variables against the emulator's RAM
-  agree but for the heap's marks and the differences "References" lists
-  (the second controller plugged in on the port, values taken at a
-  different point of the frame, unions holding pointers), not yet each
-  explained or made the same; eu's not compared yet; the GL
+  (`make port-ram-check`) agree in every script of us's and eu's but for
+  the allow list's one entry (the looping sounds' voices, libsnd's choice
+  by the SPU's envelopes) and eu's missions at 17100 (above); the GL
   renderer's pictures on radeonsi with delta colour compression and its
   background shader variants (a frame now and then, "Determinism" above); the two
   unset reads MemorySanitizer finds (harmless with locals zeroed).
