@@ -171,6 +171,92 @@ static int calc_deltas(Deltas *d, const PsxVertex *A, const PsxVertex *B, const 
     return 1;
 }
 
+#if defined(__GNUC__) || defined(__clang__)
+#define ALWAYS_INLINE inline __attribute__((always_inline))
+#else
+#define ALWAYS_INLINE inline
+#endif
+
+/* A span's pixels, as plot() and texel() draw them, for one kind of
+   primitive: the kind's flags and the texture's depth are constants where
+   draw_span calls it, so that each kind gets a loop of its own, and the
+   state is read once into locals (the stores into VRAM, uint16_t, could
+   otherwise be the state's own fields to the compiler) */
+static ALWAYS_INLINE void span_kind(PsxSoft *s, const PsxDrawState *st, int y, int x, int w, Interp ig,
+                                    const Deltas *d, int dither, int textured, int raw, int semi, int depth) {
+    static const int no_dither[4] = {0, 0, 0, 0};
+    uint16_t *row = &s->vram[(y & 511) * PSXGPU_VRAM_W];
+    const uint16_t mask_check = st->mask_check, mask_set = st->mask_set;
+    const int abr = st->abr;
+    const int *drow = no_dither;
+    if (dither)
+        drow = dither_matrix[y & 3];
+    const int u_and = ~(st->tw_mask_x * 8) & 0xFF, u_or = (st->tw_ofs_x & st->tw_mask_x) * 8 & 0xFF;
+    const int v_and = ~(st->tw_mask_y * 8) & 0xFF, v_or = (st->tw_ofs_y & st->tw_mask_y) * 8 & 0xFF;
+    const int tpage_x = st->tpage_x, tpage_y = st->tpage_y;
+    const uint16_t *clut = &s->vram[(st->clut_y & 511) * PSXGPU_VRAM_W];
+    const int clut_x = st->clut_x;
+    const uint32_t du = d->du_dx, dv_ = d->dv_dx, dr = d->dr_dx, dg = d->dg_dx, db = d->db_dx;
+    uint64_t pixels = 0;
+    for (; w > 0; w--, x++, ig.u += du, ig.v += dv_, ig.r += dr, ig.g += dg, ig.b += db) {
+        int r = (int) (ig.r >> ISHIFT), g = (int) (ig.g >> ISHIFT), b = (int) (ig.b >> ISHIFT);
+        int dv = drow[x & 3];
+        uint16_t fore, bit15 = 0;
+        int blend = semi;
+        if (textured) {
+            int u = ((int) (ig.u >> ISHIFT) & u_and) | u_or, v = ((int) (ig.v >> ISHIFT) & v_and) | v_or;
+            const uint16_t *trow = &s->vram[((tpage_y + v) & 511) * PSXGPU_VRAM_W];
+            uint16_t t;
+            if (depth == 0) {
+                uint16_t tw = trow[(tpage_x + (u >> 2)) & 1023];
+                t = clut[(clut_x + ((tw >> ((u & 3) * 4)) & 0xF)) & 1023];
+            } else if (depth == 1) {
+                uint16_t tw = trow[(tpage_x + (u >> 1)) & 1023];
+                t = clut[(clut_x + ((tw >> ((u & 1) * 8)) & 0xFF)) & 1023];
+            } else {
+                t = trow[(tpage_x + u) & 1023];
+            }
+            if (!t)
+                continue;
+            fore = raw ? t : modulate(t, r, g, b, dv);
+            bit15 = t & 0x8000;
+            blend = semi && bit15;
+        } else {
+            fore = (uint16_t) (to5(r, dv) | to5(g, dv) << 5 | to5(b, dv) << 10);
+        }
+        uint16_t *px = &row[x & 1023];
+        uint16_t bg = *px;
+        if (bg & mask_check)
+            continue;
+        if (blend) {
+            int fr = fore & 31, fg = (fore >> 5) & 31, fb = (fore >> 10) & 31;
+            int br = bg & 31, bgc = (bg >> 5) & 31, bb = (bg >> 10) & 31;
+            int cr, cg, cb;
+            switch (abr) {
+            case 0:
+                cr = (br + fr) >> 1, cg = (bgc + fg) >> 1, cb = (bb + fb) >> 1;
+                break;
+            case 1:
+                cr = br + fr, cg = bgc + fg, cb = bb + fb;
+                break;
+            case 2:
+                cr = br - fr, cg = bgc - fg, cb = bb - fb;
+                break;
+            default:
+                cr = br + (fr >> 2), cg = bgc + (fg >> 2), cb = bb + (fb >> 2);
+                break;
+            }
+            cr = cr < 0 ? 0 : cr > 31 ? 31 : cr;
+            cg = cg < 0 ? 0 : cg > 31 ? 31 : cg;
+            cb = cb < 0 ? 0 : cb > 31 ? 31 : cb;
+            fore = (uint16_t) (cr | cg << 5 | cb << 10);
+        }
+        *px = (uint16_t) ((fore & 0x7FFF) | (bit15 ? 0x8000 : 0) | mask_set);
+        pixels++;
+    }
+    s->pixels += pixels;
+}
+
 static void draw_span(PsxSoft *s, const PsxPrim *p, int y, int x_start, int x_bound, Interp ig, const Deltas *d) {
     const PsxDrawState *st = &p->st;
     int x = x_start, w = x_bound - x_start;
@@ -184,22 +270,27 @@ static void draw_span(PsxSoft *s, const PsxPrim *p, int y, int x_start, int x_bo
         return;
     add_dx(&ig, d, x);
     add_dy(&ig, d, y);
-    int textured = p->flags & PSXPRIM_TEXTURED, raw = p->flags & PSXPRIM_RAW, semi = p->flags & PSXPRIM_SEMI;
-    int dither_on = st->dither && ((p->flags & PSXPRIM_SHADED) || (textured && !raw));
-    const int *drow = dither_matrix[y & 3];
-    for (; w > 0; w--, x++, add_dx(&ig, d, 1)) {
-        int r = (int)(ig.r >> ISHIFT), g = (int)(ig.g >> ISHIFT), b = (int)(ig.b >> ISHIFT);
-        int dv = dither_on ? drow[x & 3] : 0;
-        if (textured) {
-            uint16_t t = texel(s, st, (int)(ig.u >> ISHIFT), (int)(ig.v >> ISHIFT));
-            if (!t)
-                continue;
-            uint16_t c = raw ? t : modulate(t, r, g, b, dv);
-            plot(s, st, x, y, c, semi && (t & 0x8000), t & 0x8000);
-        } else {
-            plot(s, st, x, y, (uint16_t)(to5(r, dv) | to5(g, dv) << 5 | to5(b, dv) << 10), semi, 0);
-        }
+    int textured = (p->flags & PSXPRIM_TEXTURED) != 0, raw = (p->flags & PSXPRIM_RAW) != 0;
+    int semi = (p->flags & PSXPRIM_SEMI) != 0;
+    int dt = st->dither && ((p->flags & PSXPRIM_SHADED) || (textured && !raw));
+    if (!textured) {
+        if (semi)
+            span_kind(s, st, y, x, w, ig, d, dt, 0, 0, 1, 0);
+        else
+            span_kind(s, st, y, x, w, ig, d, dt, 0, 0, 0, 0);
+        return;
     }
+    int depth = st->tex_depth > 2 ? 2 : st->tex_depth;
+#define KIND(dep) do { \
+        if (raw) { if (semi) span_kind(s, st, y, x, w, ig, d, dt, 1, 1, 1, dep); else span_kind(s, st, y, x, w, ig, d, dt, 1, 1, 0, dep); } \
+        else { if (semi) span_kind(s, st, y, x, w, ig, d, dt, 1, 0, 1, dep); else span_kind(s, st, y, x, w, ig, d, dt, 1, 0, 0, dep); } \
+    } while (0)
+    switch (depth) {
+    case 0: KIND(0); break;
+    case 1: KIND(1); break;
+    default: KIND(2); break;
+    }
+#undef KIND
 }
 
 #define SWAP(a, b) do { PsxVertex t_ = (a); (a) = (b); (b) = t_; } while (0)
