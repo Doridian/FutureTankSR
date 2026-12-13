@@ -81,9 +81,6 @@ APART = {
 # Arrays the C declares without a size whose code reaches further than the
 # data the original gives them: the port defines them with this many.
 HOST_COUNT = {
-    # D924's func_80021330 reads it by a unit's kind, 0-2: D_801F8594[2]
-    # (4B16C) are its 1 and 2, labels of their own
-    'D_801F8590': 3,
     # D_80103040's words (B9E8.h): func_8001C3DC takes both frames' POLY_GT4
     # pools from it, 2 * 0x258 of them, 0xF3C0 bytes of its 0x10000 on the
     # PlayStation (52 bytes each) but 0x12C00 on the host (64: the tag is a

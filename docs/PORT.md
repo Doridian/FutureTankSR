@@ -299,6 +299,45 @@ the vertical blank; the port's frame n ends at its n-th blank
 (`port_vblanks == n`).  The script's buttons for frame n are the ones the
 BIOS reads in the blank that starts it, as psx_run's.
 
+**Other scripts**: `PORT_SCRIPT=NAME` checks tools/inputs/NAME.<v>.txt
+instead of mission1's, in build/<v>/port-check-NAME/, for the frames its
+`# length: N` line gives.  A script's `#poke FRAME NAME[+OFFSET] VALUE`
+lines (a comment to psx_run) set the 32-bit word at a game variable
+before frame FRAME runs, on both sides: the port reads them itself, by
+the variable's name (port/host/input.c, through game_vars.py's tables),
+and the Makefile hands psx_run the link map's addresses as
+`$PSX_RUN_POKE` (tools/script_pokes.py).  `2:BUTTON` is controller 2's
+(psx_run plugs controller 2 in only for a script that presses its
+buttons).  us has three besides mission1:
+
+- `missions` (17400 frames): six missions in a row, the first five won
+  by pokes (D_801F8548 5, D_801F8544 14, what the level script's "won"
+  opcode does, as card_check.py), the level's movie left out by CROSS
+  held at its start (the emulator's MDEC rounds the movies' pictures its
+  own way, port/mdec/README.md), the results, the prototype selection,
+  the briefings and the missions in play: Hidden Desert Base, Occupied
+  City, Enemy Air Base, Canyon Run, Wastelands, Fortified City;
+- `saveload` (9000 frames): the first mission won, the game saved on a
+  blank card from its results, the second mission, the pause menu's
+  OPTIONS and MAP, then LOAD and the saved game played from its briefing;
+- `twoplayer` (5400 frames): the two-player mode, both prototype
+  selections, the arena selection (HOT TREADS), the split-screen match
+  played by both controllers.
+
+What they found: the second player's setting that D924's
+`func_80021330` returns (34B68 draws the sight in the middle of each
+half while it isn't 0) read `D_801F8590[kind]`, which the port defined
+apart from `D_801F8594[2]` (exe_data's `HOST_COUNT`), never written: it
+is `D_801F8594[kind - 1]` (GCC takes the -1 into the address, the label
+the disassembly gave), and 34B68's `D_801F8598[unk568]` the same way
+`D_801F859C[unk568 - 1]` (a count per player, 3370's).  And with a
+movie that plays (the levels' movies after a win), the port's drive,
+without seek times, streams the first frames about 25 vertical blanks
+sooner than the emulator's: the ring (32 sectors) is full while the game
+is still busy and frames 5-7 and 9 are lost, so the picture runs 3 frames
+ahead; with no frame lost every frame is the emulator's but for its MDEC
+rounding.  That is for the drive's seek times ("Left to do").
+
 Bugs this found, now fixed: B9E8's POLY_GT4 pools (0x12C00 bytes on the
 host) overran `D_801E7D08` (0x10000) into .sdata, which made the
 player's camera an unknown mode and nothing 3D was drawn (exe_data's
@@ -2038,7 +2077,8 @@ them in full):
 
 ## Left to do
 
-- **Sound and movies**: the drive's seek times; LEVELS.XA's 18900 Hz
+- **Sound and movies**: the drive's seek times (without them a level's
+  movie loses frames 5-7 and 9 of its ring, "Other scripts" above); LEVELS.XA's 18900 Hz
   channels at double speed checked against the hardware (Mednafen's rule
   drops every second sector); a "better sound" interpolation option
   (port/spu); `--no-hq-audio` with it.  The libspu waits' samples
@@ -2050,20 +2090,33 @@ them in full):
   here); swapping cards while the game runs (a window's menu, the flag
   set again).
 - **The frames that still differ from the emulator's** (`make
-  port-check`): none of us's or eu's, but for the 599 pixels of eu's
-  tracers the emulator's GPU plugin draws wrong (Mednafen's GPU draws them
-  as the port: `port/tools/emu_exceptions/mission1.eu.txt`).  Longer
-  runs, other missions and the other scripts haven't been compared.
+  port-check`): none of us's or eu's over mission1, but for the 599
+  pixels of eu's tracers the emulator's GPU plugin draws wrong (Mednafen's
+  GPU draws them as the port: `port/tools/emu_exceptions/mission1.eu.txt`).
+  The other scripts (above, "Other scripts"), us: saveload's 8993 frames
+  all the emulator's; twoplayer's but 4 (4833-4836: 628 pixels at the
+  edges of the lower half's terrain, the same commands on both sides, not
+  looked into further); missions' to frame 8538 with the PlayStation's
+  heap size, where the heap ran out on the host (below), and with twice
+  the words (now the port's) to 17153, then 6 frames (17154-17156,
+  17318-17320) of a Gouraud line run off the bottom of the screen, which
+  the port shades from its true start and the emulator doesn't (the
+  port's 90 where the line's colour is about 97, the emulator's 24).
+  eu's scripts for these are still to write.
 - **The debug menus' string tables** (8E34's lists' `unkC`: `D_8008FF04`,
   `D_8008FF28`, `D_8009025C`, `D_80090270`, `D_800902F4`, `D_8009030C`,
   `D_801F8668`, `D_801F8694`): arrays of `char *` no C declares, which
   exe_data copies as bytes, 4-byte pointers that a 64-bit host reads as 8;
   the debug menu and the sound test would read wild pointers for those
-  values (not reached by the scripts).
-  exe_data would have to type data a pointer reaches by the pointer's type.
+  values (not reached by the scripts).  exe_data types such data by the
+  type of the pointer that reaches it only when that type has no pointers
+  (the pads' button tables, for a big-endian host).
 - **The game's heap**: twice the PlayStation's words on the port ("The
-  sanitizers' reports", above);
-  its allocations are word-aligned, so the sanitizer build leaves
+  sanitizers' reports", above): with the PlayStation's it ran short on the
+  64-bit host in the third mission (missions.us.txt, frame 8534: 53F38's
+  `func_80065EF4` taking an `UnkStruct_80063880` off the bottom sets
+  `unkDB6EC`, and `func_800130C8` ends the mission loop with state 0x2F).
+  Its allocations are word-aligned, so the sanitizer build leaves
   alignment out, and a host that traps on unaligned 8-byte loads would
   need them 8-aligned (the wrappers in each file round the sizes their own
   way).

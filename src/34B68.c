@@ -3524,7 +3524,7 @@ void func_800541AC(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
             } else {
                 func_8005A644(&D_8008EBD0, 0x21, arg1->unk568, 0);
             }
-            s = func_8005A740(&D_8008EBD0, 0, D_801F8598[arg1->unk568]);
+            s = func_8005A740(&D_8008EBD0, 0, D_801F859C[arg1->unk568 - 1]);
             goto draw;
         case 1:
             if (arg1->unk568 == 2) {
@@ -3532,7 +3532,7 @@ void func_800541AC(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
             } else {
                 func_8005A644(&D_8008EBD0, 0x21, arg1->unk568, 0);
             }
-            s = func_8005A740(&D_8008EBD0, 0, D_801F8598[arg1->unk568]);
+            s = func_8005A740(&D_8008EBD0, 0, D_801F859C[arg1->unk568 - 1]);
             goto draw;
         default:
             goto draw;
