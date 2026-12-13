@@ -2384,7 +2384,7 @@ picture hashes, every frame, on Linux x86-64 (clang 21), Windows x86-64
 under qemu-aarch64, and CI's AppImage build: clang 18 on Ubuntu 22.04
 arm64, run in its container under qemu) and the x86-64 AppImage (clang
 18, Ubuntu 22.04): us's hash file sha1 `85e914c8...`; eu's `a622d6fb...`
-(native, wine and zig's aarch64).
+(native, wine and zig's aarch64).  (Those were before the drive's seek times; the hashes now are port/ref/mission1.<v>.txt's, `make port-ref-check`.)
 CI has no disc, so there its packages only start (`--help`,
 `--version`).
 
@@ -2407,8 +2407,8 @@ with zig's own clang and headers (`PORT_AST_ZIG`: cross-zig.cmake writes
 `zig-ast-cc`, a wrapper with zig's include paths), since the host's
 glibc headers don't parse for it.
 
-It holds, us, mission1's 7800 frames (2026-12-12): s390x and i386 give
-x86-64's picture hashes, digests and sound (`port/ref/mission1.us.txt`).  Big-endian
+It holds, us and eu, mission1's 7800 frames (2026-12-12): s390x and i386
+give x86-64's picture hashes, digests and sound (`port/ref/mission1.<v>.txt`).  Big-endian
 aarch64 was tried first and dropped: zig's clang vectorises the MDEC's
 IDCT table setup into NEON loads that come out wrong there (the tables
 were zeros, under qemu-aarch64_be at least).
@@ -2548,8 +2548,7 @@ them in full):
   agree but for the heap's marks and the differences "References" lists
   (the second controller plugged in on the port, values taken at a
   different point of the frame, unions holding pointers), not yet each
-  explained or made the same; eu's port-hosts-check not run (us's holds);
-  the GL
+  explained or made the same; eu's not compared yet; the GL
   renderer's pictures on radeonsi with delta colour compression and its
   background shader variants (a frame now and then, "Determinism" above); the two
   unset reads MemorySanitizer finds (harmless with locals zeroed).
