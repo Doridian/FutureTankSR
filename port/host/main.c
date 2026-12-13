@@ -175,6 +175,7 @@ void port_host_vblank(void) {
         port_log("stopped at frame %u (picture %08x)\n", port_vblanks, host_frame_hash());
         host_interp_report();
         host_distance_report();
+        host_views_report();
         exit(0);
     }
     if (host_headless) {
@@ -259,6 +260,7 @@ static void usage(void) {
             "  --shot-every N\n"
             "  --shot-from N     no shots before frame N\n"
             "  --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)\n"
+            "  --input2 SCRIPT   controller 2 from a script\n"
             "  --key BUTTON=KEY  a key for a button of pad 1 (CROSS=Space, L1=Left Shift: SDL's\n"
             "                    key names, none); the first for a button replaces its keys\n"
             "  --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)\n"
@@ -302,6 +304,8 @@ static void usage(void) {
             "                    the game puts it\n"
             "  --draw-distance N the world drawn N times as far (1: the game's, the default; up\n"
             "                    to max, 2.5), the fog pushed out with it\n"
+            "  --view N          two players: player N's own view, the whole window as one\n"
+            "                    player's (1 or 2; split: the game's split screen, the default)\n"
             "  --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro\n"
             "                    movie or logos (the default with a window, without --input)\n"
             "  --no-skip-intro   show them\n"
@@ -352,6 +356,9 @@ int main(int argc, char **argv) {
             host_shot_dir = argv[++i];
         } else if (strcmp(a, "--input") == 0 && i + 1 < argc) {
             host_input_script(argv[++i]);
+            scripted = 1;
+        } else if (strcmp(a, "--input2") == 0 && i + 1 < argc) {
+            host_input_script_pad(argv[++i], 1);
             scripted = 1;
         } else if (strcmp(a, "--key") == 0 && i + 1 < argc) {
             host_input_key(argv[++i]);
@@ -453,6 +460,15 @@ int main(int argc, char **argv) {
             if (strcmp(argv[i], "max") != 0 && host_draw_distance < 1) {
                 port_fatal("--draw-distance %s: a number from 1 (the game's) or max\n", argv[i]);
             }
+        } else if (strcmp(a, "--view") == 0 && i + 1 < argc) {
+            i++;
+            if (strcmp(argv[i], "split") == 0) {
+                host_view_player = -1;
+            } else if (strcmp(argv[i], "1") == 0 || strcmp(argv[i], "2") == 0) {
+                host_view_player = argv[i][0] - '1';
+            } else {
+                port_fatal("--view %s: 1, 2 or split\n", argv[i]);
+            }
         } else if (strcmp(a, "--skip-intro") == 0) {
             host_skip_intro = 1;
         } else if (strcmp(a, "--no-skip-intro") == 0) {
@@ -509,6 +525,7 @@ int main(int argc, char **argv) {
     host_audio_init(wav); /* the SPU, before the game's first sound call */
     host_cards_init();
     host_distance_init();
+    host_views_init();
     if (timing_path) {
         port_timing_load(timing_path);
     }

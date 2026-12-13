@@ -264,7 +264,7 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
     host/cards.c host/discfind.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c
-    host/interp.c host/precise.c ${GEN}/hdtext_font.c
+    host/interp.c host/precise.c host/views.c host/netplay.c ${GEN}/hdtext_font.c
     host/pack.c host/pack_zip.c host/pack_yaml.c host/pack_stb.c
     ${GEN}/exe_fill.c ${GEN}/game_vars.c
     $<TARGET_OBJECTS:sr_game>)
@@ -275,7 +275,7 @@ target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -We
 # hdtext.c reads the game's font tables through the game's headers
 set_source_files_properties(host/hdtext.c host/interp.c host/precise.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include)
 # distance.c calls the game's drawing functions, with its names for parts of others
-set_source_files_properties(host/distance.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include
+set_source_files_properties(host/distance.c host/views.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include
     COMPILE_OPTIONS "-include;${GEN}/port_aliases.h" OBJECT_DEPENDS ${GEN}/port_aliases.h)
 # the game's C and the libraries call each other both ways (Apple's ld
 # searches every archive again by itself, and has no --start-group)

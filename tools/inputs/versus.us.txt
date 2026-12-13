@@ -1,0 +1,37 @@
+# Controller 1 of the two-player game (us, NTSC: 60 frames a second), from
+# power-on with blank memory cards, with tools/inputs/versus2.us.txt on
+# controller 2 (tools/src/psx_run.c has the format: FRAME HELD... [every N
+# TAPPED...]; the port's --input and --input2, docs/PORT.md "Multiplayer").
+#
+# Where the game is (frames of the port's own run): the intro movie skipped
+# by START, the logos, the title and the main menu by 1000; DOWN and CROSS
+# take New game two player, the prototype selection for both players
+# (Sidewinder each, both pads' CROSS) at 1200 and the arena selection
+# (Ramp Romp) at 1300, the arena loaded and the match in play from about
+# 1700, in the split screen of four parts (the arena's default: each
+# player's view and, beside it, their map, radar and weapons).  Player 1
+# drives forward and turns, firing, changes weapons (TRIANGLE, CIRCLE) and
+# the camera (L1, R1, L2), and backs up; player 2 drives its own way and
+# fires too.
+#
+# frames: 1200,1300,1800,2400,3000,3600,4200,4800,5400,6000
+200  - every 60 START
+900  -
+1000 DOWN
+1004 -
+1100 - every 90 CROSS
+1700 -
+1800 UP
+2100 UP LEFT every 30 CROSS
+2400 UP every 40 CROSS
+2700 UP RIGHT every 60 TRIANGLE
+3000 - every 25 CROSS
+3300 UP every 80 R1
+3600 UP LEFT every 30 SQUARE
+3900 DOWN every 60 CIRCLE
+4200 UP every 90 L1
+4500 UP RIGHT every 30 CROSS
+4800 UP L2 every 40 CROSS
+5100 UP LEFT every 30 CROSS
+5400 DOWN RIGHT every 40 SQUARE
+5700 UP every 30 CROSS

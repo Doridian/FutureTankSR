@@ -626,6 +626,9 @@ void func_800130C8(UnkStruct_8008527C *game) {
             } else {
                 func_8001B888(&D_80085CE8);
             }
+#ifdef TARGET_PC
+            port_own_view(&D_800D8DE8, D_80101484.unk0, game->unk0); /* --view: one player's own, full screen */
+#endif
         } else {
             D_8008EE2C.m[0][0] = 0x6000;
             D_8008EE2C.m[1][1] = 0x3000;

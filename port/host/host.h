@@ -29,6 +29,12 @@ extern int host_hud_centre;    /* --hud centre */
 extern int host_skip_intro;    /* --skip-intro (1), --no-skip-intro (0): intro.c */
 extern double host_draw_distance; /* --draw-distance N (0: max): distance.c */
 
+extern int host_view_player;   /* --view N: player N-1's own view of two players (-1: split screen) */
+
+/* views.c: --view (its walk of DrawOTag's table attached) */
+void host_views_init(void);
+void host_views_report(void);
+
 /* distance.c: --draw-distance (its walk of DrawOTag's table attached) */
 void host_distance_init(void);
 void host_distance_report(void);
@@ -81,8 +87,14 @@ void host_input_event(const void *sdl_event);
 void host_input_poll(void);
 /* --input: controller 1 from a script (tools/src/psx_run.c's format) */
 void host_input_script(const char *path);
+void host_input_script_pad(const char *path, int pad); /* --input2: controller 2's */
 /* --key BUTTON=KEY: the keyboard's mapping (SDL's key names) */
 void host_input_key(const char *spec);
+
+/* netplay.c: an online match's pads (down: the two pads' buttons, active
+   high, as the local sources made them; the match's, every peer's the
+   same, put in their place) */
+void host_net_pads(uint16_t down[2]);
 
 /* timing.c: --timing, the emulator's timing (psx_run's $PSX_RUN_TRACE);
    --timing-hooks lists the hooks for psx_run (the PlayStation's symbol,
