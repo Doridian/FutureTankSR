@@ -216,6 +216,7 @@ static int pending_from = -1; /* the first primitive of `recording` whose vtx ar
 static PsxRenderer inner;
 static PsxGl *glr;
 static int attached;
+static int rec_on;            /* recording (host_interp_vblank's want: in-between images may be drawn) */
 static const void *cur_prim;  /* the primitive libgpu sends next (its tag) */
 static const char *stack_ref;
 
@@ -316,7 +317,7 @@ static const PortGteWatch watch = {w_load, w_rtp, w_store};
 
 void port_view(const void *view) {
     const MATRIX *m = view;
-    if (!attached || bnviews == MAX_VIEWS)
+    if (!rec_on || bnviews == MAX_VIEWS)
         return;
     View *w = &bviews[bnviews++];
     for (int i = 0; i < 3; i++) {
@@ -570,21 +571,37 @@ static void r_display(void *ctx, const PsxDisplay *d) {
 
 /* the recorder timed (--bench: prof.h) */
 static void p_polygon(void *ctx, const PsxPrim *p) {
+    if (!rec_on) {
+        inner.polygon(inner.ctx, p);
+        return;
+    }
     prof_enter(PROF_INTERP_REC);
     r_polygon(ctx, p);
     prof_leave();
 }
 static void p_line(void *ctx, const PsxPrim *p) {
+    if (!rec_on) {
+        inner.line(inner.ctx, p);
+        return;
+    }
     prof_enter(PROF_INTERP_REC);
     r_line(ctx, p);
     prof_leave();
 }
 static void p_rect(void *ctx, const PsxPrim *p) {
+    if (!rec_on) {
+        inner.rect(inner.ctx, p);
+        return;
+    }
     prof_enter(PROF_INTERP_REC);
     r_rect(ctx, p);
     prof_leave();
 }
 static void p_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
+    if (!rec_on) {
+        inner.fill(inner.ctx, x, y, w, h, color);
+        return;
+    }
     prof_enter(PROF_INTERP_REC);
     r_fill(ctx, x, y, w, h, color);
     prof_leave();
@@ -599,8 +616,6 @@ PsxRenderer host_interp_wrap(PsxRenderer r, void *gl) {
     map_clear(&b_addr);
     map_clear(&b_value);
     map_clear(&b_count);
-    port_gtewatch_add(&watch);
-    libgpu_port_set_prim_watch(w_prim);
     if (getenv("PORT_INTERP_DEBUG"))
         interp_debug = 1;
     PsxRenderer w = {NULL, p_polygon, p_line, p_rect, p_fill, r_vram_write, r_vram_read, r_vram_copy, r_display};
@@ -924,14 +939,44 @@ static void note_shown(Frame *d) {
     last_shown = d;
 }
 
-void host_interp_vblank(void) {
-    if (attached)
-        note_shown(displayed());
+/* recording on or off: what was recorded is dropped either way (a frame is
+   recorded whole or not at all) */
+static void rec_set(int on) {
+    if (on == rec_on)
+        return;
+    rec_on = on;
+    for (int i = 0; i < MAX_FRAMES; i++)
+        frames[i].used = 0;
+    recording = NULL;
+    pending_from = -1;
+    bnv = 0;
+    bnviews = 0;
+    fifo[0] = fifo[1] = fifo[2] = -1;
+    map_clear(&b_addr);
+    map_clear(&b_value);
+    map_clear(&b_count);
+    cur_prim = NULL;
+    if (on) {
+        port_gtewatch_add(&watch);
+        libgpu_port_set_prim_watch(w_prim);
+    } else {
+        port_gtewatch_remove(&watch);
+        libgpu_port_set_prim_watch(NULL);
+    }
+    if (interp_debug)
+        port_log("interp: frame %u: recording %s\n", port_vblanks, on ? "on" : "off");
+}
+
+void host_interp_vblank(int want) {
+    if (!attached)
+        return;
+    rec_set(want);
+    note_shown(displayed());
 }
 
 static int interp_image(double phase);
 int host_interp_image(double phase) {
-    if (!attached || !glr)
+    if (!rec_on || !glr)
         return 0;
     prof_enter(PROF_INTERP_IMG);
     int r = interp_image(phase);
@@ -1019,7 +1064,7 @@ int host_interp_image(double phase) {
     return 0;
 }
 void host_interp_done(void) {}
-void host_interp_vblank(void) {}
+void host_interp_vblank(int want) { (void) want; }
 void host_interp_report(void) {}
 void port_view(const void *view) { (void) view; }
 

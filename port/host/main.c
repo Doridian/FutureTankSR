@@ -160,7 +160,13 @@ void port_host_vblank(void) {
     prof_enter(PROF_PRESENT);
     host_video_frame();
     prof_leave();
-    host_interp_vblank();
+    /* (the frames recorded for in-between images only when they can be
+       shown: headless with --fps, else on a display faster than 61 Hz) */
+#ifdef PORT_WASM_WEB
+    host_interp_vblank(host_web_display_hz() > 61);
+#else
+    host_interp_vblank(host_headless ? interp_fps > 0 : host_gl_display_hz() > 61);
+#endif
     host_input_poll();
     if (hash_frames) {
         printf("%u %08x\n", port_vblanks, host_frame_hash());
@@ -209,6 +215,7 @@ void port_host_vblank(void) {
             shown = host_web_turn_time();
         }
         while (host_web_turn(next)) {
+            prof_skip(); /* (the browser's turn: an in-between image after it counts in the next frame) */
             hz = host_interp_active() ? host_web_display_hz() : 0;
             t = now_s();
             if (hz > 61 && next - t > 0.5 / hz && t - shown >= gap - 0.5 / hz) {
@@ -246,6 +253,7 @@ void port_host_vblank(void) {
                 }
             }
             nanosleep(&ts, NULL);
+            prof_skip();
         }
 #endif
         prof_skip(); /* (the wait isn't the frame's) */

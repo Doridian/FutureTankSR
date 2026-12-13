@@ -32,6 +32,8 @@ void port_gtewatch_set(const PortGteWatch *w);
    --interpolate's and the precise path's, port/host/precise.c); 0 when
    there is no room */
 int port_gtewatch_add(const PortGteWatch *w);
+/* a watcher added before dropped (the others kept, in their order) */
+void port_gtewatch_remove(const PortGteWatch *w);
 extern const PortGteWatch *port_gtewatch;
 
 #ifdef __cplusplus
