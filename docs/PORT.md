@@ -2321,6 +2321,44 @@ the disc's bytes, and asks for the player's disc the first time:
 - **The page**: its three files in a zip (`futuretanksr-web.zip`, us's),
   to serve anywhere ("The page").
 
+**Online matches in the packages.**  Each native package carries the
+transport (docs/NETPLAY.md, "The transport"), and the page has the
+browser's WebRTC.  CI configures with `-DPORT_NETPLAY=FETCH
+-DOPENSSL_USE_STATIC_LIBS=TRUE`: libdatachannel (with libjuice, usrsctp
+and plog) is fetched at `PORT_LIBDATACHANNEL_TAG` and built into the
+executable.
+
+- **OpenSSL** (libdatachannel's DTLS) is linked statically: Ubuntu's
+  `libssl-dev`, MSYS2's `mingw-w64-clang-x86_64-openssl`, and on macOS
+  OpenSSL built in the job for arm64 and x86-64 and joined by `lipo`
+  (Homebrew's is one architecture's), cached by version.
+- **The C++ runtime** is static too: `-static-libstdc++` on Linux,
+  `-static` with libc++ on Windows; macOS has the system's libc++.  A
+  package needs nothing new of the system.
+- **The licenses**: the fetched build copies its parts' licenses into
+  `BUILD/licenses` (CMake).  CI adds OpenSSL's, and each package
+  carries them: the AppImage in `usr/share/doc/futuretanksr`, the zip in
+  `licenses/`, the dmg in `Resources/licenses`.
+- **The checks.**  `--version` says what the build has (`online matches
+  (--netplay): WebRTC data channels (libdatachannel)`, or `none in this
+  build`), and every job checks it.  `--net-selftest` joins two peer
+  connections in the process directly (no signaling server, host
+  candidates only), opens a data channel and sends a message each way.
+  That runs ICE, DTLS through the static OpenSSL, and SCTP.  The Linux
+  job runs it on the build and appimage.py on the AppImage, the Windows
+  job on the .exe, and the macOS job on the app (and under Rosetta where
+  the runner has it).  The Linux job also checks with `ldd` that neither
+  libssl, libcrypto nor libstdc++ is needed of the system.
+
+Checked here (2026-12-12): the appimage job's steps in its container
+(`port/tools/ci/linux.Containerfile`, now with `libssl-dev` and `git`),
+x86-64.  libdatachannel v0.24.1 fetched and built, `ldd` clean,
+`--net-selftest` passing in 1.0 s, the 8.1 MB AppImage's `--version` and
+`--net-selftest` passing, and the five licenses in its doc directory.
+The workflow passes actionlint 1.7.12.  The Windows and macOS jobs
+weren't run here: no Windows or Mac, and no OpenSSL for zig's MinGW
+target here.
+
 **The disc** (`port/host/discfind.c`, Fuse64's `romfind.c`): a package
 is started from its icon, with no arguments. With no disc on the command
 line and a window to come, the port takes the disc it was given before
@@ -2371,6 +2409,9 @@ podman run --rm -v $PWD:$PWD -w $PWD -e APPIMAGE_EXTRACT_AND_RUN=1 futuretanksr-
     'cmake -S port -B build/ci -G Ninja -DPORT_SNAPSHOT=ON -DCMAKE_C_COMPILER=clang \
          -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld && cmake --build build/ci &&
      python3 port/tools/appimage.py build/ci --disc "disc/us/Steel Reign (USA).cue"'
+# (with the transport, as CI: add -DCMAKE_CXX_COMPILER=clang++ -DPORT_NETPLAY=FETCH
+#  -DOPENSSL_USE_STATIC_LIBS=TRUE, and copy /usr/share/doc/libssl-dev/copyright
+#  to build/ci/licenses/OpenSSL-copyright)
 ```
 
 (`podman build --arch arm64` for arm64's, run under qemu-user through

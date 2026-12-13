@@ -584,6 +584,164 @@ int nt_link_find(const NetTransport *t, const char *id) {
     return found;
 }
 
+#ifndef __EMSCRIPTEN__
+/* ---- nt_selftest: two peer connections in this process, joined to each
+   other directly (no signaling server: the descriptions and candidates
+   handed across here), a data channel opened between them and a message
+   sent each way.  Host candidates only, on this machine.  It exercises
+   what a match needs of the build (ICE, DTLS through the TLS library
+   linked in, SCTP): a package's check. ---- */
+typedef struct {
+    pthread_mutex_t mu;
+    char *desc[2], *dtype[2];
+    char *cand[2][64], *cmid[2][64];
+    int ncand[2], open[2], got[2], dc[2];
+} SelfTest;
+
+static SelfTest *st;
+
+static int st_side(void *ptr) { return (int)(intptr_t)ptr; }
+
+static void RTC_API st_desc(int pc, const char *sdp, const char *type, void *ptr) {
+    int s = st_side(ptr);
+    (void)pc;
+    pthread_mutex_lock(&st->mu);
+    free(st->desc[s]);
+    free(st->dtype[s]);
+    st->desc[s] = dup_s(sdp);
+    st->dtype[s] = dup_s(type);
+    pthread_mutex_unlock(&st->mu);
+}
+
+static void RTC_API st_cand(int pc, const char *cand, const char *mid, void *ptr) {
+    int s = st_side(ptr);
+    (void)pc;
+    pthread_mutex_lock(&st->mu);
+    if (st->ncand[s] < 64) {
+        st->cand[s][st->ncand[s]] = dup_s(cand);
+        st->cmid[s][st->ncand[s]++] = dup_s(mid);
+    }
+    pthread_mutex_unlock(&st->mu);
+}
+
+static void RTC_API st_open(int dc, void *ptr) {
+    (void)dc;
+    pthread_mutex_lock(&st->mu);
+    st->open[st_side(ptr)] = 1;
+    pthread_mutex_unlock(&st->mu);
+}
+
+static void RTC_API st_msg(int dc, const char *msg, int size, void *ptr) {
+    (void)dc;
+    pthread_mutex_lock(&st->mu);
+    if (size == 5 && memcmp(msg, "hello", 5) == 0)
+        st->got[st_side(ptr)] = 1;
+    pthread_mutex_unlock(&st->mu);
+}
+
+static void st_channel(int dc, int s) {
+    rtcSetUserPointer(dc, (void *)(intptr_t)s);
+    rtcSetOpenCallback(dc, st_open);
+    rtcSetMessageCallback(dc, st_msg);
+    pthread_mutex_lock(&st->mu);
+    st->dc[s] = dc;
+    pthread_mutex_unlock(&st->mu);
+}
+
+static void RTC_API st_dc_cb(int pc, int dc, void *ptr) {
+    (void)pc;
+    st_channel(dc, st_side(ptr));
+    /* (open already: the callback came after the channel opened) */
+    if (rtcIsOpen(dc))
+        st_open(dc, ptr);
+}
+
+int nt_selftest(double timeout_s) {
+    rtcConfiguration c;
+    rtcDataChannelInit di;
+    int pc[2], ok = 0, applied[2] = {0, 0}, done[2] = {0, 0}, sent[2] = {0, 0}, dc0;
+    double t0 = now_s();
+
+    if (g || st)
+        return -1;
+    st = calloc(1, sizeof *st);
+    if (!st)
+        return -1;
+    pthread_mutex_init(&st->mu, NULL);
+    st->dc[0] = st->dc[1] = -1;
+    rtcInitLogger(RTC_LOG_NONE, NULL);
+    memset(&c, 0, sizeof c);
+    for (int s = 0; s < 2; s++) {
+        pc[s] = rtcCreatePeerConnection(&c);
+        if (pc[s] < 0) {
+            port_log("netplay: self-test: no peer connection\n");
+            return -1;
+        }
+        rtcSetUserPointer(pc[s], (void *)(intptr_t)s);
+        rtcSetLocalDescriptionCallback(pc[s], st_desc);
+        rtcSetLocalCandidateCallback(pc[s], st_cand);
+        rtcSetDataChannelCallback(pc[s], st_dc_cb);
+    }
+    memset(&di, 0, sizeof di);
+    di.reliability.unordered = true;
+    di.reliability.maxRetransmits = 0;
+    dc0 = rtcCreateDataChannelEx(pc[0], "futuretanksr", &di);
+    st_channel(dc0, 0);
+    while (!ok && now_s() - t0 < timeout_s) {
+        struct timespec ts = {0, 2000000};
+        char *desc = NULL, *type = NULL, *cand = NULL, *mid = NULL;
+        int to = -1;
+
+        /* one thing at a time handed across, outside the lock (the calls
+           may call back) */
+        pthread_mutex_lock(&st->mu);
+        for (int s = 0; s < 2 && to < 0; s++) {
+            int o = 1 - s;
+            if (st->desc[s] && !applied[o]) {
+                desc = dup_s(st->desc[s]);
+                type = dup_s(st->dtype[s]);
+                applied[o] = 1;
+                to = o;
+            } else if (applied[o] && done[s] < st->ncand[s]) {
+                cand = dup_s(st->cand[s][done[s]]);
+                mid = dup_s(st->cmid[s][done[s]]);
+                done[s]++;
+                to = o;
+            }
+        }
+        for (int s = 0; s < 2; s++) {
+            if (st->open[s] && !sent[s] && st->dc[s] >= 0) {
+                sent[s] = 1;
+                pthread_mutex_unlock(&st->mu);
+                rtcSendMessage(st->dc[s], "hello", 5);
+                pthread_mutex_lock(&st->mu);
+            }
+        }
+        ok = st->got[0] && st->got[1];
+        pthread_mutex_unlock(&st->mu);
+        if (desc)
+            rtcSetRemoteDescription(pc[to], desc, type);
+        if (cand)
+            rtcAddRemoteCandidate(pc[to], cand, mid);
+        free(desc);
+        free(type);
+        free(cand);
+        free(mid);
+        if (to < 0 && !ok)
+            nanosleep(&ts, NULL);
+    }
+    for (int s = 0; s < 2; s++)
+        rtcDeletePeerConnection(pc[s]);
+    rtcCleanup();
+    port_log("netplay: self-test: %s (%.2f s)\n",
+             ok ? "a data channel opened between two peers here, a message each way" : "no data channel",
+             now_s() - t0);
+    return ok ? 0 : -1;
+}
+#else
+int nt_selftest(double timeout_s) { (void)timeout_s; return -1; }
+#endif
+
 #else /* no transport: --netplay says so (port/host/netplay.c) */
 
 #include "rtc.h"
@@ -606,5 +764,6 @@ const char *nt_self_id(const NetTransport *t) { (void)t; return ""; }
 const char *nt_link_id(const NetTransport *t, int link) { (void)t, (void)link; return ""; }
 int nt_link_state(const NetTransport *t, int link) { (void)t, (void)link; return 0; }
 int nt_link_find(const NetTransport *t, const char *id) { (void)t, (void)id; return -1; }
+int nt_selftest(double timeout_s) { (void)timeout_s; return -1; }
 
 #endif

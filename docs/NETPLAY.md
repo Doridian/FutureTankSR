@@ -108,7 +108,13 @@ game's code is in its loop.
   - `FETCH`: fetched and built at `PORT_LIBDATACHANNEL_TAG`.
   - `OFF`: none.
 
-  Without the transport, `--netplay` says so and stops.
+  Without the transport, `--netplay` says so and stops.  `--version`
+  says whether a build has it, and `--net-selftest` checks it without
+  the network: two peer connections in the process, a data channel, a
+  message each way.
+- **The packages** (CI's AppImages, Windows .exe and macOS app) are
+  built with `PORT_NETPLAY=FETCH`, OpenSSL and the C++ runtime linked
+  statically, the licenses carried (docs/PORT.md, "Packages").
 - **On the page**: the browser's own `RTCPeerConnection`, behind the
   same C API (Fuse64's `port/net/web`).  The page's waits are Asyncify's
   turns, as for the frame pacing.

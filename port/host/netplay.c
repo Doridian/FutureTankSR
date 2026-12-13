@@ -138,6 +138,9 @@ int host_net_option(int argc, char **argv, int *i) {
         }
         return 1;
     }
+    if (strcmp(a, "--net-selftest") == 0) {
+        exit(nt_selftest(20.0) == 0 ? 0 : 1);
+    }
     if (strcmp(a, "--net-server") == 0 && *i + 1 < argc) {
         opt.server = argv[++*i];
         return 1;
@@ -165,6 +168,16 @@ int host_net_option(int argc, char **argv, int *i) {
         return 1;
     }
     return 0;
+}
+
+const char *host_net_transport(void) {
+#if !defined(PORT_HAVE_RTC)
+    return "none in this build";
+#elif defined(__EMSCRIPTEN__)
+    return "the browser's WebRTC";
+#else
+    return "WebRTC data channels (libdatachannel)";
+#endif
 }
 
 /* before the cards and the intro's choice are made (main.c): a match's

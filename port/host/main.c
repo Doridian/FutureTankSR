@@ -334,6 +334,8 @@ static void usage(void) {
             "  --net-delay N     the input delay in frames (3); both players' must be the same\n"
             "  --net-ice URL     a STUN or TURN server (stun:stun.l.google.com:19302; none: none)\n"
             "  --net-log FILE    each frame's pads and digest\n"
+            "  --net-selftest    a data channel between two peers in this process, and exit\n"
+            "                    (0: the build's transport works)\n"
             "  --view N          two players: player N's own view, the whole window as one\n"
             "                    player's (1 or 2; split: the game's split screen, the default)\n"
             "  --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro\n"
@@ -380,6 +382,7 @@ int main(int argc, char **argv) {
             host_headless = 1;
         } else if (strcmp(a, "--version") == 0) {
             printf("FutureTankSR %s (%s), a port of Steel Reign\n", RELEASE, PORT_VERSION_NAME);
+            printf("online matches (--netplay): %s\n", host_net_transport());
             return 0;
         } else if (strcmp(a, "--frames") == 0 && i + 1 < argc) {
             host_max_frames = atol(argv[++i]);

@@ -8,8 +8,9 @@ BUILD is a Linux build directory with SDL (x86-64 or aarch64, not a cross
 build, not sanitized).  As Fuse64's and DozerEncore's packages: linuxdeploy
 puts the executable, SDL2 and libepoxy (and what they link) in an AppDir,
 with the desktop entry and the icon (port/res), LICENSE, NOTICES.md, the
-built-in font's OFL.txt and port/res/README.txt
-(usr/share/doc/futuretanksr); libGL and the system's base libraries stay
+built-in font's OFL.txt, port/res/README.txt and BUILD/licenses (a
+build with the online match's transport fetched: libdatachannel's and its
+parts', and OpenSSL's where CI put it) (usr/share/doc/futuretanksr); libGL and the system's base libraries stay
 the host's (linuxdeploy's exclude list).  Where the system's SDL2 is
 sdl2-compat (which loads SDL3 at run time), SDL3 goes in too.  The AppImage
 carries none of the disc's bytes: where the extract is here,
@@ -26,8 +27,10 @@ AppImage uses the glibc of the system it was built on or a newer one: a
 package for others is built on an old distribution (CI's on Ubuntu 22.04,
 port/tools/ci/linux.Containerfile).
 
-Afterwards the AppImage is run, extracted, with --help, and with --disc
-headless for 600 frames.  The output is
+Afterwards the AppImage is run, extracted, with --help, --version (which
+names the transport), --net-selftest where the build has the transport (a
+data channel between two peers in the process: ICE, DTLS, SCTP), and with
+--disc headless for 600 frames.  The output is
 BUILD/futuretanksr-<version>-<arch>.AppImage unless --out says otherwise.
 After Fuse64's port/tools/appimage.py (the same author's, AGPL-3.0).
 """
@@ -158,6 +161,10 @@ def main():
     os.makedirs(doc)
     for f in ("LICENSE", "NOTICES.md", "port/fonts/OFL.txt", "port/res/README.txt"):
         shutil.copy(os.path.join(ROOT, f), doc)
+    lic = os.path.join(build, "licenses")
+    if os.path.isdir(lic):
+        for f in sorted(os.listdir(lic)):
+            shutil.copy(os.path.join(lic, f), doc)
     cmd = [linuxdeploy(a.linuxdeploy, arch), "--appdir", appdir, "-e", exe,
            "-d", os.path.join(PORT, "res/futuretanksr.desktop"), "-i", os.path.join(PORT, "res/futuretanksr.png"),
            "--output", "appimage"]
@@ -189,6 +196,16 @@ def main():
         r = run([out, "--help"], capture_output=True, text=True, env=env, cwd=tmp, timeout=120)
         if "usage:" not in r.stdout + r.stderr:
             sys.exit("appimage: %s --help:\n%s%s" % (out, r.stdout, r.stderr))
+        r = run([out, "--version"], capture_output=True, text=True, env=env, cwd=tmp, timeout=120)
+        print("appimage: --version: " + r.stdout.strip().replace("\n", "; "))
+        rtc = cache_value(build, "PORT_NETPLAY_RTC") == "ON"
+        if rtc != ("online matches (--netplay): none" not in r.stdout):
+            sys.exit("appimage: %s --version doesn't say what the build has (the transport: %s)" % (out, rtc))
+        if rtc:
+            r = run([out, "--net-selftest"], capture_output=True, text=True, env=env, cwd=tmp, timeout=120)
+            if r.returncode:
+                sys.exit("appimage: %s --net-selftest: exit %d\n%s" % (out, r.returncode, r.stderr[-2000:]))
+            print("appimage: --net-selftest: " + r.stderr.strip().splitlines()[-1])
         if a.disc:
             r = run([out, "--headless", "--frames", "600", "-q", os.path.abspath(a.disc)],
                     capture_output=True, text=True, env=env, cwd=tmp, timeout=300)

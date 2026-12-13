@@ -51,6 +51,10 @@ const char *nt_link_id(const NetTransport *t, int link);
    link of a peer by its id (-1: none) */
 int nt_link_state(const NetTransport *t, int link);
 int nt_link_find(const NetTransport *t, const char *id);
+/* natively: two peer connections in this process joined directly, a data
+   channel opened and a message sent each way (a package's check): 0 if it
+   worked within timeout_s seconds, -1 if not or no transport */
+int nt_selftest(double timeout_s);
 #define nt_link_open(t, link) (nt_link_state(t, link) == 1)
 
 #endif

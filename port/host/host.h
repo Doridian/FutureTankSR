@@ -106,6 +106,7 @@ void host_input_key(const char *spec);
 extern int host_net_on;
 extern int host_net_local;     /* this instance's player, 0 or 1 */
 int host_net_option(int argc, char **argv, int *i);
+const char *host_net_transport(void);  /* the build's transport, for --version ("none": no --netplay) */
 void host_net_preinit(void);
 void host_net_init(void);
 void host_net_pads(uint16_t down[2]);
