@@ -502,7 +502,7 @@ s32 func_80038D54(UnkStruct_800D8DE8 *level, UnkStruct_80038878 *chunk, s32 *siz
             if (!(i < 0x35)) {
                 break;
             }
-            level->unk70[i] = chunk_u16(chunk);
+            LEVEL_IMAGES(level)[i] = chunk_u16(chunk);
             i++;
         }
         chunk_u16(chunk);

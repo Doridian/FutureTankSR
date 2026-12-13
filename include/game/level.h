@@ -279,6 +279,17 @@ typedef struct UnkStruct_800D8DE8 {
 } UnkStruct_800D8DE8;
 SIZE_CHECK(UnkStruct_800D8DE8, 0x286BC);
 
+/* The header's 0x35 images in a row, from unk70 to unkDA (unk70, unk90,
+   unk96, unk98, unkBA..unkC8 and unkCA are parts of it): 28D28 reads them
+   in one loop, 4B16C's func_8005DE90 takes images 45 to 50.  Read through
+   a pointer on the port, as one array: the fields' own bounds are smaller (they are
+   all s16 and bytes, so the host lays them out as the PlayStation does). */
+#ifdef TARGET_PC
+#define LEVEL_IMAGES(level) ((s16 *) (level)->unk70)
+#else
+#define LEVEL_IMAGES(level) ((level)->unk70)
+#endif
+
 extern UnkStruct_800D8DE8 D_800D8DE8;
 
 extern UnkStruct_80101484 D_80101484;

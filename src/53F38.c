@@ -2852,10 +2852,16 @@ void func_8006A688(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
                 quad->v3 = im->unk24[7];
                 i++;
             }
-            /* 25, not 16: the copy runs on over the quads, copied next */
+            /* 25, not 16: the copy runs on over the quads, copied next
+               (the port copies the 16: the quads are all copied below, and
+               the host's primitives are of other sizes) */
             i = 0;
             while (1) {
+#ifdef TARGET_PC
+                if (i >= 16) {
+#else
                 if (i >= 25) {
+#endif
                     break;
                 }
                 src = &p->unkD4[0]->unk4[i];
@@ -3300,10 +3306,16 @@ void func_8006C7B0(UnkStruct_800D8DE8 *map, UnkStruct_800D8DE8_5F8 *cell, s16 x,
                 quad->v3 = im->unk24[7];
                 i++;
             }
-            /* 25, not 16: the copy runs on over the quads, copied next */
+            /* 25, not 16: the copy runs on over the quads, copied next
+               (the port copies the 16: the quads are all copied below, and
+               the host's primitives are of other sizes) */
             i = 0;
             while (1) {
+#ifdef TARGET_PC
+                if (i >= 16) {
+#else
                 if (i >= 25) {
+#endif
                     break;
                 }
                 src = &p->unkD4[0]->unk4[i];

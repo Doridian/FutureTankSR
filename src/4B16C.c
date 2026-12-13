@@ -1746,7 +1746,7 @@ void func_8005DE90(UnkStruct_8005C79C *item) {
     if (image < 0) {
         return;
     }
-    image = D_800D8DE8.unk70[image];
+    image = LEVEL_IMAGES(&D_800D8DE8)[image];
     if (image < 0) {
         return;
     }
