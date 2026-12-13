@@ -236,8 +236,10 @@ in NOTICES.md.
       - libspu/libsnd: an SPU (ADPCM voices, envelopes, reverb) for the
         VAB and sequences; XA-ADPCM and CD-DA for the music.  (Done and
         wired in: port/spu, port/xa, the drive's clock in port/psyq's
-        libcd, the output in port/host/audio.c.  The drive's seeks,
-        speed changes and reads take DuckStation's model's time; LEVELS.XA's
+        libcd, the output in port/host/audio.c.  The port loads as
+        fast as it can, only the streams keeping the console's pace (the
+        drive's seeks, speed changes and reads take DuckStation's model's
+        time only with `--drive-timing`, for comparison); LEVELS.XA's
         18900 Hz channels keep Mednafen's drop rule, which the disc can't
         tell apart: they are silence.  Left: the model checked on a
         console.)
