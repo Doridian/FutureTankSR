@@ -24,8 +24,9 @@
    controller); off: the digital pad always, as the PlayStation's
    emulator in the checks has it.  A script makes a pad analog from a line with LX=N, LY=N, RX=N,
    RY=N (2:LX=N for controller 2's) or ANALOG on it; headless runs are
-   digital otherwise.  An online match carries only buttons, so its pads
-   stay digital (netplay.c). */
+   digital otherwise.  An online match carries each pad's kind and sticks
+   (netplay.c: host_input_analog_local out, host_input_analog_set in), as
+   do --pads' lines. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -424,6 +425,7 @@ void host_input_event(const void *sdl_event) {
    active high): the poll at the end of vertical blank n takes frame n -
    1's line, as the match's did; past the last line, none */
 static uint16_t (*pads_log)[2];
+static uint8_t (*pads_analog)[2][5]; /* each pad's kind and sticks, from the lines that have them */
 static unsigned pads_n;
 
 void host_input_pads(const char *path) {
@@ -435,8 +437,10 @@ void host_input_pads(const char *path) {
     }
     while (fgets(line, sizeof(line), f)) {
         unsigned fr, a, b;
+        char an[2][16];
+        int fields = sscanf(line, "%u %x %x %*s %15s %15s", &fr, &a, &b, an[0], an[1]);
 
-        if (sscanf(line, "%u %x %x", &fr, &a, &b) != 3) {
+        if (fields < 3) {
             continue;
         }
         if (fr >= pads_n) {
@@ -444,10 +448,19 @@ void host_input_pads(const char *path) {
 
             pads_log = realloc(pads_log, sizeof(*pads_log) * n);
             memset(pads_log + pads_n, 0, sizeof(*pads_log) * (n - pads_n));
+            pads_analog = realloc(pads_analog, sizeof(*pads_analog) * n);
+            memset(pads_analog + pads_n, 0, sizeof(*pads_analog) * (n - pads_n));
             pads_n = n;
         }
         pads_log[fr][0] = (uint16_t) a;
         pads_log[fr][1] = (uint16_t) b;
+        /* (a match's analog pads: KKRRYYLLYY each, the kind and the sticks) */
+        for (int p = 0; p + 3 < fields && p < 2; p++) {
+            unsigned long long v = strtoull(an[p], NULL, 16);
+            for (int k = 0; k < 5; k++) {
+                pads_analog[fr][p][k] = (uint8_t) (v >> (8 * (4 - k)));
+            }
+        }
     }
     fclose(f);
 }
@@ -469,6 +482,11 @@ void host_input_poll(void) {
 
         down[0] = fr < pads_n ? pads_log[fr][0] : 0;
         down[1] = fr < pads_n ? pads_log[fr][1] : 0;
+        for (int p = 0; p < 2; p++) {
+            static const uint8_t none[5] = { 0, 0x80, 0x80, 0x80, 0x80 };
+            const uint8_t *k = fr < pads_n ? pads_analog[fr][p] : none;
+            host_input_analog_set(p, k[0], k[0] ? k + 1 : none + 1);
+        }
         return;
     }
     down[0] = nsteps[0] ? script_buttons(0) : 0;
@@ -549,12 +567,37 @@ uint16_t port_pad_buttons(int port) {
     return (uint16_t) ~down[port & 1];
 }
 
-int port_pad_analog(int port, uint8_t sticks[4]) {
+/* a pad's analog kind and sticks from its own sources (0: digital) */
+int host_input_analog_local(int port, uint8_t sticks[4]) {
     port &= 1;
-    /* (an online match's pads are only buttons: digital, every peer's) */
-    if (analog_mode == ANALOG_OFF || host_net_on || pads_log || !analog[port]) {
+    memset(sticks, 0x80, 4);
+    if (analog_mode == ANALOG_OFF || !analog[port]) {
         return 0;
     }
     memcpy(sticks, axes[port], 4);
     return analog_mode == ANALOG_JOYSTICK ? 0x53 : 0x73;
+}
+
+/* an online match's or --pads' kind and sticks for a pad (netplay.c, the
+   log), which the game then reads instead of the local ones */
+static int pads_given;
+static uint8_t given_kind[2], given_sticks[2][4];
+
+void host_input_analog_set(int port, int kind, const uint8_t sticks[4]) {
+    port &= 1;
+    pads_given = 1;
+    given_kind[port] = (uint8_t) kind;
+    memcpy(given_sticks[port], sticks, 4);
+}
+
+int port_pad_analog(int port, uint8_t sticks[4]) {
+    port &= 1;
+    if (pads_given) {
+        memcpy(sticks, given_sticks[port], 4);
+        return given_kind[port];
+    }
+    if (pads_log) {
+        return 0;
+    }
+    return host_input_analog_local(port, sticks);
 }

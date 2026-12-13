@@ -3,7 +3,7 @@
  *
  * The packet, little-endian:
  *
- *   0  'F' 'N' 1 sender        magic, version, the sender's player
+ *   0  'F' 'N' 2 sender        magic, version, the sender's player
  *   4  u32 ack                 the sender has the receiver's inputs for every frame below ack
  *   8  u32 first               the sender's inputs from this frame ...
  *   12 u8 count, u8 nhash, s8 adv, 0  ... count of them, and nhash hashes; adv: the
@@ -11,7 +11,7 @@
  *   16 u32 hash_frame          the newest of the hashes (hashes for hash_frame - nhash + 1 ...)
  *   20 u32 frame               the sender's frame (the next it plays: ns_set_frame)
  *   24 nhash x u64 hash        oldest first
- *   .. count x pad             u16 buttons, s8 x, s8 y
+ *   .. count x pad             u16 buttons, s8 x, s8 y, u8 kind, u8 sticks[4] (RX RY LX LY)
  */
 #include <stdlib.h>
 #include <string.h>
@@ -199,7 +199,7 @@ size_t ns_packet(NetSession *s, int peer, uint8_t *buf) {
         nh++;
     buf[0] = 'F';
     buf[1] = 'N';
-    buf[2] = 1;
+    buf[2] = 2;
     buf[3] = (uint8_t)s->local;
     put32(buf + 4, s->have[peer]);
     put32(buf + 8, first);
@@ -218,12 +218,14 @@ size_t ns_packet(NetSession *s, int peer, uint8_t *buf) {
         put32(p, (uint32_t)h);
         put32(p + 4, (uint32_t)(h >> 32));
     }
-    for (i = 0; i < n; i++, p += 4) {
+    for (i = 0; i < n; i++, p += NS_PAD_BYTES) {
         const NsPad *d = &s->pads[s->local][(first + i) % NS_RING];
         p[0] = (uint8_t)d->buttons;
         p[1] = (uint8_t)(d->buttons >> 8);
         p[2] = (uint8_t)d->x;
         p[3] = (uint8_t)d->y;
+        p[4] = d->kind;
+        memcpy(p + 5, d->sticks, 4);
     }
     return (size_t)(p - buf);
 }
@@ -231,14 +233,14 @@ size_t ns_packet(NetSession *s, int peer, uint8_t *buf) {
 int ns_receive(NetSession *s, int peer, const uint8_t *buf, size_t n) {
     uint32_t ack, first, count, nh, hf, i;
     const uint8_t *p;
-    if (n < 24 || buf[0] != 'F' || buf[1] != 'N' || buf[2] != 1 || buf[3] != peer || peer == s->local ||
+    if (n < 24 || buf[0] != 'F' || buf[1] != 'N' || buf[2] != 2 || buf[3] != peer || peer == s->local ||
         peer >= s->np)
         return -1;
     if (s->dropped[peer])
         return 0;               /* (gone: its pads are the drop's) */
     count = buf[12];
     nh = buf[13];
-    if (n != 24 + nh * 8 + count * 4)
+    if (n != 24 + nh * 8 + count * NS_PAD_BYTES)
         return -1;
     ack = get32(buf + 4);
     first = get32(buf + 8);
@@ -271,13 +273,15 @@ int ns_receive(NetSession *s, int peer, const uint8_t *buf, size_t n) {
             s->theirs[peer][f % NS_RING].h = h;
         }
     }
-    for (i = 0; i < count; i++, p += 4) {
+    for (i = 0; i < count; i++, p += NS_PAD_BYTES) {
         uint32_t f = first + i;
         if (f != s->have[peer] || f >= ring_base(s) + NS_RING)
             continue;           /* (one we have, or past the ring) */
         s->pads[peer][f % NS_RING].buttons = (uint16_t)(p[0] | p[1] << 8);
         s->pads[peer][f % NS_RING].x = (int8_t)p[2];
         s->pads[peer][f % NS_RING].y = (int8_t)p[3];
+        s->pads[peer][f % NS_RING].kind = p[4];
+        memcpy(s->pads[peer][f % NS_RING].sticks, p + 5, 4);
         s->have[peer]++;
     }
     return 0;

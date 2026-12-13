@@ -55,7 +55,7 @@
 #include "../net/rtc.h"
 #include "../net/session.h"
 
-#define NET_PROTOCOL 1
+#define NET_PROTOCOL 2 /* (2: the pads' analog kind and sticks) */
 #define HELLO_SIZE 40
 #define DEFAULT_SERVER "ws://127.0.0.1:3536"
 #define DEFAULT_DELAY 3
@@ -490,6 +490,25 @@ void host_net_init(void) {
     }
 }
 
+/* the match's pads' analog kinds and sticks, for the game (input.c) */
+static void give_analog(const NsPad *out) {
+    for (int i = 0; i < 2; i++) {
+        static const uint8_t centre[4] = { 0x80, 0x80, 0x80, 0x80 };
+        host_input_analog_set(i, out[i].kind, out[i].kind ? out[i].sticks : centre);
+    }
+}
+
+/* a --net-log line: the frame, both pads' buttons, the digest of the state
+   before it, then each pad's analog kind and sticks (KKRRYYLLYY: --pads) */
+static void log_line(uint32_t f, const NsPad *p, uint64_t h) {
+    fprintf(net_log, "%u %04x %04x %016llx", f, p[0].buttons, p[1].buttons, (unsigned long long) h);
+    for (int i = 0; i < 2; i++) {
+        const uint8_t *s = p[i].kind ? p[i].sticks : (const uint8_t[4]) {0x80, 0x80, 0x80, 0x80};
+        fprintf(net_log, " %02x%02x%02x%02x%02x", p[i].kind, s[0], s[1], s[2], s[3]);
+    }
+    fputc('\n', net_log);
+}
+
 /* the frame's digest: state.c's, with both tanks (little-endian) */
 static uint64_t frame_digest(void) {
     uint8_t b[2 * 32 + 16], *p = b;
@@ -554,6 +573,7 @@ void host_net_pads(uint16_t down[2]) {
     }
     memset(&pad, 0, sizeof pad);
     pad.buttons = down[0]; /* (the local sources: pad 1's keys, controller and script) */
+    pad.kind = (uint8_t) host_input_analog_local(0, pad.sticks);
     while (ns_next_local(ns) <= f + (uint32_t) opt.delay) {
         ns_local(ns, ns_next_local(ns), pad);
     }
@@ -586,9 +606,10 @@ void host_net_pads(uint16_t down[2]) {
     ns_pads(ns, f, out);
     down[0] = out[0].buttons;
     down[1] = out[1].buttons;
+    give_analog(out);
     ns_played(ns, f);
     if (net_log) {
-        fprintf(net_log, "%u %04x %04x %016llx\n", f, down[0], down[1], (unsigned long long) h);
+        log_line(f, out, h);
     }
     {
         uint32_t df;
@@ -618,7 +639,7 @@ static void rb_confirm(uint32_t f) {
         ns_hash(ns, f - 1, h);
     }
     if (net_log) {
-        fprintf(net_log, "%u %04x %04x %016llx\n", f, u[0].buttons, u[1].buttons, (unsigned long long) h);
+        log_line(f, u, h);
     }
     ns_played(ns, f);
     /* (--state-log's line of vertical blank v is the state after frame v - 2) */
@@ -626,7 +647,13 @@ static void rb_confirm(uint32_t f) {
 }
 
 static int same_pads(const NsPad *a, const NsPad *b) {
-    return a[0].buttons == b[0].buttons && a[1].buttons == b[1].buttons;
+    for (int i = 0; i < 2; i++) {
+        if (a[i].buttons != b[i].buttons || a[i].kind != b[i].kind ||
+            (a[i].kind && memcmp(a[i].sticks, b[i].sticks, 4) != 0)) {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 /* each frame's boundary (rollback.c, on the host's stack), before frame b's
@@ -699,6 +726,7 @@ static void rb_pads(uint16_t down[2]) {
     if (!host_resim) {
         memset(&pad, 0, sizeof pad);
         pad.buttons = down[0];
+        pad.kind = (uint8_t) host_input_analog_local(0, pad.sticks);
         while (ns_next_local(ns) <= f + (uint32_t) opt.delay) {
             ns_local(ns, ns_next_local(ns), pad);
         }
@@ -746,6 +774,7 @@ static void rb_pads(uint16_t down[2]) {
     rbf[f % RB_RING].predicted = mask;
     down[0] = out[0].buttons;
     down[1] = out[1].buttons;
+    give_analog(out);
     if (host_max_frames > 0 && f + 1 >= (uint32_t) host_max_frames && !host_resim) {
         /* (the run ends after this frame: its line now, every pad real) */
         while (rb_logged <= f && rb_logged < rb_verified + 1) {

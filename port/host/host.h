@@ -118,6 +118,8 @@ void host_input_pads(const char *path); /* --pads: both, an online match's (--ne
 void host_input_key(const char *spec);
 /* --analog auto|on|off: the DualShock's analog mode (input.c) */
 void host_input_analog(const char *mode);
+int host_input_analog_local(int port, uint8_t sticks[4]);
+void host_input_analog_set(int port, int kind, const uint8_t sticks[4]);
 
 /* netplay.c: an online match (--netplay): its options (1 when argv[*i]
    is one, *i moved past its value), the set-up before the cards and the

@@ -64,7 +64,7 @@ def match(exe, disc, outdir, tag, a, port, setarch, env_role=None):
     for role, script, extra in (('host', 'versus', a.host_args), ('join', 'versus2', a.join_args)):
         cmd = ([ 'setarch', '-R'] if setarch else []) + [
             exe, '--headless', '--no-sound', '--frames', str(a.frames),
-            '--input', os.path.join(ROOT, 'tools', 'inputs', '%s.%s.txt' % (script, a.version)),
+            '--input', os.path.join(a.inputs, '%s.%s.txt' % (script, a.version)),
             '--netplay', role, 'CHECK%d%s' % (os.getpid(), tag), '--net-server', 'ws://127.0.0.1:%d' % port,
             '--net-ice', 'none', '--net-delay', str(a.delay),
             '--net-log', os.path.join(outdir, '%s%s.net' % (role, tag))]
@@ -110,6 +110,8 @@ def main():
     ap.add_argument('--shots', type=int, default=0)
     ap.add_argument('--shot-from', type=int, default=1500)
     ap.add_argument('--timeout', type=float, default=900)
+    ap.add_argument('--inputs', default=os.path.join(ROOT, 'tools', 'inputs'),
+                    help='the directory of the versus scripts (tools/inputs)')
     ap.add_argument('--turn-exe', help='a TURN server (futuretanksr_turn): a match only through it too')
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)

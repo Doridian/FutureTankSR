@@ -27,7 +27,7 @@ place, and player 2 the second.
 | `--net-delay N` | the input delay, in frames (default 3); both players' must be the same |
 | `--net-ice URL` | a STUN or TURN server, repeatable (default `stun:stun.l.google.com:19302`; `none`: host candidates only); a TURN server is `turn:USER:PASS@HOST:PORT` (or `turns:`) |
 | `--net-relay` | only relayed candidates, through the TURN server given with `--net-ice` (neither player's address is given to the other) |
-| `--net-log FILE` | each frame's two pads and digest (`frame pad1 pad2 digest`) |
+| `--net-log FILE` | each frame's two pads and digest (`frame pad1 pad2 digest analog1 analog2`: the buttons in hex, then each pad's kind and sticks as `KKRRYYLLYY`, `0080808080` a digital pad) |
 | `--net-rtc-log` | libdatachannel's own log |
 | `--pads FILE` | no match: both pads replayed from a match's `--net-log` |
 | `--view N` / `--view split` | a match shows the local player's view by default; `split` shows the game's split screen |
@@ -69,6 +69,10 @@ Delay-based lockstep (Fuse64's `port/net/session.c`):
   `--net-delay` frames ahead.
 - The frame starts once both players' pads for it are in.  Pad 1 is the
   host's and pad 2 the joiner's, on both instances.
+- A pad is its buttons, its kind (the digital pad, the DualShock's
+  analog mode or the analog joystick: input.c's `--analog`, a
+  controller, a script's sticks) and its four sticks, so a player's
+  DualShock is analog for both instances (the protocol's version 2).
 - The packets are unreliable (an unordered data channel with no
   retransmits). Each one carries every pad the other peer hasn't
   acknowledged yet, so a lost packet costs nothing but a wait.

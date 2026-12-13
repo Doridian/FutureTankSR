@@ -182,8 +182,9 @@ digital, as the emulator's pad in the checks is, unless a script's line
 has `ANALOG` or a stick (`LX=0x00`, `2:RY=0xFF`: from that line, until
 a line without; the port's only: psx_run's pad is digital and its
 parser refuses them), so `port-check` and the references don't move.  An
-online match carries only buttons, so its pads stay digital
-(netplay.c), as do `--pads` replays.
+online match carries each pad's kind and sticks with its buttons
+(netplay.c), so a player's DualShock is analog on both sides, and
+`--net-log`'s lines carry them for `--pads` replays (docs/NETPLAY.md).
 
 `--input` takes the scripts `make shift-check` plays in the emulator
 (tools/inputs/, tools/src/psx_run.c has the format), so a headless run
