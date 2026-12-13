@@ -418,3 +418,14 @@ void host_input_poll(void) {
 uint16_t port_pad_buttons(int port) {
     return (uint16_t) ~down[port & 1];
 }
+
+int port_pad_present(int port) {
+    if ((port & 1) == 0 || nsteps[1] || pads_log || host_net_on) {
+        return 1;
+    }
+#ifdef PORT_HAVE_SDL
+    return !host_headless && pads[1] != NULL;
+#else
+    return 0;
+#endif
+}

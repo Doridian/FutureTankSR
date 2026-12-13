@@ -93,6 +93,11 @@ void port_card_flush(int slot);
 /* the pad in port `port` (0, 1) as the PlayStation's digital pad sends
    its buttons: active low, bit 0 SELECT ... bit 15 SQUARE */
 uint16_t port_pad_buttons(int port);
+/* whether a pad is plugged in port `port`: 1 always; 2 when something can
+   drive it (a script's 2: buttons or --input2, --pads, an online match, a
+   second game controller), else the BIOS reads no pad there, as the
+   emulator's run without one */
+int port_pad_present(int port);
 
 /* one vertical blank, as VSync() runs it (port/psyq/libetc.c): the
    picture, the input, the pace, then what the interrupt does */
@@ -122,6 +127,8 @@ enum {
     PORT_T_LOADIMAGE,
     PORT_T_DRAWOTAG,
     PORT_T_RADAR,
+    PORT_T_POOLS,
+    PORT_T_SHOTS,
     PORT_T_RAND,
     PORT_T_SRAND,
     PORT_TIMING_HOOKS
