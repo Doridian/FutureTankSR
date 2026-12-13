@@ -2030,6 +2030,61 @@ largest single function.  The soft renderer's time is its spans' pixels
 SIMD by hand would be next.  The GPU's time on a laptop's GPU, and a real
 display above 60 Hz, weren't measured.
 
+**120 Hz with the CPU throttled: the ceiling.**  Measured again on
+2026-12-12 (web_check.mjs `--gpu --raf-hz 120`, mission1, 16:9,
+`--draw-distance 2`, seconds 45-60 of the run, the machine shared with
+other builds), the game's own frames and the in-between images a second:
+
+| CPU throttled | frames/s | the game's thread a frame | animation frames/s | in-between images/s |
+| --- | --- | --- | --- | --- |
+| 1x | 59.8-60.0 | 8.4-9.3 ms | 120 | 2.8-10.1 |
+| 2x | 59.8-60.0 | 10.4-12.1 ms | 114-120 | 0 |
+| 3x | 52.3-57.8 | 17.1-18.7 ms | 70-75 | 0-0.6 |
+| 4x | 44.2-53.5 | 18.2-22.1 ms | 61-72 | 0-1.0 |
+| 6x (no draw distance) | 59.8-60.0 | 13.9-15.4 ms | 85-104 | 0-0.2 |
+| 6x, `--no-interpolate` | 59.9-60.0 | 12.4-14.0 ms | 108-118 | 0 |
+
+Natively (`--bench`, gl 3x 16:9, mission1's frames 2301-4000, CPU
+ms a frame), `--fps 120` against none:
+
+| | none | `--fps 120` |
+| --- | --- | --- |
+| game C (with the driver's time) | 0.39 | 0.82 |
+| gl: prims, draws, wide | 0.15, 0.06, 0.15 | 0.45, 0.28, 0.56 |
+| interp: record, images | | 0.11, 0.22 |
+| total | 1.13 | 2.87 |
+
+So an in-between image costs about 0.87 ms of the CPU natively, three
+quarters of a whole frame of the game's: the recorder is 0.11 ms, but the
+image is the frame's primitives drawn again through the GL renderer
+(batches, hints, the wide picture), plus the corners' projections.  In
+the page at 6x that is about 5 ms, where the frame has 3 ms left (16.7
+ms less 13.7 ms of the game's own).  And it isn't the in-between's cost
+alone: the page has one thread, and the browser shows a picture only
+when the thread gives it back.  Two pictures a game frame (its own and
+an in-between, 120 a second) need the thread back twice in 16.7 ms, the
+in-between drawn with more than half a refresh (4.2 ms) before the next
+vertical blank; with 13.7 ms of the game's own a frame (6x), even a free
+in-between can't be shown, and the animation frames themselves fall to
+85-104 a second.  The ceiling at 6x is the game's own 60 pictures a
+second, which it keeps.  To pass it:
+
+- the game's own frame under about 8 ms at 6x (about 1.3 ms unthrottled,
+  against the 3.2 ms the last round measured without draw distance); or
+- the game's frame cut in two by a turn of the browser (an Asyncify
+  unwind inside it, at its DrawOTag), with the in-between drawn in the
+  other half; or
+- the game in a Worker (an OffscreenCanvas for the GL renderer), the
+  page's thread left to present: its waits would be Atomics.wait on a
+  SharedArrayBuffer, which needs the COOP/COEP headers GitHub Pages can't
+  send.
+
+A cheaper in-between itself would be the frame's batches kept on the GPU
+with both positions of each corner and drawn again with t as a uniform
+(the draw calls only, about 0.1 ms): it would help a display above 60 Hz
+on a mid machine (1-2x, where 3-10 a second are drawn now), not 6x.
+None of it is done.
+
 
 ## WebAssembly
 

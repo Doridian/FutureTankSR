@@ -377,8 +377,13 @@ in NOTICES.md.
       tables; the soft renderer's spans.  The page with every enhancement
       keeps 59-60 frames/s with the CPU throttled 6x (34-41 before), and the
       soft renderer 60 on SwiftShader.  Every picture and `--state-log` the
-      same.  Not met: a 120 Hz display with the CPU throttled 6x (43
-      frames/s); a laptop's GPU not measured.
+      same.  Not met: a 120 Hz display with the CPU throttled 6x.  The game
+      keeps its own 60 frames/s there, but no in-between image fits: one
+      costs 0.87 ms of the CPU natively (the frame's primitives drawn again),
+      and with 13.7 ms of the game's own in a 16.7 ms frame the page's one
+      thread can't give the browser two pictures a frame.  docs/PORT.md,
+      "Performance", has the ceiling's numbers and what would pass it.  A
+      laptop's GPU not measured.
 - [ ] **Resource packs** (replacement textures, as DozerEncore's) and
       later mod support.  *Written* (docs/PORT.md, "Resource packs"):
       the textures named by their content (a hash of the uploaded
@@ -405,9 +410,21 @@ in NOTICES.md.
       Online matches: `--netplay host|join CODE` and the page's "Online
       match", delay-based lockstep over WebRTC (libdatachannel natively,
       the browser's on the page), per-frame digests compared, `make
-      port-net-check`.  Left: eu's versus scripts, `--draw-distance` in a
-      player's view, two windows from one simulation, rollback (the game's
-      loop owns the host's stack).
+      port-net-check`.  Since then:
+      - `--draw-distance` inside a player's own view, with `--state-log`
+        the same;
+      - `--windows 2`: each player's view in a window of its own, from one
+        simulation, the state log the split screen's;
+      - rollback natively (`--net-rollback W`, a `-DPORT_ROLLBACK=ON`
+        build: the game on a fiber, snapshots of its state and the
+        libraries'; `--rollback-check`), lockstep kept as the default and
+        the fallback;
+      - STUN by default, TURN servers and `--net-relay`, natively and on
+        the page, which was played in Firefox;
+      - the transport in CI's packages.
+
+      Left: eu's versus scripts, rollback on the page and in the packages,
+      a match between two networks across the internet, and Safari.
 
 ## Phase 7 — WebAssembly and packages
 
@@ -449,14 +466,16 @@ in NOTICES.md.
       qemu) and the Windows `.exe` (zig, with MSYS2's SDL2 and libepoxy)
       under wine play mission1 with the same hashes as Linux x86-64, and
       `disc_free_check.py --disc` finds nothing in any of them or in the
-      macOS Mach-Os (zig).  Left: CI's first run of the windows and macos
-      jobs (not yet pushed), the app on a real Mac, the GL renderer on
-      Windows (wine here gives no GL context), notarization.
+      macOS Mach-Os (zig).  Online matches are in every package
+      (`PORT_NETPLAY=FETCH`, OpenSSL and the C++ runtime static, the
+      licenses carried, `--net-selftest` run by CI; both AppImages built
+      so here).  Left: CI's first run of the windows and macos jobs (not
+      yet pushed), the app on a real Mac, the GL renderer on Windows (wine
+      here gives no GL context), notarization.
 
 ## Out of scope, for now
 
-- More than delay-based lockstep for online matches: rollback (the game's
-  loop would have to give the host its stack back at each frame), a
-  lobby, spectators, matches across the internet tested (STUN, TURN).
+- For online matches: a lobby, spectators, and GGPO's time sync (a peer
+  ahead slowing down rather than waiting at the window's end).
 - Other releases (a Japanese one, demos, prototypes): none in this
   directory.
