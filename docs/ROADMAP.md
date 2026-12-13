@@ -356,9 +356,19 @@ in NOTICES.md.
       The state matches a run skipped with START, but for the frame
       counters and the movie player's own variables; no `rand()` calls
       are skipped.  On with a window, and in the web page's settings.
-- [ ] **Performance**: a measured optimization pass, native and above all
+- [x] **Performance**: a measured optimization pass, native and above all
       in the browser (DozerEncore's docs/PORT.md, "Performance", took five
       rounds), with the gameplay digest unchanged.
+      *Four rounds* (docs/PORT.md, "Performance"; `--bench`, `make
+      port-bench`, web_check's `--cpu-profile`): the GL renderer's drawing
+      order in a depth buffer, so a batch ends only where semi-transparent
+      triangles overlap (a third of the batches and draws); the in-between
+      images' recorder only when they can be shown; the precise path's
+      tables; the soft renderer's spans.  The page with every enhancement
+      keeps 59-60 frames/s with the CPU throttled 6x (34-41 before), and the
+      soft renderer 60 on SwiftShader.  Every picture and `--state-log` the
+      same.  Not met: a 120 Hz display with the CPU throttled 6x (43
+      frames/s); a laptop's GPU not measured.
 - [ ] **Resource packs** (replacement textures, as DozerEncore's) and
       later mod support.  *Written* (docs/PORT.md, "Resource packs"):
       the textures named by their content (a hash of the uploaded

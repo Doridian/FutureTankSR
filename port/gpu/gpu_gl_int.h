@@ -14,11 +14,15 @@
 #define BW (VW / BLK)             /* 64: a row of blocks is one uint64_t */
 #define BH (VH / BLK)
 #define MAX_VERTS 49152           /* a batch, in vertices (triangles x 3) */
-#define MAX_SEMI 96               /* semi-transparent primitives' boxes a batch checks against */
+#define MAX_SEMI 4096             /* semi-transparent primitives' shapes a batch checks against */
+#define GRID_CELL 32              /* their grid's cells, native pixels */
+#define GRID_W (VW / GRID_CELL)
+#define GRID_H (VH / GRID_CELL)
 
 /* one vertex of a triangle; everything but the position is the triangle's */
 typedef struct {
     float x, y;                   /* native position (the offset added) */
+    float z;                      /* the primitive's place in the drawing order (the depth test) */
     float cx, cy;                 /* the plane's origin: the core vertex */
     uint8_t c0[4];                /* the plane at the core: u, v, r, g */
     uint8_t c1[4];                /* b, flags, -, - */
@@ -58,6 +62,15 @@ typedef struct {
     int x0, y0, x1, y1;           /* inclusive */
 } Box;
 
+/* a semi-transparent primitive's shape in a batch: its box, and when it is
+   a triangle its corners (what the overlap test checks against) */
+typedef struct {
+    Box b;
+    float x[3], y[3];
+    int tri;
+    unsigned seen;                /* the test that saw it last */
+} GlSemi;
+
 /* a batch of triangles for one image (port/gpu/README.md, "The GL
    renderer": a batch ends at a change of drawing area or mask check, a
    primitive overlapping an earlier semi-transparent one, or when full) */
@@ -66,8 +79,16 @@ typedef struct GlBatch {
     int nv;
     int abr, mask_check, semi;    /* its semi-transparency mode, mask check, any semi prims */
     Box clip;
-    Box semis[MAX_SEMI];
+    GlSemi *semis;                /* MAX_SEMI */
     int nsemi;
+    Box su;                       /* their boxes' union (pass 2's copy) */
+    /* the semi-transparent shapes by grid cell: lists of nodes (cell_gen
+       not gen: empty) */
+    int32_t cell[GRID_W * GRID_H];
+    unsigned cell_gen[GRID_W * GRID_H];
+    unsigned gen, seen;
+    int32_t *node_next, *node_semi;
+    int nnode, cap_node;
     int open;
     int hi;                       /* the target's batch (its blocks get dirty) */
 } GlBatch;
@@ -107,6 +128,8 @@ struct PsxGl {
     GLuint vao, vbo, qvao, qvbo;
 
     GlBatch hb;                   /* the target's batch */
+    uint32_t zcount;              /* primitives so far, for GlVtx.z (the depth buffers cleared when it wraps) */
+    float zcur;
 
     uint64_t dirty[BH];           /* blocks of hi newer than vram */
     uint32_t wserial[BH][BW];     /* each block's last write (wcount then) */
@@ -159,6 +182,11 @@ void psxgl__quad_add(Quads *q, float x0, float y0, float x1, float y1);
 void psxgl__quads_draw(PsxGl *gl, Quads *q);
 void psxgl__set_vsize(GLuint prog, float w, float h);
 void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d);
+/* a batch's arrays (0: no memory), and freed */
+int psxgl__batch_init(GlBatch *b);
+void psxgl__batch_free(GlBatch *b);
+/* a framebuffer primitives are drawn into deleted (its depth buffer with it) */
+void psxgl__delete_fbo(GLuint *fbo);
 void psxgl__resolve(PsxGl *gl);
 /* a primitive's triangles into a batch, as for the target (the texture
    already brought down) */

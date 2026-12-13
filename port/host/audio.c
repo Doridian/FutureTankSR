@@ -25,6 +25,7 @@
 #include "libspu_port.h"
 #include "resample.h"
 #include "port.h"
+#include "prof.h"
 
 #ifdef PORT_HAVE_SDL
 #include <SDL.h>
@@ -482,6 +483,7 @@ void port_vsync_hooks(void) {
     uint32_t frames;
     uint32_t done = 0;
 
+    prof_enter(PROF_AUDIO);
     libsnd_port_tick();
     frac += RATE;
     frames = frac / VBLANK_HZ;
@@ -498,4 +500,5 @@ void port_vsync_hooks(void) {
         done += n;
     }
     output(buf, hqbuf, frames);
+    prof_leave();
 }

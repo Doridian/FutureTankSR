@@ -41,6 +41,7 @@
  * The mask bit's check (E6 bit 1) is blending by the target's alpha in the
  * first pass and a discard in the second; the game never sets it.
  */
+#include "prof.h"
 #include "gpu_gl_int.h"
 #include "gl_text.h"
 
@@ -65,7 +66,7 @@ enum {
    and precisions are prepended) */
 
 static const char *VS_DRAW =
-    "layout(location = 0) in vec2 a_pos;\n"
+    "layout(location = 0) in vec3 a_pos;\n" /* (z: the drawing order) */
     "layout(location = 1) in vec2 a_core;\n"
     "layout(location = 2) in uvec4 a_c0;\n"
     "layout(location = 3) in uvec4 a_c1;\n"
@@ -92,8 +93,8 @@ static const char *VS_DRAW =
     "flat out ivec2 v_rb;\n"
     "flat out uvec4 v_rbox, v_rk;\n"
     "void main() {\n"
-    "    vec2 w = a_pos * u_vscale + 0.5;\n"
-    "    gl_Position = vec4(w / u_size * 2.0 - 1.0, 0.0, 1.0);\n"
+    "    vec2 w = a_pos.xy * u_vscale + 0.5;\n"
+    "    gl_Position = vec4(w / u_size * 2.0 - 1.0, a_pos.z * 2.0 - 1.0, 1.0);\n"
     "    v_core = a_core; v_c0 = a_c0; v_c1 = a_c1; v_tex = a_tex; v_tw = a_tw;\n"
     "    v_dx = a_dx; v_dy = a_dy; v_db = a_db;\n"
     "    v_pu = a_pu; v_pv = a_pv; v_pw = a_pw; v_uvb = a_uvb;\n"
@@ -499,10 +500,11 @@ void psxgl__free_target(GLuint *tex, GLuint *fbo) {
 }
 
 static void free_hi(PsxGl *gl) {
+    psxgl__delete_fbo(&gl->hi_fbo);
     psxgl__free_target(&gl->hi_tex, &gl->hi_fbo);
     psxgl__free_target(&gl->thi_tex, &gl->thi_fbo);
     if (gl->ms_fbo)
-        glDeleteFramebuffers(1, &gl->ms_fbo);
+        psxgl__delete_fbo(&gl->ms_fbo);
     if (gl->ms_rb)
         glDeleteRenderbuffers(1, &gl->ms_rb);
     gl->ms_fbo = gl->ms_rb = 0;
@@ -655,6 +657,7 @@ static void flush(PsxGl *gl);
 static void sync_down(PsxGl *gl, int x, int y, int w, int h) {
     if (!any_dirty(gl, x, y, w, h))
         return;
+    prof_enter(PROF_GL_VRAM);
     flush(gl);
     psxgl__resolve(gl);
     x &= VW - 1, y &= VH - 1;
@@ -697,6 +700,7 @@ static void sync_down(PsxGl *gl, int x, int y, int w, int h) {
     }
     psxgl__quads_draw(gl, &q);
     gl->st.sync_events++;
+    prof_leave();
 }
 
 /* vram's x, y, w, h (inside VRAM) drawn into the target (hi or msaa) */
@@ -745,6 +749,112 @@ static void clean_covered(PsxGl *gl, int x, int y, int w, int h) {
     } while (0)
 
 /* ------------------------------------------------------------------ */
+/* the drawing order in a depth buffer (port/gpu/README.md, "Semi-
+   transparency"): each primitive's GlVtx.z is its place in the order,
+   pass 1 writes it with the opaque pixels, pass 2 draws a semi-transparent
+   pixel only where no later primitive's opaque pixel is.  The places only
+   grow, so nothing is cleared until they wrap.  Each framebuffer
+   primitives are drawn into gets a depth buffer when it is first drawn
+   into, kept here (one GL context a process) */
+
+#define Z_WRAP (1u << 21)         /* z = n / 2^21: exact in a float and in 24 bits */
+static struct {
+    GLuint fbo, rb;
+} zbufs[32];
+static int nzbufs;
+
+static void zclear(void) {
+    float zero = 0;
+    glDisable(GL_SCISSOR_TEST);
+    glDepthMask(GL_TRUE);
+    glClearBufferfv(GL_DEPTH, 0, &zero);
+}
+
+/* fbo's depth buffer, made (w x h, as many samples as its colour) and
+   cleared if it has none yet */
+static void zbuf_for(GLuint fbo, int w, int h) {
+    for (int i = 0; i < nzbufs; i++)
+        if (zbufs[i].fbo == fbo)
+            return;
+    if (nzbufs == (int)(sizeof zbufs / sizeof zbufs[0]))
+        return; /* (never: a few targets) */
+    GLint type = 0, name = 0, samples = 0;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                          GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &type);
+    if (type == GL_RENDERBUFFER) {
+        glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                              GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &name);
+        glBindRenderbuffer(GL_RENDERBUFFER, (GLuint)name);
+        glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_SAMPLES, &samples);
+    }
+    GLuint rb;
+    glGenRenderbuffers(1, &rb);
+    glBindRenderbuffer(GL_RENDERBUFFER, rb);
+    if (samples > 1)
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT24, w, h);
+    else
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rb);
+    zclear();
+    zbufs[nzbufs].fbo = fbo;
+    zbufs[nzbufs].rb = rb;
+    nzbufs++;
+}
+
+void psxgl__delete_fbo(GLuint *fbo) {
+    if (!*fbo)
+        return;
+    for (int i = 0; i < nzbufs; i++)
+        if (zbufs[i].fbo == *fbo) {
+            glDeleteRenderbuffers(1, &zbufs[i].rb);
+            zbufs[i] = zbufs[--nzbufs];
+            break;
+        }
+    glDeleteFramebuffers(1, fbo);
+    *fbo = 0;
+}
+
+static void flush(PsxGl *gl);
+
+/* the next primitive's place in the order; at the wrap every batch is
+   drawn and every depth buffer cleared */
+static void next_z(PsxGl *gl) {
+    if (++gl->zcount >= Z_WRAP) {
+        flush(gl);
+        for (int i = 0; i < nzbufs; i++) {
+            glBindFramebuffer(GL_FRAMEBUFFER, zbufs[i].fbo);
+            zclear();
+        }
+        gl->zcount = 1;
+    }
+    gl->zcur = (float)gl->zcount * (1.0f / (float)Z_WRAP);
+}
+
+int psxgl__batch_init(GlBatch *b) {
+    memset(b, 0, sizeof *b);
+    b->v = malloc(sizeof(GlVtx) * MAX_VERTS);
+    b->semis = malloc(sizeof(GlSemi) * MAX_SEMI);
+    b->cap_node = MAX_SEMI * 4;
+    b->node_next = malloc(sizeof(int32_t) * (size_t)b->cap_node);
+    b->node_semi = malloc(sizeof(int32_t) * (size_t)b->cap_node);
+    b->gen = 1;
+    if (!b->v || !b->semis || !b->node_next || !b->node_semi) {
+        psxgl__batch_free(b);
+        return 0;
+    }
+    return 1;
+}
+
+void psxgl__batch_free(GlBatch *b) {
+    free(b->v);
+    free(b->semis);
+    free(b->node_next);
+    free(b->node_semi);
+    memset(b, 0, sizeof *b);
+}
+
+/* ------------------------------------------------------------------ */
 /* batches */
 
 /* pass 1 writes the opaque pixels as they are, but for E6's mask check
@@ -766,6 +876,8 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
         b->open = 0;
         return;
     }
+    prof_enter(b->hi ? PROF_GL_DRAW : PROF_WIDE);
+    zbuf_for(d->fbo, d->pw, d->ph);
     glBindFramebuffer(GL_FRAMEBUFFER, d->fbo);
     glViewport(0, 0, d->pw, d->ph);
     glEnable(GL_SCISSOR_TEST);
@@ -792,19 +904,16 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(b->nv * sizeof(GlVtx)), b->v, GL_STREAM_DRAW);
     glUniform1i(gl->u_draw_pass, 1);
     blend_state(b, 1);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_ALWAYS);
+    glDepthMask(GL_TRUE);
     glDrawArrays(GL_TRIANGLES, 0, b->nv);
     gl->st.draws++;
     if (b->semi) {
         /* the semi-transparent primitives' box as pass 1 left it, for the
            shader to blend with: they don't overlap each other, so each
            pixel of pass 2 is written once */
-        Box u = b->semis[0];
-        for (int i = 1; i < b->nsemi; i++) {
-            if (b->semis[i].x0 < u.x0) u.x0 = b->semis[i].x0;
-            if (b->semis[i].y0 < u.y0) u.y0 = b->semis[i].y0;
-            if (b->semis[i].x1 > u.x1) u.x1 = b->semis[i].x1;
-            if (b->semis[i].y1 > u.y1) u.y1 = b->semis[i].y1;
-        }
+        Box u = b->su;
         glDisable(GL_SCISSOR_TEST);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, d->fbo);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, d->copy_fbo);
@@ -816,17 +925,24 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
         glBindTexture(GL_TEXTURE_2D, d->copy_tex);
         glUniform1i(gl->u_draw_pass, 2);
         blend_state(b, 2);
+        glDepthFunc(GL_GREATER);
+        glDepthMask(GL_FALSE);
         glDrawArrays(GL_TRIANGLES, 0, b->nv);
         gl->st.draws++;
     }
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
     if (d->ms_dirty)
         *d->ms_dirty = 1;
     gl->st.batches++;
     b->nv = 0;
     b->nsemi = 0;
+    b->nnode = 0;
+    b->gen++;
     b->semi = 0;
     b->open = 0;
+    prof_leave();
 }
 
 static void flush_hi(PsxGl *gl) {
@@ -870,10 +986,111 @@ static void need_texture(PsxGl *gl, const PsxDrawState *st, int umin, int umax, 
         sync_down(gl, st->clut_x, st->clut_y, cw, 1);
 }
 
+/* whether triangles a and b can't have a pixel in common: an edge of one
+   with the other wholly beyond it, by a margin (GL snaps the vertices to a
+   sub-pixel grid), or exactly the other's edge too, with the two on its
+   sides (GL's rule, as the GPU's, gives the edge's pixels to one) */
+static int tri_side_apart(const GlSemi *a, const GlSemi *b) {
+    for (int e = 0; e < 3; e++) {
+        double px = a->x[e], py = a->y[e], qx = a->x[(e + 1) % 3], qy = a->y[(e + 1) % 3];
+        double ex = qx - px, ey = qy - py;
+        double r = ex * (a->y[(e + 2) % 3] - py) - ey * (a->x[(e + 2) % 3] - px);
+        if (r == 0)
+            return 0;
+        double sgn = r > 0 ? 1 : -1, margin = (1.0 / 64) * (__builtin_fabs(ex) + __builtin_fabs(ey));
+        int beyond = 0, on = 0;
+        for (int i = 0; i < 3; i++) {
+            double d = sgn * (ex * (b->y[i] - py) - ey * (b->x[i] - px));
+            if (d < -margin)
+                beyond++;
+            else if (d == 0 && ((b->x[i] == px && b->y[i] == py) || (b->x[i] == qx && b->y[i] == qy)))
+                on++;
+            else if (d < 0)
+                ; /* within the margin */
+            else
+                break;
+        }
+        if (beyond == 3 || (beyond == 1 && on == 2))
+            return 1;
+    }
+    return 0;
+}
+
+static int semi_overlap(const GlSemi *a, const GlSemi *b) {
+    if (!box_overlap(&a->b, &b->b))
+        return 0;
+    if (a->tri && b->tri && (tri_side_apart(a, b) || tri_side_apart(b, a)))
+        return 0;
+    return 1;
+}
+
+/* the grid's cells a box covers */
+#define GRID_RANGE(bx, cx0, cy0, cx1, cy1) \
+    int cx0 = (bx).x0 < 0 ? 0 : (bx).x0 / GRID_CELL, cy0 = (bx).y0 < 0 ? 0 : (bx).y0 / GRID_CELL; \
+    int cx1 = (bx).x1 / GRID_CELL, cy1 = (bx).y1 / GRID_CELL; \
+    if (cx1 >= GRID_W) cx1 = GRID_W - 1; \
+    if (cy1 >= GRID_H) cy1 = GRID_H - 1
+
+/* whether shape s overlaps one of b's semi-transparent ones (a quad's
+   second triangle too: the first's shared edge keeps them apart, unless the
+   quad folds over itself) */
+static int semi_hit(GlBatch *b, const GlSemi *s) {
+    unsigned seen = ++b->seen;
+    GRID_RANGE(s->b, cx0, cy0, cx1, cy1);
+    for (int cy = cy0; cy <= cy1; cy++)
+        for (int cx = cx0; cx <= cx1; cx++) {
+            int c = cy * GRID_W + cx;
+            if (b->cell_gen[c] != b->gen)
+                continue;
+            for (int32_t n = b->cell[c]; n >= 0; n = b->node_next[n]) {
+                GlSemi *o = &b->semis[b->node_semi[n]];
+                if (o->seen == seen)
+                    continue;
+                o->seen = seen;
+                if (semi_overlap(s, o))
+                    return 1;
+            }
+        }
+    return 0;
+}
+
+/* shape s kept as b's semi-transparent primitive's (0: no room) */
+static int semi_add(GlBatch *b, const GlSemi *s) {
+    GRID_RANGE(s->b, cx0, cy0, cx1, cy1);
+    if (b->nsemi == MAX_SEMI || b->nnode + (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > b->cap_node)
+        return 0;
+    int k = b->nsemi++;
+    b->semis[k] = *s;
+    b->semis[k].seen = 0;
+    for (int cy = cy0; cy <= cy1; cy++)
+        for (int cx = cx0; cx <= cx1; cx++) {
+            int c = cy * GRID_W + cx;
+            if (b->cell_gen[c] != b->gen)
+                b->cell_gen[c] = b->gen, b->cell[c] = -1;
+            b->node_semi[b->nnode] = k;
+            b->node_next[b->nnode] = b->cell[c];
+            b->cell[c] = b->nnode++;
+        }
+    if (k == 0)
+        b->su = s->b;
+    else {
+        if (s->b.x0 < b->su.x0) b->su.x0 = s->b.x0;
+        if (s->b.y0 < b->su.y0) b->su.y0 = s->b.y0;
+        if (s->b.x1 > b->su.x1) b->su.x1 = s->b.x1;
+        if (b->su.y1 < s->b.y1) b->su.y1 = s->b.y1;
+    }
+    return 1;
+}
+
 /* room for n vertices in batch b, which the primitive (box bx, semi or not,
    its state) may join; a batch that it can't is drawn first (the target's:
-   all of them, as gl_wide.c's are drawn whenever it is) */
-static GlVtx *batch_room(PsxGl *gl, GlBatch *b, const PsxPrim *p, Box bx, int semi, int n) {
+   all of them, as gl_wide.c's are drawn whenever it is).  tx, ty: a
+   triangle's corners (NULL: the box alone).  Opaque primitives join
+   whatever they overlap (the depth test keeps the order); a semi-
+   transparent one can't overlap another of the batch, as pass 2 blends
+   each pixel once (and with E6's mask check nothing may overlap one) */
+static GlVtx *batch_room_tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, Box bx, int semi, int n, const float *tx,
+                             const float *ty) {
     const PsxDrawState *st = &p->st;
     Box clip = {st->clip_x0, st->clip_y0, st->clip_x1, st->clip_y1};
     int mc = st->mask_check != 0;
@@ -886,16 +1103,16 @@ static GlVtx *batch_room(PsxGl *gl, GlBatch *b, const PsxPrim *p, Box bx, int se
                    (semi && b->semi && st->abr != b->abr)) {
             ok = 0;
             gl->st.flush_state++;
-        } else {
-            for (int i = 0; i < b->nsemi; i++)
-                if (box_overlap(&bx, &b->semis[i])) {
-                    ok = 0;
-                    gl->st.flush_overlap++;
-                    break;
-                }
-            if (ok && semi && b->nsemi == MAX_SEMI) {
+        } else if ((semi || mc) && b->nsemi) {
+            GlSemi sh = {bx, {0}, {0}, 0, 0};
+            if (tx) {
+                memcpy(sh.x, tx, sizeof sh.x);
+                memcpy(sh.y, ty, sizeof sh.y);
+                sh.tri = 1;
+            }
+            if (semi_hit(b, &sh)) {
                 ok = 0;
-                gl->st.flush_full++;
+                gl->st.flush_overlap++;
             }
         }
         if (!ok) {
@@ -912,13 +1129,34 @@ static GlVtx *batch_room(PsxGl *gl, GlBatch *b, const PsxPrim *p, Box bx, int se
         b->abr = st->abr;
     }
     if (semi) {
+        GlSemi sh = {bx, {0}, {0}, 0, 0};
+        if (tx) {
+            memcpy(sh.x, tx, sizeof sh.x);
+            memcpy(sh.y, ty, sizeof sh.y);
+            sh.tri = 1;
+        }
+        if (!semi_add(b, &sh)) {
+            gl->st.flush_full++;
+            if (b->hi)
+                flush_hi(gl);
+            else
+                psxgl__wide_flush(gl);
+            b->open = 1;
+            b->clip = clip;
+            b->mask_check = mc;
+            b->abr = st->abr;
+            semi_add(b, &sh);
+        }
         b->semi = 1;
         b->abr = st->abr;
-        b->semis[b->nsemi++] = bx;
     }
     GlVtx *v = &b->v[b->nv];
     b->nv += n;
     return v;
+}
+
+static GlVtx *batch_room(PsxGl *gl, GlBatch *b, const PsxPrim *p, Box bx, int semi, int n) {
+    return batch_room_tri(gl, b, p, bx, semi, n, NULL, NULL);
 }
 
 /* the box (inclusive, native) clipped to the drawing area; 0 if empty */
@@ -931,9 +1169,10 @@ static int clip_box(const PsxDrawState *st, Box *b) {
 }
 
 /* the triangle's shared fields (everything but the position) */
-static void fill_common(GlVtx *t, const PsxPrim *p, int flags) {
+static void fill_common(const PsxGl *gl, GlVtx *t, const PsxPrim *p, int flags) {
     const PsxDrawState *st = &p->st;
     memset(t, 0, sizeof *t);
+    t->z = gl->zcur;
     t->c1[1] = (uint8_t)flags;
     t->tex[0] = (uint16_t)(st->tpage_x | st->tex_depth << 12);
     t->tex[1] = st->tpage_y;
@@ -1027,9 +1266,10 @@ static void tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, TV a, TV bb, TV c, int 
     if (!clip_box(&p->st, &box))
         return;
     int semi = (p->flags & PSXPRIM_SEMI) != 0 || (ex && ex->semi && (ex->ef & EF_REPL));
-    GlVtx *out = batch_room(gl, b, p, box, semi, 3);
+    float tx[3] = {A->x, B->x, C->x}, ty[3] = {A->y, B->y, C->y};
+    GlVtx *out = batch_room_tri(gl, b, p, box, semi, 3, tx, ty);
     GlVtx t;
-    fill_common(&t, p, flags);
+    fill_common(gl, &t, p, flags);
     t.cx = (float)core->ix, t.cy = (float)core->iy;
     t.c0[0] = (uint8_t)core->u, t.c0[1] = (uint8_t)core->v, t.c0[2] = (uint8_t)core->r, t.c0[3] = (uint8_t)core->g;
     t.c1[0] = (uint8_t)core->b;
@@ -1109,7 +1349,7 @@ static int glyph_quad(PsxGl *gl, GlBatch *b, const PsxPrim *p, const PsxGlGlyph 
        primitive is) */
     GlVtx *out = batch_room(gl, b, p, box, 1, 6);
     GlVtx t;
-    fill_common(&t, p, prim_flags(gl, p, 1) | VF_GLYPH);
+    fill_common(gl, &t, p, prim_flags(gl, p, 1) | VF_GLYPH);
     t.tex[0] = (uint16_t)im->ax, t.tex[1] = (uint16_t)im->ay;
     t.tw[0] = (uint8_t)(im->ink & 255), t.tw[1] = (uint8_t)(im->ink >> 8);
     t.tw[2] = (uint8_t)(im->shade & 255), t.tw[3] = (uint8_t)(im->shade >> 8);
@@ -1148,6 +1388,7 @@ int psxgl_text_set(PsxGl *gl, int font, const unsigned char *ttf, const PsxGlTex
 /* the polygon's triangles into b (the precise hint's offsets are from the
    primitive's vertices, so gl_wide.c's moved ones keep them) */
 static void poly_into(PsxGl *gl, GlBatch *b, const PsxPrim *p) {
+    next_z(gl);
     const PsxGlGlyph *gh = psxhint_find(p->hint, PSXGL_GLYPH_MAGIC);
     if (gh && gl->text && glyph_quad(gl, b, p, gh))
         return;
@@ -1200,7 +1441,7 @@ static void gl_polygon(void *ctx, const PsxPrim *p) {
 static void snap_quad(PsxGl *gl, GlBatch *bt, GlVtx *out, const PsxPrim *p, Box box, int flags, int cx, int cy, int u, int v,
                       int r, int g, int b, int dudx, int dvdy) {
     GlVtx t;
-    fill_common(&t, p, flags | VF_SNAP);
+    fill_common(gl, &t, p, flags | VF_SNAP);
     t.cx = (float)cx, t.cy = (float)cy;
     t.c0[0] = (uint8_t)u, t.c0[1] = (uint8_t)v, t.c0[2] = (uint8_t)r, t.c0[3] = (uint8_t)g;
     t.c1[0] = (uint8_t)b;
@@ -1219,6 +1460,7 @@ static void snap_quad(PsxGl *gl, GlBatch *bt, GlVtx *out, const PsxPrim *p, Box 
 }
 
 static void rect_into(PsxGl *gl, GlBatch *bt, const PsxPrim *p) {
+    next_z(gl);
     const PsxDrawState *st = &p->st;
     int textured = p->flags & PSXPRIM_TEXTURED;
     int x0 = p->v[0].x, y0 = p->v[0].y;
@@ -1269,6 +1511,7 @@ static inline int64_t line_divide(int64_t delta, int dk) {
 }
 
 static void line_into(PsxGl *gl, GlBatch *bt, const PsxPrim *p) {
+    next_z(gl);
     const PsxDrawState *st = &p->st;
     PsxVertex p0 = p->v[0], p1 = p->v[1];
     int shaded = p->flags & PSXPRIM_SHADED, semi = (p->flags & PSXPRIM_SEMI) != 0;
@@ -1297,7 +1540,7 @@ static void line_into(PsxGl *gl, GlBatch *bt, const PsxPrim *p) {
             return;
         GlVtx *out = batch_room(gl, bt, p, box, semi, 6);
         GlVtx t;
-        fill_common(&t, p, flags);
+        fill_common(gl, &t, p, flags);
         t.cx = p0.x + 0.5f, t.cy = p0.y + 0.5f;
         t.c0[2] = p0.r, t.c0[3] = p0.g, t.c1[0] = p0.b;
         if (shaded && len2 > 0) {
@@ -1600,9 +1843,10 @@ static void gl_display(void *ctx, const PsxDisplay *d) {
 /* the twin (--interpolate) */
 
 static void free_twin(PsxGl *gl) {
+    psxgl__delete_fbo(&gl->tw_hi_fbo);
     psxgl__free_target(&gl->tw_hi_tex, &gl->tw_hi_fbo);
     if (gl->tw_ms_fbo)
-        glDeleteFramebuffers(1, &gl->tw_ms_fbo);
+        psxgl__delete_fbo(&gl->tw_ms_fbo);
     if (gl->tw_ms_rb)
         glDeleteRenderbuffers(1, &gl->tw_ms_rb);
     gl->tw_ms_fbo = gl->tw_ms_rb = 0;
@@ -1713,7 +1957,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
         return NULL;
     }
 #endif
-    gl->hb.v = malloc(sizeof(GlVtx) * MAX_VERTS);
+    int hb_ok = psxgl__batch_init(&gl->hb);
     gl->hb.hi = 1;
     const char *fs_draw[4] = {FS_DRAW_HEAD, psxgl__fs_pack[0], psxgl__fs_pack[1], FS_DRAW};
     gl->prog_draw = psxgl__link_parts(gl, VS_DRAW, fs_draw, 4);
@@ -1723,9 +1967,9 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     gl->prog_copy = psxgl__link(gl, psxgl__vs_quad, FS_COPY);
     gl->prog_fillu = psxgl__link(gl, psxgl__vs_quad, FS_FILLU);
     gl->prog_fillf = psxgl__link(gl, psxgl__vs_quad, FS_FILLF);
-    if (!gl->hb.v || !gl->prog_draw || !gl->prog_down || !gl->prog_up || !gl->prog_disp || !gl->prog_copy ||
+    if (!hb_ok || !gl->prog_draw || !gl->prog_down || !gl->prog_up || !gl->prog_disp || !gl->prog_copy ||
         !gl->prog_fillu || !gl->prog_fillf) {
-        free(gl->hb.v);
+        psxgl__batch_free(&gl->hb);
         free(gl);
         return NULL;
     }
@@ -1770,7 +2014,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     glBindBuffer(GL_ARRAY_BUFFER, gl->vbo);
     GLsizei sz = sizeof(GlVtx);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sz, (void *)offsetof(GlVtx, x));
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sz, (void *)offsetof(GlVtx, x));
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sz, (void *)offsetof(GlVtx, cx));
     glEnableVertexAttribArray(2);
@@ -1857,14 +2101,56 @@ void psxgl_destroy(PsxGl *gl) {
     glDeleteVertexArrays(1, &gl->vao);
     glDeleteVertexArrays(1, &gl->qvao);
     psxgl__wide_free(gl);
-    free(gl->hb.v);
+    psxgl__batch_free(&gl->hb);
     free(gl->rgba);
     free(gl->rowbuf);
     free(gl);
 }
 
+/* the callbacks timed (--bench: prof.h) */
+static void prof_polygon(void *ctx, const PsxPrim *p) {
+    prof_enter(PROF_GL_PRIM);
+    gl_polygon(ctx, p);
+    prof_leave();
+}
+static void prof_line(void *ctx, const PsxPrim *p) {
+    prof_enter(PROF_GL_PRIM);
+    gl_line(ctx, p);
+    prof_leave();
+}
+static void prof_rect(void *ctx, const PsxPrim *p) {
+    prof_enter(PROF_GL_PRIM);
+    gl_rect(ctx, p);
+    prof_leave();
+}
+static void prof_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
+    prof_enter(PROF_GL_VRAM);
+    gl_fill(ctx, x, y, w, h, color);
+    prof_leave();
+}
+static void prof_vram_write(void *ctx, int x, int y, int w, int h, const uint16_t *data, uint16_t ms, uint16_t mc) {
+    prof_enter(PROF_GL_VRAM);
+    gl_vram_write(ctx, x, y, w, h, data, ms, mc);
+    prof_leave();
+}
+static void prof_vram_read(void *ctx, int x, int y, int w, int h, uint16_t *out) {
+    prof_enter(PROF_GL_VRAM);
+    gl_vram_read(ctx, x, y, w, h, out);
+    prof_leave();
+}
+static void prof_vram_copy(void *ctx, int sx, int sy, int dx, int dy, int w, int h, uint16_t ms, uint16_t mc) {
+    prof_enter(PROF_GL_VRAM);
+    gl_vram_copy(ctx, sx, sy, dx, dy, w, h, ms, mc);
+    prof_leave();
+}
+static void prof_display(void *ctx, const PsxDisplay *d) {
+    prof_enter(PROF_GL_VRAM);
+    gl_display(ctx, d);
+    prof_leave();
+}
+
 PsxRenderer psxgl_renderer(PsxGl *gl) {
-    PsxRenderer r = {gl, gl_polygon, gl_line, gl_rect, gl_fill, gl_vram_write, gl_vram_read, gl_vram_copy, gl_display};
+    PsxRenderer r = {gl, prof_polygon, prof_line, prof_rect, prof_fill, prof_vram_write, prof_vram_read, prof_vram_copy, prof_display};
     return r;
 }
 

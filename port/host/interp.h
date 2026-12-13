@@ -17,7 +17,9 @@ PsxRenderer host_interp_wrap(PsxRenderer r, void *gl);
 int host_interp_active(void);
 
 /* after each vertical blank's picture: which frame it showed */
-void host_interp_vblank(void);
+/* each vertical blank: want, whether in-between images may be drawn (the
+   frames are recorded only then) */
+void host_interp_vblank(int want);
 
 /* An in-between image `phase` of a vertical blank (0..1) after the last
    one's picture: drawn into the GL renderer's twin and left there (the
