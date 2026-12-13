@@ -381,6 +381,22 @@ void host_input_event(const void *sdl_event) {
     const SDL_Event *ev = sdl_event;
     int i;
 
+    if (ev->type == SDL_KEYDOWN && !ev->key.repeat) {
+        /* the memory cards (cards.c): F9, F10 slot 1's, slot 2's out and
+           back in; F11 the two swapped */
+        if (ev->key.keysym.scancode == SDL_SCANCODE_F9 || ev->key.keysym.scancode == SDL_SCANCODE_F10) {
+            int slot = ev->key.keysym.scancode == SDL_SCANCODE_F10;
+
+            host_card_change(slot, host_card_present(slot) ? "out" : "in");
+        } else if (ev->key.keysym.scancode == SDL_SCANCODE_F11) {
+            host_card_change(-1, NULL);
+        }
+    }
+    if (ev->type == SDL_DROPFILE) {
+        /* a card file dropped on the window: slot 1's (Shift: slot 2's) */
+        host_card_change((SDL_GetModState() & KMOD_SHIFT) ? 1 : 0, ev->drop.file);
+        SDL_free(ev->drop.file);
+    }
     if (ev->type == SDL_CONTROLLERDEVICEADDED) {
         for (i = 0; i < 2; i++) {
             if (!pads[i]) {
@@ -445,6 +461,7 @@ void host_input_poll(void) {
     if (npokes) {
         apply_pokes();
     }
+    host_cards_frame(); /* (cards put in or taken out: cards.c) */
     analog[0] = analog[1] = analog_mode == ANALOG_ON;
     memset(axes, 0x80, sizeof(axes));
     if (pads_log) {

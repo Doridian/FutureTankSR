@@ -29,6 +29,8 @@ void host_pack_attach(struct PsxGl *gl);
 
 typedef struct pack_files pack_files;
 pack_files *pack_open(const char *path, char *err, size_t errlen);   /* zip or directory */
+/* the same with another file marking the root (mods.c's mod.yaml) */
+pack_files *pack_open_marker(const char *path, const char *marker, char *err, size_t errlen);
 /* a file's contents (malloc'd, NUL-terminated past *len), or NULL if absent */
 uint8_t *pack_read(pack_files *f, const char *name, size_t *len);
 int pack_has(pack_files *f, const char *name);

@@ -170,6 +170,13 @@ typedef struct PsxGlPackHost {
     /* --dump-textures: the texture named `name`, w x h straight RGBA8 (the
        texels the game's polygons sampled, the rest transparent) */
     void (*dump)(void *ctx, const char *name, int w, int h, const uint8_t *rgba);
+    /* an any-CLUT replacement's reference image (`name` t4-<texels> or
+       t8-<texels>): the texture as the replacement was painted against,
+       straight RGBA8, w x h (the original's size), NULL if the pack has
+       none; the replacement is then drawn relative to the colours the
+       polygon's CLUT gives its texels (the fog's, the lighting's, an
+       animation's steps).  It must stay valid while the renderer exists. */
+    const uint8_t *(*find_ref)(void *ctx, const char *name, int w, int h);
 } PsxGlPackHost;
 /* replace: draw the host's replacements (above scale 1); dump: record what
    is sampled, for psxgl_pack_dump() */
@@ -196,6 +203,10 @@ typedef struct PsxGlStats {
     uint64_t pack_tris;          /* triangles drawn from a resource pack's replacement */
     uint64_t pack_uploads;       /* uploads drawn from one */
     uint64_t pack_textures;      /* replacements loaded */
+    uint64_t pack_rels;          /* CLUT relations made (any-CLUT replacements under another CLUT) */
+    uint64_t pack_unnamed[5];    /* --dump-textures: textured polygons no upload names, over VRAM drawn into,
+                                    across two or more uploads, under an upload under 4x4, inside an upload
+                                    changed since otherwise, outside every upload */
     uint64_t tris_2d;            /* triangles of the 2D art filtered (--2d-filter sharp, xbr) */
 } PsxGlStats;
 

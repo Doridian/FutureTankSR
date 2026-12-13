@@ -15,5 +15,10 @@ int port_card_slot(s32 chan);
 u8 *port_card_frame(int slot, int frame);
 /* a directory frame's checksum (its last byte, the XOR of the others) */
 void port_card_checksum(u8 *frame);
+/* --card-timing (libcard.c): the BIOS's files' time, `frames` vertical
+   blanks (nothing without it) */
+void port_card_busy(int frames);
+/* a card put in or taken out (bu.c): the files open on it closed */
+void port_bu_changed(int slot);
 
 #endif /* CARD_INT_H */
