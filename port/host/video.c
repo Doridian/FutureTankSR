@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "host.h"
+#include "port.h"
 #include "libgpu_port.h"
 
 #ifdef PORT_HAVE_SDL
@@ -21,6 +22,26 @@ static int tex_w, tex_h;
 
 static int quit;
 static int use_gl;             /* --renderer gl is running */
+
+/* ---- two windows (--windows 2, views.c): the second player's pictures,
+   one for each of the buffers the game flips (by the drawing area's
+   corner), each from the frame it was drawn in ---- */
+typedef struct {
+    int used, x, y;
+    uint32_t frame;
+    uint32_t *rgba;            /* (the software renderer's, and GL's headless: RGBA bytes) */
+    int w, h;
+} AltPic;
+static AltPic altp[2];
+static int alt_cur;            /* the one being drawn */
+static PsxSoft *alt_soft;      /* the software renderer's copy of VRAM, drawn into */
+static PsxRenderer alt_r;
+#ifdef PORT_HAVE_SDL
+static SDL_Window *win2;
+static SDL_Renderer *ren2;
+static SDL_Texture *tex2;
+static int tex2_w, tex2_h;
+#endif
 
 /* the picture: the display area's pixels as 0x00RRGGBB (at most 640 x 512
    from the software renderer, times the scale from the GL one) */
@@ -72,6 +93,111 @@ static void make_picture(void) {
     }
 }
 
+/* the second window's picture of the displayed buffer, if it has one: drawn
+   into the buffer the display shows, at most two frames ago (else the
+   game isn't drawing each player's view: the first window's picture) */
+static int alt_shown(void) {
+    const PsxGpu *g = libgpu_port_gpu();
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        if (altp[i].used && altp[i].x == g->disp.x && altp[i].y == g->disp.y && port_vblanks - altp[i].frame <= 2) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int host_video_alt_begin(const PsxRenderer **r) {
+    const PsxGpu *g = libgpu_port_gpu();
+    int x = g->st.clip_x0, y = g->st.clip_y0, w = g->st.clip_x1 - x + 1, h = g->st.clip_y1 - y + 1;
+    int i;
+
+    if (w <= 0 || h <= 0) {
+        return 0;
+    }
+    alt_cur = -1;
+    for (i = 0; i < 2; i++) {
+        if (altp[i].used && altp[i].x == x && altp[i].y == y) {
+            alt_cur = i;
+        }
+    }
+    if (alt_cur < 0) {
+        alt_cur = !altp[0].used ? 0 : !altp[1].used ? 1 : altp[0].frame <= altp[1].frame ? 0 : 1;
+    }
+    altp[alt_cur].used = 1;
+    altp[alt_cur].x = x;
+    altp[alt_cur].y = y;
+    if (use_gl) {
+        *r = NULL;
+        return host_gl_alt_begin(alt_cur, x, y, w, h);
+    }
+    if (!libgpu_port_soft()) {
+        return 0;
+    }
+    if (!alt_soft) {
+        alt_soft = malloc(sizeof *alt_soft);
+        if (!alt_soft) {
+            port_fatal("--windows 2: out of memory\n");
+        }
+    }
+    memcpy(alt_soft, libgpu_port_soft(), sizeof *alt_soft);
+    alt_r = psxsoft_renderer(alt_soft);
+    *r = &alt_r;
+    return 1;
+}
+
+void host_video_alt_end(void) {
+    AltPic *a = &altp[alt_cur];
+    const uint32_t *rgba = NULL;
+    int w = 0, h = 0;
+
+    a->frame = port_vblanks;
+    if (!a->rgba) {
+        a->rgba = malloc(PSXGPU_DISPLAY_MAX_W * PSXGPU_DISPLAY_MAX_H * 4);
+        if (!a->rgba) {
+            port_fatal("--windows 2: out of memory\n");
+        }
+    }
+    if (use_gl) {
+        rgba = host_gl_alt_end(alt_cur, host_headless, &w, &h);
+        if (rgba && (size_t) w * h > PSXGPU_DISPLAY_MAX_W * PSXGPU_DISPLAY_MAX_H) {
+            free(a->rgba);
+            a->rgba = malloc((size_t) w * h * 4);
+            if (!a->rgba) {
+                port_fatal("--windows 2: out of memory\n");
+            }
+        }
+        if (rgba) {
+            memcpy(a->rgba, rgba, (size_t) w * h * 4);
+        }
+    } else {
+        alt_soft->disp.x = a->x;
+        alt_soft->disp.y = a->y;
+        if (psxsoft_display_rgba(alt_soft, a->rgba, &w, &h) && w <= 640 && h <= 512) {
+            rgba = a->rgba;
+        }
+    }
+    a->w = rgba ? w : 0;
+    a->h = rgba ? h : 0;
+}
+
+/* the second window's picture into pic */
+static void make_picture2(void) {
+    int i = alt_shown(), k;
+
+    if (i < 0 || altp[i].w <= 0) {
+        make_picture();
+        return;
+    }
+    pic_size(altp[i].w, altp[i].h);
+    for (k = 0; k < pic_w * pic_h; k++) {
+        const uint8_t *c = (const uint8_t *) &altp[i].rgba[k];
+
+        pic[k] = ((uint32_t) c[0] << 16) | ((uint32_t) c[1] << 8) | c[2];
+    }
+}
+
 /* FNV-1a of the shown picture's pixels */
 uint32_t host_frame_hash(void) {
     uint32_t h = 2166136261u;
@@ -93,14 +219,25 @@ static void wle32(uint8_t *p, uint32_t v) {
     p[3] = (uint8_t) (v >> 24);
 }
 
+static void write_bmp(const char *path);
+
 /* the picture as a 24-bit BMP */
 void host_frame_shot(const char *path) {
+    make_picture();
+    write_bmp(path);
+}
+
+void host_frame_shot2(const char *path) {
+    make_picture2();
+    write_bmp(path);
+}
+
+static void write_bmp(const char *path) {
     uint8_t hdr[54] = { 'B', 'M' };
     uint32_t row;
     FILE *f;
     int x, y;
 
-    make_picture();
     row = (uint32_t) ((pic_w * 3 + 3) & ~3);
     f = fopen(path, "wb");
     if (!f) {
@@ -174,6 +311,18 @@ void host_video_init(void) {
     }
     /* (the picture at 4:3, letterboxed or pillarboxed in the window) */
     SDL_RenderSetLogicalSize(ren, 640, 480);
+    if (host_windows == 2) {
+        int x, y;
+
+        SDL_SetWindowTitle(win, "FutureTankSR: player 1");
+        SDL_GetWindowPosition(win, &x, &y);
+        win2 = SDL_CreateWindow("FutureTankSR: player 2", x + 40, y + 40, 960, 720, SDL_WINDOW_RESIZABLE);
+        ren2 = win2 ? SDL_CreateRenderer(win2, -1, 0) : NULL;
+        if (!ren2) {
+            port_fatal("--windows 2: no second window (%s)\n", SDL_GetError());
+        }
+        SDL_RenderSetLogicalSize(ren2, 640, 480);
+    }
 #else
     host_headless = 1;
 #endif
@@ -197,14 +346,33 @@ void host_video_frame(void) {
         return;
     }
     while (SDL_PollEvent(&ev)) {
-        if (ev.type == SDL_QUIT) {
-            quit = 1;
+        if (ev.type == SDL_QUIT ||
+            (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_CLOSE)) {
+            quit = 1; /* (either of two windows closed) */
         }
         host_input_event(&ev);
     }
     if (use_gl) {
         host_gl_present();
+        if (host_windows == 2) {
+            host_gl_present2(alt_shown());
+        }
         return;
+    }
+    if (ren2) {
+        make_picture2();
+        if (!tex2 || tex2_w != pic_w || tex2_h != pic_h) {
+            if (tex2) {
+                SDL_DestroyTexture(tex2);
+            }
+            tex2 = SDL_CreateTexture(ren2, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, pic_w, pic_h);
+            tex2_w = pic_w;
+            tex2_h = pic_h;
+        }
+        SDL_UpdateTexture(tex2, NULL, pic, pic_w * 4);
+        SDL_RenderClear(ren2);
+        SDL_RenderCopy(ren2, tex2, NULL, NULL);
+        SDL_RenderPresent(ren2);
     }
     make_picture();
     if (!tex || tex_w != pic_w || tex_h != pic_h) {

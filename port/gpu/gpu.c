@@ -401,6 +401,9 @@ void psxgpu_init(PsxGpu *g, const PsxRenderer *r) {
     memset(g, 0, sizeof *g);
     if (r)
         g->r = *r;
+    /* (the transfers' buffer at once: the same for the whole run, so a
+       snapshot of the state that points to it never points elsewhere) */
+    g->xfer_buf = malloc(PSXGPU_VRAM_W * PSXGPU_VRAM_H * sizeof *g->xfer_buf);
     psxgpu_reset(g);
 }
 

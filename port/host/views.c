@@ -29,7 +29,16 @@
 
    Only the radar's contents keep the two-player game's: the other
    player's tank where one player's game marks its targets (34B68's
-   func_8005292C asks port_game_players()). */
+   func_8005292C asks port_game_players()).
+
+   Two windows (--windows 2): the pass runs twice, player 1's view in
+   slot 0 and player 2's in slot 1, each into its own memory (distance.c's
+   Pass) and each given the state back, so the simulation is still the
+   split screen's.  At the start of the frame's DrawOTag (libgpu's otag
+   hook), slot 1's table is drawn first into another target (video.c: a
+   copy of VRAM for the software renderer, the GL renderer's twin), from
+   which the second window's picture is taken; then DrawOTag draws slot
+   0's as with --view 1, into VRAM. */
 #include <stdlib.h>
 #include <string.h>
 
@@ -55,7 +64,9 @@
 #endif
 
 int host_view_player = -1;  /* --view N: player N-1's own view (-1: the game's split screen) */
-int host_views_busy;        /* the pass is running (distance.c stays out of it) */
+int host_windows = 1;       /* --windows 2: each player's view in a window of its own */
+int host_views_busy;        /* the pass is running (the radar asks: port_game_players) */
+int host_view_slot;         /* the pass's slot (0; the second window's 1) */
 
 extern int host_timing_quiet;
 u32 port_rand_seed(void);
@@ -66,32 +77,30 @@ void host_game_state_restore(const void *buf);
 const char *host_game_state_differs(const void *buf);
 /* distance.c's pass set-up: the host's ordering table, pools and land
    blocks in the game's place; after the pass, its primitives kept */
-void host_pass_setup(void *map, int player);
-void host_pass_collect(void *map);
-const void *host_pass_list(void);
+void host_pass_setup(int slot, void *map, int player);
+void host_pass_collect(int slot, void *map);
+const void *host_pass_list(int slot);
+const void *host_far_walk(int slot, const void *prim);
+void host_wide_slot_save(int slot);
+void host_wide_slot_load(int slot);
+void host_wide_slot_clear(void);
+void host_precise_sets(int write_mask, int read);
 
 static void *state;
 static int check_state = -1;          /* PORT_VIEW_CHECK=1: the state given back compared, each frame */
 static const void *game_list;         /* the game's tables' start this frame (NULL: none to replace) */
+static const void *game_list2;        /* the same, for the second window's drawing */
 static LibgpuOtWalk prev_walk;
-static unsigned long frames;
+static unsigned long frames, frames2;
 
 int port_game_players(void) {
     return host_views_busy ? 2 : D_801F8578;
 }
 
-void port_own_view(void *vmap, void *vunits, void *vcams) {
-    UnkStruct_800D8DE8 *map = vmap;
-    UnkStruct_800219C4 **units = vunits;
-    UnkStruct_80043310 *cams = vcams;
-    UnkStruct_800219C4 *me;
-    int p = host_view_player;
+/* player p's own view, into slot's memory, the state given back */
+static void own_view(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *me, UnkStruct_80043310 *cams, int p, int slot) {
     u32 seed;
 
-    game_list = NULL;
-    if (p < 0 || p > 1 || (me = units[p]) == NULL || D_801F8880 != 0) {
-        return;
-    }
     if (!state) {
         const char *e = getenv("PORT_VIEW_CHECK");
 
@@ -105,7 +114,8 @@ void port_own_view(void *vmap, void *vunits, void *vcams) {
     seed = port_rand_seed();
     host_timing_quiet = 1;
     host_views_busy = 1;
-    host_pass_setup(map, p);
+    host_view_slot = slot;
+    host_pass_setup(slot, map, p);
 
     /* one player's screen (3370's one-player branch, B9E8's func_8001B424,
        1CCE8's GTE offset) */
@@ -126,8 +136,9 @@ void port_own_view(void *vmap, void *vunits, void *vcams) {
     func_800547B8(map, me);
     func_80055514(map, me, 1);
 
-    host_pass_collect(map);
+    host_pass_collect(slot, map);
     host_views_busy = 0;
+    host_view_slot = 0;
     host_timing_quiet = 0;
     host_game_state_restore(state);
     port_rand_set_seed(seed);
@@ -140,30 +151,124 @@ void port_own_view(void *vmap, void *vunits, void *vcams) {
             port_fatal("--view: %s not given back (frame %u)\n", v, port_vblanks);
         }
     }
+}
+
+void port_own_view(void *vmap, void *vunits, void *vcams) {
+    UnkStruct_800D8DE8 *map = vmap;
+    UnkStruct_800219C4 **units = vunits;
+    UnkStruct_80043310 *cams = vcams;
+    int p = host_view_player;
+
+    game_list = NULL;
+    game_list2 = NULL;
+    if (p < 0 || p > 1 || units[p] == NULL || D_801F8880 != 0) {
+        return;
+    }
+    /* (two windows: the precise path's projections of each view into that
+       window's tables, the rest into both) */
+    if (host_windows == 2) {
+        host_precise_sets(1, 0);
+    }
+    /* (the wide picture's HUD ranges are the view's own: the split
+       screen's, which the view's table replaces, would leave no room for
+       them) */
+    host_wide_slot_clear();
+    own_view(map, units[p], cams, p, 0);
     game_list = D_8008E5C0.unk4;
     frames++;
+    if (host_windows == 2 && units[1 - p] != NULL) {
+        host_wide_slot_save(0);
+        host_wide_slot_clear();
+        host_precise_sets(2, 1);
+        own_view(map, units[1 - p], cams, 1 - p, 1);
+        host_wide_slot_save(1);
+        host_wide_slot_load(0);
+        game_list2 = D_8008E5C0.unk4;
+    }
+    if (host_windows == 2) {
+        host_precise_sets(3, 0);
+    }
 }
 
 /* DrawOTag's walk: the pass's table where the game's linked tables start */
 static const void *walk(const void *prim) {
     if (game_list != NULL && prim == game_list) {
         game_list = NULL;
-        prim = host_pass_list();
+        prim = host_pass_list(0);
     }
     return prev_walk ? prev_walk(prim) : prim;
 }
 
+/* the second window's walk: slot 1's table where the game's linked tables
+   start, under it slot 1's draw distance */
+static const void *walk2(const void *prim) {
+    if (game_list2 != NULL && prim == game_list2) {
+        game_list2 = NULL;
+        prim = host_pass_list(1);
+    }
+    return host_far_walk(1, prim);
+}
+
+/* whether the list from ot reaches t (the frame's DrawOTag, not another) */
+static int reaches(const OTTag *ot, const void *t) {
+    long n;
+
+    for (n = 0; ot != NULL && n < (1L << 22); n++, ot = ot->addr) {
+        if ((const void *) ot == t) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* each DrawOTag, before it draws: the frame's, slot 1's view first, into
+   the second window's target */
+static void otag_hook(const void *ot) {
+    const PsxRenderer *r;
+
+    if (game_list2 == NULL || !reaches(ot, game_list2)) {
+        return;
+    }
+    if (!host_video_alt_begin(&r)) {
+        game_list2 = NULL;
+        return;
+    }
+    /* (the wide picture's sky columns and world draw call: slot 1's, then
+       slot 0's again for DrawOTag's own drawing) */
+    host_wide_slot_save(0);
+    host_wide_slot_load(1);
+    host_precise_sets(3, 1);
+    libgpu_port_draw_alt(ot, r, walk2);
+    host_precise_sets(3, 0);
+    host_wide_slot_load(0);
+    host_video_alt_end();
+    game_list2 = NULL;
+    frames2++;
+}
+
 void host_views_init(void) {
+    if (host_windows == 2 && host_view_player < 0) {
+        host_view_player = 0;
+    }
     if (host_view_player < 0) {
         return;
     }
     prev_walk = libgpu_port_get_ot_walk();
     libgpu_port_set_ot_walk(walk);
-    port_log("two players: player %d's own view\n", host_view_player + 1);
+    if (host_windows == 2) {
+        libgpu_port_set_otag_hook(otag_hook);
+        port_log("two players: each player's own view in a window of its own\n");
+    } else {
+        port_log("two players: player %d's own view\n", host_view_player + 1);
+    }
 }
 
 void host_views_report(void) {
     if (frames) {
         port_log("two players: %lu frames drawn as player %d's own view\n", frames, host_view_player + 1);
+    }
+    if (frames2) {
+        port_log("two players: %lu frames drawn as player %d's in the second window\n", frames2,
+                 2 - host_view_player);
     }
 }

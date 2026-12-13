@@ -84,8 +84,18 @@ typedef struct {
     float dx, dy, w;
 } ValueEntry;
 
-static AddrTable addrs[2];
-static ValueEntry *values;
+/* a set of tables: two windows (views.c) have two, each window's view's
+   projections in its own and the rest (the split screen's) in both, so
+   that each window finds what one view alone would have */
+typedef struct {
+    AddrTable addrs[2];
+    ValueEntry *values;
+} Tables;
+
+static Tables tabs[2];
+static int nsets = 1;
+static int tab_write = 1;  /* the sets stores go into (a mask) */
+static int tab_read;       /* the set lookups read */
 static PsxGtePreciseFifo fifo;
 static int on;
 
@@ -106,9 +116,9 @@ static inline uint32_t hash_ptr(uintptr_t a) {
 }
 
 /* the table of addresses written now (emptied when its epoch begins) */
-static AddrTable *addr_now(void) {
+static AddrTable *addr_now(Tables *T) {
     uint32_t ep = port_vblanks / EPOCH + 1;
-    AddrTable *t = &addrs[ep & 1];
+    AddrTable *t = &T->addrs[ep & 1];
     if (t->epoch != ep) {
         memset(t->e, 0, sizeof *t->e << ADDR_BITS);
         t->epoch = ep;
@@ -151,24 +161,55 @@ static void w_store(void *dst, unsigned reg) {
     int16_t isx = g->sxy[slot][0], isy = g->sxy[slot][1];
     float dx = p->sx - 0.5f - isx, dy = p->sy - 0.5f - isy, w = 1.0f / p->z;
     uint32_t now = port_vblanks + 1; /* (never 0) */
-    AddrTable *t = addr_now();
-    AddrEntry *a = addr_slot(t, (uintptr_t) dst);
-    if (a->addr || t->n < ADDR_FULL) {
-        t->n += !a->addr;
-        a->addr = (uintptr_t) dst;
-        a->isx = isx, a->isy = isy;
-        a->dx = dx, a->dy = dy, a->w = w;
-    } else {
-        st.addr_full++;
-    }
     uint32_t key = (uint16_t) isx | (uint32_t) (uint16_t) isy << 16;
-    ValueEntry *v = &values[hash_val(key)];
-    if (v->stamp && v->key == key && now - v->stamp <= 1 && (fabsf(v->dx - dx) > 0.01f || fabsf(v->dy - dy) > 0.01f))
-        st.value_collisions++;
-    v->key = key;
-    v->stamp = now;
-    v->dx = dx, v->dy = dy, v->w = w;
+    int first = 1;
+    for (int s = 0; s < nsets; s++) {
+        if (!(tab_write >> s & 1))
+            continue;
+        AddrTable *t = addr_now(&tabs[s]);
+        AddrEntry *a = addr_slot(t, (uintptr_t) dst);
+        if (a->addr || t->n < ADDR_FULL) {
+            t->n += !a->addr;
+            a->addr = (uintptr_t) dst;
+            a->isx = isx, a->isy = isy;
+            a->dx = dx, a->dy = dy, a->w = w;
+        } else if (first) {
+            st.addr_full++;
+        }
+        ValueEntry *v = &tabs[s].values[hash_val(key)];
+        if (first && v->stamp && v->key == key && now - v->stamp <= 1 &&
+            (fabsf(v->dx - dx) > 0.01f || fabsf(v->dy - dy) > 0.01f))
+            st.value_collisions++;
+        v->key = key;
+        v->stamp = now;
+        v->dx = dx, v->dy = dy, v->w = w;
+        first = 0;
+    }
     st.stored++;
+}
+
+/* two windows (views.c): a second set of tables, and which sets the stores
+   go into (a mask) and which the lookups read */
+void host_precise_sets(int write_mask, int read) {
+    if (!on)
+        return;
+    if (nsets == 1 && (write_mask > 1 || read > 0)) {
+        tabs[1].addrs[0].e = calloc((size_t) 1 << ADDR_BITS, sizeof *tabs[1].addrs[0].e);
+        tabs[1].addrs[1].e = calloc((size_t) 1 << ADDR_BITS, sizeof *tabs[1].addrs[1].e);
+        tabs[1].values = calloc((size_t) 1 << VALUE_BITS, sizeof *tabs[1].values);
+        if (!tabs[1].addrs[0].e || !tabs[1].addrs[1].e || !tabs[1].values)
+            port_fatal("precise: out of memory\n");
+        /* (from the first set as it is: what both have seen) */
+        for (int k = 0; k < 2; k++) {
+            memcpy(tabs[1].addrs[k].e, tabs[0].addrs[k].e, sizeof *tabs[0].addrs[k].e << ADDR_BITS);
+            tabs[1].addrs[k].epoch = tabs[0].addrs[k].epoch;
+            tabs[1].addrs[k].n = tabs[0].addrs[k].n;
+        }
+        memcpy(tabs[1].values, tabs[0].values, sizeof *tabs[0].values << VALUE_BITS);
+        nsets = 2;
+    }
+    tab_write = write_mask;
+    tab_read = read;
 }
 
 static const PortGteWatch watch = {w_load, w_rtp, w_store};
@@ -183,12 +224,13 @@ static unsigned ring_next;
    address, 2 by value */
 static int find(const void *addr, int16_t x, int16_t y, float *dx, float *dy, float *w) {
     uint32_t now = port_vblanks + 1;
-    AddrTable *t = addr_now(), *o = &addrs[(t - addrs) ^ 1];
+    Tables *T = &tabs[tab_read];
+    AddrTable *t = addr_now(T), *o = &T->addrs[(t - T->addrs) ^ 1];
     const AddrEntry *a = addr_slot(t, (uintptr_t) addr);
     if (!a->addr && o->epoch + 1 == t->epoch)
         a = addr_slot(o, (uintptr_t) addr);
     uint32_t key = (uint16_t) x | (uint32_t) (uint16_t) y << 16;
-    const ValueEntry *v = &values[hash_val(key)];
+    const ValueEntry *v = &T->values[hash_val(key)];
     if (a->addr && a->isx == x && a->isy == y) {
         *dx = a->dx, *dy = a->dy, *w = a->w;
         /* (the value looked up only for the count: a cache miss) */
@@ -296,10 +338,10 @@ void host_precise_attach(PsxGl *gl) {
     psxgl_set_enhance(gl, &e);
     if (!e.subpixel && !e.perspective && e.filter == PSXGL_FILTER_NEAREST)
         return;
-    addrs[0].e = calloc((size_t) 1 << ADDR_BITS, sizeof *addrs[0].e);
-    addrs[1].e = calloc((size_t) 1 << ADDR_BITS, sizeof *addrs[1].e);
-    values = calloc((size_t) 1 << VALUE_BITS, sizeof *values);
-    if (!addrs[0].e || !addrs[1].e || !values)
+    tabs[0].addrs[0].e = calloc((size_t) 1 << ADDR_BITS, sizeof *tabs[0].addrs[0].e);
+    tabs[0].addrs[1].e = calloc((size_t) 1 << ADDR_BITS, sizeof *tabs[0].addrs[1].e);
+    tabs[0].values = calloc((size_t) 1 << VALUE_BITS, sizeof *tabs[0].values);
+    if (!tabs[0].addrs[0].e || !tabs[0].addrs[1].e || !tabs[0].values)
         port_fatal("precise: out of memory\n");
     if (!port_gtewatch_add(&watch))
         port_fatal("precise: no room for another GTE watcher\n");
@@ -310,6 +352,9 @@ void host_precise_attach(PsxGl *gl) {
 const void *host_precise_hint(const void *prim, const void *next) {
     (void) prim;
     return next;
+}
+void host_precise_sets(int write_mask, int read) {
+    (void) write_mask, (void) read;
 }
 int host_precise_active(void) { return 0; }
 #endif

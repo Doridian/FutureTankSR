@@ -34,11 +34,14 @@
 #define NS_RING 256             /* frames of inputs and hashes kept */
 #define NS_MAX_SEND 64          /* inputs in one packet at most */
 #define NS_HASHES 8             /* the sender's latest hashes in a packet */
-#define NS_PACKET_MAX (24 + NS_HASHES * 12 + NS_MAX_SEND * 4)
+#define NS_PAD_BYTES 9
+#define NS_PACKET_MAX (24 + NS_HASHES * 12 + NS_MAX_SEND * NS_PAD_BYTES)
 
 typedef struct {
     uint16_t buttons;
     int8_t x, y;
+    uint8_t kind;       /* the pad's answer: 0 digital, 0x73 the DualShock's analog mode, 0x53 the analog joystick */
+    uint8_t sticks[4];  /* RX RY LX LY (an analog kind's) */
 } NsPad;
 
 typedef struct NetSession NetSession;

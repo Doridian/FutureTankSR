@@ -33,9 +33,12 @@ typedef enum {
     RTC_LOG_VERBOSE = 6
 } rtcLogLevel;
 
+typedef enum { RTC_TRANSPORT_POLICY_ALL = 0, RTC_TRANSPORT_POLICY_RELAY = 1 } rtcTransportPolicy;
+
 typedef struct {
     const char **iceServers;    /* "stun:HOST:PORT", "turn:USER:PASS@HOST:PORT" */
     int iceServersCount;
+    rtcTransportPolicy iceTransportPolicy; /* (the browser's iceTransportPolicy) */
 } rtcConfiguration;
 
 typedef struct {

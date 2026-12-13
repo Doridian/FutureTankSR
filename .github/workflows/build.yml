@@ -7,7 +7,11 @@ name: Build
 # the repository alone: port/snapshot/<v> stands in for the extract and the
 # PlayStation build (docs/PORT.md, "The snapshot"), so no disc is needed and
 # none of its bytes is in any artifact; the player gives the port their own
-# disc at run time.  A push to main also deploys the page to GitHub Pages; a
+# disc at run time.  Each native package carries the online match's
+# transport (docs/NETPLAY.md, "The transport"): libdatachannel fetched and
+# built in (PORT_NETPLAY=FETCH), OpenSSL and the C++ runtime linked
+# statically, their licenses beside the others; the page has the browser's
+# WebRTC.  A push to main also deploys the page to GitHub Pages; a
 # tag v* publishes every package on the tag's release (docs/PORT.md,
 # "Packages").  After Fuse64's and DozerEncore's build.yml.
 
@@ -72,7 +76,7 @@ jobs:
         run: |
           sudo apt-get update
           # (libepoxy's pkg-config file wants x11's)
-          sudo apt-get install -y cmake ninja-build pkg-config libsdl2-dev libepoxy-dev libx11-dev file
+          sudo apt-get install -y cmake ninja-build pkg-config libsdl2-dev libepoxy-dev libx11-dev libssl-dev git file
           # 22.04's own clang (14) is too old (-ftrivial-auto-var-init=zero);
           # apt.llvm.org's, with lld
           curl -sSLfo llvm.sh https://apt.llvm.org/llvm.sh
@@ -83,13 +87,24 @@ jobs:
         run: |
           release=
           case "$GITHUB_REF" in refs/tags/v*) release=$GITHUB_REF_NAME ;; esac
+          # (the online match's transport: libdatachannel fetched and built
+          # in, OpenSSL static, libstdc++ static)
           cmake -S port -B build/port -G Ninja -DPORT_SNAPSHOT=ON -DPORT_VERSION=${{ matrix.version }} \
-              "-DPORT_RELEASE=$release" -DCMAKE_C_COMPILER=clang -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld
-          # a window and the OpenGL renderer, not a headless build
+              "-DPORT_RELEASE=$release" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+              -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -DPORT_NETPLAY=FETCH -DOPENSSL_USE_STATIC_LIBS=TRUE
+          # a window, the OpenGL renderer and the transport, not a headless build
           grep -q PORT_HAVE_SDL build/port/compile_commands.json
           grep -q PORT_HAVE_GL build/port/compile_commands.json
+          grep -q PORT_HAVE_RTC build/port/compile_commands.json
           cmake --build build/port
-          build/port/futuretanksr --version
+          build/port/futuretanksr --version | tee version.txt
+          grep -q "online matches (--netplay): WebRTC" version.txt
+          # (OpenSSL and the C++ runtime inside: neither is needed of the system)
+          if ldd build/port/futuretanksr | grep -E "libssl|libcrypto|libstdc\+\+"; then exit 1; fi
+          # a data channel between two peers in the process (ICE, DTLS, SCTP)
+          build/port/futuretanksr --net-selftest
+          # OpenSSL's license, for the AppImage (appimage.py takes BUILD/licenses)
+          cp /usr/share/doc/libssl-dev/copyright build/port/licenses/OpenSSL-copyright
 
       - name: The libraries' tests
         if: matrix.version == 'us'
@@ -103,7 +118,7 @@ jobs:
       - name: Package (AppImage)
         timeout-minutes: 15
         run: |
-          # (it starts: --help, extracted; no disc here)
+          # (it starts: --help, --version, --net-selftest, extracted; no disc here)
           python3 port/tools/appimage.py build/port --out futuretanksr-${{ matrix.version }}-linux-${{ matrix.arch }}.AppImage
 
       - uses: actions/upload-artifact@v7
@@ -140,6 +155,8 @@ jobs:
             mingw-w64-clang-x86_64-python
             mingw-w64-clang-x86_64-SDL2
             mingw-w64-clang-x86_64-libepoxy
+            mingw-w64-clang-x86_64-openssl
+            git
             zip
 
       - name: Build
@@ -147,11 +164,15 @@ jobs:
           release=
           case "$GITHUB_REF" in refs/tags/v*) release=$GITHUB_REF_NAME ;; esac
           # MSYS2's python, not the runner's own (which CMake would find first)
+          # (the online match's transport: libdatachannel fetched and built
+          # in, OpenSSL static, the C++ runtime static with the rest: -static)
           cmake -S port -B build/port -G Ninja -DPORT_SNAPSHOT=ON -DPORT_VERSION=${{ matrix.version }} \
-              "-DPORT_RELEASE=$release" -DCMAKE_C_COMPILER=clang \
-              "-DPython3_EXECUTABLE=$(cygpath -m "$(command -v python3)")"
+              "-DPORT_RELEASE=$release" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+              "-DPython3_EXECUTABLE=$(cygpath -m "$(command -v python3)")" \
+              -DPORT_NETPLAY=FETCH -DOPENSSL_USE_STATIC_LIBS=TRUE
           grep -q PORT_HAVE_SDL build/port/compile_commands.json
           grep -q PORT_HAVE_GL build/port/compile_commands.json
+          grep -q PORT_HAVE_RTC build/port/compile_commands.json
           cmake --build build/port
 
       - name: Package
@@ -159,17 +180,21 @@ jobs:
           d=futuretanksr-${{ matrix.version }}-windows-x86_64
           mkdir -p $d/licenses
           cp build/port/futuretanksr.exe $d/
-          # one file: no DLL of CLANG64's (SDL2, libepoxy, the runtime)
+          # one file: no DLL of CLANG64's (SDL2, libepoxy, OpenSSL, the runtimes)
           if ldd $d/futuretanksr.exe | grep -i /clang64/; then exit 1; fi
-          # (it starts)
+          # (it starts, with the transport: a data channel between two peers in it)
           { $d/futuretanksr.exe --help 2>&1 || true; } | grep "usage:"
-          $d/futuretanksr.exe --version
+          $d/futuretanksr.exe --version | tee version.txt
+          grep -q "online matches (--netplay): WebRTC" version.txt
+          $d/futuretanksr.exe --net-selftest
           cp LICENSE NOTICES.md port/res/README.txt $d/
           # (--hd-text's built-in font's license, Rajdhani's)
           cp port/fonts/OFL.txt $d/licenses/Rajdhani-OFL.txt
-          for p in SDL2 libepoxy libwinpthread winpthreads; do
+          for p in SDL2 libepoxy libwinpthread winpthreads openssl libc++; do
               cp -r /clang64/share/licenses/$p $d/licenses/$p 2>/dev/null || true
           done
+          # libdatachannel's and its parts' (the fetched build's)
+          cp build/port/licenses/* $d/licenses/
           ls -R $d
           zip -r $d.zip $d
 
@@ -191,6 +216,7 @@ jobs:
     runs-on: macos-latest
     env:
       SDL2_VERSION: 2.32.10
+      OPENSSL_VERSION: 3.5.4
       ARCHS: arm64;x86_64
     steps:
       - uses: actions/checkout@v7
@@ -209,16 +235,45 @@ jobs:
           cmake --build sdl2-build
           cmake --install sdl2-build
 
+      # OpenSSL, static and universal, for the online match's transport
+      # (Homebrew's is one architecture's): each built, then joined by lipo
+      - uses: actions/cache@v6
+        id: openssl
+        with:
+          path: openssl
+          key: openssl-${{ env.OPENSSL_VERSION }}-macos11-universal
+
+      - name: OpenSSL
+        if: steps.openssl.outputs.cache-hit != 'true'
+        run: |
+          curl -sSLf "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION/openssl-$OPENSSL_VERSION.tar.gz" | tar xz
+          for a in arm64 x86_64; do
+              mkdir "ossl-$a"
+              (cd "ossl-$a" && "../openssl-$OPENSSL_VERSION/Configure" "darwin64-$a-cc" no-shared no-tests no-docs \
+                  -mmacosx-version-min=11.0 "--prefix=$PWD/../openssl-$a" --libdir=lib \
+                  && make -j"$(sysctl -n hw.ncpu)" build_libs > /dev/null && make install_dev > /dev/null)
+          done
+          mkdir -p openssl/lib
+          cp -R openssl-arm64/include openssl/
+          for l in libssl libcrypto; do
+              lipo -create "openssl-arm64/lib/$l.a" "openssl-x86_64/lib/$l.a" -output "openssl/lib/$l.a"
+          done
+          cp "openssl-$OPENSSL_VERSION/LICENSE.txt" openssl/
+
       - name: Build
         run: |
           release=
           case "$GITHUB_REF" in refs/tags/v*) release=$GITHUB_REF_NAME ;; esac
+          # (the online match's transport: libdatachannel fetched and built
+          # in, the universal OpenSSL above static; libc++ is the system's)
           cmake -S port -B build/port -G Ninja -DPORT_SNAPSHOT=ON -DPORT_VERSION=${{ matrix.version }} \
               "-DPORT_RELEASE=$release" -DPORT_STATIC=ON "-DCMAKE_PREFIX_PATH=$PWD/sdl2" \
-              "-DCMAKE_OSX_ARCHITECTURES=$ARCHS" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-          # a window and the OpenGL renderer, not a headless build
+              "-DCMAKE_OSX_ARCHITECTURES=$ARCHS" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+              -DPORT_NETPLAY=FETCH "-DOPENSSL_ROOT_DIR=$PWD/openssl" -DOPENSSL_USE_STATIC_LIBS=TRUE
+          # a window, the OpenGL renderer and the transport, not a headless build
           grep -q PORT_HAVE_SDL build/port/compile_commands.json
           grep -q PORT_HAVE_GL build/port/compile_commands.json
+          grep -q PORT_HAVE_RTC build/port/compile_commands.json
           cmake --build build/port
 
       - name: Package (app in a dmg)
@@ -249,12 +304,20 @@ jobs:
           cp LICENSE NOTICES.md "$c/Resources/licenses/"
           cp SDL2-*/LICENSE.txt "$c/Resources/licenses/SDL2-LICENSE.txt"
           cp port/fonts/OFL.txt "$c/Resources/licenses/Rajdhani-OFL.txt"
+          cp openssl/LICENSE.txt "$c/Resources/licenses/OpenSSL-LICENSE.txt"
+          cp build/port/licenses/* "$c/Resources/licenses/"
           codesign --force --deep -s - "$app"
           codesign --verify --verbose "$app"
           # (it starts: arm64 here, x86-64 through Rosetta where the runner has it)
           { "$c/MacOS/futuretanksr" --help 2>&1 || true; } | grep "usage:"
-          "$c/MacOS/futuretanksr" --version
-          if arch -x86_64 /usr/bin/true 2> /dev/null; then arch -x86_64 "$c/MacOS/futuretanksr" --version; fi
+          "$c/MacOS/futuretanksr" --version | tee version.txt
+          grep -q "online matches (--netplay): WebRTC" version.txt
+          # a data channel between two peers in the process (ICE, DTLS, SCTP)
+          "$c/MacOS/futuretanksr" --net-selftest
+          if arch -x86_64 /usr/bin/true 2> /dev/null; then
+              arch -x86_64 "$c/MacOS/futuretanksr" --version
+              arch -x86_64 "$c/MacOS/futuretanksr" --net-selftest
+          fi
           cp port/res/README.txt LICENSE dmg/
           ln -s /Applications dmg/Applications
           hdiutil create -volname "FutureTankSR" -srcfolder dmg -ov -format UDZO futuretanksr-${{ matrix.version }}-macos.dmg

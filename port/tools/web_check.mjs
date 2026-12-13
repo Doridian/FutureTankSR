@@ -61,6 +61,11 @@
 //                     format) and the functions with the most time of their own
 //   --settings-shot F a screenshot of the page with its settings open to F
 //                     (and of the dialog alone beside it), before Play
+//   --browser B       chromium (the default), firefox or webkit (Playwright's
+//                     builds: PLAYWRIGHT_BROWSERS_PATH, or FIREFOX / WEBKIT for
+//                     the executable); the options that need Chromium's DevTools
+//                     protocol (--throttle, --cpu-profile, --gpu, --flags) are
+//                     Chromium's only
 //
 // Environment: PLAYWRIGHT_CORE (playwright-core's directory, if node can't
 // find it), CHROMIUM (default the one on PATH), VW and VH (the viewport,
@@ -90,7 +95,13 @@ if (!dir) {
 }
 const require = createRequire(import.meta.url);
 const pw = require(process.env.PLAYWRIGHT_CORE ? path.resolve(process.env.PLAYWRIGHT_CORE) : 'playwright-core');
-const chromium = process.env.CHROMIUM || execSync('readlink -f "$(command -v chromium)"').toString().trim();
+const browser = opt.browser || 'chromium';
+if (!['chromium', 'firefox', 'webkit'].includes(browser)) {
+  console.error(`web_check.mjs: --browser ${browser}: chromium, firefox or webkit`);
+  process.exit(2);
+}
+const chromium = browser !== 'chromium' ? '' :
+  process.env.CHROMIUM || execSync('readlink -f "$(command -v chromium)"').toString().trim();
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 const pageName = fs.existsSync(path.join(dir, 'index.html')) ? 'index.html' :
@@ -118,7 +129,14 @@ const launch = { executablePath: chromium, headless: true,
                                  opt.flags ? opt.flags.split(' ').filter(Boolean) : []) };
 const viewport = { width: +(process.env.VW || 1280), height: +(process.env.VH || 800) };
 const profile = opt.profile || fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'web_check-'));
-const ctx = await pw.chromium.launchPersistentContext(profile, { ...launch, viewport, acceptDownloads: true });
+const other = { headless: true,
+                ...(browser === 'firefox' && process.env.FIREFOX ? { executablePath: process.env.FIREFOX } : {}),
+                ...(browser === 'webkit' && process.env.WEBKIT ? { executablePath: process.env.WEBKIT } : {}),
+                ...(browser === 'firefox' ? { firefoxUserPrefs: { 'media.autoplay.default': 0, 'media.volume_scale': '0.0',
+                                                                  'webgl.force-enabled': true } } : {}) };
+const ctx = await pw[browser].launchPersistentContext(profile, browser === 'chromium' ? { ...launch, viewport, acceptDownloads: true }
+                                                                                     : { ...other, viewport });
+console.log('browser: ' + browser + ' ' + (ctx.browser() ? ctx.browser().version() : ''));
 const page = ctx.pages()[0] || await ctx.newPage();
 const hashes = [];
 let stopped = false;   // (the port's --frames reached)
@@ -207,8 +225,8 @@ if (opt.shots) {
   await page.screenshot({ path: path.join(opt.shots, '0000s_page.png') });
 }
 let cdp = null;
-if (+opt.throttle > 1 || opt['cpu-profile']) cdp = await ctx.newCDPSession(page);
-if (+opt.throttle > 1)
+if ((+opt.throttle > 1 || opt['cpu-profile']) && browser === 'chromium') cdp = await ctx.newCDPSession(page);
+if (+opt.throttle > 1 && cdp)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: +opt.throttle });
 let profiling = false;
 const profileFrom = +(opt['profile-from'] || 20);
@@ -248,7 +266,7 @@ while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
     await page.screenshot({ path: path.join(opt.shots, `${String(Math.round(nextShot)).padStart(4, '0')}s_${f}.png`) });
     nextShot += +opt['shot-every'];
   }
-  if (opt['cpu-profile'] && !profiling && s >= profileFrom) {
+  if (opt['cpu-profile'] && cdp && !profiling && s >= profileFrom) {
     await cdp.send('Profiler.enable');
     await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
     await cdp.send('Profiler.start');
