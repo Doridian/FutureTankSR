@@ -16,6 +16,8 @@
 //   --secs S          how long to play (default 30)
 //   --args "..."      the port's options (?args=), after the page's settings
 //   --set id=v,...    the page's settings (scale=2,aspect=16:9,hdtext=0,...)
+//   --pack ZIP        a resource pack through the page's "Load resource pack"
+//                     (kept in the browser's storage, as the disc)
 //   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt): written
 //                     into the page's files and passed as --input
 //   --keys "S:KEY..." keys pressed at S seconds after Play ("8:Enter,9.5:x")
@@ -114,6 +116,11 @@ if (discFiles.length) {
                              null, { timeout: 900000, polling: 500 });
   console.log('disc: ' + await page.textContent('#status') + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s) ' +
               await page.textContent('#disc'));
+}
+if (opt.pack) {
+  await page.setInputFiles('#packpick', path.resolve(opt.pack));
+  await page.waitForFunction(() => /Pack:/.test(document.getElementById('packname').textContent), null, { timeout: 60000 });
+  console.log('pack: ' + await page.textContent('#packname'));
 }
 if (opt.input) {
   const text = fs.readFileSync(opt.input, 'utf8');

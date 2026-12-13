@@ -78,6 +78,9 @@
     <label>Draw distance <select id="distance"><option value="1">the game's</option><option value="1.5">1.5x</option>
       <option value="2">2x</option><option value="max">2.5x (the most)</option></select></label>
     <label><input type="checkbox" id="skipintro" checked> skip the logos and the intro</label>
+    <br>
+    <label class="file">Load resource pack (.zip)<input type="file" id="packpick" accept=".zip"></label>
+    <span id="packname"></span> <button id="packforget" class="quiet" hidden>Remove the pack</button>
   </div>
   <div id="status">Loading...</div>
   <button id="full" class="quiet" hidden>Full screen</button>
@@ -89,6 +92,7 @@
   var statusEl = document.getElementById('status');
   function status(s) { statusEl.textContent = s; }
   var CARD = '/save/card1.mcd';
+  var PACK = '/save/pack.zip';   /* a resource pack (docs/PORT.md), kept with the card */
   var ready = false, started = false, syncTimer = 0, disc = null;
 
   var Module = {
@@ -110,6 +114,7 @@
       FS.mkdir('/disc');
       FS.syncfs(true, function (err) {
         if (err) console.warn('IndexedDB (the card):', err);
+        showPack();
         loadDisc().then(function (d) {
           ready = true;
           showDisc(d);
@@ -313,6 +318,29 @@
     }).catch(function (err) { status(err.message); });
   };
 
+  /* ---- the resource pack: one, in IDBFS beside the card ---- */
+  function hasPack() { try { FS.stat(PACK); return true; } catch (e) { return false; } }
+  function showPack() {
+    var name = localStorage.getItem('packname') || 'pack.zip';
+    document.getElementById('packname').textContent = hasPack() ? 'Pack: ' + name : '';
+    document.getElementById('packforget').hidden = !hasPack();
+  }
+  document.getElementById('packpick').onchange = function (e) {
+    var f = e.target.files[0];
+    if (!f || !ready) return;
+    f.arrayBuffer().then(function (b) {
+      FS.writeFile(PACK, new Uint8Array(b));
+      localStorage.setItem('packname', f.name);
+      FS.syncfs(false, function (err) { if (err) status('The browser didn\'t keep the pack: ' + err); });
+      showPack();
+    });
+  };
+  document.getElementById('packforget').onclick = function () {
+    if (hasPack()) FS.unlink(PACK);
+    FS.syncfs(false, function () {});
+    showPack();
+  };
+
   /* ---- the game ---- */
   function start() {
     if (started || !ready || !disc) return;
@@ -334,6 +362,7 @@
     args.push(document.getElementById('dither').checked ? '--dither' : '--no-dither');
     if (v('distance') !== '1') args.push('--draw-distance', v('distance'));
     args.push(document.getElementById('skipintro').checked ? '--skip-intro' : '--no-skip-intro');
+    if (hasPack()) args.push('--pack', PACK);
     /* more from the address: ?args=--renderer%20soft */
     var q = new URLSearchParams(location.search);
     if (q.get('args')) args = args.concat(q.get('args').split(' ').filter(Boolean));
