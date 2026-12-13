@@ -101,6 +101,9 @@ futuretanksr [options] [DISC.cue]
                     with a pack.yaml); again for more, the later ones first
   --no-user-packs   not the packs in the user's data directory's packs/ (a window's
                     run takes them; a headless one never does)
+  --mod PATH        a mod: the disc's files replaced by those in PATH (a .zip or a
+                    directory with a mod.yaml, by their paths on the disc); again
+                    for more, the later ones first ("Mods")
   --dump-textures DIR  gl: every texture the game is seen to use, as DIR/NAME.png at exit
   --no-true-color   gl above scale 1: shading cut to 5 bits a component, as the
                     GPU does (the default: in full precision, no banding)
@@ -129,6 +132,10 @@ futuretanksr [options] [DISC.cue]
   --no-sound        no audio device (the sound is still made, for --wav)
   --card1 FILE      slot 1's memory card: a 128 KiB card image (or none, blank)
   --card2 FILE      slot 2's (none by default)
+  --card-timing     the cards' own time: a frame a vertical blank (the default:
+                    the host file's speed; the game shows nothing while it waits)
+  --card-event N,SLOT,SPEC  at frame N, slot 1's or 2's card taken out (out, none),
+                    put back (in) or replaced (blank, FILE); N,swap: the two swapped
   -q                no log
 ```
 
@@ -142,7 +149,9 @@ emulator runs), so a test never depends on the user's saves.
 
 With a window: the arrow keys, X or Space (cross), C (circle), Z
 (square), S (triangle), Q W A D (L1 R1 L2 R2), Return (start), Right
-Shift or Backspace (select), and SDL's game controllers.  `--key
+Shift or Backspace (select), and SDL's game controllers; F9 and F10 take
+slot 1's and slot 2's memory card out and put it back, F11 swaps them, and
+a card file dropped on the window goes in slot 1 (Shift: slot 2).  `--key
 BUTTON=KEY` binds others (port/host/input.c): the first for a button
 replaces its keys, the next add to them (up to 4), `none` leaves it
 without; KEY is SDL's name for the key (`SDL_GetScancodeFromName`: X,
@@ -975,15 +984,49 @@ through two layers, both over the image:
   first frame, and `firstfile2` delivers a hardware EvSpIOE (it reads the
   card, as PCSX-ReARMed's HLE BIOS has it).
 
-**The timing**: every operation finishes within its call and its event is
-delivered before it returns, so the game's busy waits on `TestEvent`
-(3370's `func_800177A0`, `func_800178A8`) end at once and no vertical
-blank passes during a card operation.  The PlayStation's card takes some
-milliseconds a frame (a save writes 17: the directory's and 0x800 bytes; lag
-frames there, none here).  That keeps the run the same every time
-and the card's state machine (4B16C's `func_8005B208`, once a frame)
-seeing the card on the same frames; the async BIOS mode (FASYNC) isn't
-modelled (the game doesn't use it).
+**The timing**: by default every operation finishes within its call and
+its event is delivered before it returns, so the game's busy waits on
+`TestEvent` (3370's `func_800177A0`, `func_800178A8`) end at once and no
+vertical blank passes during a card operation.  On the PlayStation those
+waits run no VSync either: the screen stands still while the card works,
+and the game shows no saving indicator, so the host file's speed loses
+nothing the player would see.  `--card-timing` models the card's own
+time, simply and deterministically: Sony's kernel moves one frame (128
+bytes) a vertical blank (psx-spx: the no$ kernel's fast card access
+"allows to transfer more than one sector per frame"); the frame's 140
+bytes at the kernel's 250 kHz with about 1500 cycles a byte to the next
+interrupt, and a Sony card's 31000 more after a read's 7th byte, are 7 ms
+of the frame's 16.7 (DuckStation's ACK delay, 170 cycles a byte, inside
+that).  So each libcard operation's event comes at the vertical blank
+after the last one's, `TestEvent` running the frames between
+(`port_card_wait`, as libcd's waits run them), `_card_status` says busy
+until then, and the BIOS's files take a vertical blank for each frame
+they read or write (`firstfile2` 15, the directory).  With it the boot's
+card check holds the title picture 60 frames longer and the first
+mission's save (save.us.txt) stands still for 116 and 39 frames (2.6 s);
+the card's bytes are the same, the game's frames after it later
+(card-check).  The async BIOS mode (FASYNC) isn't modelled (the game
+doesn't use it).
+
+**Changing cards while running** (`cards.c`'s `host_card_change`): with
+a window, F9 and F10 take slot 1's and slot 2's card out and put it back,
+F11 swaps the two slots' cards, and a card file dropped on the window goes
+in slot 1 (with Shift, slot 2); the page's settings load a card into
+slot 1 (below, "The page"); `--card-event N,SLOT,SPEC` does it at frame
+N, for tests and scripts (SPEC `out`, `in`, `none`, `blank` or a file;
+`N,swap`).  A change is made at the start of a frame, between the game's
+card operations (each finishes within its frame, or, timed, within the
+waits that run the frames), and a card put in has its new-card flag set,
+as the hardware sets it on insertion, so the game sees a new card (its
+`_card_info` ends in EvSpNEW and the game reads the directory again); the
+BIOS's files open on a card taken out are closed.  A card taken out keeps
+its image (a blank one too) for when it is put back; a file's is read
+again then.  Not in an online match, whose cards must be the same on both
+sides.  card-check (below) takes slot 1's card out before the first
+mission's save (the game says NO MEMORY CARD and saves nothing: shot in
+the check's runs), takes it out and puts it back (saved), starts with
+slot 1 empty and the card in slot 2 and swaps them (saved on it), and
+saves with `--card-timing` (the same card).
 
 **Against the emulator** (`make VERSION=<v> card-check`,
 tools/card_check.py, both versions): the port (gdb winning the first
@@ -1005,7 +1048,74 @@ unformatted card (all zeros): the port's game offers to format it and
 formats it as FORMAT.OBJ does.  The emulator's HLE BIOS reports every card
 formatted (its `_card_load` always ends in EvSpIOE), so there the game
 says "NO SAVED GAMES" instead; a real BIOS (`$PSX_BIOS`, none here)
-would be the check.
+would be the check.  Then the port alone: the cards changed while running
+and timed (above).
+
+### Mods
+
+A mod replaces the disc's files: the levels (`STEEL/LA/LAA1.LVL`...), the
+menus' and the AI's files (`.MNU`, `.AI`, `.TUN`), the VAB sounds
+(`STEEL/VAB/BATT.VB`, `.VH`), the pictures (`STEEL/TIM/BG.TIM`), the XA
+audio (`STEEL/XA/LEVELS.XA`) and the movies (`STEEL/MOVIES/STEEL.STR`).
+DozerEncore and Fuse64 have resource packs and no mods; this is the
+port's own.  A mod is a directory or a zip with a `mod.yaml` at its root
+(a zip of the folder works as well as one of its contents, as for packs):
+
+```yaml
+format: 1
+name: my mod          # optional, for the log
+```
+
+and the files by their path on the disc from its root, as `tools/disc.py
+ls` lists them (upper case; lower case is found too).  `--mod PATH`,
+again for more: where two have a file, the later one's is taken.  The
+page keeps its mods in the browser's storage (its settings, "Memory card
+and mods": "Add a mod", the order added; "Remove all").
+
+**How** (`port/host/mods.c`): the port's libcd finds a file by its name in
+the disc's ISO 9660 tree (`CdSearchFile`, through `port_disc_find`) and
+reads it by sector from where it starts (`CdRead`, the streams, XA by its
+sectors).  At the start the disc's tree is walked and each file a mod
+has is put in the disc's place: `port_disc_find` gives the mod's sector
+and size, `port_disc_read` and `port_disc_read_raw` its sectors.  A file
+no larger in sectors than the disc's stays where the disc's starts (the
+drive's seeks as the disc's); a larger one goes past the disc's end (its
+seeks are longer, and so its loads). Its sectors are built as the disc's:
+each one's header with its address, the subheader the disc file's (its
+last sector's for the last: end of record, end of file), the data after.
+The game takes a file's size from `CdSearchFile` (48A24's loads allocate
+it off the heap), so a size that differs is read whole; a file the game
+reads by a size of its own (a format's fields) must keep what the game
+expects.  A file of real-time sectors (a subheader with the real-time,
+form 2, audio or video bit: LEVELS.XA, the movies) is a raw file instead:
+whole 2352-byte sectors (sync, header, subheader, data, as a ripper
+writes them) or 2336-byte ones (from the subheader on: the extract's
+`assets/disc/files/`), its size on the disc 2048 bytes a sector as the
+directory has it.  The executable and SYSTEM.CNF aren't replaced (the
+port is the executable; its data comes from the disc's), nor are the CD
+audio tracks (not files).  A mod's files are held in memory (STEEL.STR's
+59 MB as a raw file).
+
+**Mods change the game**: an online match's peers must have the same
+ones (netplay.c's hello holds the mods' digest: each replaced file's
+path, size and bytes, 0 without mods; docs/NETPLAY.md), and the checks
+(port-ref-check, port-determinism...) run without any.
+
+**The proof** (`make VERSION=<v> port-mod-check`, tools/port_mod_check.py):
+it makes trivial mods from the extract's files (never committed) and
+runs mission1's 7800 frames five times at once with `--digest-log` and
+`--wav`: no mod; a zip with the disc's own BG.TIM, LEVELS.XA and STEEL.STR
+(raw 2336-byte sectors), whose every picture, the game's variables and
+the sound must be the same as without (they are: the mod's sectors are
+read where the disc's were, byte for byte, the movie and the music
+included); a directory with BG.TIM's picture inverted (110 pictures
+change, the title's, and nothing else: shot `mod-bgtim-inverted-000480`
+against `mod-none-000480`); that mod then the disc's own (the later's
+file taken: the same as without); and BG.TIM inverted and 5000 bytes
+longer (read past the disc's end, the run to its end: its seeks longer,
+the game's frames after the title later). `make port-net-check` has a
+peer with a mod refused. Without `--mod` nothing in the port changes
+(port-ref-check: every frame of mission1 the reference's).
 
 ### The host
 
@@ -2351,7 +2461,14 @@ the browser's storage, never uploaded, and the page loads the module of
 its version.  Its "Online match" section plays the two-player game
 against another page or a native build (docs/NETPLAY.md); CI's page has
 the browser's WebRTC built in (a `web` build's `PORT_NETPLAY` is the
-browser's unless `OFF`).
+browser's unless `OFF`).  Its settings' "Memory card and mods" download
+the memory card (`futuretanksr-card1.mcd`, the raw image emulators read),
+load one in its place (a .mcd, .mcr, .srm, .gme, .mem or .vgs image; while
+playing it goes in as a new card, port/host/web.c's `web_card_reload`),
+and add mods (zips, kept in the browser's storage with the card: "Mods").
+`web_check.mjs --mod ZIP --card FILE --card-in S:FILE --card-out FILE` does
+each through the page (checked: a mod read, a card loaded before Play and
+another put in while running, the download the card put in).
 CI has no disc to scan the page's files for its bytes, so it checks the
 site's files are only the page's (no emscripten preload package, no file
 of the disc's names, nothing larger than the module could be); the scan
@@ -2697,9 +2814,10 @@ them in full):
   pause's own time and the sector buffer's overruns.
 - **Memory cards**: checked against PCSX-ReARMed's HLE BIOS only (a real
   BIOS's `_card_load` on an unformatted card, the BIOS's FCREAT on a file
-  that exists, a 20-character name's NUL); the card's own timing (none
-  here); swapping cards while the game runs (a window's menu, the flag
-  set again).
+  that exists, a 20-character name's NUL); `--card-timing`'s frame a
+  vertical blank is the kernel's pace from psx-spx, not measured on a
+  console; the cards are changed by keys and dropped files, without a
+  menu on the window.
 - **The frames that still differ from the emulator's** (`make
   port-check`): none of us's or eu's over mission1, but for the 599
   pixels of eu's tracers the emulator's GPU plugin draws wrong (Mednafen's
