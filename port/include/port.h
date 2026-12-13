@@ -142,6 +142,7 @@ enum {
     PORT_T_POOLS,
     PORT_T_SHOTS,
     PORT_T_HIT,
+    PORT_T_UNIT,
     PORT_T_SFX,
     PORT_T_STREAM,
     PORT_T_RAND,

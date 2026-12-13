@@ -82,12 +82,15 @@ static const struct {
        level's start and stamps every object in them with it (the load's
        work before it takes the emulator's CPU vertical blanks); 2E710's
        func_800426F0, which stamps the shots that hit with it; D924's
-       func_80029944, a unit hit (when, and its shields' times); 49BA0's
+       func_80029944, a unit hit (when, and its shields' times); D924's
+       func_800219C4, each unit the pools' reset makes ready (a blank can
+       come inside that loop: eu's saveload, at 6800); 49BA0's
        func_8005A14C, a sound effect not played again before a time */
     [PORT_T_RADAR] = {"func_80055514", "func_80055514", "ES"},
     [PORT_T_POOLS] = {"func_8002A4A8", "func_8002A4A8", "ES"},
     [PORT_T_SHOTS] = {"func_800426F0", "func_800426F0", "ES"},
     [PORT_T_HIT] = {"func_80029944", "func_80029944", "ES"},
+    [PORT_T_UNIT] = {"func_800219C4", "func_800219C4", "ES"},
     [PORT_T_SFX] = {"func_8005A14C", "func_8005A14C", "ES"},
     /* checked, not replayed (port_timing_check) */
     [PORT_T_RAND] = {"rand", "rand", "R"},

@@ -1563,6 +1563,9 @@ void func_800219C4(UnkStruct_800219C4 *unit) {
     SVECTOR v;
     s32 i;
 
+#ifdef TARGET_PC
+    port_timing_mark("func_800219C4"); /* (the stamps below: the pools' reset is long enough for a blank to come inside it) */
+#endif
     func_80055930((UnkStruct_80055930 *) unit);
     func_8001F670(&unit->unk8EC);
     unit->unk6C.unkBC.vx = 0;
