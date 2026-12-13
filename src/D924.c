@@ -4461,6 +4461,9 @@ void func_8002A398(void) {
 }
 
 void func_8002A4A8(void) {
+#ifdef TARGET_PC
+    port_timing_mark("func_8002A4A8"); /* (the stamps below: the load's work took time the port's doesn't) */
+#endif
     func_800568E8();
     func_8002A594(&D_800934AC);
     func_8002A7FC(&D_800B77B4);

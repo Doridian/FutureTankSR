@@ -75,8 +75,13 @@ static const struct {
     [PORT_T_DRAWOTAG] = {"DrawOTag", "DrawOTag", "RS"},
     /* game functions whose entry is where the game reads its counter of
        vertical blanks mid-frame (port_timing_mark): 34B68's radar, which
-       blinks by it */
+       blinks by it; D924's func_8002A4A8, which empties the pools at a
+       level's start and stamps every object in them with it (the load's
+       work before it takes the emulator's CPU vertical blanks); 2E710's
+       func_800426F0, which stamps the shots that hit with it */
     [PORT_T_RADAR] = {"func_80055514", "func_80055514", "ES"},
+    [PORT_T_POOLS] = {"func_8002A4A8", "func_8002A4A8", "ES"},
+    [PORT_T_SHOTS] = {"func_800426F0", "func_800426F0", "ES"},
     /* checked, not replayed (port_timing_check) */
     [PORT_T_RAND] = {"rand", "rand", "R"},
     [PORT_T_SRAND] = {"srand", "srand", "E"},
