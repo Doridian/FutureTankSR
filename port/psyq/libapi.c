@@ -76,7 +76,8 @@ s32 ResetRCnt(u32 spec) {
    event is its descriptor (SwCARD, HwCARD) and spec (EvSpIOE: done,
    EvSpERROR, EvSpTIMOUT: no card, EvSpNEW: a new card).  The cards
    (port/psyq/libcard.c, bu.c) deliver them, before the call that ends
-   in one returns ---- */
+   in one returns, or with --card-timing once due: TestEvent waits for
+   them (port_card_wait) ---- */
 #define MAX_EVENTS 32
 
 static struct {
