@@ -161,8 +161,10 @@ emulator runs), so a test never depends on the user's saves.
 With a window: the arrow keys, X or Space (cross), C (circle), Z
 (square), S (triangle), Q W A D (L1 R1 L2 R2), Return (start), Right
 Shift or Backspace (select), and SDL's game controllers; F9 and F10 take
-slot 1's and slot 2's memory card out and put it back, F11 swaps them, and
-a card file dropped on the window goes in slot 1 (Shift: slot 2).  `--key
+slot 1's and slot 2's memory card out and put it back, F11 swaps them, a
+card file dropped on the window goes in slot 1 (Shift: slot 2), and F8
+opens a menu for the cards (a gamepad's touchpad button, or both sticks
+pressed: "Memory cards").  `--key
 BUTTON=KEY` binds others (port/host/input.c): the first for a button
 replaces its keys, the next add to them (up to 4), `none` leaves it
 without; KEY is SDL's name for the key (`SDL_GetScancodeFromName`: X,
@@ -996,8 +998,8 @@ so the samples libspu's waits run ahead of the host's renders (up to 128
 in mission1) never take a frame the drive hasn't got yet: before, they
 took them early and a movie's XA could run out a few samples before its
 next sector (the whole CD's sound is 5.8 ms later than before for it).
-Not modelled: `CdlModeRept`'s reports, the sector buffer's overruns, a
-pause's own time.
+Not modelled: `CdlModeRept`'s reports.  (A pause's own time and the
+sector buffer's overruns are `--drive-timing`'s: below.)
 
 **The drive's mechanics** (with `--drive-timing`, off by default: the
 port loads as fast as it can, "Timing" above; never with `--timing`): a
@@ -1018,6 +1020,43 @@ descriptor and path table the first time, the directory's first sector
 when it isn't the last one's.  With `--timing` (port-check) the
 emulator's answers stand for all of it, and `CdRead()` fills its buffer
 at once, as before.
+
+Also only with `--drive-timing`, DuckStation's rules (its cdrom.cpp) for
+a pause and the sector buffer:
+
+- **a pause's own time**: `CdlPause` while reading or playing takes the
+  head's jump back a track and its way to the sector again, a track's
+  sectors' time (2 fewer reading) less the time since the last sector,
+  at least 2,000,000 CPU cycles at single speed (59 ms) and 1,000,000 at
+  double (30 ms); not reading, 7400 cycles (`GetTicksForPause`).  libcd
+  sends the next command after a pause's second response, so the next
+  read, play or seek (and `CdSearchFile()`'s reads) starts after it.
+- **a pause during a seek is refused**: a `CdlPause` while a read's or
+  play's seek is under way (before its first sector) or a `CdlSeekL`'s
+  gets an error, and the drive goes on reading or playing (DuckStation's
+  "verified with hardware tests").  libcd's `CdControlF` sends it again
+  up to three times at once (its asm), all within the seek, so the game's
+  pause is lost: the briefing's voice (46130's `CdControlF(CdlPause)`)
+  or the music track (49BA0's `CdControl`) plays on until the game's next
+  command.  The port logs each, with its frame.
+- **the sector buffer's overruns**: a sector for the CPU replaces one the
+  game hasn't read (the drive keeps the newest: DuckStation's "sector
+  buffer was not read, previous sector dropped"), and `CdGetSector` reads
+  on from where the last call left off in the same sector, as the data
+  FIFO does.  The port's callbacks run at each sector's time, so only the
+  sectors the game chooses not to read go: the briefing's callback reads
+  only each 32-sector block's first (its lengths), and the rest are
+  replaced unread, as on the console.  The stream's ring loses a frame
+  with no room as before (below, "The movies").
+
+Over mission1 (us, 7800 frames) the pictures with `--drive-timing` are
+the same with these rules as without: its five pauses end before the
+game's next command (the movie's, at double speed, 1650 samples), no
+pause comes during a seek, and the briefing's unread sectors were the
+game's to drop.  In missions and saveload a pause comes during a seek
+(saveload: frames 4875 and 7515, the briefing's voice; 5402, the music),
+and the drive plays on as described.  By default (and in every
+reference) none of it applies: the drive pauses at once.
 
 **The movies** (`port/psyq/libcd_stream.c`; the player is src/48EB4.c,
 port/mdec/README.md has how it works): the ring takes the sectors the
@@ -1172,7 +1211,35 @@ F11 swaps the two slots' cards, and a card file dropped on the window goes
 in slot 1 (with Shift, slot 2); the page's settings load a card into
 slot 1 (below, "The page"); `--card-event N,SLOT,SPEC` does it at frame
 N, for tests and scripts (SPEC `out`, `in`, `none`, `blank` or a file;
-`N,swap`).  A change is made at the start of a frame, between the game's
+`N,swap`).
+
+**The card menu** (`port/host/menu.c`): F8 on the window (a gamepad's
+touchpad or misc button, or both sticks pressed together) opens a menu
+over the picture: each slot's card, by its file's name (or a blank card,
+or empty), taken out, put back, or, in a slot that never had a file,
+`card1.mcd` or `card2.mcd` put in from beside the other slot's file, else
+from the data directory (made and formatted if new: `host_card_toggle`,
+`host_card_new_path`); the two swapped; back to the game.  Up and Down
+and Enter choose (a gamepad's d-pad or left stick and A or Start);
+Escape, Backspace, F8 or B close it.  The changes are made as the keys
+make them: at the next frame, and a card put in is a new card to the
+game.  The game goes on
+meanwhile without the keyboard's and the gamepads' buttons (input.c holds
+them while the menu is open and until each is let go after: Enter doesn't
+reach the game), while scripts' and an online match's pads go on; not in
+an online match.  It is drawn in the built-in font (Rajdhani, `--hd-text`'s)
+through port/gpu/text_fit.c's stb_truetype (`psxtext_line`) into an image of
+its own, at the drawable's pixels (as big at any resolution as on a
+640x480 window, smaller only on a drawable too small for it), put over the
+picture after it is drawn: with the GL renderer a framebuffer blit
+(`glBlitFramebuffer` from a texture, the renderer's bindings put back), with
+the software one a texture of SDL's renderer.  Nothing of it reaches the
+game's picture, `--shots` or `--hash`.  Checked (us): through SDL's
+offscreen driver with the GL renderer (the window's framebuffer read back:
+the menu over the title screen), and on the page in Chromium, with the
+software renderer and WebGL 2 (F8, Down, Enter: card2.mcd made and put in,
+the game's `card 2` line).  The page has the same in its settings ("The
+page" below), and the menu itself, as its keyboard's.  A change is made at the start of a frame, between the game's
 card operations (each finishes within its frame, or, timed, within the
 waits that run the frames), and a card put in has its new-card flag set,
 as the hardware sets it on insertion, so the game sees a new card (its
@@ -2750,7 +2817,9 @@ the volume and the touch controls):
   defaults with one button; the gamepads (SDL's game controllers, pads 1
   and 2, standard layout) explained and listed once the browser shows
   them; the gamepads' sticks (`--analog`: the DualShock's analog mode,
-  the analog joystick's, or none); the on-screen buttons.
+  the analog joystick's, or none); the on-screen buttons (on touch
+  screens, always or never) and their pads (one, pad 1 or 2 by its 1|2
+  button, or two side by side).
 
 The options of the accelerated renderer are greyed out with the
 software one.  The panel's line under the picture shows the current
@@ -2770,13 +2839,21 @@ anyway.  SwiftShader's WebGL 2 managed 13 frames/s in the prototype
 selection at the window's scale; the software renderer keeps 60.
 
 **Touch.**  On a touch screen (`(pointer: coarse)`, or always or never
-as the settings say) the page lays pad 1's buttons over the picture: a
+as the settings say) the page lays a pad's buttons over the picture: a
 d-pad, the four face buttons, L1 L2 R1 R2, Select and Start, held by
 any number of fingers and followed as a finger slides from one to the
-next (pointer events, the touch's capture let go).  web.c reads their
-bits (`Module.touchButtons`) at each vertical blank with the keyboard
-(input.c), so they are input like any other.  The siblings' pages have
-no touch controls; these are the page's own.
+next (pointer events, the touch's capture let go).  They are pad 1's;
+their 1|2 button (top middle) makes them pad 2's and back, and pad 2 is
+then connected until the page is reloaded (the game's two-player modes
+see it, as a second gamepad), so one player can set up the second's
+side.  The settings' "On-screen pads: two side by side" splits the
+picture between pad 1's buttons on the left half and pad 2's on the
+right, each half's labelled, for two people at one tablet in landscape,
+pad 2 connected while they show.  The buttons shrink to fit a narrow or
+short picture.  web.c reads their bits (`Module.touchButtons`,
+`touchButtons2`, and `touchPad2` for pad 2's presence) at each vertical
+blank with the keyboard (input.c), so they are input like any other.
+The siblings' pages have no touch controls; these are the page's own.
 
 **How it was checked** (us, 2026-12-12; `port/tools/web_check.mjs`
 plays the page in headless Chromium through playwright-core, gives it
@@ -2830,7 +2907,14 @@ checkout's scratch/page/):
   its default.
 - touch: the on-screen buttons (`--set touchmode=on`, pressed with the
   mouse's pointer as a finger's: `--taps`) set their bits while held,
-  and take the menus to the prototype selection.
+  and take the menus to the prototype selection.  Then (P34, 2026-12-13,
+  `--touch`: Chromium's touch emulation, the page sees a coarse pointer
+  and shows them by itself, and the taps are touches, CDP's
+  `Input.dispatchTouchEvent`): one finger on START, two on ✕ and ▲ at
+  once (pad 1's bits 16400), the 1|2 button and then ✕ (pad 2's 16384,
+  pad 2 connected), and side by side (`--set touchpads=two`) pad 1's ✕
+  and pad 2's ✕ at once, then three fingers on pad 1's ◀ and pad 2's ▲
+  and ○ (128 and 8208), at 1280x800 and at a phone's 844x390.
 - in-between frames above 60 Hz: headless Chromium's animation frames
   are 60 a second even with `--disable-gpu-vsync
   --disable-frame-rate-limit` while the page draws nothing between (an
@@ -2876,8 +2960,8 @@ page uses the software renderer by itself ("The renderer by itself").
 Left to do: the CPU's and GPU's share on a real laptop, and in-between
 frames on a real display above 60 Hz (headless Chromium can't make its
 animation frames faster than 60 without drawing: above); the touch
-controls on a real phone or tablet (checked with the mouse's pointer
-only); a second pad's buttons on the touch overlay (only pad 1's).
+controls on a real phone or tablet (checked with Chromium's touch
+emulation only).
 
 ## The page and packages
 
@@ -2918,10 +3002,16 @@ browser's unless `OFF`).  Its settings' "Memory card and mods" download
 the memory card (`futuretanksr-card1.mcd`, the raw image emulators read),
 load one in its place (a .mcd, .mcr, .srm, .gme, .mem or .vgs image; while
 playing it goes in as a new card, port/host/web.c's `web_card_reload`),
-and add mods (zips, kept in the browser's storage with the card: "Mods").
+and add mods (zips, kept in the browser's storage with the card: "Mods");
+while playing, its buttons take slot 1's or slot 2's card out and put it
+back and swap the two, as the window's card menu does (port/host/web.c's
+`web_card_toggle`; slot 2's card is the browser's second, `/save/card2.mcd`,
+kept with the first; F8 opens that menu on the page too).
 `web_check.mjs --mod ZIP --card FILE --card-in S:FILE --card-out FILE` does
 each through the page (checked: a mod read, a card loaded before Play and
-another put in while running, the download the card put in).
+another put in while running, the download the card put in), and
+`--clicks "S:cardswap,S:card1toggle"` the slots' buttons (checked: with
+card2.mcd put in by the menu, the swap, then slot 1's card out).
 CI has no disc to scan the page's files for its bytes, so it checks the
 site's files are only the page's (no emscripten preload package, no file
 of the disc's names, nothing larger than the module could be); the scan
@@ -3309,19 +3399,20 @@ them in full):
 
 ## Left to do
 
-- **Sound and movies**: `--drive-timing`'s mechanics are DuckStation's
-  model, not measured on a console (with it the boot is about 12 frames
-  off the emulator's, whose BIOS and timing are its own; by default the
-  port loads at once, as decided); LEVELS.XA's 18900 Hz
-  channels follow Mednafen's drop rule, which the disc can't tell from
-  the others (every such sector is silence: port/xa/README.md); a
-  pause's own time and the sector buffer's overruns.
+- **Sound and movies**: `--drive-timing`'s mechanics, a pause's own time
+  and refusal during a seek and the sector buffer's overruns included,
+  are DuckStation's model, not measured on a console (with it the boot is
+  about 12 frames off the emulator's, whose BIOS and timing are its own;
+  by default the port loads at once, as decided).  Decided, as it is:
+  LEVELS.XA's 18900 Hz channels follow Mednafen's drop rule, which the
+  disc can't tell from the others (every such sector is silence:
+  port/xa/README.md).
 - **Memory cards**: checked against PCSX-ReARMed's HLE BIOS only (a real
   BIOS's `_card_load` on an unformatted card, the BIOS's FCREAT on a file
   that exists, a 20-character name's NUL); `--card-timing`'s frame a
   vertical blank is the kernel's pace from psx-spx, not measured on a
-  console; the cards are changed by keys and dropped files, without a
-  menu on the window.
+  console.  The card menu (F8) on a real gamepad's buttons (checked with
+  the keyboard).
 - **The frames that still differ from the emulator's** (`make
   port-check`): none of us's or eu's over mission1, but for the 599
   pixels of eu's tracers the emulator's GPU plugin draws wrong (Mednafen's
@@ -3344,8 +3435,6 @@ them in full):
 - **Performance**: in-between images on a 120 Hz display with the CPU
   throttled 6x ("Performance", the ceiling's measurements and the three
   things it needs).
-- **The page**: a second pad's buttons on the touch overlay (only pad
-  1's).
 - **Enhancements**: resource packs at scale 1 and in the software
   renderer; the HUD's compass letters and many-coloured image interiors
   ("The HUD's line art").
@@ -3356,8 +3445,9 @@ service this one hasn't):
 - the drive's timing (`--drive-timing`) and `--card-timing`'s pace
   against a console, and a real BIOS's card functions (above);
 - the CPU's and GPU's share on a real laptop, in-between frames on a
-  real display above 60 Hz, the touch controls on a real phone or
-  tablet ("WebAssembly");
+  real display above 60 Hz, the touch controls (one pad or two side by
+  side) on a real phone or tablet ("WebAssembly"), the card menu with a
+  real gamepad;
 - CI's first run of the Windows and macOS jobs (with rollback's
   self-test there), the app on a real Mac, the GL renderer on Windows
   (wine gives no GL context here);

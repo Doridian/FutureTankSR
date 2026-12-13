@@ -34,6 +34,13 @@ int psxtext_font_has(PsxTextFont *f, int ch);
    Returns 0 (out untouched) if the font has no such glyph or cov no ink. */
 int psxtext_fit(PsxTextFont *f, int ch, const float *cov, int w, int h, int k, float weight, uint8_t *out);
 
+/* A line of text s (single bytes) in f at px pixels to the em, its
+   coverage put into out (ow x oh bytes, rows top first; each pixel the
+   larger of its own and the glyphs'), the line's top (the font's ascent
+   above the baseline) at x, y; out NULL: only measured.  Returns its width
+   in pixels.  (The host's card menu: port/host/menu.c.) */
+int psxtext_line(PsxTextFont *f, const char *s, float px, uint8_t *out, int ow, int oh, int x, int y);
+
 #ifdef __cplusplus
 }
 #endif

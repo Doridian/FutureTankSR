@@ -184,6 +184,22 @@ void host_cards_init(void);
 void host_card_change(int slot, const char *spec);
 void host_cards_frame(void);
 int host_card_present(int slot);
+/* slot's card file (NULL: none, a blank card or never one) */
+const char *host_card_path(int slot);
+/* the file a slot without one gets from the card menu (malloc'd; NULL: a
+   blank card): card1.mcd or card2.mcd beside the other slot's file, else in
+   the data directory */
+char *host_card_new_path(int slot);
+/* the card menu's (menu.c) and the page's (web.c) one action on a slot: its
+   card taken out, or put back in (its file, else host_card_new_path's);
+   nothing while a change for it waits for the next frame */
+void host_card_toggle(int slot);
+/* menu.c: the memory cards' menu on the window (F8; a gamepad's touchpad
+   or misc button, or both sticks pressed) */
+extern int host_menu_open;
+int host_menu_event(const void *sdl_event); /* 1: the menu took the event */
+void host_menu_draw_gl(int dw, int dh);     /* over the picture, before the swap (video_gl.c) */
+void host_menu_draw_sdl(void *sdl_renderer); /* over the picture, before the present (video.c) */
 /* the player's data directory (malloc'd, no trailing separator; NULL: none):
    $XDG_DATA_HOME/futuretanksr or ~/.local/share/futuretanksr,
    %APPDATA%\FutureTankSR, ~/Library/Application Support/FutureTankSR */
@@ -213,7 +229,8 @@ int host_web_display_hz(void);
 double host_web_turn_time(void);   /* when the last turn came: the refresh the picture made in it shows after */     /* the display's rate, from the animation frames (0: unknown) */
 void host_web_cards_written(void); /* a card's file changed: to IndexedDB */
 void host_web_inbetween_shown(void); /* main.c presented an in-between image (counted for the page's tests) */
-uint16_t host_web_touch_buttons(void); /* the page's on-screen buttons held (pad bits, active high) */
+uint16_t host_web_touch_buttons(int pad); /* the page's on-screen buttons held, pad 0's or 1's (pad bits, active high) */
+int host_web_touch_pad2(void);           /* the on-screen buttons have connected pad 2 */
 #endif
 
 #endif /* HOST_H */

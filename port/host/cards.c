@@ -26,7 +26,9 @@
    While running, a card can be taken out, put back, swapped with the other
    slot's or replaced (host_card_change): with a window, F9 and F10 take
    slot 1's and slot 2's card out and put it back, F11 swaps the two, and a
-   card file dropped on the window goes in slot 1 (slot 2 with Shift);
+   card file dropped on the window goes in slot 1 (slot 2 with Shift),
+   and F8 opens a menu for the same (menu.c, host_card_toggle: a slot
+   that never had a file gets card1.mcd or card2.mcd, host_card_new_path);
    the page's settings import a card (web.c); --card-event FRAME,SLOT,SPEC
    does the same at a frame, for tests (SLOT 1 or 2, SPEC out, in, none,
    blank or a file; or FRAME,swap).  A change is made at the start of a
@@ -400,6 +402,66 @@ void host_cards_frame(void) {
 
 int host_card_present(int slot) {
     return slot >= 0 && slot < 2 && cards[slot].present;
+}
+
+const char *host_card_path(int slot) {
+    return slot >= 0 && slot < 2 ? cards[slot].path : NULL;
+}
+
+char *host_card_new_path(int slot) {
+    const char *other = cards[slot ^ 1].path;
+    char path[1200];
+
+    if (other) {
+        const char *sep = strrchr(other, '/');
+#ifdef _WIN32
+        const char *bs = strrchr(other, '\\');
+
+        if (bs && (!sep || bs > sep)) {
+            sep = bs;
+        }
+#endif
+        /* (never the other slot's own file: a card is in one slot) */
+        if (sep) {
+            snprintf(path, sizeof(path), "%.*s/card%d.mcd", (int) (sep - other), other, slot + 1);
+            if (strcmp(path, other) != 0) {
+                return strdup(path);
+            }
+        }
+    }
+    {
+        char *dir = host_data_dir();
+
+        if (!dir) {
+            return NULL;
+        }
+        snprintf(path, sizeof(path), "%s/card%d.mcd", dir, slot + 1);
+        free(dir);
+        return other && strcmp(path, other) == 0 ? NULL : strdup(path);
+    }
+}
+
+void host_card_toggle(int slot) {
+    int i;
+
+    if (slot < 0 || slot > 1) {
+        return;
+    }
+    for (i = 0; i < nchanges; i++) {
+        if (changes[i].frame == 0 && (changes[i].slot == slot || changes[i].slot < 0)) {
+            return;
+        }
+    }
+    if (cards[slot].present) {
+        host_card_change(slot, "out");
+    } else if (cards[slot].path) {
+        host_card_change(slot, "in");
+    } else {
+        char *path = host_card_new_path(slot);
+
+        host_card_change(slot, path ? path : "in");
+        free(path);
+    }
 }
 
 uint8_t *port_card_image(int slot) {

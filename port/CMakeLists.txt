@@ -291,7 +291,7 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
     VERBATIM)
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
-    host/cards.c host/discfind.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c host/hdhud.c
+    host/cards.c host/menu.c host/discfind.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c host/hdhud.c
     host/interp.c host/precise.c host/byteorder.c host/digest.c host/views.c host/netplay.c host/rollback.c host/rb_ctx.c
     ${GEN}/hdtext_font.c
     net/session.c net/json.c net/rtc.c net/nice_detach.c
