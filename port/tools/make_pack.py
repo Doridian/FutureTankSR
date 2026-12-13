@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Make a FutureTankSR resource pack from a texture dump.
+
+    futuretanksr --renderer gl --dump-textures DUMP DISC.cue      (play; the dump is written at exit)
+    port/tools/make_pack.py DUMP mypack.zip                       a pack: each texture 4x, Scale4x
+    port/tools/make_pack.py DUMP mypack --scale 2 --filter nearest   the unzipped tree
+    futuretanksr --pack mypack.zip DISC.cue
+
+The dump holds the textures the game was seen to use, as the GL renderer
+names them (docs/PORT.md, "Resource packs"): t4-<texels>-<clut>.png (a 4-bit
+texture through one CLUT), t4-<texels>.png (the same texels, each through
+the CLUT it was last drawn with: a replacement under that name serves every
+CLUT), t8-..., t15-<texels>.png (15-bit textures, and the pictures the game
+uploads straight into the display).  Each is the original's size; texels the
+game never sampled are transparent.
+
+This script upscales each one (--scale K: 4; --filter scale2x, the EPX /
+AdvMAME2x rule applied log2 K times, or nearest) and writes the pack:
+pack.yaml and textures/NAME.png.  Repaint the PNGs (any whole multiple of
+the original's size, RGBA, alpha 0 transparent) and drop the ones you
+don't change.  --only PREFIX keeps the names starting so; --tint R,G,B,A
+mixes every opaque pixel A/255 of the way to that colour (a test pack whose
+changes can be seen).
+
+Everything in a dump comes from your disc: don't share it, or packs made
+of it unchanged.  It needs pypng (the venv `make setup` makes: .env), and
+runs itself again under .env's Python if it is missing.
+"""
+import argparse
+import os
+import sys
+import zipfile
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+VENV_PY = ROOT / ".env" / "bin" / "python3"
+
+try:
+    import png
+except ImportError:
+    if VENV_PY.exists() and Path(sys.prefix).resolve() != (ROOT / ".env").resolve():
+        os.execv(str(VENV_PY), [str(VENV_PY), __file__] + sys.argv[1:])
+    sys.exit("make_pack.py needs pypng (pip install pypng, or make setup's .env)")
+
+
+def read_rgba(path):
+    w, h, rows, info = png.Reader(filename=str(path)).asRGBA8()
+    px = []
+    for row in rows:
+        row = bytes(row)
+        px.extend(int.from_bytes(row[i:i + 4], "big") for i in range(0, 4 * w, 4))
+    return w, h, px
+
+
+def write_rgba(path_or_file, w, h, px):
+    rows = []
+    for y in range(h):
+        rows.append(b"".join(p.to_bytes(4, "big") for p in px[y * w:(y + 1) * w]))
+    writer = png.Writer(w, h, greyscale=False, alpha=True, compression=9)
+    if hasattr(path_or_file, "write"):
+        writer.write(path_or_file, rows)
+    else:
+        with open(path_or_file, "wb") as f:
+            writer.write(f, rows)
+
+
+def scale2x(w, h, px):
+    """EPX / AdvMAME2x: each pixel 2x2, its corners taken from the
+    neighbours along an edge."""
+    out = [0] * (4 * w * h)
+    ow = 2 * w
+    for y in range(h):
+        row = px[y * w:(y + 1) * w]
+        up = px[(y - 1) * w:y * w] if y else row
+        dn = px[(y + 1) * w:(y + 2) * w] if y + 1 < h else row
+        o0 = 2 * y * ow
+        o1 = o0 + ow
+        for x in range(w):
+            p = row[x]
+            a = up[x]
+            d = dn[x]
+            c = row[x - 1] if x else p
+            b = row[x + 1] if x + 1 < w else p
+            e0 = e1 = e2 = e3 = p
+            if c == a and c != d and a != b:
+                e0 = a
+            if a == b and a != c and b != d:
+                e1 = b
+            if d == c and d != b and c != a:
+                e2 = c
+            if b == d and b != a and d != c:
+                e3 = d
+            out[o0 + 2 * x] = e0
+            out[o0 + 2 * x + 1] = e1
+            out[o1 + 2 * x] = e2
+            out[o1 + 2 * x + 1] = e3
+    return 2 * w, 2 * h, out
+
+
+def nearest(w, h, px, k):
+    out = []
+    for y in range(h):
+        row = []
+        for p in px[y * w:(y + 1) * w]:
+            row.extend([p] * k)
+        out.extend(row * k)
+    return w * k, h * k, out
+
+
+def tint(px, rgba):
+    r, g, b, a = rgba
+    out = []
+    for p in px:
+        if p & 0xFF:
+            pr, pg, pb = p >> 24, (p >> 16) & 0xFF, (p >> 8) & 0xFF
+            pr += (r - pr) * a // 255
+            pg += (g - pg) * a // 255
+            pb += (b - pb) * a // 255
+            p = (pr << 24) | (pg << 16) | (pb << 8) | (p & 0xFF)
+        out.append(p)
+    return out
+
+
+def convert(job):
+    src, dst, scale, filt, tint_rgba = job
+    w, h, px = read_rgba(src)
+    if tint_rgba:
+        px = tint(px, tint_rgba)
+    k = scale
+    if filt == "scale2x":
+        while k > 1 and k % 2 == 0:
+            w, h, px = scale2x(w, h, px)
+            k //= 2
+    if k > 1:
+        w, h, px = nearest(w, h, px, k)
+    write_rgba(dst, w, h, px)
+    return dst
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("dump", type=Path, help="a --dump-textures directory")
+    ap.add_argument("out", type=Path, help="the pack: a .zip, else a directory")
+    ap.add_argument("--scale", type=int, default=4, help="pixels a texel (4)")
+    ap.add_argument("--filter", choices=("scale2x", "nearest"), default="scale2x")
+    ap.add_argument("--only", action="append", default=[], help="only names starting so (again for more)")
+    ap.add_argument("--tint", help="R,G,B,A: every opaque pixel A/255 of the way to R,G,B")
+    ap.add_argument("--name", default=None, help="the pack's name (pack.yaml)")
+    ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 1)
+    args = ap.parse_args()
+
+    if args.scale < 1:
+        sys.exit("--scale: 1 or more")
+    tint_rgba = tuple(int(v) for v in args.tint.split(",")) if args.tint else None
+    if tint_rgba and len(tint_rgba) != 4:
+        sys.exit("--tint R,G,B,A")
+    names = sorted(p for p in args.dump.glob("t*.png")
+                   if not args.only or any(p.name.startswith(o) for o in args.only))
+    if not names:
+        sys.exit(f"{args.dump}: no textures (t*.png) there")
+    as_zip = args.out.suffix.lower() == ".zip"
+    tree = args.out.with_suffix(".tmp") if as_zip else args.out
+    (tree / "textures").mkdir(parents=True, exist_ok=True)
+    jobs = [(p, tree / "textures" / p.name, args.scale, args.filter, tint_rgba) for p in names]
+    with ProcessPoolExecutor(max_workers=args.jobs) as ex:
+        list(ex.map(convert, jobs))
+    name = args.name or f"{args.dump.name} x{args.scale} {args.filter}"
+    (tree / "pack.yaml").write_text(
+        "# A FutureTankSR resource pack (docs/PORT.md, \"Resource packs\"), made by\n"
+        "# port/tools/make_pack.py from a texture dump: it holds the game's art, so it is\n"
+        "# for your own use only.\n"
+        "format: 1\n"
+        f"name: \"{name}\"\n")
+    if as_zip:
+        with zipfile.ZipFile(args.out, "w", zipfile.ZIP_STORED) as z:
+            z.write(tree / "pack.yaml", "pack.yaml")
+            for p in names:
+                z.write(tree / "textures" / p.name, "textures/" + p.name)
+        for p in names:
+            (tree / "textures" / p.name).unlink()
+        (tree / "textures").rmdir()
+        (tree / "pack.yaml").unlink()
+        tree.rmdir()
+    print(f"{args.out}: {len(names)} textures, x{args.scale} ({args.filter})")
+
+
+if __name__ == "__main__":
+    main()
