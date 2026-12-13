@@ -455,13 +455,18 @@ $(TEXT_FIT_TEST): port/gpu/tests/test_text_fit.c port/gpu/text_fit.c port/gpu/te
 # PORT_CHECK_FLAGS goes to port_check (--dump DIR, --align, --list N,
 # --frames A-B, ...); PORT_RUN_FLAGS to the port (PORT_TIMING= for none).
 # The emulator's recording is kept until the disc, the script or the hooks
-# change.
+# change.  PORT_SCRIPT names another script of tools/inputs
+# (PORT_SCRIPT=missions checks tools/inputs/missions.<v>.txt in
+# build/<v>/port-check-missions/), for as many frames as its "# length: N"
+# line says (else 7800); its "#poke" lines go to both sides (psx_run's
+# $$PSX_RUN_POKE through tools/script_pokes.py; the port reads them).
 PORT_BUILD     ?= build/port
 PORT_EXE        = $(PORT_BUILD)/futuretanksr
 PORT_CHECK      = $(PORT_BUILD)/port_check
-PORT_FRAMES    ?= 7800
-PORT_CHECK_DIR  = $(BUILD_DIR)/port-check
-PORT_INPUT      = $(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
+PORT_SCRIPT    ?= mission1
+PORT_INPUT      = $(TOOLS_DIR)/inputs/$(PORT_SCRIPT).$(VERSION).txt
+PORT_FRAMES    ?= $(or $(shell sed -n 's/^\# length: *\([0-9]*\).*/\1/p' $(PORT_INPUT) 2>/dev/null),7800)
+PORT_CHECK_DIR  = $(BUILD_DIR)/port-check$(if $(filter mission1,$(PORT_SCRIPT)),,-$(PORT_SCRIPT))
 PORT_EMU_LOG    = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).log
 PORT_TRACE      = $(PORT_CHECK_DIR)/emu.$(PORT_FRAMES).trace
 PORT_HOOKS      = $(PORT_CHECK_DIR)/hooks.txt
@@ -486,6 +491,7 @@ $(PORT_HOOKS): port $(ELF)
 $(PORT_EMU_LOG): $(CUE) $(PORT_INPUT) $(PORT_HOOKS) | $(PSX_RUN)
 	@mkdir -p $(PORT_CHECK_DIR)/emu
 	PSX_RUN_GPULOG=$@.part PSX_RUN_GPULOG_FRAMES=1-$(PORT_FRAMES) PSX_RUN_TRACE=$(PORT_TRACE) \
+		PSX_RUN_POKE="$$($(PYTHON) $(TOOLS_DIR)/script_pokes.py $(PORT_INPUT) $(BUILD_DIR)/$(BASENAME).$(VERSION).map)" \
 		PSX_RUN_HOOKS=$(PORT_HOOKS) nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) \
 		$(PORT_CHECK_DIR)/emu $(PORT_FRAMES) $(PORT_INPUT)
 	mv $@.part $@

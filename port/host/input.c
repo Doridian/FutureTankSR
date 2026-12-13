@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "host.h"
+#include "game_vars.h"
 
 #ifdef PORT_HAVE_SDL
 #include <SDL.h>
@@ -39,7 +40,8 @@ static SDL_GameController *pads[2];
 #endif
 
 /* --input: from FRAME on, BUTTON... held, and the ones after `every N`
-   pressed for the last 4 of every N frames, until the next line */
+   pressed for the last 4 of every N frames, until the next line; `2:BUTTON`
+   is controller 2's (its bits << 16) */
 #define TAP_FRAMES 4
 static struct step {
     unsigned frame, held, tap, every;
@@ -56,6 +58,69 @@ static const struct {
     { "L2", PAD_L2 },       { "R2", PAD_R2 },
 };
 
+/* a script's "#poke FRAME NAME[+OFFSET] VALUE" lines (a comment to
+   psx_run, which takes them as $PSX_RUN_POKE: tools/script_pokes.py): the
+   32-bit word at the game's variable NAME (+OFFSET bytes) set to VALUE
+   before frame FRAME runs, as psx_run's poke (a test's shortcut: a mission
+   won, a level chosen) */
+static struct poke {
+    unsigned frame, offset;
+    int32_t value;
+    char name[64];
+} *pokes;
+static int npokes;
+
+static void parse_poke(const char *path, int lineno, char *line) {
+    struct poke k;
+    char name[80], *plus;
+    long value;
+
+    memset(&k, 0, sizeof(k));
+    if (sscanf(line, "#poke %u %79s %li", &k.frame, name, &value) != 3) {
+        port_fatal("%s:%d: bad #poke (FRAME NAME[+OFFSET] VALUE)\n", path, lineno);
+    }
+    if ((plus = strchr(name, '+')) != NULL) {
+        *plus = 0;
+        k.offset = (unsigned) strtoul(plus + 1, NULL, 0);
+    }
+    if (strlen(name) >= sizeof(k.name)) {
+        port_fatal("%s:%d: #poke: name too long\n", path, lineno);
+    }
+    strcpy(k.name, name);
+    k.value = (int32_t) value;
+    pokes = realloc(pokes, sizeof(*pokes) * (size_t) (npokes + 1));
+    pokes[npokes++] = k;
+}
+
+static void apply_pokes(void) {
+    unsigned frame = port_vblanks + 1;
+    int i;
+
+    for (i = 0; i < npokes; i++) {
+        const PortGameVar *const *t;
+        const PortGameVar *v = NULL;
+
+        if (pokes[i].frame != frame) {
+            continue;
+        }
+        for (t = port_game_var_tables; *t && !v; t++) {
+            const PortGameVar *w;
+
+            for (w = *t; w->addr; w++) {
+                if (strcmp(w->name, pokes[i].name) == 0) {
+                    v = w;
+                    break;
+                }
+            }
+        }
+        if (!v || pokes[i].offset + 4 > v->size) {
+            port_fatal("#poke: no variable %s with a word at +%u\n", pokes[i].name, pokes[i].offset);
+        }
+        memcpy((char *) v->addr + pokes[i].offset, &pokes[i].value, 4);
+        port_log("frame %u: %s+%u = %d (#poke)\n", frame, pokes[i].name, pokes[i].offset, pokes[i].value);
+    }
+}
+
 void host_input_script(const char *path) {
     FILE *f = fopen(path, "r");
     char line[512];
@@ -70,6 +135,10 @@ void host_input_script(const char *path) {
         unsigned *b = &st.held;
 
         lineno++;
+        if (strncmp(line, "#poke", 5) == 0) {
+            parse_poke(path, lineno, line);
+            continue;
+        }
         if (hash) {
             *hash = 0;
         }
@@ -80,6 +149,7 @@ void host_input_script(const char *path) {
         st.frame = (unsigned) strtoul(tok, NULL, 0);
         while ((tok = strtok(NULL, " \t\r\n")) != NULL) {
             size_t k;
+            int pad;
 
             if (strcmp(tok, "-") == 0) {
                 continue;
@@ -93,9 +163,13 @@ void host_input_script(const char *path) {
                 b = &st.tap;
                 continue;
             }
+            pad = strncmp(tok, "2:", 2) == 0;
+            if (pad) {
+                tok += 2;
+            }
             for (k = 0; k < sizeof(button_names) / sizeof(button_names[0]); k++) {
                 if (strcmp(tok, button_names[k].name) == 0) {
-                    *b |= button_names[k].bit;
+                    *b |= (unsigned) button_names[k].bit << (pad * 16);
                     break;
                 }
             }
@@ -111,10 +185,10 @@ void host_input_script(const char *path) {
 
 /* the script's buttons for the frame the vertical blank starts (psx_run's frame
    F: the BIOS reads the pads in the blank at its start) */
-static uint16_t script_buttons(void) {
+static unsigned script_buttons(void) {
     unsigned frame = port_vblanks + 1;
     const struct step *s = NULL;
-    uint16_t b;
+    unsigned b;
     int i;
 
     for (i = 0; i < nsteps && steps[i].frame <= frame; i++) {
@@ -123,9 +197,9 @@ static uint16_t script_buttons(void) {
     if (!s) {
         return 0;
     }
-    b = (uint16_t) s->held;
+    b = s->held;
     if (s->every && (frame - s->frame) % s->every >= s->every - TAP_FRAMES) {
-        b |= (uint16_t) s->tap;
+        b |= s->tap;
     }
     return b;
 }
@@ -228,8 +302,15 @@ void host_input_poll(void) {
     int i;
 #endif
 
-    down[0] = nsteps ? script_buttons() : 0;
-    down[1] = 0;
+    {
+        unsigned s = nsteps ? script_buttons() : 0;
+
+        down[0] = (uint16_t) s;
+        down[1] = (uint16_t) (s >> 16);
+    }
+    if (npokes) {
+        apply_pokes();
+    }
 #ifdef PORT_HAVE_SDL
     if (host_headless) {
         return;
