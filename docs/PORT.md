@@ -66,6 +66,10 @@ futuretanksr [options] [DISC.cue]
   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)
   --key BUTTON=KEY  a key for a button of pad 1 (CROSS=Space, L1=Left Shift: SDL's
                     key names; none); the first for a button replaces its keys
+  --analog MODE     auto (the default: a game controller's pad is a DualShock in
+                    its analog mode, its guide button the ANALOG button), joystick
+                    (the same as the analog joystick, its own control schemes), on
+                    (always analog), off (the digital pad's)
   --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)
   --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE, below)
   --timing-hooks    list the calls --timing follows, for psx_run, and exit
@@ -147,6 +151,30 @@ BUTTON=KEY` binds others (port/host/input.c): the first for a button
 replaces its keys, the next add to them (up to 4), `none` leaves it
 without; KEY is SDL's name for the key (`SDL_GetScancodeFromName`: X,
 Space, Return, Left Shift, Keypad 8...).  The page's settings write them.
+
+A game controller's sticks are the DualShock's (`--analog`,
+port/host/input.c; port/psyq/libapi.c answers InitPAD's buffers).  The
+game asks each pad's kind every frame (3370's `func_80017D0C`: 0x41 the
+digital pad, 0x53 the analog joystick, 0x73 a DualShock in its analog
+mode) and offers its control schemes with sticks only to the analog
+kinds: forms 300-301 to the DualShock, 200-202 to the analog joystick,
+100-102 to the digital pad (`func_80014C30`); a pad that is analog in
+the menus also steers them by its sticks (8E34).  So the port answers
+0x73 and the sticks (RX RY LX LY, 0x00 left or up, 0x80 centred; L3 and
+R3 in the buttons' bits 1 and 2) for a pad with a game controller
+attached, in a window (`--analog auto`, the default); the controller's
+guide button switches the analog mode off and on, as the DualShock's
+ANALOG button.  `--analog joystick` answers 0x53 instead, for the
+analog joystick's three schemes; `on` makes both pads analog with or
+without a controller; `off` keeps the digital pad.  Until this the port
+always answered 0x41, so the sticks did nothing and the stick schemes
+couldn't be chosen.  The keyboard stays digital.  Headless runs are
+digital, as the emulator's pad in the checks is, unless a script's line
+has `ANALOG` or a stick (`LX=0x00`, `2:RY=0xFF`: from that line, until
+a line without; the port's only: psx_run's pad is digital and its
+parser refuses them), so `port-check` and the references don't move.  An
+online match carries only buttons, so its pads stay digital
+(netplay.c), as do `--pads` replays.
 
 `--input` takes the scripts `make shift-check` plays in the emulator
 (tools/inputs/, tools/src/psx_run.c has the format), so a headless run
@@ -2112,7 +2140,8 @@ the volume and the touch controls):
   turned into SDL's name for it; a key is one button's), back to the
   defaults with one button; the gamepads (SDL's game controllers, pads 1
   and 2, standard layout) explained and listed once the browser shows
-  them; the on-screen buttons.
+  them; the gamepads' sticks (`--analog`: the DualShock's analog mode,
+  the analog joystick's, or none); the on-screen buttons.
 
 The options of the accelerated renderer are greyed out with the
 software one.  The panel's line under the picture shows the current

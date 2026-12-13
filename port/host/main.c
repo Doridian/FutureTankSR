@@ -287,6 +287,10 @@ static void usage(void) {
             "  --pads FILE       both controllers as an online match played them (its --net-log)\n"
             "  --key BUTTON=KEY  a key for a button of pad 1 (CROSS=Space, L1=Left Shift: SDL's\n"
             "                    key names, none); the first for a button replaces its keys\n"
+            "  --analog MODE     auto (the default: a game controller's pad is a DualShock in\n"
+            "                    its analog mode, its guide button the ANALOG button), joystick\n"
+            "                    (the same as the analog joystick, its own control schemes), on\n"
+            "                    (always analog), off (the digital pad's)\n"
             "  --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)\n"
             "  --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE: docs/PORT.md)\n"
             "  --timing-hooks    list the calls --timing follows, for psx_run, and exit\n"
@@ -402,6 +406,8 @@ int main(int argc, char **argv) {
             scripted = 1;
         } else if (strcmp(a, "--key") == 0 && i + 1 < argc) {
             host_input_key(argv[++i]);
+        } else if (strcmp(a, "--analog") == 0 && i + 1 < argc) {
+            host_input_analog(argv[++i]);
         } else if (strcmp(a, "--shot-from") == 0 && i + 1 < argc) {
             host_shot_from = atol(argv[++i]);
         } else if (strcmp(a, "--interpolate") == 0) {

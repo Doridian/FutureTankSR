@@ -197,6 +197,11 @@
     <div class="hint" id="pads">Gamepads (a standard layout: Xbox, PlayStation, Switch Pro...) are pads 1 and 2:
       the d-pad, A/Cross = &#x2715;, B/Circle = &#x25CB;, X/Square = &#x25A1;, Y/Triangle = &#x25B3;, the shoulders L1 R1,
       the triggers L2 R2, Start, Back/Select = Select.  Press a button for the browser to show it.<span id="padlist"></span></div>
+    <div class="row"><span>Gamepads' sticks</span><select id="analog">
+      <option value="auto">a DualShock's analog mode</option><option value="joystick">the analog joystick's</option>
+      <option value="off">none (the digital pad)</option></select></div>
+    <div class="hint">The game offers its stick control schemes to an analog pad (two for the DualShock, three
+      for the analog joystick).  A gamepad's guide button switches its analog mode, as the DualShock's ANALOG button.</div>
     <div class="row"><span>On-screen buttons (touch)</span><select id="touchmode">
       <option value="auto">on touch screens</option><option value="on">always</option><option value="off">never</option></select></div>
   </fieldset>
@@ -254,7 +259,7 @@
      (docs/PORT.md, "Planned": each enhancement on) ---- */
   var SETTINGS = ['renderer', 'scale', 'aspect', 'hud', 'msaa', 'dither', 'interp', 'fps', 'hdtext', 'subpixel',
                   'perspective', 'filter', 'filter2d', 'truecolor', 'distance', 'skipintro', 'sound', 'volume',
-                  'hqaudio', 'touchmode'];
+                  'hqaudio', 'touchmode', 'analog'];
   var defaults = {};
   function val(id) { var el = $(id); return el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; }
   function setVal(id, v) {
@@ -838,6 +843,7 @@
     args.push(on('skipintro') ? '--skip-intro' : '--no-skip-intro');
     if (!on('sound')) args.push('--no-sound');
     args.push(on('hqaudio') ? '--hq-audio' : '--no-hq-audio');
+    if (v('analog') !== 'auto') args.push('--analog', v('analog'));
     args = args.concat(keyArgs());
     /* more from the address: ?args=--renderer%20soft */
     var q = new URLSearchParams(location.search);

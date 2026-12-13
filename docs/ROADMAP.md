@@ -340,6 +340,19 @@ in NOTICES.md.
         bilinear by default, for the quads square to the screen with no
         GTE hint and for pictures uploaded where they are shown; the
         HUD's line art at a native pixel a texel stays the GPU's;
+      - [ ] **the HUD's green line art as vectors**: the radar, the
+        compass ring, the sights and lock-on boxes, the weapon and tank
+        outlines and the other green wireframe and line graphics drawn
+        at the window's resolution, not as the 320x240 picture's pixels
+        scaled up.  Where the game draws them as lines and flat
+        primitives, draw them as smooth (anti-aliased, sub-pixel) lines
+        and polygons at full resolution from the precise path's
+        coordinates; where they are textures (the HUD's icons and
+        outlines on a TIM page), trace each one once into vector paths
+        (recognized as `--hd-text` recognizes the font's glyphs, by
+        page, CLUT and cells) and draw those, with the game's colours,
+        positions, blinking and semi-transparency kept, `--no-hd-hud`
+        for the original's; the simulation untouched (`--state-log`);
       - [x] **a longer draw distance** (`--draw-distance N|max`): the
         world drawn N times as far, the fog with it.  *Written* (docs/
         PORT.md, "Draw distance"): the view's drawing run again by the

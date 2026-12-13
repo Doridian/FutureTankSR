@@ -96,6 +96,8 @@ void host_input_script_pad(const char *path, int pad); /* --input2: controller 2
 void host_input_pads(const char *path); /* --pads: both, an online match's (--net-log) */
 /* --key BUTTON=KEY: the keyboard's mapping (SDL's key names) */
 void host_input_key(const char *spec);
+/* --analog auto|on|off: the DualShock's analog mode (input.c) */
+void host_input_analog(const char *mode);
 
 /* netplay.c: an online match (--netplay): its options (1 when argv[*i]
    is one, *i moved past its value), the set-up before the cards and the
