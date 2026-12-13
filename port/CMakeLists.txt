@@ -264,7 +264,8 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
     host/cards.c host/discfind.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c
-    host/interp.c host/precise.c ${GEN}/hdtext_font.c
+    host/interp.c host/precise.c host/views.c host/netplay.c ${GEN}/hdtext_font.c
+    net/session.c net/json.c net/rtc.c net/nice_detach.c
     host/pack.c host/pack_zip.c host/pack_yaml.c host/pack_stb.c
     ${GEN}/exe_fill.c ${GEN}/game_vars.c
     $<TARGET_OBJECTS:sr_game>)
@@ -275,7 +276,7 @@ target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -We
 # hdtext.c reads the game's font tables through the game's headers
 set_source_files_properties(host/hdtext.c host/interp.c host/precise.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include)
 # distance.c calls the game's drawing functions, with its names for parts of others
-set_source_files_properties(host/distance.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include
+set_source_files_properties(host/distance.c host/views.c host/netplay.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include
     COMPILE_OPTIONS "-include;${GEN}/port_aliases.h" OBJECT_DEPENDS ${GEN}/port_aliases.h)
 # the game's C and the libraries call each other both ways (Apple's ld
 # searches every archive again by itself, and has no --start-group)
@@ -381,4 +382,76 @@ if(EMSCRIPTEN)
         set_target_properties(futuretanksr PROPERTIES SUFFIX ".html" OUTPUT_NAME futuretanksr-${PORT_VERSION})
         set_property(TARGET futuretanksr APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
     endif()
+endif()
+
+# ---- the online match's transport (docs/NETPLAY.md; Fuse64's) ----
+# WebRTC data channels and the signaling server's websocket through
+# libdatachannel (MPL-2.0; NOTICES.md).  AUTO: the system's if CMake finds
+# it (its LibDataChannel package: -DCMAKE_PREFIX_PATH=...), else none
+# (--netplay then says so); ON: the system's or an error; FETCH: its tag
+# PORT_LIBDATACHANNEL_TAG built static into the executable (needs git and
+# a C++ compiler; libjuice, usrsctp and OpenSSL's libcrypto/libssl from the
+# system); OFF: none.  On the page the browser's WebRTC behind
+# libdatachannel's C API (net/web).
+set(PORT_NETPLAY AUTO CACHE STRING "the online match's transport (libdatachannel): AUTO, ON, FETCH or OFF")
+set_property(CACHE PORT_NETPLAY PROPERTY STRINGS AUTO ON FETCH OFF)
+set(PORT_LIBDATACHANNEL_TAG v0.24.1 CACHE STRING "PORT_NETPLAY=FETCH's libdatachannel tag")
+set(PORT_NETPLAY_RTC OFF CACHE INTERNAL "whether the build has the online match's transport")
+if(NOT EMSCRIPTEN AND PORT_NETPLAY MATCHES "^(AUTO|ON)$")
+    find_package(LibDataChannel CONFIG QUIET)
+    if(TARGET LibDataChannel::LibDataChannel)
+        target_link_libraries(futuretanksr PRIVATE LibDataChannel::LibDataChannel)
+        target_compile_definitions(futuretanksr PRIVATE PORT_HAVE_RTC)
+        set(PORT_NETPLAY_RTC ON CACHE INTERNAL "")
+        message(STATUS "netplay: libdatachannel ${LibDataChannel_VERSION} (the system's)")
+        # a system libdatachannel may be built with libnice, whose detach
+        # its ICE transport's destructor gets wrong (net/nice_detach.c): the
+        # executable's nice_agent_attach_recv, exported, comes first
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            target_compile_definitions(futuretanksr PRIVATE PORT_NICE_DETACH_FIX)
+            target_link_options(futuretanksr PRIVATE -Wl,--export-dynamic-symbol=nice_agent_attach_recv)
+            target_link_libraries(futuretanksr PRIVATE ${CMAKE_DL_LIBS})
+        endif()
+    elseif(PORT_NETPLAY STREQUAL "ON")
+        message(FATAL_ERROR "PORT_NETPLAY=ON: no libdatachannel (its CMake package LibDataChannel); PORT_NETPLAY=FETCH builds it")
+    else()
+        message(STATUS "netplay: no libdatachannel, no transport (PORT_NETPLAY=FETCH builds it)")
+    endif()
+elseif(EMSCRIPTEN AND (PORT_NETPLAY STREQUAL "ON" OR (PORT_WASM_TARGET STREQUAL "web" AND PORT_NETPLAY MATCHES "^(AUTO|FETCH)$")))
+    target_sources(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/net/web/rtc_web.c)
+    target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/net/web)
+    target_compile_definitions(futuretanksr PRIVATE PORT_HAVE_RTC)
+    target_link_options(futuretanksr PRIVATE --js-library=${CMAKE_CURRENT_SOURCE_DIR}/net/web/rtc_web.js)
+    set_property(TARGET futuretanksr APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/net/web/rtc_web.js)
+    set(PORT_NETPLAY_RTC ON CACHE INTERNAL "")
+    message(STATUS "netplay: the browser's WebRTC (net/web)")
+elseif(NOT EMSCRIPTEN AND PORT_NETPLAY STREQUAL "FETCH")
+    enable_language(CXX)
+    include(FetchContent)
+    set(NO_MEDIA ON CACHE BOOL "" FORCE)
+    set(NO_EXAMPLES ON CACHE BOOL "" FORCE)
+    set(NO_TESTS ON CACHE BOOL "" FORCE)
+    set(NO_WEBSOCKET OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(libdatachannel
+        GIT_REPOSITORY https://github.com/paullouisageneau/libdatachannel.git
+        GIT_TAG ${PORT_LIBDATACHANNEL_TAG}
+        GIT_SHALLOW TRUE
+        GIT_SUBMODULES deps/libjuice deps/usrsctp deps/plog
+        EXCLUDE_FROM_ALL)
+    FetchContent_MakeAvailable(libdatachannel)
+    # (v0.24.1's configuration.cpp uses std::transform without <algorithm>)
+    target_compile_options(datachannel-static PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-includealgorithm>)
+    target_link_libraries(futuretanksr PRIVATE datachannel-static)
+    target_compile_definitions(futuretanksr PRIVATE PORT_HAVE_RTC)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        include(CheckLinkerFlag)
+        check_linker_flag(CXX -static-libstdc++ PORT_STATIC_LIBSTDCXX)
+        if(PORT_STATIC_LIBSTDCXX)
+            target_link_options(futuretanksr PRIVATE -static-libstdc++)
+        endif()
+    elseif(WIN32)
+        target_link_libraries(futuretanksr PRIVATE ws2_32 crypt32 bcrypt iphlpapi)
+    endif()
+    set(PORT_NETPLAY_RTC ON CACHE INTERNAL "")
+    message(STATUS "netplay: libdatachannel ${PORT_LIBDATACHANNEL_TAG}, built here")
 endif()

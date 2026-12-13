@@ -2,7 +2,8 @@
    low; bit 0 SELECT, 3 START, 4-7 UP RIGHT DOWN LEFT, 8-11 L2 R2 L1 R1,
    12-15 TRIANGLE CIRCLE CROSS SQUARE), from the keyboard and SDL's game
    controllers, and from --input's script (tools/src/psx_run.c's format,
-   as tools/inputs/ has them: controller 1).  The keys after
+   as tools/inputs/ has them: controller 1; --input2's, controller 2).
+   An online match (netplay.c) then puts in the pads every peer agrees on.  The keys after
    Fuse64's port/host/input.c (the same author: NOTICES.md); --key
    BUTTON=KEY binds others (the page's settings write them). */
 #include <stdio.h>
@@ -43,8 +44,8 @@ static SDL_GameController *pads[2];
 #define TAP_FRAMES 4
 static struct step {
     unsigned frame, held, tap, every;
-} *steps;
-static int nsteps;
+} *steps[2];
+static int nsteps[2];
 
 static const struct {
     const char *name;
@@ -56,7 +57,7 @@ static const struct {
     { "L2", PAD_L2 },       { "R2", PAD_R2 },
 };
 
-void host_input_script(const char *path) {
+void host_input_script_pad(const char *path, int pad) {
     FILE *f = fopen(path, "r");
     char line[512];
     int lineno = 0;
@@ -103,22 +104,26 @@ void host_input_script(const char *path) {
                 port_fatal("%s:%d: no button %s\n", path, lineno, tok);
             }
         }
-        steps = realloc(steps, sizeof(*steps) * (size_t) (nsteps + 1));
-        steps[nsteps++] = st;
+        steps[pad] = realloc(steps[pad], sizeof(*steps[pad]) * (size_t) (nsteps[pad] + 1));
+        steps[pad][nsteps[pad]++] = st;
     }
     fclose(f);
 }
 
+void host_input_script(const char *path) {
+    host_input_script_pad(path, 0);
+}
+
 /* the script's buttons for the frame the vertical blank starts (psx_run's frame
    F: the BIOS reads the pads in the blank at its start) */
-static uint16_t script_buttons(void) {
+static uint16_t script_buttons(int pad) {
     unsigned frame = port_vblanks + 1;
     const struct step *s = NULL;
     uint16_t b;
     int i;
 
-    for (i = 0; i < nsteps && steps[i].frame <= frame; i++) {
-        s = &steps[i];
+    for (i = 0; i < nsteps[pad] && steps[pad][i].frame <= frame; i++) {
+        s = &steps[pad][i];
     }
     if (!s) {
         return 0;
@@ -222,16 +227,57 @@ void host_input_event(const void *sdl_event) {
 #endif
 }
 
+/* --pads FILE: both pads, frame by frame, as an online match played them
+   (netplay.c's --net-log: "frame pad1 pad2 ..." lines, the pads in hex,
+   active high): the poll at the end of vertical blank n takes frame n -
+   1's line, as the match's did; past the last line, none */
+static uint16_t (*pads_log)[2];
+static unsigned pads_n;
+
+void host_input_pads(const char *path) {
+    FILE *f = fopen(path, "r");
+    char line[256];
+
+    if (!f) {
+        port_fatal("can't read %s\n", path);
+    }
+    while (fgets(line, sizeof(line), f)) {
+        unsigned fr, a, b;
+
+        if (sscanf(line, "%u %x %x", &fr, &a, &b) != 3) {
+            continue;
+        }
+        if (fr >= pads_n) {
+            unsigned n = fr + 1024;
+
+            pads_log = realloc(pads_log, sizeof(*pads_log) * n);
+            memset(pads_log + pads_n, 0, sizeof(*pads_log) * (n - pads_n));
+            pads_n = n;
+        }
+        pads_log[fr][0] = (uint16_t) a;
+        pads_log[fr][1] = (uint16_t) b;
+    }
+    fclose(f);
+}
+
 void host_input_poll(void) {
 #ifdef PORT_HAVE_SDL
     uint16_t b = 0;
     int i;
 #endif
 
-    down[0] = nsteps ? script_buttons() : 0;
-    down[1] = 0;
+    if (pads_log) {
+        unsigned fr = port_vblanks - 1;
+
+        down[0] = fr < pads_n ? pads_log[fr][0] : 0;
+        down[1] = fr < pads_n ? pads_log[fr][1] : 0;
+        return;
+    }
+    down[0] = nsteps[0] ? script_buttons(0) : 0;
+    down[1] = nsteps[1] ? script_buttons(1) : 0;
 #ifdef PORT_HAVE_SDL
     if (host_headless) {
+        host_net_pads(down);
         return;
     }
     {
@@ -276,6 +322,7 @@ void host_input_poll(void) {
         down[i] |= p;
     }
 #endif
+    host_net_pads(down);
 }
 
 uint16_t port_pad_buttons(int port) {

@@ -71,6 +71,13 @@ int port_skip_intro(int what);
    d, or d times the distance in that pass. */
 int port_far_view(void *map, int player, void *cam);
 int port_far_dist(int d);
+/* Two players (port/host/views.c; docs/PORT.md, "Multiplayer"): after the
+   split screen's drawing, the local player's own full view drawn as one
+   player's game draws it (everything given back after: only looks), and
+   the number of players the game has (2 in that view's pass, where
+   D_801F8578 says 1). */
+void port_own_view(void *map, void *units, void *cams);
+int port_game_players(void);
 #else
 typedef u32 uintptr_t;
 #endif

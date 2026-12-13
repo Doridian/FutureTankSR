@@ -25,10 +25,14 @@ and from what the game's own copies of them do (docs/LIBRARIES.md).
 | DozerEncore's and Fuse64's resource packs (their docs/PORT.md, "Resource packs"): a zip or a directory with a `pack.yaml` (the zip reader, `pack_zip.c`, and the YAML parser, `pack_yaml.c`, as Fuse64 carries them), PNGs through stb_image, a higher-resolution picture drawn by the GL renderer in place of a texture it recognizes by content, `make_pack.py` making a pack from the player's own copy | `port/host/pack_zip.c` and `port/host/pack_yaml.c` copied; the idea in `port/host/pack.c`, `port/gpu/gl_pack.c`, `port/tools/make_pack.py` (the code is the port's own) | AGPL-3.0, same author |
 | Fuse64's page sound (`port/host/audio.c`, after DozerEncore's): the AudioWorklet that plays the game's samples from a ring of its own, posted to it a frame at a time, its queue steered to the device's clock | copied, with a volume after it, in `port/host/audio.c` | AGPL-3.0, same author |
 | Fuse64's and DozerEncore's packages: `appimage.py` (linuxdeploy, the AppDir, the checks), `romfind.c` (the file dialogs, the drop window, the kept path), the zig cross toolchains (`cross-zig.cmake` and its targets), the Ubuntu 22.04 Containerfile, `PORT_STATIC`, the Windows (MSYS2 CLANG64) and macOS (SDL2 from source, the app in a dmg, `Info.plist`) jobs of `build.yml`, the release job | adapted in `port/tools/appimage.py`, `port/host/discfind.c`, `port/tools/cross-*.cmake`, `port/tools/ci/linux.Containerfile`, `port/res/Info.plist`, `port/CMakeLists.txt`, `.github/workflows/build.yml` | AGPL-3.0, same author |
+| Fuse64's netplay (its docs/NETPLAY.md): the session (inputs exchanged frame by frame over an unreliable link, delay-based lockstep, the peers' digests compared), the WebRTC transport over libdatachannel natively and its binding to the browser's WebRTC on the page, the fix for libnice's detach, the stand-in signaling server speaking matchbox's protocol | `port/net/session.c`, `session.h`, `rtc.c`, `rtc.h`, `json.c`, `json.h`, `nice_detach.c`, `port/net/web/` and `port/tools/signal_server.py` copied (the data channel's label renamed, the host's log function); the CMake option `PORT_NETPLAY` adapted; the match itself (`port/host/netplay.c`) is the port's own | AGPL-3.0, same author |
 | The port's icon (`port/res/futuretanksr.png`) | drawn by `port/tools/make_icon.py`, this project's own | AGPL-3.0 |
 | stb_truetype 1.26 | `port/third_party/stb/stb_truetype.h` (DozerEncore's copy, with its marked change to the distance field's search) | public domain |
 | stb_image 2.30, stb_image_write 1.19 | `port/third_party/stb/stb_image.h` (DozerEncore's copy, unmodified), `port/third_party/stb/stb_image_write.h` (unmodified, from nothings/stb): resource packs' PNGs and zips, `--dump-textures`' PNGs | public domain |
 | Rajdhani Bold | `port/fonts/Rajdhani-Bold.ttf` (`--hd-text`'s built-in font, docs/FONTS.md) | SIL Open Font License 1.1 |
+| libdatachannel (Paul-Louis Ageneau), with libjuice, usrsctp and plog | the native build's online match's transport (`port/net/rtc.c`), linked when CMake finds it or `PORT_NETPLAY=FETCH` fetches and builds it; nothing of its code in the repository. The page's binding (`port/net/web`, Fuse64's) implements the part of its C API that rtc.c uses over the browser's WebRTC, with its names and meanings (datachannel-wasm, the same author's, MPL-2.0, was its reference; none of its code) | MPL-2.0 (libdatachannel, libjuice), BSD-3-Clause (usrsctp), MIT (plog); see below |
+| OpenSSL | libdatachannel's DTLS (as libdatachannel) | Apache-2.0 |
+| matchbox (Johan Helsing): its signaling protocol | spoken by `port/net/rtc.c` and `port/tools/signal_server.py`, written from the protocol (no code of matchbox's) | matchbox is MIT or Apache-2.0 |
 | SDL2 | the native build links it when `PORT_SDL` is on (the default): statically in the Windows and macOS packages (`PORT_STATIC`), inside the AppImage | zlib |
 | libepoxy | the native build links it when `PORT_GL` is on (the default), for OpenGL's functions (not on macOS, whose OpenGL framework has them: `port/gpu/gl_api.h`): statically in the Windows package, inside the AppImage | MIT |
 | MinGW-w64 runtime, winpthreads | the Windows package links them statically (its zip's `licenses` has their texts) | ZPL 2.1 and public domain (runtime), MIT (winpthreads) |
@@ -51,6 +55,28 @@ the software without restriction (to use, copy, modify, merge, publish,
 distribute, sublicense and sell copies), provided the copyright notice
 and the permission notice are included in all copies or substantial
 portions; the software is provided "as is", without warranty of any kind.
+
+## libdatachannel
+
+[libdatachannel](https://github.com/paullouisageneau/libdatachannel),
+Copyright (c) Paul-Louis Ageneau, and
+[libjuice](https://github.com/paullouisageneau/libjuice), the same
+author's, are under the Mozilla Public License 2.0:
+
+```
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at https://mozilla.org/MPL/2.0/.
+```
+
+A build linked with them uses them unmodified; their source is at the
+URLs above (the tag a fetched build uses is `PORT_LIBDATACHANNEL_TAG` in
+`port/CMakeLists.txt`).  libdatachannel's SCTP is
+[usrsctp](https://github.com/sctplab/usrsctp) (BSD-3-Clause, Copyright
+(c) the usrsctp authors, the University of Delaware and others: its
+LICENSE.md) and its logging [plog](https://github.com/SergiusTheBest/plog)
+(MIT, Copyright (c) 2016 Sergey Podobry): their texts are in their
+repositories.
 
 ## stb_truetype
 

@@ -3117,7 +3117,12 @@ found:
     col.r = D_8008EE4C.unk60[D_801F8A8C].r;
     col.g = D_8008EE4C.unk60[D_801F8A8C].g;
     col.b = D_8008EE4C.unk60[D_801F8A8C].b;
-    if (D_801F8578 == 1) {
+#ifdef TARGET_PC
+#define RADAR_PLAYERS port_game_players() /* (views.c's pass: the two-player game's marks) */
+#else
+#define RADAR_PLAYERS D_801F8578
+#endif
+    if (RADAR_PLAYERS == 1) {
         for (i = 0; i < map->unk2869C.unk10; i++) {
             if (map->unk2869C.unk1C[i].unkA != 0) {
                 func_800522A8(unit, map->unk2869C.unk1C[i].unk0, col);
@@ -3125,7 +3130,7 @@ found:
             }
         }
     }
-    if (D_801F8578 == 2 && unit->unk568 != 0) {
+    if (RADAR_PLAYERS == 2 && unit->unk568 != 0) {
         s32 n = unit->unk568 == 1; /* the other player */
         UnkStruct_800219C4 *other = D_80101484.unk0[n];
 

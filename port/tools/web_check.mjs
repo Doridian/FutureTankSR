@@ -26,6 +26,9 @@
 //                     (kept in the browser's storage, as the disc)
 //   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt): written
 //                     into the page's files and passed as --input
+//   --play ID         the button that starts the game (default play; nethost or
+//                     netjoin: the Online match's Host or Join, with
+//                     --set netroom=CODE,netserver=URL)
 //   --keys "S:KEY..." keys pressed at S seconds after Play ("8:Enter,9.5:x")
 //   --taps "S:BUTTON..." the page's on-screen buttons pressed (the mouse's
 //                     pointer, as a finger's: "8:START,9.5:CROSS"; with
@@ -66,7 +69,7 @@ import { execSync } from 'child_process';
 
 const argv = process.argv.slice(2);
 const opt = { secs: 30, args: '', set: '', input: '', keys: '', taps: '', shots: '', 'shot-every': 5, angle: 'vulkan',
-              profile: '', hash: '', port: 8765, throttle: 1 };
+              profile: '', hash: '', port: 8765, throttle: 1, play: 'play' };
 const pos = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -192,7 +195,8 @@ if (+opt.throttle > 1)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: +opt.throttle });
 let profiling = false;
 const profileFrom = +(opt['profile-from'] || 20);
-await page.click('#play');
+if (opt.play !== 'play') await page.evaluate(() => { document.getElementById('net').open = true; });
+await page.click('#' + opt.play);
 const t0 = Date.now();
 const timed = o => o ? o.split(',').map(s => { const i = s.indexOf(':'); return [+s.slice(0, i), s.slice(i + 1)]; }) : [];
 const keys = timed(opt.keys), taps = timed(opt.taps);

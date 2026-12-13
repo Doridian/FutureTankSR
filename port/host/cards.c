@@ -228,6 +228,8 @@ static void load(int slot, const char *path) {
     port_log("card %d: %s\n", slot + 1, path);
 }
 
+int host_cards_blank; /* an online match (netplay.c): blank cards, not kept, unless --card1 says */
+
 void host_cards_init(void) {
     int slot;
 
@@ -238,7 +240,7 @@ void host_cards_init(void) {
         if (!spec) {
             if (slot == 1) {
                 spec = "none";
-            } else if (host_headless) {
+            } else if (host_headless || host_cards_blank) {
                 spec = "blank";
             } else {
                 def = default_path();

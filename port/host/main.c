@@ -188,6 +188,8 @@ void port_host_vblank(void) {
         host_distance_report();
         prof_frame(host_gl_bench());
         prof_report(bench_from, bench_csv);
+        host_views_report();
+        host_net_finish();
         exit(0);
     }
     if (host_headless) {
@@ -278,6 +280,8 @@ static void usage(void) {
             "  --shot-every N\n"
             "  --shot-from N     no shots before frame N\n"
             "  --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)\n"
+            "  --input2 SCRIPT   controller 2 from a script\n"
+            "  --pads FILE       both controllers as an online match played them (its --net-log)\n"
             "  --key BUTTON=KEY  a key for a button of pad 1 (CROSS=Space, L1=Left Shift: SDL's\n"
             "                    key names, none); the first for a button replaces its keys\n"
             "  --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)\n"
@@ -321,6 +325,14 @@ static void usage(void) {
             "                    the game puts it\n"
             "  --draw-distance N the world drawn N times as far (1: the game's, the default; up\n"
             "                    to max, 2.5), the fog pushed out with it\n"
+            "  --netplay host [CODE]  an online match of two players, as player 1 (CODE: the room's,\n"
+            "                    made up if left out); join CODE: as player 2 (docs/NETPLAY.md)\n"
+            "  --net-server URL  the signaling server (matchbox's protocol; ws://127.0.0.1:3536)\n"
+            "  --net-delay N     the input delay in frames (3); both players' must be the same\n"
+            "  --net-ice URL     a STUN or TURN server (stun:stun.l.google.com:19302; none: none)\n"
+            "  --net-log FILE    each frame's pads and digest\n"
+            "  --view N          two players: player N's own view, the whole window as one\n"
+            "                    player's (1 or 2; split: the game's split screen, the default)\n"
             "  --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro\n"
             "                    movie or logos (the default with a window, without --input)\n"
             "  --no-skip-intro   show them\n"
@@ -349,6 +361,7 @@ int main(int argc, char **argv) {
     const char *wav = NULL;
     int pace = -1;
     int scripted = 0;
+    int view_given = 0;
     int i;
 
 #ifndef PORT_HAVE_SDL
@@ -374,6 +387,12 @@ int main(int argc, char **argv) {
             host_shot_dir = argv[++i];
         } else if (strcmp(a, "--input") == 0 && i + 1 < argc) {
             host_input_script(argv[++i]);
+            scripted = 1;
+        } else if (strcmp(a, "--pads") == 0 && i + 1 < argc) {
+            host_input_pads(argv[++i]);
+            scripted = 1;
+        } else if (strcmp(a, "--input2") == 0 && i + 1 < argc) {
+            host_input_script_pad(argv[++i], 1);
             scripted = 1;
         } else if (strcmp(a, "--key") == 0 && i + 1 < argc) {
             host_input_key(argv[++i]);
@@ -475,10 +494,22 @@ int main(int argc, char **argv) {
             if (strcmp(argv[i], "max") != 0 && host_draw_distance < 1) {
                 port_fatal("--draw-distance %s: a number from 1 (the game's) or max\n", argv[i]);
             }
+        } else if (strcmp(a, "--view") == 0 && i + 1 < argc) {
+            i++;
+            if (strcmp(argv[i], "split") == 0) {
+                host_view_player = -1;
+            } else if (strcmp(argv[i], "1") == 0 || strcmp(argv[i], "2") == 0) {
+                host_view_player = argv[i][0] - '1';
+            } else {
+                port_fatal("--view %s: 1, 2 or split\n", argv[i]);
+            }
+            view_given = 1;
         } else if (strcmp(a, "--skip-intro") == 0) {
             host_skip_intro = 1;
         } else if (strcmp(a, "--no-skip-intro") == 0) {
             host_skip_intro = 0;
+        } else if (host_net_option(argc, argv, &i)) {
+            /* --netplay, --net-server, --net-delay, --net-ice, --net-log (netplay.c) */
         } else if (host_cards_option(argc, argv, &i)) {
             /* --card1, --card2 (cards.c) */
         } else if (strcmp(a, "--bench") == 0) {
@@ -516,6 +547,10 @@ int main(int argc, char **argv) {
     if (!disc) {
         usage();
     }
+    host_net_preinit();
+    if (host_net_on && !view_given) {
+        host_view_player = host_net_local; /* (an online match: one's own player's view) */
+    }
     host_no_pace = pace >= 0 ? !pace : host_headless;
     if (interp_on < 0) {
         interp_on = !host_headless || interp_fps > 0;
@@ -539,6 +574,8 @@ int main(int argc, char **argv) {
     host_audio_init(wav); /* the SPU, before the game's first sound call */
     host_cards_init();
     host_distance_init();
+    host_views_init();
+    host_net_init(); /* (an online match: the other player found) */
     if (timing_path) {
         port_timing_load(timing_path);
     }

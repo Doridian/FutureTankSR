@@ -79,6 +79,13 @@
   #touch .dp { width: 54px; height: 54px; border-radius: 8px; }
   #touch .sh { width: 64px; height: 34px; border-radius: 8px; font-size: 14px; }
   #touch .mid { width: 64px; height: 26px; border-radius: 13px; font-size: 11px; }
+  /* the online match (docs/NETPLAY.md): its own section of the panel */
+  #net { display: inline-block; text-align: left; border: 1px solid #333; border-radius: 6px;
+         padding: 0.3em 0.8em 0.4em; margin: 0.3em 0; }
+  #net summary { cursor: pointer; color: var(--accent); }
+  #net input[type=text] { font: inherit; background: #222; color: var(--fg); border: 1px solid #444;
+                          border-radius: 3px; padding: 0.1em 0.3em; }
+  #net .hint { max-width: 34em; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -103,6 +110,21 @@
     <button id="play" hidden>Play</button>
     <button id="forget" class="quiet" hidden>Forget the disc</button>
   </div>
+  <details id="net">
+    <summary>Online match (two players)</summary>
+    <div class="row"><span>Room code</span><input type="text" id="netroom" size="10" maxlength="40"
+      placeholder="(made up)" spellcheck="false"></div>
+    <div class="row"><span>Signaling server</span><input type="text" id="netserver" size="26"
+      value="ws://127.0.0.1:3536" spellcheck="false"></div>
+    <div class="row"><span>Input delay (frames)</span><input type="text" id="netdelay" size="3" value="3"></div>
+    <div class="row"><span></span><span><button id="nethost">Host</button><button id="netjoin">Join</button></span></div>
+    <p class="hint">Each player runs the game with their own disc and sees their own tank's view;
+      only the controllers' buttons cross the network (WebRTC).  The host is player 1 and gives the
+      room's code to player 2, who joins it; both need the same signaling server (a matchbox server,
+      or port/tools/signal_server.py) and the same input delay.  Then both choose New game, two
+      players.  ?room=CODE&amp;server=URL in the address fills this in.</p>
+    <p class="hint" id="netlink"></p>
+  </details>
   <button id="opensettings" class="quiet">Settings</button>
   <button id="full" class="quiet" hidden>Full screen</button>
   <div id="status">Loading...</div>
@@ -736,6 +758,52 @@
     showPack();
   };
 
+  /* ---- the online match (docs/NETPLAY.md): Host or Join start the game
+     with --netplay; a match's memory cards are blank (both players' must
+     be the same), so the page's own card is left out ---- */
+  var netRole = null;
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var keep = function (id, key) {
+      var v = q.get(key) || localStorage.getItem('futuretanksr.net' + key);
+      if (v) $(id).value = v;
+      $(id).onchange = function () { localStorage.setItem('futuretanksr.net' + key, $(id).value); };
+    };
+    keep('netroom', 'room');
+    keep('netserver', 'server');
+    keep('netdelay', 'delay');
+    if (q.get('room')) $('net').open = true;
+    var go = function (role) {
+      if (!ready || !disc || disc.error) { status('Choose the disc first'); return; }
+      if (role === 'host' && !$('netroom').value.trim()) {
+        var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ', c = '';
+        for (var i = 0; i < 6; i++) c += a[Math.floor(Math.random() * a.length)];
+        $('netroom').value = c;
+      }
+      if (role === 'join' && !$('netroom').value.trim()) { status('The host\'s room code first'); return; }
+      netRole = role;
+      var link = location.origin + location.pathname + '?room=' + encodeURIComponent($('netroom').value.trim()) +
+        '&server=' + encodeURIComponent($('netserver').value.trim());
+      $('netlink').textContent = 'For player 2: ' + link;
+      start();
+    };
+    $('nethost').onclick = function () { go('host'); };
+    $('netjoin').onclick = function () { go('join'); };
+  })();
+  function netArgs(args) {
+    $('net').hidden = true;
+    var matched = netRole || args.indexOf('--netplay') >= 0;
+    if (!matched) return args;
+    var k = args.indexOf('--card1');
+    if (k >= 0) args.splice(k, 2);
+    if (netRole) {
+      args.push('--netplay', netRole, $('netroom').value.trim(), '--net-server', $('netserver').value.trim(),
+                '--net-delay', String(parseInt($('netdelay').value, 10) || 0));
+      status('Online match: room ' + $('netroom').value.trim() + ', waiting for the other player...');
+    }
+    return args;
+  }
+
   /* ---- the game ---- */
   function start() {
     if (started || !ready || !disc || disc.error) return;
@@ -774,6 +842,7 @@
     /* more from the address: ?args=--renderer%20soft */
     var q = new URLSearchParams(location.search);
     if (q.get('args')) args = args.concat(q.get('args').split(' ').filter(Boolean));
+    args = netArgs(args);
     args.push(image);
     console.log('futuretanksr ' + args.join(' '));
     $('start').hidden = true;
