@@ -1597,9 +1597,13 @@ cmake --build build/port-macos
 the port with zig cc (Fuse64's `cross-zig.cmake`; zig is `$ZIG`, the
 PATH's, or `~/.local/opt/zig/zig`): static, headless executables
 (`aarch64-linux-musl` for arm64 Linux) that wine and qemu-aarch64 run
-here. exe_data.py reads the C with the host's clang and the target's
-triple (`PORT_AST_CLANG`, `PORT_AST_TARGET`: its `--host-target`), and
-no library or pkg-config file of the host's is looked at (libm is in
+here. exe_data.py and game_vars.py read the C with the host's clang
+(`PORT_AST_CLANG`: zig cc is two words to CMake), as the host's C: the
+generated C (`gen/tu`, `gen/exe_fill.c`) is the same for each of these
+targets as for Linux x86-64, byte for byte (LP64's layouts are theirs,
+and the game's C has none that Windows' 4-byte `long` changes);
+`PORT_AST_TARGET` passes a triple where a target's headers are at hand.
+No library or pkg-config file of the host's is looked at (libm is in
 zig's libc).
 
 **Determinism across hosts** (2026-12-12): mission1's 7800 frames

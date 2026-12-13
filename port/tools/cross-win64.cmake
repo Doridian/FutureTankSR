@@ -7,7 +7,6 @@
 #   wine build/port-win64/futuretanksr.exe --headless --hash ... DISC.cue
 set(CMAKE_SYSTEM_PROCESSOR x86_64)
 set(PORT_ZIG_TARGET x86_64-windows-gnu)
-set(PORT_AST_TARGET x86_64-w64-windows-gnu)
 set(PORT_QEMU wine)
 include(${CMAKE_CURRENT_LIST_DIR}/cross-zig.cmake)
 set(CMAKE_SYSTEM_NAME Windows)

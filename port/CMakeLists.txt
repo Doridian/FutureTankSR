@@ -179,14 +179,19 @@ endif()
 # it defines (port/tools/game_vars.py: the host takes and gives back the
 # game's whole state, port/host/gamevars.c)
 set(GAME_VARS_TUS)
+# (the clang exe_data.py reads the C with, and its target: above)
+set(GAME_VARS_TARGET)
+if(PORT_AST_TARGET)
+    set(GAME_VARS_TARGET --flag=--target=${PORT_AST_TARGET})
+endif()
 foreach(tu ${GAME_TUS})
     get_filename_component(name ${tu} NAME)
     list(APPEND GAME_VARS_TUS ${GEN}/vars/${name})
 endforeach()
 add_custom_command(
     OUTPUT ${GAME_VARS_TUS} ${GEN}/game_vars.c
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/game_vars.py --gen ${GEN}
-        --clang ${CMAKE_C_COMPILER} --flag=-std=gnu89 --flag=-fsigned-char --flag=-DTARGET_PC
+    COMMAND ${EXE_DATA_ENV} ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/game_vars.py --gen ${GEN}
+        --clang ${PORT_AST_CLANG} ${GAME_VARS_TARGET} --flag=-std=gnu89 --flag=-fsigned-char --flag=-DTARGET_PC
         --flag=-D${PORT_VERSION_DEFINE}=1 --flag=-DNON_MATCHING --flag=-DPORT_ALIASES
         --flag=-I${ROOT}/include --flag=-I${CMAKE_CURRENT_SOURCE_DIR}/include
         --flag=-I${CMAKE_CURRENT_SOURCE_DIR}/gte --flag=-include --flag=${GEN}/port_aliases.h

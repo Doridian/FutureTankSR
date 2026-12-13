@@ -1,17 +1,19 @@
 # The port cross-compiled with zig cc (docs/PORT.md, "Cross builds"): a
 # static executable for another host, headless (no SDL or OpenGL: the
 # target's SDL2 and libepoxy aren't here), that qemu-user or wine runs
-# here.  The targets' own files set PORT_ZIG_TARGET (zig's triple),
-# PORT_AST_TARGET (clang's, for exe_data.py's layouts) and PORT_QEMU, and
-# include this (cross-win64.cmake, cross-aarch64.cmake, cross-macos.cmake):
+# here.  The targets' own files set PORT_ZIG_TARGET (zig's triple) and
+# PORT_QEMU, and include this (cross-win64.cmake, cross-aarch64.cmake,
+# cross-macos.cmake):
 #   cmake -S port -B build/port-win64 -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/tools/cross-win64.cmake
 #   cmake --build build/port-win64
 # zig is $ZIG, zig on the PATH, or ~/.local/opt/zig/zig (ziglang.org's
 # tarball unpacked: no root, no sysroot, zig carries the targets' libc).
-# exe_data.py reads the C through the host's clang (PORT_AST_CLANG) with
-# the target's triple (its --host-target): zig cc is clang, but CMake keeps
-# it as two words.  From Fuse64's port/tools/cross-zig.cmake (the same
-# author's, AGPL-3.0).
+# exe_data.py and game_vars.py read the C through the host's clang
+# (PORT_AST_CLANG; zig cc is clang, but CMake keeps it as two words), as
+# the host's C: the generated C is the same for each of these targets as
+# for Linux x86-64 (LP64's layouts are theirs, and the game's C has none
+# that Windows' 4-byte long changes).  From Fuse64's
+# port/tools/cross-zig.cmake (the same author's, AGPL-3.0).
 set(CMAKE_SYSTEM_NAME Linux)
 if(NOT PORT_ZIG)
     if(DEFINED ENV{ZIG})
@@ -38,7 +40,6 @@ set(CMAKE_C_FLAGS_INIT -fno-sanitize=undefined)
 set(CMAKE_C_COMPILER_TARGET ${PORT_ZIG_TARGET})
 set(PORT_SDL OFF CACHE BOOL "a window and input (SDL2)")
 set(PORT_GL OFF CACHE BOOL "the OpenGL renderer")
-set(PORT_AST_TARGET ${PORT_AST_TARGET} CACHE STRING "the target's triple, for exe_data.py's layouts")
 if(PORT_QEMU)
     set(CMAKE_CROSSCOMPILING_EMULATOR ${PORT_QEMU} CACHE STRING "what runs the target's programs here")
 endif()
