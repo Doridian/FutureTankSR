@@ -4054,6 +4054,9 @@ void func_80029944(UnkStruct_800219C4 *unit, UnkStruct_800219C4 *by, s32 kind, s
     s16 left;
     s32 s;
 
+#ifdef TARGET_PC
+    port_timing_mark("func_80029944"); /* (the hit's stamps below: the frame's work took time the port's doesn't) */
+#endif
     unit->unk584 &= ~0x40;
     if (unit->unk2B6 != 0) {
         func_80025410(unit);

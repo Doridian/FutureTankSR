@@ -129,6 +129,8 @@ enum {
     PORT_T_RADAR,
     PORT_T_POOLS,
     PORT_T_SHOTS,
+    PORT_T_HIT,
+    PORT_T_SFX,
     PORT_T_RAND,
     PORT_T_SRAND,
     PORT_TIMING_HOOKS

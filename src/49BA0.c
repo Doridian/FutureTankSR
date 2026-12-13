@@ -589,6 +589,9 @@ void func_8005A108(UnkStruct_8008EBD0 *snd, s16 prog, s16 note) {
 
 /* Plays one-shot `sfx` unless it played less than `delay` ago. */
 void func_8005A14C(UnkStruct_8008EBD0 *snd, s32 sfx, s32 delay) {
+#ifdef TARGET_PC
+    port_timing_mark("func_8005A14C"); /* (the time below: the frame's work took time the port's doesn't) */
+#endif
     if (D_801F8538 > D_801DE8CC[sfx].unk8) {
         func_8005A1CC(snd, sfx, 0xFF, 0xFF);
         D_801DE8CC[sfx].unk8 = D_801F8538 + delay;
