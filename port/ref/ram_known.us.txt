@@ -1,0 +1,17 @@
+# port/ref/ram_known.us.txt: the game's variables that differ from the
+# emulator's RAM at mission1.us.txt's checkpoints for a known reason
+# (make VERSION=us port-ram-check; port/tools/ram_compare.py's --allow:
+# NAME [+OFF[:SIZE]][%STRIDE], each with its reason above it).  Names and
+# reasons only.
+
+# D_801DE73C[].unk8, the voice each looping sound effect plays on (49BA0's
+# func_8005A280 takes the lowest bit of SsVoKeyOn's mask): from 3600, a
+# loop keyed on again gets another voice than in the emulator (7 for 5,
+# 3 for 2...).  libsnd's SpuVmFlush chooses voices by every voice's ENVX,
+# which in the emulator follows dfsound's simplified envelope and in the
+# port spu.c's, the hardware's: port/spu/README.md, snd_replay, finds the
+# same choices apart with both SPUs fed the same calls at the same
+# samples.  Only the voice differs: the game reads it back only to key
+# that loop off and set its volume, and the pictures are the emulator's
+# (port-check).
+D_801DE73C +0x8:2%0x14
