@@ -383,9 +383,10 @@ static void pack_at_exit(void) {
     const PsxGlStats *s = psxgl_stats(pack_gl);
 
     if (npacks)
-        port_log("pack: %d replacements loaded, %llu triangles and %llu uploads drawn from them (%llu batches)\n",
+        port_log("pack: %d replacements loaded, %llu triangles and %llu uploads drawn from them (%llu batches, "
+                 "%llu CLUT relations)\n",
                  (int) s->pack_textures, (unsigned long long) s->pack_tris, (unsigned long long) s->pack_uploads,
-                 (unsigned long long) s->batches);
+                 (unsigned long long) s->batches, (unsigned long long) s->pack_rels);
     if (dump_dir) {
         ndumped = 0;
         psxgl_pack_dump(pack_gl);

@@ -1510,9 +1510,11 @@ format: 1
 name: my pack                 # optional
 textures:                     # optional: NAME: path in the pack
   t15-0123456789abcdef: menus/main.png
+  t4-fedcba9876543210: {file: land/a.png, ref: land/a.ref.png}
 ```
 
-A texture not listed is looked for as `textures/NAME.png`. Each PNG is
+A texture not listed is looked for as `textures/NAME.png` (and its
+reference image, below, as `textures/NAME.ref.png`). Each PNG is
 k times the original's width and height for a whole k (any other size
 is refused with a message). Its alpha is coverage: 0 is transparent (the
 GPU's texel 0x0000), 255 opaque, anything between blended over what is
@@ -1529,16 +1531,20 @@ put it in VRAM. Every upload (LoadImage: whole texture pages of 64x256
 halfwords for 4-bit textures or 128x256 for 8-bit ones, TIMs, the
 512x240 full-screen pictures, 4x4 halfwords and up) is a record of its
 rectangle and an FNV-1a 64 hash of its halfwords (low byte first, row by
-row, seeded with its width and height). A record lasts until VRAM under
-it changes: another upload, a fill, a copy, a primitive drawn there. A
+row, seeded with its width and height). A record lasts until an upload,
+a fill or a copy covers it; one over part of it (the game writes the
+fog's CLUTs into a texture page's spare rows every frame), or a primitive
+drawn into part of it, leaves the rest of its texels the record's (up to
+16 boxes of changed texels a record, merged where that adds least). A
 textured polygon whose texels (its texture page's corner plus the range
-of its u, v) lie inside one record is that record's texture:
+of its u, v) lie inside one record and outside its changed boxes is that
+record's texture:
 
 - `t4-<texels>-<clut>` and `t8-<texels>-<clut>`: a 4-bit or 8-bit
   texture under one CLUT (the CLUT's 16 or 256 entries hashed as they
   are when the polygon is drawn);
 - `t4-<texels>` and `t8-<texels>`: the same image under any CLUT
-  (looked for after the CLUT's own name);
+  (looked for after the CLUT's own name; below, "Under any CLUT");
 - `t15-<texels>`: a 15-bit image. A `t15` picture uploaded where it is
   shown (the menus' backgrounds) is drawn from its replacement as it is
   uploaded.
@@ -1549,23 +1555,83 @@ page's offset in the record. The semi-transparency bit is the original
 texel's (or all set, or all clear, when the original's are so under
 that CLUT), so blending and the mask stay the game's.
 
+**Under any CLUT: the fog, the lighting, animated CLUTs.** The game draws
+one texture under many CLUTs: the land's pages under 16 to 49 each (the
+fog's 16 steps toward the fog's colour, the lighting's shades), the
+CLUT at 544,360 changes 6003 times in mission1, and one 4-bit page holds
+several pictures, each with CLUTs of its own. A `t4-<texels>` replacement
+drawn the same under all of them would lose all of that, so an any-CLUT
+replacement may come with its **reference image**, `NAME.ref.png`: the
+texture as the replacement was painted against, the original's size
+(the dump's picture, below, which `make_pack.py` puts beside each). Under
+a CLUT that colours the polygon's texels otherwise, each of the
+replacement's pixels is drawn as the texel under it changed: the GPU's
+texel now (its CLUT's colour) plus a gain times the replacement's
+difference from the reference, `cur + gain (hd - ref)`. The gain is one
+for the three channels, fitted by least squares over the polygon's
+texels (the first polygon's under that CLUT; clamped to 0..2), and is
+exactly the fog's and the light's map (`cur = gain ref + bias`): there the
+pixel is `gain hd + bias`, the replacement fogged and shaded as the game
+shades its texture. Where the map doesn't hold (an animated CLUT's step,
+a page's other picture) the pixel is the texel's own colour now with the
+replacement's detail on top. A texel transparent now is transparent; one
+opaque now where the reference's is transparent is the GPU's texel. The
+four replacement pixels around the sample are mapped each by its own
+texel, then blended as the bilinear filter would, so texel edges match.
+Under the reference's own colours the replacement is drawn as it is. In
+the renderer (`gl_pack.c`, `rel_make`) each pair of a replacement and a
+CLUT is a row of a small RGBA32F texture (the gain, both images' places in
+the atlas; 181 rows over mission1), the reference image another atlas
+entry; the vertex's `rk.w` carries the row. Without a reference image an
+any-CLUT replacement is drawn the same under every CLUT, as before.
+
 **Dumping and making packs.** `--dump-textures DIR` writes, at exit,
 every texture a polygon was seen to sample, as `DIR/NAME.png` (the texels
 sampled, through the CLUT; the rest transparent), and every picture
-uploaded into a display area (`t15`). Mission1's run dumps 201: the menus'
-pictures, the land's, units' and HUD's texture pages and their CLUTs.
+uploaded into a display area (`t15`). Under the any-CLUT name each texel
+is drawn as the CLUT with the most contrast over the texels of a polygon
+that sampled it drew it (the variance of their colours: the least fog,
+the most light), and that picture is what a replacement is painted
+against. Mission1's run dumps 262: the menus' pictures, the land's,
+units' and HUD's texture pages and their CLUTs. It also counts the
+textured polygons no upload names, by cause (VRAM drawn into, across two
+uploads, under an upload under 4x4, texels changed since otherwise,
+outside every upload): below, "The limits".
 `port/tools/make_pack.py DUMP OUT.zip` makes a pack of a dump, every
 texture upscaled (`--scale 4`, Scale4x by default, `--filter nearest`;
-`--tint R,G,B,A` for a test pack; `--only t15` for some). A dump and
-what is made of it are the game's art: they belong in the player's own
-directories, never in the repository (`scratch/` is ignored).
+`--tint R,G,B,A` for a test pack; `--only t15` for some), each any-CLUT
+texture with its reference image (`textures/NAME.ref.png`, the dump's
+picture as it is) and without its per-CLUT dumps: one replacement for
+each texture (14 any-CLUT textures and 5 pictures for mission1, against
+262 files with one for each CLUT). `--per-clut` keeps the per-CLUT ones
+(drawn as they are, before the any-CLUT one), `--any-clut-plain` leaves
+the reference images out. `make_pack.py DUMP... OUT.zip` makes one pack
+of several dumps (us's and eu's: below). A dump and what is made of it
+are the game's art: they belong in the player's own directories, never
+in the repository (`scratch/` is ignored).
 
 **What it costs.** The renderer's batches are unchanged (a polygon with
 part-transparent texels is batched as a semi-transparent one, as glyphs
-are). Mission1's 7800 frames at scale 4, headless, take 7.5 s of CPU
-with the sample pack (190 replacements, 4.9 million triangles and 759
-uploads drawn from them) against 5.4 s without; the pack's PNGs are
-decoded once, when first needed.
+are). Mission1's 7800 frames at scale 4, headless, take 4.75 s of CPU
+with the Scale4x pack (19 replacements and their reference images, 4.4
+million triangles and 263 uploads drawn from them) against 4.3 s
+without, and 6.8 s with the per-CLUT pack (248 replacements: the PNGs'
+decoding); the pack's PNGs are decoded once, when first needed. An
+any-CLUT replacement under another CLUT samples four replacement pixels,
+four texels and four reference texels a pixel.
+
+**us and eu.** The names are the uploads' content, so a texture both
+versions upload alike has one name. eu's mission1 (`mission1.eu.txt`,
+7800 frames) dumps 218 names, 181 of them in us's mission1 dump; of its 21
+textures (one name each: any-CLUT and `t15`), 17 are us's: all 8 4-bit
+ones, 4 of the 7 8-bit ones and 5 of the 6 pictures. The others are
+PIRACY.TIM (eu's own) and three 8-bit pages from level files eu changed
+(79 of the disc's files differ: every level's `.LVL`, `.AI`, `.TUN` and
+`.MNU`, V00, V01, V02, V04, V05 and V07.LVL), the same art as us's (the
+tank's page with its number decal) but other bytes elsewhere in the
+upload. A pack of us's mission1 dump draws 3.8 of the 4.5 million
+triangles eu's replacements draw there, and 41 of its 43 uploads;
+`make_pack.py US-DUMP EU-DUMP both.zip` makes one pack for both.
 
 **The proof.** The renderer draws from the packs; nothing goes back to
 the game. Over mission1 (us, 7800 frames, `setarch -R`, the
@@ -1574,32 +1640,41 @@ renderer and for GL at scale 4 with `--2d-filter` nearest, sharp and
 xbr, with a Scale4x pack, and with the pack, xbr, 16:9 and
 `--dump-textures` together. `make VERSION=us port-pack-check`
 (tools/port_pack_check.py) does it from scratch: it dumps the textures,
-makes a pack of them tinted magenta, and runs the port with and without
+makes a pack of them tinted magenta (one any-CLUT replacement for each
+texture, with its reference image), and runs the port with and without
 it; the pack's replacements must be drawn, the sound and the dump run's
 pictures must be unchanged, and so must `--state-log` (with the pack,
 and with xbr). Every changed pixel in 26 shots must move toward magenta
-(9,806,300 of 9,806,755 do; the rest, under one in 10,000, are texel
-edges further off and a red marker drawn under an animated CLUT). With
+(10,144,697 of 10,144,883 do; the rest, under one in 10,000, are texel
+edges further off). That the fog and the lighting are kept it checks with
+three identity packs (the dump as it is, twice the size): one
+replacement for each CLUT, one for each texture with its reference image,
+and the same without the reference images. Against the first the second
+is 0.19 off (the mean of |r|+|g|+|b| over the 26 shots), the third 1.95:
+the far land unfogged, the shading gone (shots in
+`build/us/port-pack-check/shots-id-*`). With
 no pack the GL renderer's pictures at scale 1 are the software
 renderer's (the same 7800 hashes), and `make gl-check`, `make
 port-check` and `make port-determinism` are unchanged.
 
 **The limits.**
 
-- **Shades of one texture.** The land's texture pages are drawn under
-  16 to 49 CLUTs each (the fog's 16 steps, the lighting), so a `t4-<texels>`
-  replacement, drawn the same under all of them, loses the fog and the
-  shading; one for each CLUT name keeps them, at the cost of many files.
-  Tinting an any-CLUT replacement by how its CLUT differs from a reference
-  CLUT is not written.
-- **Animated CLUTs** (the CLUT at 544,360 is uploaded 6003 times in
-  mission1) give a `<clut>` name for each step; an any-CLUT replacement
-  doesn't animate.
-- **What isn't a record**: textures drawn by the game into VRAM (a
-  record dies when drawn on), a polygon whose texels span two uploads,
-  and uploads under 4x4. These keep the original texels.
-- Scale 1 and the software renderer draw no replacement; eu's names
-  haven't been compared with us's.
+- **Under another CLUT** the replacement follows the game's colours as
+  an affine map of the reference's (one gain): a CLUT that recolours a
+  texture otherwise (an animation's step, a page's other picture) gives
+  the texel's own colour plus the replacement's detail, not a repainted
+  replacement; one for that CLUT's name (`--per-clut`) is drawn as it is.
+- **What no upload names.** Over four scripts (mission1, missions,
+  twoplayer, saveload: 39,600 frames) every textured polygon but 4826 is
+  named. Those 4826 (missions) sample texels a fill changed after their
+  page's upload, which keep the original texels. None samples VRAM the
+  game drew into (the game draws no texture into VRAM), none spans two
+  uploads (so nothing merges uploads into one record), and none samples
+  an upload under 4x4 (those are CLUTs: 16x1, 256x1 and a few shorter
+  rows, never sampled as a texture).
+- **eu's** replacements for the three pages its level files changed have
+  names of their own (above, "us and eu").
+- Scale 1 and the software renderer draw no replacement.
 
 ### The 2D art
 
@@ -2578,9 +2653,9 @@ twice the PlayStation's) are room enough for either.
 
 ### Renderers
 
-The GL renderer's next steps: resource packs' replacements that keep
-the fog's and the lighting's CLUT shades ("Resource packs", the limits);
-replacements for textures the game draws into VRAM.
+The GL renderer's resource packs keep the fog's and the lighting's CLUT
+shades now, and the game draws no texture into VRAM ("Resource packs");
+what is left is beyond packs: models, not textures.
 
 ### Enhancements
 
