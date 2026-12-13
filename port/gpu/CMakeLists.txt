@@ -24,6 +24,11 @@ endif()
 # the GPU itself: front end and software renderer, nothing of the game
 add_library(psx_gpu_core STATIC gpu.c gpu_soft.c prof.c)
 target_include_directories(psx_gpu_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+if(WIN32 AND NOT CMAKE_C_COMPILER_TARGET MATCHES "windows-gnu$")
+    # prof.c's clock_gettime is winpthreads' on MinGW (not zig's: its own
+    # runtime has it), for the tests and tools as for the port
+    target_link_libraries(psx_gpu_core PUBLIC -l:libwinpthread.a)
+endif()
 
 # libgpu over it, with the game's headers
 add_library(psx_gpu STATIC libgpu.c)
