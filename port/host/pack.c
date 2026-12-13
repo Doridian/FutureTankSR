@@ -390,6 +390,11 @@ static void pack_at_exit(void) {
         ndumped = 0;
         psxgl_pack_dump(pack_gl);
         port_log("dump-textures: %d textures written to %s\n", ndumped, dump_dir);
+        port_log("dump-textures: textured polygons named by no upload: %llu over VRAM drawn into, %llu across "
+                 "uploads, %llu under uploads under 4x4, %llu inside uploads changed since, %llu outside them\n",
+                 (unsigned long long) s->pack_unnamed[0], (unsigned long long) s->pack_unnamed[1],
+                 (unsigned long long) s->pack_unnamed[2], (unsigned long long) s->pack_unnamed[3],
+                 (unsigned long long) s->pack_unnamed[4]);
     }
 }
 

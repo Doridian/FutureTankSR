@@ -204,6 +204,9 @@ typedef struct PsxGlStats {
     uint64_t pack_uploads;       /* uploads drawn from one */
     uint64_t pack_textures;      /* replacements loaded */
     uint64_t pack_rels;          /* CLUT relations made (any-CLUT replacements under another CLUT) */
+    uint64_t pack_unnamed[5];    /* --dump-textures: textured polygons no upload names, over VRAM drawn into,
+                                    across two or more uploads, under an upload under 4x4, inside an upload
+                                    changed since otherwise, outside every upload */
     uint64_t tris_2d;            /* triangles of the 2D art filtered (--2d-filter sharp, xbr) */
 } PsxGlStats;
 

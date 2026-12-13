@@ -71,9 +71,13 @@
 #define REL_ROWS 2048              /* the CLUT relations' rows (any-CLUT replacements with a reference image) */
 #define REL_W 2                    /* a row: the gain and the reference's layer, the two entries' atlas corners */
 
+#define REC_DIRTY 16
+
 typedef struct {
     int x, y, w, h;                /* VRAM halfwords */
     uint64_t hash;
+    Box dirty[REC_DIRTY];          /* its parts changed since (merged where that adds least) */
+    int ndirty;
 } Rec;
 
 typedef struct {
@@ -141,6 +145,10 @@ struct GlPack {
     int disp_x[2], disp_y[2];      /* the last two display areas' corners */
     Dump *dumps;
     int ndump, cap_dump;
+    /* --dump-textures: what VRAM's 16x16 blocks hold besides the records,
+       for the polygons no record names (PsxGlStats' pack_unnamed) */
+    uint64_t drawn_blocks[BH];     /* drawn into by a primitive since their last upload */
+    uint64_t small_blocks[BH];     /* uploaded by an upload under 4x4 since */
 };
 
 /* ------------------------------------------------------------------ */
@@ -366,14 +374,40 @@ static void rec_blocks_rebuild(GlPack *k) {
     }
 }
 
-/* the records VRAM's x0..x1, y0..y1 (inside it) touches are gone */
+/* VRAM's x0..x1, y0..y1 (inside it) changed: the records it covers are
+   gone, those it overlaps keep their other texels (a CLUT written into a
+   texture page's spare rows, a picture drawn into part of one) */
 static void rec_kill(GlPack *k, int x0, int y0, int x1, int y1) {
     int m = 0, gone = 0;
     for (int i = 0; i < k->nrec; i++) {
-        const Rec *r = &k->recs[i];
+        Rec *r = &k->recs[i];
         if (r->x <= x1 && x0 < r->x + r->w && r->y <= y1 && y0 < r->y + r->h) {
-            gone = 1;
-            continue;
+            if (x0 <= r->x && x1 >= r->x + r->w - 1 && y0 <= r->y && y1 >= r->y + r->h - 1) {
+                gone = 1;
+                continue;
+            }
+            Box b = {x0 > r->x ? x0 : r->x, y0 > r->y ? y0 : r->y, x1 < r->x + r->w - 1 ? x1 : r->x + r->w - 1,
+                     y1 < r->y + r->h - 1 ? y1 : r->y + r->h - 1};
+            /* (into the box whose union with it adds least, if that adds
+               nothing (a row of CLUTs side by side) or there is no room) */
+            int best = -1;
+            long grow = 0;
+            for (int j = 0; j < r->ndirty; j++) {
+                const Box *d = &r->dirty[j];
+                Box u = {b.x0 < d->x0 ? b.x0 : d->x0, b.y0 < d->y0 ? b.y0 : d->y0, b.x1 > d->x1 ? b.x1 : d->x1,
+                         b.y1 > d->y1 ? b.y1 : d->y1};
+                long g = (long)(u.x1 - u.x0 + 1) * (u.y1 - u.y0 + 1) - (long)(d->x1 - d->x0 + 1) * (d->y1 - d->y0 + 1) -
+                         (long)(b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1);
+                if (best < 0 || g < grow)
+                    best = j, grow = g;
+            }
+            if (best >= 0 && (grow <= 0 || r->ndirty == REC_DIRTY)) {
+                Box *d = &r->dirty[best];
+                d->x0 = b.x0 < d->x0 ? b.x0 : d->x0, d->y0 = b.y0 < d->y0 ? b.y0 : d->y0;
+                d->x1 = b.x1 > d->x1 ? b.x1 : d->x1, d->y1 = b.y1 > d->y1 ? b.y1 : d->y1;
+            } else {
+                r->dirty[r->ndirty++] = b;
+            }
         }
         k->recs[m++] = *r;
     }
@@ -395,19 +429,26 @@ static void vram_changed(GlPack *k, int x, int y, int w, int h) {
         }
 }
 
+/* record r holds VRAM's x0..x1, y0..y1 as it was uploaded */
+static int rec_holds(const Rec *r, int x0, int y0, int x1, int y1) {
+    if (x0 < r->x || x1 >= r->x + r->w || y0 < r->y || y1 >= r->y + r->h)
+        return 0;
+    for (int j = 0; j < r->ndirty; j++) {
+        const Box *d = &r->dirty[j];
+        if (d->x0 <= x1 && x0 <= d->x1 && d->y0 <= y1 && y0 <= d->y1)
+            return 0;
+    }
+    return 1;
+}
+
 static const Rec *rec_find(GlPack *k, int x0, int y0, int x1, int y1) {
-    if (k->last < k->nrec) {
-        const Rec *r = &k->recs[k->last];
-        if (x0 >= r->x && x1 < r->x + r->w && y0 >= r->y && y1 < r->y + r->h)
-            return r;
-    }
-    for (int i = k->nrec - 1; i >= 0; i--) {
-        const Rec *r = &k->recs[i];
-        if (x0 >= r->x && x1 < r->x + r->w && y0 >= r->y && y1 < r->y + r->h) {
+    if (k->last < k->nrec && rec_holds(&k->recs[k->last], x0, y0, x1, y1))
+        return &k->recs[k->last];
+    for (int i = k->nrec - 1; i >= 0; i--)
+        if (rec_holds(&k->recs[i], x0, y0, x1, y1)) {
             k->last = i;
-            return r;
+            return &k->recs[i];
         }
-    }
     return NULL;
 }
 
@@ -806,6 +847,52 @@ void psxgl_pack_dump(PsxGl *gl) {
 /* ------------------------------------------------------------------ */
 /* the hooks */
 
+/* the mask of the blocks x0..x1 covers along a row (inclusive) */
+static uint64_t block_mask(int x0, int x1) {
+    int bx0 = x0 / BLK, bx1 = x1 / BLK;
+    return (bx1 == 63 ? ~0ull : ((1ull << (bx1 + 1)) - 1)) & ~((1ull << bx0) - 1);
+}
+
+static int blocks_any(const uint64_t *b, int x0, int y0, int x1, int y1) {
+    uint64_t m = block_mask(x0, x1);
+    for (int by = y0 / BLK; by <= y1 / BLK; by++)
+        if (b[by] & m)
+            return 1;
+    return 0;
+}
+
+/* --dump-textures: why no record names a polygon over VRAM's x0..x1,
+   y0..y1 (PsxGlStats' pack_unnamed): 0 drawn into by a primitive, 1 across
+   two or more uploads, 2 under an upload smaller than 4x4 (a CLUT written
+   over a page's spare rows), 3 inside an upload changed since by a fill, a
+   copy or another upload over part of it, 4 no upload */
+static void unnamed(PsxGl *gl, GlPack *k, int x0, int y0, int x1, int y1) {
+    int why = 4, inside = 0, in = 0;
+    for (int i = 0; i < k->nrec; i++) {
+        const Rec *r = &k->recs[i];
+        inside |= x0 >= r->x && x1 < r->x + r->w && y0 >= r->y && y1 < r->y + r->h;
+    }
+    /* (every corner and the middle inside some record) */
+    int px[5] = {x0, x1, x0, x1, (x0 + x1) / 2}, py[5] = {y0, y0, y1, y1, (y0 + y1) / 2};
+    for (int j = 0; j < 5; j++)
+        for (int i = 0; i < k->nrec; i++) {
+            const Rec *r = &k->recs[i];
+            if (px[j] >= r->x && px[j] < r->x + r->w && py[j] >= r->y && py[j] < r->y + r->h) {
+                in++;
+                break;
+            }
+        }
+    if (blocks_any(k->drawn_blocks, x0, y0, x1, y1))
+        why = 0;
+    else if (blocks_any(k->small_blocks, x0, y0, x1, y1))
+        why = 2;
+    else if (inside)
+        why = 3;
+    else if (in == 5)
+        why = 1;
+    gl->st.pack_unnamed[why]++;
+}
+
 /* a quad square to the screen, u along x and v along y, not the 3D
    world's: its texels' range (the texel at the right and bottom edges is
    never drawn) into uvb */
@@ -854,8 +941,11 @@ int psxgl__pack_prim(PsxGl *gl, const PsxPrim *p, int umin, int umax, int vmin, 
     if (x1 >= VW || y1 >= VH)
         return ex->ef != 0;
     const Rec *r = rec_find(k, x0, y0, x1, y1);
-    if (!r)
+    if (!r) {
+        if (k->dump)
+            unnamed(gl, k, x0, y0, x1, y1);
         return ex->ef != 0;
+    }
     uint64_t ch = d < 2 ? clut_hash(k, st->clut_x, st->clut_y, d) : 0;
     int ox = (st->tpage_x - r->x) << sh, oy = st->tpage_y - r->y;
     if (k->dump) {
@@ -907,6 +997,19 @@ void psxgl__pack_upload(PsxGl *gl, int x, int y, int w, int h, const uint16_t *d
         for (int i = 0; i < w; i++)
             k->shadow[(size_t)((y + j) & (VH - 1)) * VW + ((x + i) & (VW - 1))] = data[(size_t)j * w + i];
     vram_changed(k, x, y, w, h);
+    if (k->dump && (x & (VW - 1)) + w <= VW && (y & (VH - 1)) + h <= VH) {
+        /* (the blocks it fills whole are the upload's now; one under 4x4
+           marks those it touches) */
+        int xa = x & (VW - 1), ya = y & (VH - 1);
+        int fx0 = (xa + BLK - 1) / BLK, fx1 = (xa + w) / BLK - 1, fy0 = (ya + BLK - 1) / BLK, fy1 = (ya + h) / BLK - 1;
+        for (int by = fy0; by <= fy1 && fx0 <= fx1; by++) {
+            uint64_t m = block_mask(fx0 * BLK, fx1 * BLK);
+            k->drawn_blocks[by] &= ~m, k->small_blocks[by] &= ~m;
+        }
+        if (w < 4 || h < 4)
+            for (int by = ya / BLK; by <= (ya + h - 1) / BLK; by++)
+                k->small_blocks[by] |= block_mask(xa, xa + w - 1);
+    }
     if ((x & (VW - 1)) + w > VW || (y & (VH - 1)) + h > VH || w < 4 || h < 4)
         return;
     x &= VW - 1, y &= VH - 1;
@@ -915,7 +1018,7 @@ void psxgl__pack_upload(PsxGl *gl, int x, int y, int w, int h, const uint16_t *d
         hs = fnv_half(hs, data[i]);
     if (k->nrec == MAX_RECS)
         memmove(&k->recs[0], &k->recs[1], (MAX_RECS - 1) * sizeof k->recs[0]), k->nrec--;
-    k->recs[k->nrec++] = (Rec){x, y, w, h, hs};
+    k->recs[k->nrec++] = (Rec){x, y, w, h, hs, {{0, 0, 0, 0}}, 0};
     rec_blocks_rebuild(k);
     const Rec *r = &k->recs[k->nrec - 1];
     /* a picture put straight into a display area: t15 */
@@ -954,10 +1057,14 @@ void psxgl__pack_vram(PsxGl *gl, int x, int y, int w, int h) {
 
 void psxgl__pack_drawn(PsxGl *gl, int x0, int y0, int x1, int y1) {
     GlPack *k = gl->pack;
+    if (k && k->dump) {
+        uint64_t dm = block_mask(x0, x1);
+        for (int by = y0 / BLK; by <= y1 / BLK; by++)
+            k->drawn_blocks[by] |= dm;
+    }
     if (!k || !k->nrec)
         return;
-    int bx0 = x0 / BLK, bx1 = x1 / BLK;
-    uint64_t m = (bx1 == 63 ? ~0ull : ((1ull << (bx1 + 1)) - 1)) & ~((1ull << bx0) - 1);
+    uint64_t m = block_mask(x0, x1);
     for (int by = y0 / BLK; by <= y1 / BLK; by++)
         if (k->rec_blocks[by] & m) {
             /* (drawn into: what it holds is no longer the upload's) */
