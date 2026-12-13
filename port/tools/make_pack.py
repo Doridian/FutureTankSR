@@ -4,6 +4,7 @@
     futuretanksr --renderer gl --dump-textures DUMP DISC.cue      (play; the dump is written at exit)
     port/tools/make_pack.py DUMP mypack.zip                       a pack: each texture 4x, Scale4x
     port/tools/make_pack.py DUMP mypack --scale 2 --filter nearest   the unzipped tree
+    port/tools/make_pack.py DUMP-US DUMP-EU both.zip                 several dumps (us's and eu's) in one pack
     futuretanksr --pack mypack.zip DISC.cue
 
 The dump holds the textures the game was seen to use, as the GL renderer
@@ -27,7 +28,11 @@ drawn as it is, before the any-CLUT one).  --any-clut-plain leaves the
 reference images out (the any-CLUT replacements then drawn the same under
 every CLUT, as before they existed).  Repaint the PNGs (any whole multiple
 of the original's size, RGBA, alpha 0 transparent; keep NAME.ref.png as it
-is) and drop the ones you don't change.  --only PREFIX
+is) and drop the ones you don't change.  Several dumps make one pack of
+them all (a name in more than one is taken from the first): the names are
+the textures' content, so a pack of us's and eu's dumps serves both
+versions (docs/PORT.md, "Resource packs": most of their textures have the
+same names).  --only PREFIX
 keeps the names starting so; --tint R,G,B,A mixes every opaque pixel A/255
 of the way to that colour (a test pack whose changes can be seen).
 
@@ -149,8 +154,8 @@ def convert(job):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("dump", type=Path, help="a --dump-textures directory")
-    ap.add_argument("out", type=Path, help="the pack: a .zip, else a directory")
+    ap.add_argument("paths", type=Path, nargs="+", metavar="DUMP... OUT",
+                    help="--dump-textures directories, then the pack: a .zip, else a directory")
     ap.add_argument("--scale", type=int, default=4, help="pixels a texel (4)")
     ap.add_argument("--filter", choices=("scale2x", "nearest"), default="scale2x")
     ap.add_argument("--only", action="append", default=[], help="only names starting so (again for more)")
@@ -168,17 +173,23 @@ def main():
     tint_rgba = tuple(int(v) for v in args.tint.split(",")) if args.tint else None
     if tint_rgba and len(tint_rgba) != 4:
         sys.exit("--tint R,G,B,A")
-    names = sorted(p for p in args.dump.glob("t*.png")
-                   if not p.name.endswith(".ref.png")
-                   and (not args.only or any(p.name.startswith(o) for o in args.only)))
+    if len(args.paths) < 2:
+        ap.error("a dump and the pack")
+    args.out, dumps = args.paths[-1], args.paths[:-1]
+    found = {}
+    for dump in dumps:
+        for p in dump.glob("t*.png"):
+            if not p.name.endswith(".ref.png") and (not args.only or any(p.name.startswith(o) for o in args.only)):
+                found.setdefault(p.name, p)
+    names = sorted(found.values(), key=lambda p: p.name)
     # the any-CLUT textures (t4-<texels>, t8-<texels>): their reference images
     anyc = {p.stem for p in names if p.stem.count("-") == 1 and p.stem[:3] in ("t4-", "t8-")}
     if not args.per_clut:
         names = [p for p in names if p.stem.count("-") < 2 or p.stem.rsplit("-", 1)[0] not in anyc]
-    refs = [] if args.any_clut_plain else [(args.dump / f"{n}.png", f"{n}.ref.png") for n in sorted(anyc)
-                                            if any(p.stem == n for p in names)]
+    refs = [] if args.any_clut_plain else [(found[f"{n}.png"], f"{n}.ref.png") for n in sorted(anyc)
+                                            if f"{n}.png" in found]
     if not names:
-        sys.exit(f"{args.dump}: no textures (t*.png) there")
+        sys.exit(f"{' '.join(map(str, dumps))}: no textures (t*.png) there")
     as_zip = args.out.suffix.lower() == ".zip"
     tree = args.out.with_suffix(".tmp") if as_zip else args.out
     (tree / "textures").mkdir(parents=True, exist_ok=True)
@@ -188,7 +199,7 @@ def main():
     for src, dst in refs:
         (tree / "textures" / dst).write_bytes(src.read_bytes())
     files = [p.name for p in names] + [dst for _, dst in refs]
-    name = args.name or f"{args.dump.name} x{args.scale} {args.filter}"
+    name = args.name or f"{'+'.join(d.name for d in dumps)} x{args.scale} {args.filter}"
     (tree / "pack.yaml").write_text(
         "# A FutureTankSR resource pack (docs/PORT.md, \"Resource packs\"), made by\n"
         "# port/tools/make_pack.py from a texture dump: it holds the game's art, so it is\n"
