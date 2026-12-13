@@ -639,6 +639,14 @@ port-pack-check: port
 	$(PYTHON) tools/port_pack_check.py $(PORT_EXE) disc/$(VERSION)/*.cue $(PORT_INPUT) $(PORT_FRAMES) \
 		$(BUILD_DIR)/port-pack-check --state-exe $(PORT_STATE_BUILD)/futuretanksr
 
+# Mods (docs/PORT.md, "Mods"): trivial mods made from the extract's files
+# in build/<v>/port-mod-check/ (tools/port_mod_check.py): read in place of
+# the disc's, and the disc's own changes nothing.
+.PHONY: port-mod-check
+port-mod-check: port
+	$(PYTHON) tools/port_mod_check.py $(PORT_EXE) disc/$(VERSION)/*.cue $(PORT_INPUT) $(PORT_FRAMES) \
+		$(BUILD_DIR)/port-mod-check
+
 # Online matches (docs/NETPLAY.md, "The checks"): two instances of a build
 # with the transport (PORT_NET_BUILD, -DPORT_NETPLAY=ON: CMake finds
 # libdatachannel, PORT_NET_CMAKE_FLAGS can name it, e.g.

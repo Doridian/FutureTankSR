@@ -66,6 +66,10 @@ futuretanksr [options] [DISC.cue]
   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)
   --key BUTTON=KEY  a key for a button of pad 1 (CROSS=Space, L1=Left Shift: SDL's
                     key names; none); the first for a button replaces its keys
+  --analog MODE     auto (the default: a game controller's pad is a DualShock in
+                    its analog mode, its guide button the ANALOG button), joystick
+                    (the same as the analog joystick, its own control schemes), on
+                    (always analog), off (the digital pad's)
   --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)
   --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE, below)
   --timing-hooks    list the calls --timing follows, for psx_run, and exit
@@ -101,6 +105,9 @@ futuretanksr [options] [DISC.cue]
                     with a pack.yaml); again for more, the later ones first
   --no-user-packs   not the packs in the user's data directory's packs/ (a window's
                     run takes them; a headless one never does)
+  --mod PATH        a mod: the disc's files replaced by those in PATH (a .zip or a
+                    directory with a mod.yaml, by their paths on the disc); again
+                    for more, the later ones first ("Mods")
   --dump-textures DIR  gl: every texture the game is seen to use, as DIR/NAME.png at exit
   --no-true-color   gl above scale 1: shading cut to 5 bits a component, as the
                     GPU does (the default: in full precision, no banding)
@@ -129,6 +136,10 @@ futuretanksr [options] [DISC.cue]
   --no-sound        no audio device (the sound is still made, for --wav)
   --card1 FILE      slot 1's memory card: a 128 KiB card image (or none, blank)
   --card2 FILE      slot 2's (none by default)
+  --card-timing     the cards' own time: a frame a vertical blank (the default:
+                    the host file's speed; the game shows nothing while it waits)
+  --card-event N,SLOT,SPEC  at frame N, slot 1's or 2's card taken out (out, none),
+                    put back (in) or replaced (blank, FILE); N,swap: the two swapped
   -q                no log
 ```
 
@@ -142,11 +153,37 @@ emulator runs), so a test never depends on the user's saves.
 
 With a window: the arrow keys, X or Space (cross), C (circle), Z
 (square), S (triangle), Q W A D (L1 R1 L2 R2), Return (start), Right
-Shift or Backspace (select), and SDL's game controllers.  `--key
+Shift or Backspace (select), and SDL's game controllers; F9 and F10 take
+slot 1's and slot 2's memory card out and put it back, F11 swaps them, and
+a card file dropped on the window goes in slot 1 (Shift: slot 2).  `--key
 BUTTON=KEY` binds others (port/host/input.c): the first for a button
 replaces its keys, the next add to them (up to 4), `none` leaves it
 without; KEY is SDL's name for the key (`SDL_GetScancodeFromName`: X,
 Space, Return, Left Shift, Keypad 8...).  The page's settings write them.
+
+A game controller's sticks are the DualShock's (`--analog`,
+port/host/input.c; port/psyq/libapi.c answers InitPAD's buffers).  The
+game asks each pad's kind every frame (3370's `func_80017D0C`: 0x41 the
+digital pad, 0x53 the analog joystick, 0x73 a DualShock in its analog
+mode) and offers its control schemes with sticks only to the analog
+kinds: forms 300-301 to the DualShock, 200-202 to the analog joystick,
+100-102 to the digital pad (`func_80014C30`); a pad that is analog in
+the menus also steers them by its sticks (8E34).  So the port answers
+0x73 and the sticks (RX RY LX LY, 0x00 left or up, 0x80 centred; L3 and
+R3 in the buttons' bits 1 and 2) for a pad with a game controller
+attached, in a window (`--analog auto`, the default); the controller's
+guide button switches the analog mode off and on, as the DualShock's
+ANALOG button.  `--analog joystick` answers 0x53 instead, for the
+analog joystick's three schemes; `on` makes both pads analog with or
+without a controller; `off` keeps the digital pad.  Until this the port
+always answered 0x41, so the sticks did nothing and the stick schemes
+couldn't be chosen.  The keyboard stays digital.  Headless runs are
+digital, as the emulator's pad in the checks is, unless a script's line
+has `ANALOG` or a stick (`LX=0x00`, `2:RY=0xFF`: from that line, until
+a line without; the port's only: psx_run's pad is digital and its
+parser refuses them), so `port-check` and the references don't move.  An
+online match carries only buttons, so its pads stay digital
+(netplay.c), as do `--pads` replays.
 
 `--input` takes the scripts `make shift-check` plays in the emulator
 (tools/inputs/, tools/src/psx_run.c has the format), so a headless run
@@ -1000,15 +1037,50 @@ through two layers, both over the image:
   first frame, and `firstfile2` delivers a hardware EvSpIOE (it reads the
   card, as PCSX-ReARMed's HLE BIOS has it).
 
-**The timing**: every operation finishes within its call and its event is
-delivered before it returns, so the game's busy waits on `TestEvent`
-(3370's `func_800177A0`, `func_800178A8`) end at once and no vertical
-blank passes during a card operation.  The PlayStation's card takes some
-milliseconds a frame (a save writes 17: the directory's and 0x800 bytes; lag
-frames there, none here).  That keeps the run the same every time
-and the card's state machine (4B16C's `func_8005B208`, once a frame)
-seeing the card on the same frames; the async BIOS mode (FASYNC) isn't
-modelled (the game doesn't use it).
+**The timing**: by default every operation finishes within its call and
+its event is delivered before it returns, so the game's busy waits on
+`TestEvent` (3370's `func_800177A0`, `func_800178A8`) end at once and no
+vertical blank passes during a card operation.  On the PlayStation those
+waits run no VSync either: the screen stands still while the card works,
+and the game shows no saving indicator, so the host file's speed loses
+nothing the player would see.  `--card-timing` models the card's own
+time, simply and deterministically: Sony's kernel moves one frame (128
+bytes) a vertical blank (psx-spx: the no$ kernel's fast card access
+"allows to transfer more than one sector per frame"); the frame's 140
+bytes at the kernel's 250 kHz with about 1500 cycles a byte to the next
+interrupt, and a Sony card's 31000 more after a read's 7th byte, are 7 ms
+of the frame's 16.7 (DuckStation's ACK delay, 170 cycles a byte, inside
+that).  So each libcard operation's event comes at the vertical blank
+after the last one's, `TestEvent` running the frames between
+(`port_card_wait`, as libcd's waits run them), `_card_status` says busy
+until then, and the BIOS's files take a vertical blank for each frame
+they read or write (`firstfile2` 15, the directory).  With it the boot's
+card check holds the title picture 60 frames longer and the first
+mission's save (save.us.txt) stands still for 116 and 39 frames (2.6 s);
+the card the same (us; eu's saved game 2 bytes apart, the mission's state
+when saved), the game's frames after it later
+(card-check).  The async BIOS mode (FASYNC) isn't modelled (the game
+doesn't use it).
+
+**Changing cards while running** (`cards.c`'s `host_card_change`): with
+a window, F9 and F10 take slot 1's and slot 2's card out and put it back,
+F11 swaps the two slots' cards, and a card file dropped on the window goes
+in slot 1 (with Shift, slot 2); the page's settings load a card into
+slot 1 (below, "The page"); `--card-event N,SLOT,SPEC` does it at frame
+N, for tests and scripts (SPEC `out`, `in`, `none`, `blank` or a file;
+`N,swap`).  A change is made at the start of a frame, between the game's
+card operations (each finishes within its frame, or, timed, within the
+waits that run the frames), and a card put in has its new-card flag set,
+as the hardware sets it on insertion, so the game sees a new card (its
+`_card_info` ends in EvSpNEW and the game reads the directory again); the
+BIOS's files open on a card taken out are closed.  A card taken out keeps
+its image (a blank one too) for when it is put back; a file's is read
+again then.  Not in an online match, whose cards must be the same on both
+sides.  card-check (below) takes slot 1's card out before the first
+mission's save (the game says NO MEMORY CARD and saves nothing: shot in
+the check's runs), takes it out and puts it back (saved), starts with
+slot 1 empty and the card in slot 2 and swaps them (saved on it), and
+saves with `--card-timing` (the same directory and file header).
 
 **Against the emulator** (`make VERSION=<v> card-check`,
 tools/card_check.py, both versions): the port (gdb winning the first
@@ -1030,7 +1102,74 @@ unformatted card (all zeros): the port's game offers to format it and
 formats it as FORMAT.OBJ does.  The emulator's HLE BIOS reports every card
 formatted (its `_card_load` always ends in EvSpIOE), so there the game
 says "NO SAVED GAMES" instead; a real BIOS (`$PSX_BIOS`, none here)
-would be the check.
+would be the check.  Then the port alone: the cards changed while running
+and timed (above).
+
+### Mods
+
+A mod replaces the disc's files: the levels (`STEEL/LA/LAA1.LVL`...), the
+menus' and the AI's files (`.MNU`, `.AI`, `.TUN`), the VAB sounds
+(`STEEL/VAB/BATT.VB`, `.VH`), the pictures (`STEEL/TIM/BG.TIM`), the XA
+audio (`STEEL/XA/LEVELS.XA`) and the movies (`STEEL/MOVIES/STEEL.STR`).
+DozerEncore and Fuse64 have resource packs and no mods; this is the
+port's own.  A mod is a directory or a zip with a `mod.yaml` at its root
+(a zip of the folder works as well as one of its contents, as for packs):
+
+```yaml
+format: 1
+name: my mod          # optional, for the log
+```
+
+and the files by their path on the disc from its root, as `tools/disc.py
+ls` lists them (upper case; lower case is found too).  `--mod PATH`,
+again for more: where two have a file, the later one's is taken.  The
+page keeps its mods in the browser's storage (its settings, "Memory card
+and mods": "Add a mod", the order added; "Remove all").
+
+**How** (`port/host/mods.c`): the port's libcd finds a file by its name in
+the disc's ISO 9660 tree (`CdSearchFile`, through `port_disc_find`) and
+reads it by sector from where it starts (`CdRead`, the streams, XA by its
+sectors).  At the start the disc's tree is walked and each file a mod
+has is put in the disc's place: `port_disc_find` gives the mod's sector
+and size, `port_disc_read` and `port_disc_read_raw` its sectors.  A file
+no larger in sectors than the disc's stays where the disc's starts (the
+drive's seeks as the disc's); a larger one goes past the disc's end (its
+seeks are longer, and so its loads). Its sectors are built as the disc's:
+each one's header with its address, the subheader the disc file's (its
+last sector's for the last: end of record, end of file), the data after.
+The game takes a file's size from `CdSearchFile` (48A24's loads allocate
+it off the heap), so a size that differs is read whole; a file the game
+reads by a size of its own (a format's fields) must keep what the game
+expects.  A file of real-time sectors (a subheader with the real-time,
+form 2, audio or video bit: LEVELS.XA, the movies) is a raw file instead:
+whole 2352-byte sectors (sync, header, subheader, data, as a ripper
+writes them) or 2336-byte ones (from the subheader on: the extract's
+`assets/disc/files/`), its size on the disc 2048 bytes a sector as the
+directory has it.  The executable and SYSTEM.CNF aren't replaced (the
+port is the executable; its data comes from the disc's), nor are the CD
+audio tracks (not files).  A mod's files are held in memory (STEEL.STR's
+59 MB as a raw file).
+
+**Mods change the game**: an online match's peers must have the same
+ones (netplay.c's hello holds the mods' digest: each replaced file's
+path, size and bytes, 0 without mods; docs/NETPLAY.md), and the checks
+(port-ref-check, port-determinism...) run without any.
+
+**The proof** (`make VERSION=<v> port-mod-check`, tools/port_mod_check.py):
+it makes trivial mods from the extract's files (never committed) and
+runs mission1's 7800 frames five times at once with `--digest-log` and
+`--wav`: no mod; a zip with the disc's own BG.TIM, LEVELS.XA and STEEL.STR
+(raw 2336-byte sectors), whose every picture, the game's variables and
+the sound must be the same as without (they are: the mod's sectors are
+read where the disc's were, byte for byte, the movie and the music
+included); a directory with BG.TIM's picture inverted (110 pictures
+change, the title's, and nothing else: shot `mod-bgtim-inverted-000480`
+against `mod-none-000480`); that mod then the disc's own (the later's
+file taken: the same as without); and BG.TIM inverted and 5000 bytes
+longer (read past the disc's end, the run to its end: its seeks longer,
+the game's frames after the title later). `make port-net-check` has a
+peer with a mod refused. Without `--mod` nothing in the port changes
+(port-ref-check: every frame of mission1 the reference's).
 
 ### The host
 
@@ -1535,9 +1674,11 @@ format: 1
 name: my pack                 # optional
 textures:                     # optional: NAME: path in the pack
   t15-0123456789abcdef: menus/main.png
+  t4-fedcba9876543210: {file: land/a.png, ref: land/a.ref.png}
 ```
 
-A texture not listed is looked for as `textures/NAME.png`. Each PNG is
+A texture not listed is looked for as `textures/NAME.png` (and its
+reference image, below, as `textures/NAME.ref.png`). Each PNG is
 k times the original's width and height for a whole k (any other size
 is refused with a message). Its alpha is coverage: 0 is transparent (the
 GPU's texel 0x0000), 255 opaque, anything between blended over what is
@@ -1554,16 +1695,20 @@ put it in VRAM. Every upload (LoadImage: whole texture pages of 64x256
 halfwords for 4-bit textures or 128x256 for 8-bit ones, TIMs, the
 512x240 full-screen pictures, 4x4 halfwords and up) is a record of its
 rectangle and an FNV-1a 64 hash of its halfwords (low byte first, row by
-row, seeded with its width and height). A record lasts until VRAM under
-it changes: another upload, a fill, a copy, a primitive drawn there. A
+row, seeded with its width and height). A record lasts until an upload,
+a fill or a copy covers it; one over part of it (the game writes the
+fog's CLUTs into a texture page's spare rows every frame), or a primitive
+drawn into part of it, leaves the rest of its texels the record's (up to
+16 boxes of changed texels a record, merged where that adds least). A
 textured polygon whose texels (its texture page's corner plus the range
-of its u, v) lie inside one record is that record's texture:
+of its u, v) lie inside one record and outside its changed boxes is that
+record's texture:
 
 - `t4-<texels>-<clut>` and `t8-<texels>-<clut>`: a 4-bit or 8-bit
   texture under one CLUT (the CLUT's 16 or 256 entries hashed as they
   are when the polygon is drawn);
 - `t4-<texels>` and `t8-<texels>`: the same image under any CLUT
-  (looked for after the CLUT's own name);
+  (looked for after the CLUT's own name; below, "Under any CLUT");
 - `t15-<texels>`: a 15-bit image. A `t15` picture uploaded where it is
   shown (the menus' backgrounds) is drawn from its replacement as it is
   uploaded.
@@ -1574,23 +1719,83 @@ page's offset in the record. The semi-transparency bit is the original
 texel's (or all set, or all clear, when the original's are so under
 that CLUT), so blending and the mask stay the game's.
 
+**Under any CLUT: the fog, the lighting, animated CLUTs.** The game draws
+one texture under many CLUTs: the land's pages under 16 to 49 each (the
+fog's 16 steps toward the fog's colour, the lighting's shades), the
+CLUT at 544,360 changes 6003 times in mission1, and one 4-bit page holds
+several pictures, each with CLUTs of its own. A `t4-<texels>` replacement
+drawn the same under all of them would lose all of that, so an any-CLUT
+replacement may come with its **reference image**, `NAME.ref.png`: the
+texture as the replacement was painted against, the original's size
+(the dump's picture, below, which `make_pack.py` puts beside each). Under
+a CLUT that colours the polygon's texels otherwise, each of the
+replacement's pixels is drawn as the texel under it changed: the GPU's
+texel now (its CLUT's colour) plus a gain times the replacement's
+difference from the reference, `cur + gain (hd - ref)`. The gain is one
+for the three channels, fitted by least squares over the polygon's
+texels (the first polygon's under that CLUT; clamped to 0..2), and is
+exactly the fog's and the light's map (`cur = gain ref + bias`): there the
+pixel is `gain hd + bias`, the replacement fogged and shaded as the game
+shades its texture. Where the map doesn't hold (an animated CLUT's step,
+a page's other picture) the pixel is the texel's own colour now with the
+replacement's detail on top. A texel transparent now is transparent; one
+opaque now where the reference's is transparent is the GPU's texel. The
+four replacement pixels around the sample are mapped each by its own
+texel, then blended as the bilinear filter would, so texel edges match.
+Under the reference's own colours the replacement is drawn as it is. In
+the renderer (`gl_pack.c`, `rel_make`) each pair of a replacement and a
+CLUT is a row of a small RGBA32F texture (the gain, both images' places in
+the atlas; 181 rows over mission1), the reference image another atlas
+entry; the vertex's `rk.w` carries the row. Without a reference image an
+any-CLUT replacement is drawn the same under every CLUT, as before.
+
 **Dumping and making packs.** `--dump-textures DIR` writes, at exit,
 every texture a polygon was seen to sample, as `DIR/NAME.png` (the texels
 sampled, through the CLUT; the rest transparent), and every picture
-uploaded into a display area (`t15`). Mission1's run dumps 201: the menus'
-pictures, the land's, units' and HUD's texture pages and their CLUTs.
+uploaded into a display area (`t15`). Under the any-CLUT name each texel
+is drawn as the CLUT with the most contrast over the texels of a polygon
+that sampled it drew it (the variance of their colours: the least fog,
+the most light), and that picture is what a replacement is painted
+against. Mission1's run dumps 262: the menus' pictures, the land's,
+units' and HUD's texture pages and their CLUTs. It also counts the
+textured polygons no upload names, by cause (VRAM drawn into, across two
+uploads, under an upload under 4x4, texels changed since otherwise,
+outside every upload): below, "The limits".
 `port/tools/make_pack.py DUMP OUT.zip` makes a pack of a dump, every
 texture upscaled (`--scale 4`, Scale4x by default, `--filter nearest`;
-`--tint R,G,B,A` for a test pack; `--only t15` for some). A dump and
-what is made of it are the game's art: they belong in the player's own
-directories, never in the repository (`scratch/` is ignored).
+`--tint R,G,B,A` for a test pack; `--only t15` for some), each any-CLUT
+texture with its reference image (`textures/NAME.ref.png`, the dump's
+picture as it is) and without its per-CLUT dumps: one replacement for
+each texture (14 any-CLUT textures and 5 pictures for mission1, against
+262 files with one for each CLUT). `--per-clut` keeps the per-CLUT ones
+(drawn as they are, before the any-CLUT one), `--any-clut-plain` leaves
+the reference images out. `make_pack.py DUMP... OUT.zip` makes one pack
+of several dumps (us's and eu's: below). A dump and what is made of it
+are the game's art: they belong in the player's own directories, never
+in the repository (`scratch/` is ignored).
 
 **What it costs.** The renderer's batches are unchanged (a polygon with
 part-transparent texels is batched as a semi-transparent one, as glyphs
-are). Mission1's 7800 frames at scale 4, headless, take 7.5 s of CPU
-with the sample pack (190 replacements, 4.9 million triangles and 759
-uploads drawn from them) against 5.4 s without; the pack's PNGs are
-decoded once, when first needed.
+are). Mission1's 7800 frames at scale 4, headless, take 4.75 s of CPU
+with the Scale4x pack (19 replacements and their reference images, 4.4
+million triangles and 263 uploads drawn from them) against 4.3 s
+without, and 6.8 s with the per-CLUT pack (248 replacements: the PNGs'
+decoding); the pack's PNGs are decoded once, when first needed. An
+any-CLUT replacement under another CLUT samples four replacement pixels,
+four texels and four reference texels a pixel.
+
+**us and eu.** The names are the uploads' content, so a texture both
+versions upload alike has one name. eu's mission1 (`mission1.eu.txt`,
+7800 frames) dumps 218 names, 181 of them in us's mission1 dump; of its 21
+textures (one name each: any-CLUT and `t15`), 17 are us's: all 8 4-bit
+ones, 4 of the 7 8-bit ones and 5 of the 6 pictures. The others are
+PIRACY.TIM (eu's own) and three 8-bit pages from level files eu changed
+(79 of the disc's files differ: every level's `.LVL`, `.AI`, `.TUN` and
+`.MNU`, V00, V01, V02, V04, V05 and V07.LVL), the same art as us's (the
+tank's page with its number decal) but other bytes elsewhere in the
+upload. A pack of us's mission1 dump draws 3.8 of the 4.5 million
+triangles eu's replacements draw there, and 41 of its 43 uploads;
+`make_pack.py US-DUMP EU-DUMP both.zip` makes one pack for both.
 
 **The proof.** The renderer draws from the packs; nothing goes back to
 the game. Over mission1 (us, 7800 frames, `setarch -R`, the
@@ -1599,32 +1804,41 @@ renderer and for GL at scale 4 with `--2d-filter` nearest, sharp and
 xbr, with a Scale4x pack, and with the pack, xbr, 16:9 and
 `--dump-textures` together. `make VERSION=us port-pack-check`
 (tools/port_pack_check.py) does it from scratch: it dumps the textures,
-makes a pack of them tinted magenta, and runs the port with and without
+makes a pack of them tinted magenta (one any-CLUT replacement for each
+texture, with its reference image), and runs the port with and without
 it; the pack's replacements must be drawn, the sound and the dump run's
 pictures must be unchanged, and so must `--state-log` (with the pack,
 and with xbr). Every changed pixel in 26 shots must move toward magenta
-(9,806,300 of 9,806,755 do; the rest, under one in 10,000, are texel
-edges further off and a red marker drawn under an animated CLUT). With
+(10,144,697 of 10,144,883 do; the rest, under one in 10,000, are texel
+edges further off). That the fog and the lighting are kept it checks with
+three identity packs (the dump as it is, twice the size): one
+replacement for each CLUT, one for each texture with its reference image,
+and the same without the reference images. Against the first the second
+is 0.19 off (the mean of |r|+|g|+|b| over the 26 shots), the third 1.95:
+the far land unfogged, the shading gone (shots in
+`build/us/port-pack-check/shots-id-*`). With
 no pack the GL renderer's pictures at scale 1 are the software
 renderer's (the same 7800 hashes), and `make gl-check`, `make
 port-check` and `make port-determinism` are unchanged.
 
 **The limits.**
 
-- **Shades of one texture.** The land's texture pages are drawn under
-  16 to 49 CLUTs each (the fog's 16 steps, the lighting), so a `t4-<texels>`
-  replacement, drawn the same under all of them, loses the fog and the
-  shading; one for each CLUT name keeps them, at the cost of many files.
-  Tinting an any-CLUT replacement by how its CLUT differs from a reference
-  CLUT is not written.
-- **Animated CLUTs** (the CLUT at 544,360 is uploaded 6003 times in
-  mission1) give a `<clut>` name for each step; an any-CLUT replacement
-  doesn't animate.
-- **What isn't a record**: textures drawn by the game into VRAM (a
-  record dies when drawn on), a polygon whose texels span two uploads,
-  and uploads under 4x4. These keep the original texels.
-- Scale 1 and the software renderer draw no replacement; eu's names
-  haven't been compared with us's.
+- **Under another CLUT** the replacement follows the game's colours as
+  an affine map of the reference's (one gain): a CLUT that recolours a
+  texture otherwise (an animation's step, a page's other picture) gives
+  the texel's own colour plus the replacement's detail, not a repainted
+  replacement; one for that CLUT's name (`--per-clut`) is drawn as it is.
+- **What no upload names.** Over four scripts (mission1, missions,
+  twoplayer, saveload: 39,600 frames) every textured polygon but 4826 is
+  named. Those 4826 (missions) sample texels a fill changed after their
+  page's upload, which keep the original texels. None samples VRAM the
+  game drew into (the game draws no texture into VRAM), none spans two
+  uploads (so nothing merges uploads into one record), and none samples
+  an upload under 4x4 (those are CLUTs: 16x1, 256x1 and a few shorter
+  rows, never sampled as a texture).
+- **eu's** replacements for the three pages its level files changed have
+  names of their own (above, "us and eu").
+- Scale 1 and the software renderer draw no replacement.
 
 ### The 2D art
 
@@ -2139,7 +2353,8 @@ the volume and the touch controls):
   turned into SDL's name for it; a key is one button's), back to the
   defaults with one button; the gamepads (SDL's game controllers, pads 1
   and 2, standard layout) explained and listed once the browser shows
-  them; the on-screen buttons.
+  them; the gamepads' sticks (`--analog`: the DualShock's analog mode,
+  the analog joystick's, or none); the on-screen buttons.
 
 The options of the accelerated renderer are greyed out with the
 software one.  The panel's line under the picture shows the current
@@ -2303,7 +2518,14 @@ the browser's storage, never uploaded, and the page loads the module of
 its version.  Its "Online match" section plays the two-player game
 against another page or a native build (docs/NETPLAY.md); CI's page has
 the browser's WebRTC built in (a `web` build's `PORT_NETPLAY` is the
-browser's unless `OFF`).
+browser's unless `OFF`).  Its settings' "Memory card and mods" download
+the memory card (`futuretanksr-card1.mcd`, the raw image emulators read),
+load one in its place (a .mcd, .mcr, .srm, .gme, .mem or .vgs image; while
+playing it goes in as a new card, port/host/web.c's `web_card_reload`),
+and add mods (zips, kept in the browser's storage with the card: "Mods").
+`web_check.mjs --mod ZIP --card FILE --card-in S:FILE --card-out FILE` does
+each through the page (checked: a mod read, a card loaded before Play and
+another put in while running, the download the card put in).
 CI has no disc to scan the page's files for its bytes, so it checks the
 site's files are only the page's (no emscripten preload package, no file
 of the disc's names, nothing larger than the module could be); the scan
@@ -2605,9 +2827,9 @@ twice the PlayStation's) are room enough for either.
 
 ### Renderers
 
-The GL renderer's next steps: resource packs' replacements that keep
-the fog's and the lighting's CLUT shades ("Resource packs", the limits);
-replacements for textures the game draws into VRAM.
+The GL renderer's resource packs keep the fog's and the lighting's CLUT
+shades now, and the game draws no texture into VRAM ("Resource packs");
+what is left is beyond packs: models, not textures.
 
 ### Enhancements
 
@@ -2649,9 +2871,10 @@ them in full):
   pause's own time and the sector buffer's overruns.
 - **Memory cards**: checked against PCSX-ReARMed's HLE BIOS only (a real
   BIOS's `_card_load` on an unformatted card, the BIOS's FCREAT on a file
-  that exists, a 20-character name's NUL); the card's own timing (none
-  here); swapping cards while the game runs (a window's menu, the flag
-  set again).
+  that exists, a 20-character name's NUL); `--card-timing`'s frame a
+  vertical blank is the kernel's pace from psx-spx, not measured on a
+  console; the cards are changed by keys and dropped files, without a
+  menu on the window.
 - **The frames that still differ from the emulator's** (`make
   port-check`): none of us's or eu's over mission1, but for the 599
   pixels of eu's tracers the emulator's GPU plugin draws wrong (Mednafen's

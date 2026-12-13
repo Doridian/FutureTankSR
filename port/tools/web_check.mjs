@@ -24,6 +24,10 @@
 //   --set id=v,...    the page's settings (scale=2,aspect=16:9,hdtext=0,...)
 //   --pack ZIP        a resource pack through the page's "Load resource pack"
 //                     (kept in the browser's storage, as the disc)
+//   --mod ZIP         a mod through the page's "Add a mod" (again for more)
+//   --card FILE       a memory card through the page's "Load a card", before Play
+//   --card-in S:FILE  and one S seconds after Play (put in while running)
+//   --card-out FILE   the card downloaded through the page's "Download" at the end
 //   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt): written
 //                     into the page's files and passed as --input
 //   --play ID         the button that starts the game (default play; nethost or
@@ -75,6 +79,7 @@ for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--gpu') opt.gpu = true;
   else if (a === '--fast-raf') opt.fastRaf = true;
+  else if (a === '--mod') (opt.mods = opt.mods || []).push(argv[++i]);
   else if (a.startsWith('--')) opt[a.slice(2)] = argv[++i];
   else pos.push(a);
 }
@@ -113,7 +118,7 @@ const launch = { executablePath: chromium, headless: true,
                                  opt.flags ? opt.flags.split(' ').filter(Boolean) : []) };
 const viewport = { width: +(process.env.VW || 1280), height: +(process.env.VH || 800) };
 const profile = opt.profile || fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'web_check-'));
-const ctx = await pw.chromium.launchPersistentContext(profile, { ...launch, viewport });
+const ctx = await pw.chromium.launchPersistentContext(profile, { ...launch, viewport, acceptDownloads: true });
 const page = ctx.pages()[0] || await ctx.newPage();
 const hashes = [];
 let stopped = false;   // (the port's --frames reached)
@@ -181,6 +186,18 @@ if (opt.pack) {
   await page.waitForFunction(() => !document.getElementById('packforget').hidden, null, { timeout: 60000 });
   console.log('pack: ' + await page.textContent('#packname'));
 }
+for (const m of opt.mods || []) {
+  const before = await page.textContent('#modnames');
+  await page.setInputFiles('#modpick', path.resolve(m));
+  await page.waitForFunction(b => document.getElementById('modnames').textContent !== b, before, { timeout: 60000 });
+  console.log('mods: ' + await page.textContent('#modnames'));
+}
+if (opt.card) {
+  await page.setInputFiles('#cardimport', path.resolve(opt.card));
+  await page.waitForFunction(() => /Memory card|isn't/.test(document.getElementById('status').textContent), null, { timeout: 60000 });
+  console.log('card: ' + await page.textContent('#status'));
+}
+const cardIn = opt['card-in'] ? [+opt['card-in'].split(':')[0], opt['card-in'].slice(opt['card-in'].indexOf(':') + 1)] : null;
 if (opt.input) {
   const text = fs.readFileSync(opt.input, 'utf8');
   await page.evaluate(t => FS.writeFile('/input.txt', t), text);
@@ -210,6 +227,11 @@ while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
     await page.keyboard.down(k);
     await page.waitForTimeout(120);
     await page.keyboard.up(k);
+  }
+  if (cardIn && cardIn[0] <= s) {
+    await page.setInputFiles('#cardimport', path.resolve(cardIn[1]));
+    console.log(`card put in at ${s.toFixed(1)} s`);
+    cardIn[0] = Infinity;
   }
   while (taps.length && taps[0][0] <= s) {
     const [, b] = taps.shift();
@@ -281,6 +303,12 @@ if (tail.length) {
               `${avg('ib').toFixed(1)} in-between images/s, ${avg('raf').toFixed(1)} animation frames/s`);
 }
 if (opt.hash) fs.writeFileSync(opt.hash, hashes.join('\n') + '\n');
+if (opt['card-out']) {
+  await page.evaluate(() => { document.getElementById('settings').showModal(); });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#cardexport')]);
+  await dl.saveAs(path.resolve(opt['card-out']));
+  console.log('card downloaded: ' + opt['card-out'] + ' (' + fs.statSync(opt['card-out']).size + ' bytes)');
+}
 await ctx.close();
 srv.close();
 if (!opt.profile) fs.rmSync(profile, { recursive: true, force: true });

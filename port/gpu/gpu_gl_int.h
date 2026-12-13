@@ -35,8 +35,9 @@ typedef struct {
     uint8_t uvb[4];               /* the triangle's u min, u max, v min, v max (EF_PERSP, EF_FILTER, EF_SHARP, EF_XBR) */
     int32_t rb[2];                /* EF_REPL: the atlas pixel of the page's texel (0, 0) (gl_pack.c) */
     uint16_t rbox[4];             /* the replacement's pixels in the atlas, inclusive */
-    uint8_t rk[4];                /* its scale k, atlas layer, semi-transparency bit (0 the texel's, 1 set,
-                                     2 clear), coverage blended (1) or cut at half (0) */
+    uint16_t rk[4];               /* its scale k, atlas layer, semi-transparency bit (0 the texel's, 1 set,
+                                     2 clear), coverage blended (bit 0: 1) or cut at half (0) | the CLUT
+                                     relation's row + 1 << 1 (0: none, gl_pack.c's rel_make) */
 } GlVtx;
 
 /* GlVtx.c1[2]: the precise path's flags (gl_precise.c) */
@@ -55,7 +56,7 @@ typedef struct GlExtra {
     uint8_t uvb[4];
     int32_t rb[2];
     uint16_t rbox[4];
-    uint8_t rk[4];
+    uint16_t rk[4];
 } GlExtra;
 
 typedef struct {

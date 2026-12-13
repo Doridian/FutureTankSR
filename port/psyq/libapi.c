@@ -76,7 +76,8 @@ s32 ResetRCnt(u32 spec) {
    event is its descriptor (SwCARD, HwCARD) and spec (EvSpIOE: done,
    EvSpERROR, EvSpTIMOUT: no card, EvSpNEW: a new card).  The cards
    (port/psyq/libcard.c, bu.c) deliver them, before the call that ends
-   in one returns ---- */
+   in one returns, or with --card-timing once due: TestEvent waits for
+   them (port_card_wait) ---- */
 #define MAX_EVENTS 32
 
 static struct {
@@ -117,6 +118,9 @@ s32 TestEvent(s32 event) {
     if (port_timing_call(PORT_T_TESTEVENT, 'R', -1, &v)) {
         events[i].pending = 0;
         return (s32) v;
+    }
+    if (!events[i].pending) {
+        port_card_wait(); /* (--card-timing: the card's event, once due) */
     }
     if (events[i].pending) {
         events[i].pending = 0;
@@ -168,8 +172,10 @@ void UnDeliverEvent(u32 ev1, u32 ev2) {
 
 /* ---- the controllers: InitPAD's two buffers, which the BIOS fills at each
    vertical blank (port_libapi_vblank) as the pad answers: a status byte (0:
-   there), the pad's kind (0x41, the digital pad), its two bytes of buttons,
-   active low; for a port with no pad (port_pad_present), 0xFF 0xFF ---- */
+   there), the pad's kind (0x41, the digital pad; 0x73, a DualShock in its
+   analog mode, 0x53 the analog joystick: port_pad_analog), its two bytes of buttons, active low, and
+   the DualShock's four sticks; for a port with no pad (port_pad_present),
+   0xFF 0xFF ---- */
 static u8 *pad_buf[2];
 static s32 pad_len[2];
 static s32 pad_started;
@@ -223,5 +229,17 @@ void port_libapi_vblank(void) {
         pad_buf[i][1] = 0x41;
         pad_buf[i][2] = (u8) b;
         pad_buf[i][3] = (u8) (b >> 8);
+        if (pad_len[i] >= 8) {
+            uint8_t sticks[4];
+            int kind = port_pad_analog(i, sticks);
+
+            if (kind) {
+                pad_buf[i][1] = (u8) kind;
+                pad_buf[i][4] = sticks[0];
+                pad_buf[i][5] = sticks[1];
+                pad_buf[i][6] = sticks[2];
+                pad_buf[i][7] = sticks[3];
+            }
+        }
     }
 }

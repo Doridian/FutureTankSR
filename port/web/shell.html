@@ -181,6 +181,20 @@
   </fieldset>
 
   <fieldset>
+    <legend>Memory card and mods</legend>
+    <div class="row"><span>Memory card (slot 1)</span><span>
+      <button type="button" class="quiet small" id="cardexport">Download (.mcd)</button>
+      <label class="file">Load a card<input type="file" id="cardimport" accept=".mcd,.mcr,.srm,.gme,.mem,.vgs"></label></span></div>
+    <div class="hint">A card image from an emulator (128 KiB: .mcd, .mcr, .srm; DexDrive's .gme) in place of this
+      browser's card: download that first to keep it. Loaded while playing, it goes in as a new card.</div>
+    <div class="row"><span>Mods <span id="modnames" class="hint"></span></span><span>
+      <label class="file">Add a mod (.zip)<input type="file" id="modpick" accept=".zip"></label>
+      <button type="button" class="quiet small" id="modforget" hidden>Remove all</button></span></div>
+    <div class="hint">A mod replaces the disc's files, the last added first; from the next start. Mods change
+      the game: an online match needs the same ones on both sides.</div>
+  </fieldset>
+
+  <fieldset>
     <legend>Sound</legend>
     <div class="row"><span>Sound</span><input type="checkbox" id="sound" checked></div>
     <div class="row"><span>Volume</span><input type="range" id="volume" min="0" max="100" value="100"></div>
@@ -197,6 +211,11 @@
     <div class="hint" id="pads">Gamepads (a standard layout: Xbox, PlayStation, Switch Pro...) are pads 1 and 2:
       the d-pad, A/Cross = &#x2715;, B/Circle = &#x25CB;, X/Square = &#x25A1;, Y/Triangle = &#x25B3;, the shoulders L1 R1,
       the triggers L2 R2, Start, Back/Select = Select.  Press a button for the browser to show it.<span id="padlist"></span></div>
+    <div class="row"><span>Gamepads' sticks</span><select id="analog">
+      <option value="auto">a DualShock's analog mode</option><option value="joystick">the analog joystick's</option>
+      <option value="off">none (the digital pad)</option></select></div>
+    <div class="hint">The game offers its stick control schemes to an analog pad (two for the DualShock, three
+      for the analog joystick).  A gamepad's guide button switches its analog mode, as the DualShock's ANALOG button.</div>
     <div class="row"><span>On-screen buttons (touch)</span><select id="touchmode">
       <option value="auto">on touch screens</option><option value="on">always</option><option value="off">never</option></select></div>
   </fieldset>
@@ -236,6 +255,7 @@
         if (err) console.warn('IndexedDB (the card):', err);
         ready = true;
         showPack();
+        showMods();
         showDisc(disc);
       });
     },
@@ -254,7 +274,7 @@
      (docs/PORT.md, "Planned": each enhancement on) ---- */
   var SETTINGS = ['renderer', 'scale', 'aspect', 'hud', 'msaa', 'dither', 'interp', 'fps', 'hdtext', 'subpixel',
                   'perspective', 'filter', 'filter2d', 'truecolor', 'distance', 'skipintro', 'sound', 'volume',
-                  'hqaudio', 'touchmode'];
+                  'hqaudio', 'touchmode', 'analog'];
   var defaults = {};
   function val(id) { var el = $(id); return el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; }
   function setVal(id, v) {
@@ -758,6 +778,69 @@
     showPack();
   };
 
+  /* ---- the memory card's file: downloaded, or replaced by an uploaded
+     one (put in as a new card when the game runs: port/host/web.c) ---- */
+  $('cardexport').onclick = function () {
+    var d;
+    try { d = FS.readFile(CARD); } catch (e) { status('No memory card yet: the game makes it when it starts'); return; }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([d], { type: 'application/octet-stream' }));
+    a.download = 'futuretanksr-card1.mcd';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  };
+  $('cardimport').onchange = function (e) {
+    var f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (!ready) { status('Choose the disc first: the card is kept with it'); return; }
+    f.arrayBuffer().then(function (b) {
+      var n = b.byteLength, K = 128 * 1024;
+      if (n !== K && n !== K + 64 && n !== K + 3904) { status(f.name + ' isn\'t a memory card image (128 KiB)'); return; }
+      FS.writeFile(CARD, new Uint8Array(b));
+      FS.syncfs(false, function (err) { if (err) status('The browser didn\'t keep the card: ' + err); });
+      if (started && Module._web_card_reload) Module._web_card_reload();
+      status('Memory card: ' + f.name + (started ? ', put in' : ''));
+    });
+  };
+
+  /* ---- mods (docs/PORT.md, "Mods"): zips in IDBFS, in the order added ---- */
+  var MODS = '/save/mods';
+  function mods() {
+    try { return JSON.parse(localStorage.getItem('futuretanksr.mods') || '[]'); } catch (e) { return []; }
+  }
+  function showMods() {
+    var m = ready ? mods() : [];
+    $('modnames').textContent = m.length ? '(' + m.map(function (x) { return x.name; }).join(', ') + ')' : '';
+    $('modforget').hidden = !m.length;
+  }
+  $('modpick').onchange = function (e) {
+    var f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (!ready) { status('Choose the disc first: the mods are kept with the memory card'); return; }
+    f.arrayBuffer().then(function (b) {
+      try { FS.mkdir(MODS); } catch (err) { /* there */ }
+      var m = mods(), file = Date.now() + '.zip';
+      FS.writeFile(MODS + '/' + file, new Uint8Array(b));
+      m.push({ file: file, name: f.name });
+      localStorage.setItem('futuretanksr.mods', JSON.stringify(m));
+      FS.syncfs(false, function (err) { if (err) status('The browser didn\'t keep the mod: ' + err); });
+      showMods();
+    });
+  };
+  $('modforget').onclick = function () {
+    mods().forEach(function (x) { try { FS.unlink(MODS + '/' + x.file); } catch (e) { /* gone */ } });
+    localStorage.removeItem('futuretanksr.mods');
+    FS.syncfs(false, function () {});
+    showMods();
+  };
+  function modArgs(args) {
+    mods().forEach(function (x) {
+      try { FS.stat(MODS + '/' + x.file); args.push('--mod', MODS + '/' + x.file); } catch (e) { /* gone */ }
+    });
+  }
+
   /* ---- the online match (docs/NETPLAY.md): Host or Join start the game
      with --netplay; a match's memory cards are blank (both players' must
      be the same), so the page's own card is left out ---- */
@@ -838,7 +921,9 @@
     args.push(on('skipintro') ? '--skip-intro' : '--no-skip-intro');
     if (!on('sound')) args.push('--no-sound');
     args.push(on('hqaudio') ? '--hq-audio' : '--no-hq-audio');
+    if (v('analog') !== 'auto') args.push('--analog', v('analog'));
     args = args.concat(keyArgs());
+    modArgs(args);
     /* more from the address: ?args=--renderer%20soft */
     var q = new URLSearchParams(location.search);
     if (q.get('args')) args = args.concat(q.get('args').split(' ').filter(Boolean));

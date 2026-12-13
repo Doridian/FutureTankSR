@@ -211,6 +211,7 @@ static s32 transfer(s32 fd, u8 *buf, s32 n, int writing) {
     if (changed) {
         port_card_flush(slot);
     }
+    port_card_busy(done / CARD_FRAME_SIZE);
     return done;
 }
 
@@ -301,8 +302,22 @@ struct DIRENTRY *firstfile2(char *pattern, struct DIRENTRY *dir) {
     find_pattern[NAME_LEN] = 0;
     /* the BIOS reads the card's directory: a hardware event, as from
        _card_read (PCSX-ReARMed's HLE BIOS does the same) */
+    port_card_busy(15); /* (the directory's frames) */
     DeliverEvent(HwCARD, EvSpIOE);
     return find_from(dir);
+}
+
+void port_bu_changed(int slot) {
+    int i;
+
+    for (i = 0; i < MAX_FILES; i++) {
+        if (files[i].open && files[i].slot == slot) {
+            files[i].open = 0;
+        }
+    }
+    if (find_slot == slot) {
+        find_slot = -1;
+    }
 }
 
 struct DIRENTRY *nextfile(struct DIRENTRY *dir) {

@@ -226,6 +226,14 @@ void host_web_cards_written(void) {
     web_cards_written();
 }
 
+/* the page's settings imported a card into slot 1's file (shell.html):
+   put in again at the next frame, read from the file, the new-card flag
+   set (cards.c) */
+EMSCRIPTEN_KEEPALIVE void web_card_reload(void) {
+    host_card_change(0, "out");
+    host_card_change(0, "in");
+}
+
 /* the page's on-screen buttons held (shell.html's touch controls: pad bits,
    active high), read at each vertical blank as the keyboard is */
 EM_JS(int, web_touch_buttons, (void), {
