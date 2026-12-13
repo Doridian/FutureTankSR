@@ -41,6 +41,7 @@
  * The mask bit's check (E6 bit 1) is blending by the target's alpha in the
  * first pass and a discard in the second; the game never sets it.
  */
+#include "prof.h"
 #include "gpu_gl_int.h"
 #include "gl_text.h"
 
@@ -602,6 +603,7 @@ static void flush(PsxGl *gl);
 static void sync_down(PsxGl *gl, int x, int y, int w, int h) {
     if (!any_dirty(gl, x, y, w, h))
         return;
+    prof_enter(PROF_GL_VRAM);
     flush(gl);
     psxgl__resolve(gl);
     x &= VW - 1, y &= VH - 1;
@@ -644,6 +646,7 @@ static void sync_down(PsxGl *gl, int x, int y, int w, int h) {
     }
     psxgl__quads_draw(gl, &q);
     gl->st.sync_events++;
+    prof_leave();
 }
 
 /* vram's x, y, w, h (inside VRAM) drawn into the target (hi or msaa) */
@@ -713,6 +716,7 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
         b->open = 0;
         return;
     }
+    prof_enter(b->hi ? PROF_GL_DRAW : PROF_WIDE);
     glBindFramebuffer(GL_FRAMEBUFFER, d->fbo);
     glViewport(0, 0, d->pw, d->ph);
     glEnable(GL_SCISSOR_TEST);
@@ -773,6 +777,7 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
     b->nsemi = 0;
     b->semi = 0;
     b->open = 0;
+    prof_leave();
 }
 
 static void flush_hi(PsxGl *gl) {
@@ -1783,8 +1788,50 @@ void psxgl_destroy(PsxGl *gl) {
     free(gl);
 }
 
+/* the callbacks timed (--bench: prof.h) */
+static void prof_polygon(void *ctx, const PsxPrim *p) {
+    prof_enter(PROF_GL_PRIM);
+    gl_polygon(ctx, p);
+    prof_leave();
+}
+static void prof_line(void *ctx, const PsxPrim *p) {
+    prof_enter(PROF_GL_PRIM);
+    gl_line(ctx, p);
+    prof_leave();
+}
+static void prof_rect(void *ctx, const PsxPrim *p) {
+    prof_enter(PROF_GL_PRIM);
+    gl_rect(ctx, p);
+    prof_leave();
+}
+static void prof_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
+    prof_enter(PROF_GL_VRAM);
+    gl_fill(ctx, x, y, w, h, color);
+    prof_leave();
+}
+static void prof_vram_write(void *ctx, int x, int y, int w, int h, const uint16_t *data, uint16_t ms, uint16_t mc) {
+    prof_enter(PROF_GL_VRAM);
+    gl_vram_write(ctx, x, y, w, h, data, ms, mc);
+    prof_leave();
+}
+static void prof_vram_read(void *ctx, int x, int y, int w, int h, uint16_t *out) {
+    prof_enter(PROF_GL_VRAM);
+    gl_vram_read(ctx, x, y, w, h, out);
+    prof_leave();
+}
+static void prof_vram_copy(void *ctx, int sx, int sy, int dx, int dy, int w, int h, uint16_t ms, uint16_t mc) {
+    prof_enter(PROF_GL_VRAM);
+    gl_vram_copy(ctx, sx, sy, dx, dy, w, h, ms, mc);
+    prof_leave();
+}
+static void prof_display(void *ctx, const PsxDisplay *d) {
+    prof_enter(PROF_GL_VRAM);
+    gl_display(ctx, d);
+    prof_leave();
+}
+
 PsxRenderer psxgl_renderer(PsxGl *gl) {
-    PsxRenderer r = {gl, gl_polygon, gl_line, gl_rect, gl_fill, gl_vram_write, gl_vram_read, gl_vram_copy, gl_display};
+    PsxRenderer r = {gl, prof_polygon, prof_line, prof_rect, prof_fill, prof_vram_write, prof_vram_read, prof_vram_copy, prof_display};
     return r;
 }
 

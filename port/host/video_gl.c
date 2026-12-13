@@ -13,6 +13,7 @@
 #include "precise.h"
 #include "interp.h"
 #include "libgpu_port.h"
+#include "prof.h"
 
 #if defined(PORT_HAVE_SDL) && defined(PORT_HAVE_GL)
 #include <SDL.h>
@@ -152,6 +153,49 @@ const PsxGlStats *host_gl_stats(void) {
 }
 #endif
 
+/* --bench: the renderer's counts since the last call, and the GPU's time
+   of each frame by a timer query (GL_TIME_ELAPSED, desktop GL only), read
+   NQ frames later so as not to wait for it */
+double host_gl_bench(void) {
+    static PsxGlStats last;
+    double ms = -1;
+    if (!gl)
+        return -1;
+    const PsxGlStats *s = psxgl_stats(gl);
+    prof_count(PROF_C_DRAWS, (double) (s->draws - last.draws));
+    prof_count(PROF_C_BATCHES, (double) (s->batches - last.batches));
+    prof_count(PROF_C_PRIMS, (double) (s->prims - last.prims));
+    prof_count(PROF_C_OVERLAP, (double) (s->flush_overlap - last.flush_overlap));
+    prof_count(PROF_C_STATE, (double) (s->flush_state - last.flush_state));
+    prof_count(PROF_C_TEXTURE, (double) (s->flush_texture - last.flush_texture));
+    prof_count(PROF_C_VRAM, (double) (s->flush_vram - last.flush_vram));
+    prof_count(PROF_C_FULL, (double) (s->flush_full - last.flush_full));
+    last = *s;
+#if !defined(__EMSCRIPTEN__) && !defined(__APPLE__)
+#define NQ 4
+    static GLuint q[NQ];
+    static int next, pending, ok = -1;
+    if (ok < 0)
+        ok = epoxy_is_desktop_gl() && epoxy_gl_version() >= 33;
+    if (!ok)
+        return -1;
+    if (!q[0])
+        glGenQueries(NQ, q);
+    if (pending)
+        glEndQuery(GL_TIME_ELAPSED);
+    if (pending == NQ) {
+        GLuint64 ns = 0;
+        glGetQueryObjectui64v(q[next], GL_QUERY_RESULT, &ns);
+        ms = ns / 1e6;
+        pending--;
+    }
+    glBeginQuery(GL_TIME_ELAPSED, q[next]);
+    next = (next + 1) % NQ;
+    pending++;
+#endif
+    return ms;
+}
+
 /* the window's display's refresh rate (0: not known, or headless) */
 int host_gl_display_hz(void) {
     SDL_DisplayMode m;
@@ -208,5 +252,7 @@ const uint32_t *host_gl_picture(int *w, int *h) {
 void host_gl_present(void) {}
 
 int host_gl_display_hz(void) { return 0; }
+
+double host_gl_bench(void) { return -1; }
 
 #endif

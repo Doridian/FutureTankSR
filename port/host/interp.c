@@ -50,6 +50,7 @@
 #include "psyq/libgte.h"
 
 #include "host.h"
+#include "prof.h"
 #include "interp.h"
 #include "libgpu_port.h"
 #include "gte_watch.h"
@@ -567,6 +568,28 @@ static void r_display(void *ctx, const PsxDisplay *d) {
     inner.display(inner.ctx, d);
 }
 
+/* the recorder timed (--bench: prof.h) */
+static void p_polygon(void *ctx, const PsxPrim *p) {
+    prof_enter(PROF_INTERP_REC);
+    r_polygon(ctx, p);
+    prof_leave();
+}
+static void p_line(void *ctx, const PsxPrim *p) {
+    prof_enter(PROF_INTERP_REC);
+    r_line(ctx, p);
+    prof_leave();
+}
+static void p_rect(void *ctx, const PsxPrim *p) {
+    prof_enter(PROF_INTERP_REC);
+    r_rect(ctx, p);
+    prof_leave();
+}
+static void p_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
+    prof_enter(PROF_INTERP_REC);
+    r_fill(ctx, x, y, w, h, color);
+    prof_leave();
+}
+
 PsxRenderer host_interp_wrap(PsxRenderer r, void *gl) {
     char here;
     inner = r;
@@ -580,7 +603,7 @@ PsxRenderer host_interp_wrap(PsxRenderer r, void *gl) {
     libgpu_port_set_prim_watch(w_prim);
     if (getenv("PORT_INTERP_DEBUG"))
         interp_debug = 1;
-    PsxRenderer w = {NULL, r_polygon, r_line, r_rect, r_fill, r_vram_write, r_vram_read, r_vram_copy, r_display};
+    PsxRenderer w = {NULL, p_polygon, p_line, p_rect, p_fill, r_vram_write, r_vram_read, r_vram_copy, r_display};
     return w;
 }
 
@@ -906,9 +929,19 @@ void host_interp_vblank(void) {
         note_shown(displayed());
 }
 
+static int interp_image(double phase);
 int host_interp_image(double phase) {
     if (!attached || !glr)
         return 0;
+    prof_enter(PROF_INTERP_IMG);
+    int r = interp_image(phase);
+    prof_leave();
+    if (r)
+        prof_count(PROF_C_INBETWEENS, 1);
+    return r;
+}
+
+static int interp_image(double phase) {
     Frame *d = displayed();
     note_shown(d);
     if (!d || !d->complete || ((disp.mode >> 4) & 1) || disp.off) {
@@ -953,8 +986,11 @@ int host_interp_image(double phase) {
 }
 
 void host_interp_done(void) {
-    if (glr)
+    if (glr) {
+        prof_enter(PROF_INTERP_IMG);
         psxgl_twin_end(glr);
+        prof_leave();
+    }
 }
 
 void host_interp_report(void) {

@@ -14,6 +14,7 @@
 #include "hdtext.h"
 #include "precise.h"
 #include "interp.h"
+#include "prof.h"
 
 #ifdef PORT_HAVE_SDL
 /* (main is ours, not SDL_main: video_gl.c and video.c call SDL_SetMainReady) */
@@ -46,6 +47,8 @@ int host_no_sound;
 static int hash_frames;      /* --hash: each frame's picture hash on stdout */
 static const char *gpulog_path; /* --gpulog: what the GPU is fed (libgpu_port_log_open) */
 static const char *timing_path; /* --timing: the emulator's timing (timing.c) */
+static long bench_from;         /* --bench-from: the report's first frame */
+static const char *bench_csv;   /* --bench-csv: every frame's times */
 
 /* the game's main (src/3370.c, as sr_main on the port) */
 int sr_main(void);
@@ -154,7 +157,9 @@ void port_host_vblank(void) {
 
     port_vblanks++;
     libgpu_port_log_frame(port_vblanks);
+    prof_enter(PROF_PRESENT);
     host_video_frame();
+    prof_leave();
     host_interp_vblank();
     host_input_poll();
     if (hash_frames) {
@@ -172,10 +177,15 @@ void port_host_vblank(void) {
         port_log("stopped at frame %u (picture %08x)\n", port_vblanks, host_frame_hash());
         host_interp_report();
         host_distance_report();
+        prof_frame(host_gl_bench());
+        prof_report(bench_from, bench_csv);
         exit(0);
     }
     if (host_headless) {
         inbetweens_headless();
+    }
+    if (prof_on) {
+        prof_frame(host_gl_bench());
     }
     if (!host_no_pace) {
         int hz = host_interp_active() && !host_headless ? host_gl_display_hz() : 0;
@@ -238,6 +248,7 @@ void port_host_vblank(void) {
             nanosleep(&ts, NULL);
         }
 #endif
+        prof_skip(); /* (the wait isn't the frame's) */
     }
 }
 
@@ -301,6 +312,9 @@ static void usage(void) {
             "  --no-sound        no audio device\n"
             "  --card1 FILE      slot 1's memory card: a 128 KiB image (or none, blank)\n"
             "  --card2 FILE      slot 2's (none by default)\n"
+            "  --bench           each frame's CPU time by part, the GPU's, draw calls, at the end\n"
+            "  --bench-from N    the report from frame N on (--bench)\n"
+            "  --bench-csv FILE  and every frame's to FILE\n"
             "  -q                no log\n");
     exit(2);
 }
@@ -433,6 +447,14 @@ int main(int argc, char **argv) {
             host_skip_intro = 0;
         } else if (host_cards_option(argc, argv, &i)) {
             /* --card1, --card2 (cards.c) */
+        } else if (strcmp(a, "--bench") == 0) {
+            prof_on = 1;
+        } else if (strcmp(a, "--bench-from") == 0 && i + 1 < argc) {
+            prof_on = 1;
+            bench_from = atol(argv[++i]);
+        } else if (strcmp(a, "--bench-csv") == 0 && i + 1 < argc) {
+            prof_on = 1;
+            bench_csv = argv[++i];
         } else if (strcmp(a, "-q") == 0) {
             host_quiet = 1;
 #ifdef __APPLE__

@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "libgpu_port.h"
+#include "prof.h"
 
 static PsxGpu gpu;
 static PsxSoft soft;
@@ -200,7 +201,9 @@ void libgpu_port_log_close(void) {
 static void gp0(u32 w) {
     if (glog)
         glog_words(&w, 1);
+    prof_enter(PROF_LIBGPU);
     psxgpu_gp0(g(), w);
+    prof_leave();
 }
 
 static void gp1(u32 w) {
@@ -208,13 +211,17 @@ static void gp1(u32 w) {
         glog_flush();
         glog_put(1, &w, 1);
     }
+    prof_enter(PROF_LIBGPU);
     psxgpu_gp1(g(), w);
+    prof_leave();
 }
 
 static void gp0_words(const u32 *w, size_t n) {
     if (glog)
         glog_words(w, n);
+    prof_enter(PROF_LIBGPU);
     psxgpu_gp0_words(g(), w, n);
+    prof_leave();
 }
 
 static u32 gpu_read(void) {
@@ -258,9 +265,17 @@ static void send_prim(const OTTag *p) {
     PsxGpu *gp = g();
     /* (the hint hook may send primitives of its own first: the watcher
        hears of this one just before its words) */
-    const void *hint = prim_hint ? prim_hint(p) : NULL;
-    if (prim_watch)
+    const void *hint = NULL;
+    if (prim_hint) {
+        prof_enter(PROF_HINT);
+        hint = prim_hint(p);
+        prof_leave();
+    }
+    if (prim_watch) {
+        prof_enter(PROF_INTERP_REC);
         prim_watch(p);
+        prof_leave();
+    }
     psxgpu_set_hint(gp, hint);
     gp0_words((const u32 *) ((const char *) p + sizeof(OTTag)), len);
     psxgpu_set_hint(gp, NULL);
@@ -454,6 +469,7 @@ void libgpu_port_send_prim(const void *prim) { send_prim(prim); }
 /* the list from p, every primitive's words, to the one whose next is the
    end (NULL); the host's walk hook may send others between (--draw-distance) */
 static void draw_otag(OTTag *p) {
+    prof_enter(PROF_LIBGPU);
     const OTTag *t = ot_walk ? ot_walk(p) : p;
     for (;;) {
         send_prim(t);
@@ -463,6 +479,7 @@ static void draw_otag(OTTag *p) {
         if (ot_walk)
             t = ot_walk(t);
     }
+    prof_leave();
     queue_done();
 }
 

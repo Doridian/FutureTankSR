@@ -25,6 +25,7 @@
  * is this renderer's own.
  */
 #include "gpu_gl_int.h"
+#include "prof.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -374,7 +375,13 @@ static int spans_screen(const PsxPrim *p, const Screen *s) {
     return p->nverts == 4 && xl <= s->x && xr >= s->x + s->w - 1 && yt != yb;
 }
 
+static void psxgl__wide_prim_(PsxGl *gl, const PsxPrim *p, int kind);
 void psxgl__wide_prim(PsxGl *gl, const PsxPrim *p, int kind) {
+    prof_enter(PROF_WIDE);
+    psxgl__wide_prim_(gl, p, kind);
+    prof_leave();
+}
+static void psxgl__wide_prim_(PsxGl *gl, const PsxPrim *p, int kind) {
     GlWide *w = gl->wide;
     Screen *s = screen_for(gl, &p->st);
     if (!s)
@@ -462,7 +469,13 @@ static void image_fill(PsxGl *gl, Screen *s, float r, float g, float b, float a,
     image_quad(gl, s, w->prog_fill, x0, y0, x1, y1);
 }
 
+static void psxgl__wide_fill_(PsxGl *gl, int x, int y, int w, int h, uint16_t color);
 void psxgl__wide_fill(PsxGl *gl, int x, int y, int w, int h, uint16_t color) {
+    prof_enter(PROF_WIDE);
+    psxgl__wide_fill_(gl, x, y, w, h, color);
+    prof_leave();
+}
+static void psxgl__wide_fill_(PsxGl *gl, int x, int y, int w, int h, uint16_t color) {
     GlWide *wd = gl->wide;
     for (int i = 0; i < MAX_SCREENS; i++) {
         Screen *s = &wd->s[i];
@@ -478,7 +491,13 @@ void psxgl__wide_fill(PsxGl *gl, int x, int y, int w, int h, uint16_t color) {
     }
 }
 
+static void psxgl__wide_mirror_(PsxGl *gl, int x, int y, int w, int h, int upload);
 void psxgl__wide_mirror(PsxGl *gl, int x, int y, int w, int h, int upload) {
+    prof_enter(PROF_WIDE);
+    psxgl__wide_mirror_(gl, x, y, w, h, upload);
+    prof_leave();
+}
+static void psxgl__wide_mirror_(PsxGl *gl, int x, int y, int w, int h, int upload) {
     GlWide *wd = gl->wide;
     int S = gl->scale;
     int resolved = 0;

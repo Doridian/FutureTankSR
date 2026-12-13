@@ -22,7 +22,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 # the GPU itself: front end and software renderer, nothing of the game
-add_library(psx_gpu_core STATIC gpu.c gpu_soft.c)
+add_library(psx_gpu_core STATIC gpu.c gpu_soft.c prof.c)
 target_include_directories(psx_gpu_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 # libgpu over it, with the game's headers

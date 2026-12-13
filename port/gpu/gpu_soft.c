@@ -21,6 +21,7 @@
  * texture page is drawn to), interlaced fields (480i drawing every line),
  * drawing timings.
  */
+#include "prof.h"
 #include "gpu_soft.h"
 
 #include <string.h>
@@ -473,9 +474,51 @@ void psxsoft_init(PsxSoft *s) {
     s->disp = (PsxDisplay){0, 0, 0x200, 0xC00, 0x10, 0x100, 0, 1};
 }
 
+/* the callbacks timed (--bench: prof.h) */
+static void prof_polygon(void *ctx, const PsxPrim *p) {
+    prof_enter(PROF_SOFT);
+    soft_polygon(ctx, p);
+    prof_leave();
+}
+static void prof_line(void *ctx, const PsxPrim *p) {
+    prof_enter(PROF_SOFT);
+    soft_line(ctx, p);
+    prof_leave();
+}
+static void prof_rect(void *ctx, const PsxPrim *p) {
+    prof_enter(PROF_SOFT);
+    soft_rect(ctx, p);
+    prof_leave();
+}
+static void prof_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
+    prof_enter(PROF_SOFT);
+    soft_fill(ctx, x, y, w, h, color);
+    prof_leave();
+}
+static void prof_vram_write(void *ctx, int x, int y, int w, int h, const uint16_t *data, uint16_t ms, uint16_t mc) {
+    prof_enter(PROF_SOFT);
+    soft_vram_write(ctx, x, y, w, h, data, ms, mc);
+    prof_leave();
+}
+static void prof_vram_read(void *ctx, int x, int y, int w, int h, uint16_t *out) {
+    prof_enter(PROF_SOFT);
+    soft_vram_read(ctx, x, y, w, h, out);
+    prof_leave();
+}
+static void prof_vram_copy(void *ctx, int sx, int sy, int dx, int dy, int w, int h, uint16_t ms, uint16_t mc) {
+    prof_enter(PROF_SOFT);
+    soft_vram_copy(ctx, sx, sy, dx, dy, w, h, ms, mc);
+    prof_leave();
+}
+static void prof_display(void *ctx, const PsxDisplay *d) {
+    prof_enter(PROF_SOFT);
+    soft_display(ctx, d);
+    prof_leave();
+}
+
 PsxRenderer psxsoft_renderer(PsxSoft *s) {
     PsxRenderer r = {
-        s, soft_polygon, soft_line, soft_rect, soft_fill, soft_vram_write, soft_vram_read, soft_vram_copy, soft_display,
+        s, prof_polygon, prof_line, prof_rect, prof_fill, prof_vram_write, prof_vram_read, prof_vram_copy, prof_display,
     };
     return r;
 }

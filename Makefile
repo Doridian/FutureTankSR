@@ -349,9 +349,9 @@ gpu-check: $(PSX_RUN) $(GPU_REPLAY)
 		$(TOOLS_DIR)/inputs/mission1.$(VERSION).txt
 	$(GPU_REPLAY) $(GPU_REPLAY_FLAGS) $(GPU_LOG)
 
-$(GPU_REPLAY): port/gpu/tools/gpu_replay.c port/gpu/gpu.c port/gpu/gpu_soft.c $(wildcard port/gpu/*.h)
+$(GPU_REPLAY): port/gpu/tools/gpu_replay.c port/gpu/gpu.c port/gpu/gpu_soft.c port/gpu/prof.c $(wildcard port/gpu/*.h)
 	@mkdir -p $(dir $@)
-	$(CC) -std=c11 -O2 -g -Wall -o $@ port/gpu/tools/gpu_replay.c port/gpu/gpu.c port/gpu/gpu_soft.c
+	$(CC) -std=c11 -O2 -g -Wall -o $@ port/gpu/tools/gpu_replay.c port/gpu/gpu.c port/gpu/gpu_soft.c port/gpu/prof.c
 
 # port/spu's replay test: the original disc run with mission1's input, what
 # the SPU is fed recorded over SPU_FRAMES frames from the first (psx_run's
@@ -416,7 +416,7 @@ gl-check: $(GL_REPLAY)
 	nice -n 10 $(GL_REPLAY) --es --limit $(GL_CHECK_LIMIT) $(GL_CHECK_FLAGS) $(GPU_LOG)
 
 GL_REPLAY_SRC  = port/gpu/tools/gl_replay.c port/gpu/gpu_gl.c port/gpu/gl_wide.c port/gpu/gl_precise.c port/gpu/gl_text.c port/gpu/text_fit.c \
-		port/gpu/gpu.c port/gpu/gpu_soft.c
+		port/gpu/gpu.c port/gpu/gpu_soft.c port/gpu/prof.c
 
 $(GL_REPLAY): $(GL_REPLAY_SRC) $(wildcard port/gpu/*.h)
 	@mkdir -p $(dir $@)
@@ -425,7 +425,7 @@ $(GL_REPLAY): $(GL_REPLAY_SRC) $(wildcard port/gpu/*.h)
 # port/gpu's disc-free tests (the rasteriser's rules, libgpu's ordering
 # tables), built straight from their sources (port/gpu/README.md)
 GPU_TEST     = build/tools/test_gpu
-GPU_TEST_SRC = port/gpu/tests/test_gpu.c port/gpu/libgpu.c port/gpu/gpu.c port/gpu/gpu_soft.c
+GPU_TEST_SRC = port/gpu/tests/test_gpu.c port/gpu/libgpu.c port/gpu/gpu.c port/gpu/gpu_soft.c port/gpu/prof.c
 
 $(GPU_TEST): $(GPU_TEST_SRC) $(wildcard port/gpu/*.h) include/psyq/libgpu.h include/common.h
 	@mkdir -p $(dir $@)
@@ -505,6 +505,18 @@ PORT_DET_RUNS  ?= 2
 port-determinism: port
 	tools/port_determinism.sh $(PORT_EXE) disc/$(VERSION)/*.cue $(PORT_INPUT) $(PORT_FRAMES) \
 		$(PORT_DET_RUNS) $(BUILD_DIR)/port-determinism
+
+# The port's benchmark (docs/PORT.md, "Performance"): port/tools/bench.py
+# runs the port headless over mission1 with --bench in its configurations
+# (the software renderer, GL at 1x, 3x 16:9, every enhancement, the
+# heaviest), each PORT_BENCH_RUNS times, the best kept, and prints the CPU
+# time a frame by part, the GPU's and the draw calls.  At normal priority:
+# nothing else heavy should run meanwhile.  PORT_BENCH_FLAGS: --only NAME,...
+PORT_BENCH_RUNS ?= 3
+
+.PHONY: port-bench
+port-bench: port
+	$(PYTHON) port/tools/bench.py --exe $(PORT_EXE) --version $(VERSION) --runs $(PORT_BENCH_RUNS) $(PORT_BENCH_FLAGS)
 
 # The port's movies and CD audio (port/mdec/, port/xa/, their READMEs):
 # - test_mdec, test_xa (in selftest): disc-free unit tests.
