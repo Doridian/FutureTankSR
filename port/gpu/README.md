@@ -157,21 +157,33 @@ it (`--dither`, `--no-dither`).
 **Semi-transparency.**  Primitives are batched (one draw for a run of
 primitives whatever their texture page, CLUT or shading; a batch ends at
 a change of drawing area or mask check, a texture read of a dirty block,
-a VRAM operation, or a primitive overlapping an earlier semi-transparent
-one of the batch).  Each batch is drawn twice: pass 1 writes the opaque
-pixels (untextured opaque primitives, and of the textured ones every
-texel without bit 15) without blending; pass 2, when the batch has
-semi-transparent primitives, the semi-transparent pixels (texels with bit
-15, or every pixel of an untextured one), blended in the shader against a
-copy of the target's box of those primitives taken after pass 1: the
-GPU's four equations in 5-bit integers, clamped.  As no two
+a VRAM operation, or a semi-transparent primitive overlapping an earlier
+semi-transparent one of the batch).  Each batch is drawn twice: pass 1
+writes the opaque pixels (untextured opaque primitives, and of the
+textured ones every texel without bit 15) without blending; pass 2, when
+the batch has semi-transparent primitives, the semi-transparent pixels
+(texels with bit 15, or every pixel of an untextured one), blended in the
+shader against a copy of the target's box of those primitives taken after
+pass 1: the GPU's four equations in 5-bit integers, clamped.  As no two
 semi-transparent primitives of a batch overlap, each pixel of pass 2 is
-written once and the order is the GPU's.  (Fixed-function blending was
-the first try: B/2+F/2 with a constant half rounds where the GPU floors,
-and the half-bits pile up in 10 bits until a component comes out one too
-high: 10350 pixels over mission1.)  The mask bit: E6 bit 0 sets alpha;
-E6 bit 1 is blending by the target's alpha in pass 1 and a discard in
-pass 2.
+written once.  The order is kept by a depth buffer: each primitive's
+depth is its place in the drawing order (a count that only grows, the
+depth buffers cleared when it wraps at 2^21), pass 1 writes it with the
+opaque pixels, and pass 2 draws a semi-transparent pixel only where its
+primitive is later than the opaque one there, so an opaque primitive
+drawn over an earlier semi-transparent one joins its batch.  The overlap
+test is a grid of the batch's semi-transparent shapes: boxes, and for
+triangles the triangles themselves, two being apart when an edge of one
+has the other wholly beyond it (by 1/64 of a pixel: GL snaps the vertices
+to its sub-pixel grid) or is exactly an edge of the other with the two on
+its sides (GL's rule, as the GPU's, gives such an edge's pixels to one of
+them): a quad's two triangles, a mesh's neighbours.  (Fixed-function
+blending was the first try: B/2+F/2 with a constant half rounds where the
+GPU floors, and the half-bits pile up in 10 bits until a component comes
+out one too high: 10350 pixels over mission1.)  The mask bit: E6 bit 0
+sets alpha; E6 bit 1 is blending by the target's alpha in pass 1 and a
+discard in pass 2, and with it any primitive overlapping a
+semi-transparent one ends the batch.
 
 **Sub-pixel vertices**: a polygon whose `hint` is a `PsxGlPrecise`
 (`PSXGL_PRECISE_MAGIC`, then each corner's offset from its integer

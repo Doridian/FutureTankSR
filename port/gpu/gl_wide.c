@@ -108,19 +108,21 @@ int psxgl_wide_off(const PsxGl *gl, int w) {
 }
 
 static void screen_free(Screen *s) {
+    psxgl__delete_fbo(&s->fbo);
+    psxgl__delete_fbo(&s->tw_fbo);
     psxgl__free_target(&s->tex, &s->fbo);
     psxgl__free_target(&s->tw_tex, &s->tw_fbo);
     if (s->tw_ms_fbo)
-        glDeleteFramebuffers(1, &s->tw_ms_fbo);
+        psxgl__delete_fbo(&s->tw_ms_fbo);
     if (s->tw_ms_rb)
         glDeleteRenderbuffers(1, &s->tw_ms_rb);
     psxgl__free_target(&s->copy_tex, &s->copy_fbo);
     if (s->ms_fbo)
-        glDeleteFramebuffers(1, &s->ms_fbo);
+        psxgl__delete_fbo(&s->ms_fbo);
     if (s->ms_rb)
         glDeleteRenderbuffers(1, &s->ms_rb);
     s->ms_fbo = s->ms_rb = 0;
-    free(s->b.v);
+    psxgl__batch_free(&s->b);
     memset(s, 0, sizeof *s);
 }
 
@@ -194,8 +196,7 @@ void psxgl__wide_rescale(PsxGl *gl) { screens_free(gl); }
 
 static int screen_make(PsxGl *gl, Screen *s, int x, int y, int w, int h) {
     memset(s, 0, sizeof *s);
-    s->b.v = malloc(sizeof(GlVtx) * MAX_VERTS);
-    if (!s->b.v)
+    if (!psxgl__batch_init(&s->b))
         return 0;
     s->used = 1;
     s->x = x, s->y = y, s->w = w, s->h = h;
