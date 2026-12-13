@@ -2,7 +2,8 @@
    low; bit 0 SELECT, 3 START, 4-7 UP RIGHT DOWN LEFT, 8-11 L2 R2 L1 R1,
    12-15 TRIANGLE CIRCLE CROSS SQUARE), from the keyboard and SDL's game
    controllers, and from --input's script (tools/src/psx_run.c's format,
-   as tools/inputs/ has them: controller 1).  The keys after
+   as tools/inputs/ has them: controller 1; --input2's, controller 2).
+   An online match (netplay.c) then puts in the pads every peer agrees on.  The keys after
    Fuse64's port/host/input.c (the same author: NOTICES.md); --key
    BUTTON=KEY binds others (the page's settings write them). */
 #include <stdio.h>
@@ -40,13 +41,13 @@ static SDL_GameController *pads[2];
 #endif
 
 /* --input: from FRAME on, BUTTON... held, and the ones after `every N`
-   pressed for the last 4 of every N frames, until the next line; `2:BUTTON`
-   is controller 2's (its bits << 16) */
+   pressed for the last 4 of every N frames, until the next line; in the
+   first player's script, `2:BUTTON` is controller 2's */
 #define TAP_FRAMES 4
 static struct step {
     unsigned frame, held, tap, every;
-} *steps;
-static int nsteps;
+} *steps[2];
+static int nsteps[2];
 
 static const struct {
     const char *name;
@@ -121,18 +122,20 @@ static void apply_pokes(void) {
     }
 }
 
-void host_input_script(const char *path) {
+void host_input_script_pad(const char *path, int pad) {
     FILE *f = fopen(path, "r");
     char line[512];
     int lineno = 0;
+    struct step *other = NULL; /* (2:BUTTON's, each line's) */
+    int nother = 0, uses_other = 0;
 
     if (!f) {
         port_fatal("can't read %s\n", path);
     }
     while (fgets(line, sizeof(line), f)) {
         char *tok, *hash = strchr(line, '#');
-        struct step st = { 0, 0, 0, 0 };
-        unsigned *b = &st.held;
+        struct step st = { 0, 0, 0, 0 }, st2 = { 0, 0, 0, 0 };
+        unsigned *b = &st.held, *b2 = &st2.held;
 
         lineno++;
         if (strncmp(line, "#poke", 5) == 0) {
@@ -146,30 +149,32 @@ void host_input_script(const char *path) {
         if (!tok) {
             continue;
         }
-        st.frame = (unsigned) strtoul(tok, NULL, 0);
+        st.frame = st2.frame = (unsigned) strtoul(tok, NULL, 0);
         while ((tok = strtok(NULL, " \t\r\n")) != NULL) {
             size_t k;
-            int pad;
+            unsigned *into = b;
 
             if (strcmp(tok, "-") == 0) {
                 continue;
             }
             if (strcmp(tok, "every") == 0) {
                 tok = strtok(NULL, " \t\r\n");
-                st.every = tok ? (unsigned) strtoul(tok, NULL, 0) : 0;
+                st.every = st2.every = tok ? (unsigned) strtoul(tok, NULL, 0) : 0;
                 if (st.every < 2 * TAP_FRAMES) {
                     port_fatal("%s:%d: bad 'every'\n", path, lineno);
                 }
                 b = &st.tap;
+                b2 = &st2.tap;
                 continue;
             }
-            pad = strncmp(tok, "2:", 2) == 0;
-            if (pad) {
+            if (strncmp(tok, "2:", 2) == 0 && pad == 0) {
                 tok += 2;
+                into = b2;
+                uses_other = 1;
             }
             for (k = 0; k < sizeof(button_names) / sizeof(button_names[0]); k++) {
                 if (strcmp(tok, button_names[k].name) == 0) {
-                    *b |= (unsigned) button_names[k].bit << (pad * 16);
+                    *into |= button_names[k].bit;
                     break;
                 }
             }
@@ -177,29 +182,42 @@ void host_input_script(const char *path) {
                 port_fatal("%s:%d: no button %s\n", path, lineno, tok);
             }
         }
-        steps = realloc(steps, sizeof(*steps) * (size_t) (nsteps + 1));
-        steps[nsteps++] = st;
+        steps[pad] = realloc(steps[pad], sizeof(*steps[pad]) * (size_t) (nsteps[pad] + 1));
+        steps[pad][nsteps[pad]++] = st;
+        other = realloc(other, sizeof(*other) * (size_t) (nother + 1));
+        other[nother++] = st2;
     }
     fclose(f);
+    if (uses_other) {
+        free(steps[1]);
+        steps[1] = other;
+        nsteps[1] = nother;
+    } else {
+        free(other);
+    }
+}
+
+void host_input_script(const char *path) {
+    host_input_script_pad(path, 0);
 }
 
 /* the script's buttons for the frame the vertical blank starts (psx_run's frame
    F: the BIOS reads the pads in the blank at its start) */
-static unsigned script_buttons(void) {
+static uint16_t script_buttons(int pad) {
     unsigned frame = port_vblanks + 1;
     const struct step *s = NULL;
-    unsigned b;
+    uint16_t b;
     int i;
 
-    for (i = 0; i < nsteps && steps[i].frame <= frame; i++) {
-        s = &steps[i];
+    for (i = 0; i < nsteps[pad] && steps[pad][i].frame <= frame; i++) {
+        s = &steps[pad][i];
     }
     if (!s) {
         return 0;
     }
-    b = s->held;
+    b = (uint16_t) s->held;
     if (s->every && (frame - s->frame) % s->every >= s->every - TAP_FRAMES) {
-        b |= s->tap;
+        b |= (uint16_t) s->tap;
     }
     return b;
 }
@@ -296,23 +314,60 @@ void host_input_event(const void *sdl_event) {
 #endif
 }
 
+/* --pads FILE: both pads, frame by frame, as an online match played them
+   (netplay.c's --net-log: "frame pad1 pad2 ..." lines, the pads in hex,
+   active high): the poll at the end of vertical blank n takes frame n -
+   1's line, as the match's did; past the last line, none */
+static uint16_t (*pads_log)[2];
+static unsigned pads_n;
+
+void host_input_pads(const char *path) {
+    FILE *f = fopen(path, "r");
+    char line[256];
+
+    if (!f) {
+        port_fatal("can't read %s\n", path);
+    }
+    while (fgets(line, sizeof(line), f)) {
+        unsigned fr, a, b;
+
+        if (sscanf(line, "%u %x %x", &fr, &a, &b) != 3) {
+            continue;
+        }
+        if (fr >= pads_n) {
+            unsigned n = fr + 1024;
+
+            pads_log = realloc(pads_log, sizeof(*pads_log) * n);
+            memset(pads_log + pads_n, 0, sizeof(*pads_log) * (n - pads_n));
+            pads_n = n;
+        }
+        pads_log[fr][0] = (uint16_t) a;
+        pads_log[fr][1] = (uint16_t) b;
+    }
+    fclose(f);
+}
+
 void host_input_poll(void) {
 #ifdef PORT_HAVE_SDL
     uint16_t b = 0;
     int i;
 #endif
 
-    {
-        unsigned s = nsteps ? script_buttons() : 0;
-
-        down[0] = (uint16_t) s;
-        down[1] = (uint16_t) (s >> 16);
-    }
     if (npokes) {
         apply_pokes();
     }
+    if (pads_log) {
+        unsigned fr = port_vblanks - 1;
+
+        down[0] = fr < pads_n ? pads_log[fr][0] : 0;
+        down[1] = fr < pads_n ? pads_log[fr][1] : 0;
+        return;
+    }
+    down[0] = nsteps[0] ? script_buttons(0) : 0;
+    down[1] = nsteps[1] ? script_buttons(1) : 0;
 #ifdef PORT_HAVE_SDL
     if (host_headless) {
+        host_net_pads(down);
         return;
     }
     {
@@ -357,6 +412,7 @@ void host_input_poll(void) {
         down[i] |= p;
     }
 #endif
+    host_net_pads(down);
 }
 
 uint16_t port_pad_buttons(int port) {

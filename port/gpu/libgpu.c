@@ -79,6 +79,7 @@ PsxSoft *libgpu_port_soft(void) {
 void libgpu_port_set_prim_hint(LibgpuPrimHint hook) { prim_hint = hook; }
 static LibgpuOtWalk ot_walk;
 void libgpu_port_set_ot_walk(LibgpuOtWalk hook) { ot_walk = hook; }
+LibgpuOtWalk libgpu_port_get_ot_walk(void) { return ot_walk; }
 void libgpu_port_set_prim_watch(LibgpuPrimWatch hook) { prim_watch = hook; }
 void libgpu_port_set_draw_hook(void (*fn)(int begin)) { draw_hook = fn; }
 

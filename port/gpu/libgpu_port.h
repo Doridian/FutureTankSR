@@ -56,6 +56,7 @@ void libgpu_port_set_prim_watch(LibgpuPrimWatch hook);
    sends and goes on from.  NULL (the default) turns it off. */
 typedef const void *(*LibgpuOtWalk)(const void *prim);
 void libgpu_port_set_ot_walk(LibgpuOtWalk hook);
+LibgpuOtWalk libgpu_port_get_ot_walk(void); /* (to chain another) */
 /* A primitive's words to the GPU as DrawOTag sends them: with the hint and
    the watcher. */
 void libgpu_port_send_prim(const void *prim);

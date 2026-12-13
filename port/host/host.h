@@ -29,6 +29,12 @@ extern int host_hud_centre;    /* --hud centre */
 extern int host_skip_intro;    /* --skip-intro (1), --no-skip-intro (0): intro.c */
 extern double host_draw_distance; /* --draw-distance N (0: max): distance.c */
 
+extern int host_view_player;   /* --view N: player N-1's own view of two players (-1: split screen) */
+
+/* views.c: --view (its walk of DrawOTag's table attached) */
+void host_views_init(void);
+void host_views_report(void);
+
 /* distance.c: --draw-distance (its walk of DrawOTag's table attached) */
 void host_distance_init(void);
 void host_distance_report(void);
@@ -86,8 +92,24 @@ void host_input_event(const void *sdl_event);
 void host_input_poll(void);
 /* --input: controller 1 from a script (tools/src/psx_run.c's format) */
 void host_input_script(const char *path);
+void host_input_script_pad(const char *path, int pad); /* --input2: controller 2's */
+void host_input_pads(const char *path); /* --pads: both, an online match's (--net-log) */
 /* --key BUTTON=KEY: the keyboard's mapping (SDL's key names) */
 void host_input_key(const char *spec);
+
+/* netplay.c: an online match (--netplay): its options (1 when argv[*i]
+   is one, *i moved past its value), the set-up before the cards and the
+   intro's choice, the room joined and the hellos agreed (before the
+   game's main), the pads each frame (down: the two pads' buttons, active
+   high, as the local sources made them; the match's, both peers' the
+   same, put in their place), the end */
+extern int host_net_on;
+extern int host_net_local;     /* this instance's player, 0 or 1 */
+int host_net_option(int argc, char **argv, int *i);
+void host_net_preinit(void);
+void host_net_init(void);
+void host_net_pads(uint16_t down[2]);
+void host_net_finish(void);
 
 /* timing.c: --timing, the emulator's timing (psx_run's $PSX_RUN_TRACE);
    --timing-hooks lists the hooks for psx_run (the PlayStation's symbol,

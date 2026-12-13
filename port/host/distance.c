@@ -72,6 +72,7 @@
 #endif
 
 double host_draw_distance = 1.0; /* --draw-distance (0: max) */
+extern int host_views_busy;      /* (views.c) */
 
 extern int host_timing_quiet;
 extern unsigned long host_timing_quiet_calls[PORT_TIMING_HOOKS];
@@ -412,7 +413,14 @@ static void far_setup(UnkStruct_800D8DE8 *map, s32 player) {
         Pool *p = &blocks[i].p;
 
         pool_fit(p, p->want);
+        /* each block as new (a patch's two frames' sub-patches, 53F38's
+           func_800640D8, would otherwise point at blocks of the last
+           pass's that are free again: given back twice, drawn twice) */
+        memset(p->base, 0, p->n * p->elem);
         for (j = 0; j < p->n; j++) {
+            if (p->init) {
+                p->init(p->base + j * p->elem);
+            }
             *(void **) (p->base + j * p->elem) = j + 1 < p->n ? p->base + (j + 1) * p->elem : NULL;
         }
         *(void **) ((char *) lists + blocks[i].off) = p->base;
@@ -481,6 +489,13 @@ static void far_collect(UnkStruct_800D8DE8 *map) {
     }
 }
 
+/* the pass's set-up and its primitives, for views.c's pass (the two
+   players' own views, which never run with this one: port_far_view stays
+   out of them) */
+void host_pass_setup(void *map, int player) { far_setup(map, player); }
+void host_pass_collect(void *map) { far_collect(map); }
+const void *host_pass_list(void) { return &far_ot[OT_LEN - 1]; }
+
 int port_far_dist(int d) {
     return busy == 2 ? d * far / 0xC00 : d;
 }
@@ -493,8 +508,9 @@ int port_far_view(void *vmap, int player, void *vcam) {
     u32 seed;
     int k;
 
-    /* (not two players; nor the debugging walk, D_801F8880, which may clear the table) */
-    if (busy || D_801F8578 >= 2 || D_801F8880 != 0 || ds->unk4 != &ot[OT_LEN - 1]) {
+    /* (not two players, nor their own views' pass; nor the debugging walk,
+       D_801F8880, which may clear the table) */
+    if (busy || host_views_busy || D_801F8578 >= 2 || D_801F8880 != 0 || ds->unk4 != &ot[OT_LEN - 1]) {
         return 0;
     }
     if (far == 0) {
