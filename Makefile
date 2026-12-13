@@ -512,13 +512,13 @@ port-check: port $(PORT_EMU_LOG)
 	$(PORT_CHECK) --frames 8-$(PORT_FRAMES) $(PORT_EXCEPTIONS) $(PORT_CHECK_FLAGS) $(PORT_EMU_LOG) $(PORT_CHECK_DIR)/port.log
 
 $(GPU_ORACLE): $(TOOLS_DIR)/src/gpu_oracle.c $(TOOLS_DIR)/src/gpu_oracle_mednafen.cpp \
-		$(wildcard $(TOOLS_DIR)/src/mednafen_shim/*.h) port/gpu/gpu.c port/gpu/gpu_soft.c $(wildcard port/gpu/*.h) \
+		$(wildcard $(TOOLS_DIR)/src/mednafen_shim/*.h) port/gpu/gpu.c port/gpu/gpu_soft.c port/gpu/prof.c $(wildcard port/gpu/*.h) \
 		$(AV_ORACLE_SRC)
 	@mkdir -p $@.o
 	for f in gpu_core gpu_polygon gpu_line gpu_sprite; do \
 		$(CXX) -O2 -w -c $(MED_SHIM) -I $(GPU_ORACLE_MED) -o $@.o/$$f.o $(GPU_ORACLE_MED)/$$f.cpp || exit 1; done
 	$(CXX) -O2 -w -c $(MED_SHIM) -I $(GPU_ORACLE_MED) -o $@.o/driver.o $(TOOLS_DIR)/src/gpu_oracle_mednafen.cpp
-	$(CC) -std=c11 -O2 -g -Wall -o $@ $(TOOLS_DIR)/src/gpu_oracle.c port/gpu/gpu.c port/gpu/gpu_soft.c \
+	$(CC) -std=c11 -O2 -g -Wall -o $@ $(TOOLS_DIR)/src/gpu_oracle.c port/gpu/gpu.c port/gpu/gpu_soft.c port/gpu/prof.c \
 		$@.o/gpu_core.o $@.o/gpu_polygon.o $@.o/gpu_line.o $@.o/gpu_sprite.o $@.o/driver.o -lstdc++ -lm
 
 port-exceptions: $(GPU_ORACLE) $(PORT_EMU_LOG)
