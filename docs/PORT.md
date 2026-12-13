@@ -1004,7 +1004,8 @@ until then, and the BIOS's files take a vertical blank for each frame
 they read or write (`firstfile2` 15, the directory).  With it the boot's
 card check holds the title picture 60 frames longer and the first
 mission's save (save.us.txt) stands still for 116 and 39 frames (2.6 s);
-the card's bytes are the same, the game's frames after it later
+the card the same (us; eu's saved game 2 bytes apart, the mission's state
+when saved), the game's frames after it later
 (card-check).  The async BIOS mode (FASYNC) isn't modelled (the game
 doesn't use it).
 
@@ -1026,7 +1027,7 @@ sides.  card-check (below) takes slot 1's card out before the first
 mission's save (the game says NO MEMORY CARD and saves nothing: shot in
 the check's runs), takes it out and puts it back (saved), starts with
 slot 1 empty and the card in slot 2 and swaps them (saved on it), and
-saves with `--card-timing` (the same card).
+saves with `--card-timing` (the same directory and file header).
 
 **Against the emulator** (`make VERSION=<v> card-check`,
 tools/card_check.py, both versions): the port (gdb winning the first

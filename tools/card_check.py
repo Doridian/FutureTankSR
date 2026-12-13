@@ -23,8 +23,8 @@ loaded in the other, both ways (docs/PORT.md, "Memory cards").
    (--card-timing, libcard.c): slot 1's card taken out before the save
    (the game says NO MEMORY CARD: nothing saved), taken out and put back
    (saved: the game sees the new card), the slots swapped with the card in
-   slot 2 (saved on it), and the save with the card's time (the same card
-   as without, the game's frames later).
+   slot 2 (saved on it), and the save with the card's time (the same
+   directory and file header as without, the game's frames later).
 
 Needs the port built for VERSION, gdb, and psx_run with its core (make
 build/tools/psx_run).  The cards and screens are kept with --keep.
@@ -156,8 +156,11 @@ def hotplug(args, version, save, work, win_frame, frames):
     if bad:
         sys.exit("card_check: cards changed while running: " +
                  ", ".join(f"{n} {'saved' if saved[n] else 'not saved'}" for n in bad))
-    if card["timed"] != card["plain"]:
-        sys.exit("card_check: --card-timing saved another card")
+    # (the saved game is the mission's state when the save was made, which
+    # the card's time moves: the directory and the file's header must match)
+    bad = compare(card["timed"], card["plain"])
+    if bad:
+        sys.exit("card_check: --card-timing saved another card: " + ", ".join(bad))
 
     def frames_of(name):
         return [ln.split()[1] for ln in open(os.path.join(work, name + ".log")) if ln.strip()]
@@ -166,7 +169,7 @@ def hotplug(args, version, save, work, win_frame, frames):
     if first is None:
         sys.exit("card_check: --card-timing changed no frame")
     print(f"card_check: a card taken out before the save: nothing saved; taken out and put back, "
-          f"and swapped into slot 1: saved; --card-timing: the same card, its waits from frame {first + 1}")
+          f"and swapped into slot 1: saved; --card-timing: the same file, its waits from frame {first + 1}")
 
 
 def main():
