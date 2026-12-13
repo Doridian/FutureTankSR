@@ -39,6 +39,12 @@ void libsnd_port_tick(void);
 typedef void (*LibspuTrace)(void *ctx, int kind, unsigned reg, uint16_t value, const uint16_t *data, size_t n);
 void libspu_port_set_trace(LibspuTrace fn, void *ctx);
 
+/* what the libraries' register reads give, from what the SPU has (the
+   replay tests: snd_replay's --emu-timing, an emulator's ENVX); NULL: the
+   SPU's own */
+typedef uint16_t (*LibspuReadHook)(void *ctx, unsigned reg, uint16_t value);
+void libspu_port_set_read_hook(LibspuReadHook fn, void *ctx);
+
 /* samples a wait of the libraries' (_spu_FwaitFs, a busy loop of 240
    iterations) runs the SPU for: about 6300 CPU cycles in PCSX-ReARMed */
 #define LIBSPU_WAIT_SAMPLES 8

@@ -64,6 +64,14 @@ void libspu_port_set_trace(LibspuTrace fn, void *ctx) {
     trace_ctx = ctx;
 }
 
+static LibspuReadHook read_hook;
+static void *read_hook_ctx;
+
+void libspu_port_set_read_hook(LibspuReadHook fn, void *ctx) {
+    read_hook = fn;
+    read_hook_ctx = ctx;
+}
+
 void libspu_port_render_hq(int16_t *out, float *hq, size_t frames) {
     PsxSpu *s = libspu_port_spu();
     for (size_t i = 0; i < frames; i++) {
@@ -99,7 +107,8 @@ void libspu_reg_write(unsigned reg, uint16_t value) {
 }
 
 uint16_t libspu_reg_read(unsigned reg) {
-    return psxspu_read(libspu_port_spu(), reg);
+    uint16_t v = psxspu_read(libspu_port_spu(), reg);
+    return read_hook ? read_hook(read_hook_ctx, reg, v) : v;
 }
 
 #define W(reg, v) libspu_reg_write((reg), (uint16_t)(v))

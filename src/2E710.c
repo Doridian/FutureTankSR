@@ -1789,6 +1789,9 @@ void func_800426F0(UnkStruct_800D8DE8 *map) {
             hit = func_8002092C(p);
             if (hit != NULL) {
                 func_80029944(hit, p->unkB0, p->unkC, p->unk10.unk44);
+#ifdef TARGET_PC
+                port_timing_return("func_80029944"); /* (the stamps below) */
+#endif
                 if (p->unkB0->unk568 != 0 && p->unkB0->unk580 == p) {
                     p->unkC = 0x12;
                     p->unk8 = 0x7A;
@@ -1799,6 +1802,9 @@ void func_800426F0(UnkStruct_800D8DE8 *map) {
                 }
             } else {
                 r = func_8003FCDC(map, p->unkC, &p->unk10, p->unkB0);
+#ifdef TARGET_PC
+                port_timing_return("func_8003FCDC"); /* (the stamps below: the hit's smoke took time) */
+#endif
                 if (r != 0) {
                     if (p->unkB0->unk568 != 0 && p->unkB0->unk580 == p) {
                         if (r == 2) {

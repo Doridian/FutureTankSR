@@ -147,6 +147,7 @@ enum {
     PORT_T_STREAM,
     PORT_T_RAND,
     PORT_T_SRAND,
+    PORT_T_SHOT_GROUND, /* (after the others: the calls' digests keep their numbers) */
     PORT_TIMING_HOOKS
 };
 /* A call whose value the port works out itself, checked against the
