@@ -25,9 +25,19 @@ D_801DE73C +0x8:2%0x14
 # 8-aligned), so a part of an odd number of words measures one more for
 # each such allocation.  Only the measures: nothing reads them but the
 # debug menu.
+D_801F85F0
 D_801F85F4
 D_801F85FC
 D_801F8604
 D_801F860C
 D_801F8610
 D_801F8614
+
+# 2E710's func_8003F4C0 and its twin (a thing of kind 0x4000 going) copy
+# the message's unk1C from the cell as a 0x5000 thing's unk8, eight bytes
+# at +8 of a 0x4000 thing, which has twelve: vz is the first half-word of
+# whatever the heap holds next.  The port allocates in even words, so after
+# a thing of an odd count of words that is the pad, not the next block.
+# Nothing reads a message's or its scheduled event's unk1C.vz (1F950 copies
+# unk1C whole and reads vx and vy).
+D_80090E78 +0x20:2%0x24
