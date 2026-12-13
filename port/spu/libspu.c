@@ -145,6 +145,24 @@ static void timeout(const char *what) {
     printf("SPU:T/O [%s]\n", what);
 }
 
+/* SPU RAM's halfwords from the game's memory, where they are bytes (the
+   disc's VAG data), little-endian, on any host (docs/PORT.md, "Big-endian
+   and 32-bit hosts") */
+static uint16_t le_half(const uint16_t *p) {
+    const uint8_t *b = (const uint8_t *)p;
+    return (uint16_t)(b[0] | b[1] << 8);
+}
+
+static void halves_le(uint16_t *p, size_t n) {
+#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+    for (size_t i = 0; i < n; i++)
+        p[i] = __builtin_bswap16(p[i]);
+#else
+    (void)p;
+    (void)n;
+#endif
+}
+
 static void write_by_io(const uint16_t *addr, uint32_t size) { /* _spu_writeByIO */
     uint16_t stat = R(0x1AE) & 0x7FF;
     W(0x1A6, tsa);
@@ -152,7 +170,7 @@ static void write_by_io(const uint16_t *addr, uint32_t size) { /* _spu_writeByIO
     while (size) {
         uint32_t n = size > 0x40 ? 0x40 : size;
         for (uint32_t i = 0; i < n; i += 2)
-            W(0x1A8, *addr++);
+            W(0x1A8, le_half(addr++));
         W(0x1AA, (R(0x1AA) & 0xFFCF) | 0x10);
         wait_fs();
         if (R(0x1AE) & 0x400) {
@@ -324,6 +342,7 @@ static int32_t spu_t(int32_t mode, uint32_t a1, uint16_t *data, uint32_t size) {
             if (!tmp)
                 abort();
             psxspu_dma_read(s, tmp, n);
+            halves_le(tmp, n);
             memcpy(data, tmp, have * 2);
             free(tmp);
             if (trace)
@@ -335,6 +354,7 @@ static int32_t spu_t(int32_t mode, uint32_t a1, uint16_t *data, uint32_t size) {
             if (!tmp)
                 abort();
             memcpy(tmp, data, have * 2);
+            halves_le(tmp, n);
             if (trace)
                 trace(trace_ctx, 1, 0, 0, tmp, n);
             psxspu_dma_write(s, tmp, n);

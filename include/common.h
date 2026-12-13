@@ -84,6 +84,16 @@ int port_far_dist(int d);
 void port_le16(void *p, uintptr_t n);
 void port_le32(void *p, uintptr_t n);
 void port_le_var(void *var);
+/* n objects of type T (a typedef's name) at p */
+struct PortLeRun { /* (port/host/byteorder.h's) */
+    unsigned off, n, unit;
+};
+void port_le_runs(void *p, uintptr_t n, uintptr_t size, const struct PortLeRun *runs);
+#define port_le_array(p, n, T) \
+    do { \
+        extern const struct PortLeRun port_le_type_##T[]; \
+        port_le_runs((p), (n), sizeof(T), port_le_type_##T); \
+    } while (0)
 #else
 typedef u32 uintptr_t;
 #endif

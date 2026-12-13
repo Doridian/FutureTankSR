@@ -110,6 +110,17 @@ typedef struct UnkStruct_8005C79C {
     /* 0x1A */ s16 unk1A;
     /* 0x1C */ s16 unk1C; /* its id; kinds 9, 10: an index of D_801DED1C.unk46C */
     /* 0x1E */ s16 unk1E; /* the id of the item paired with it (unk24) */
+#if defined(TARGET_PC) && PORT_BIG_ENDIAN
+    /* (a big-endian host lays bitfields out from the word's top: these are
+       the PlayStation's bits of the word's value, the last first) */
+    u32 unk20_13 : 19;
+    u32 unk20_12 : 1;
+    u32 unk20_11 : 1;
+    s32 unk20_10 : 1;
+    u32 unk20_9 : 1;
+    u32 unk20_8 : 1;
+    u32 unk20_0 : 8;
+#else
     /* 0x20 */ u32 unk20_0 : 8; /* the player it is for: 0 either, 1, 2 */
     /* 0x21 */ u32 unk20_8 : 1; /* it can be selected */
     u32 unk20_9 : 1; /* its value steps (func_8005FF90) */
@@ -117,6 +128,7 @@ typedef struct UnkStruct_8005C79C {
     u32 unk20_11 : 1;
     u32 unk20_12 : 1;
     u32 unk20_13 : 19;
+#endif
     /* 0x24 */ struct UnkStruct_8005C79C *unk24; /* the item paired with it */
     /* 0x28 */ CVECTOR unk28[4];
     /* 0x38 */ union {

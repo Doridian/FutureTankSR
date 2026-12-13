@@ -108,7 +108,11 @@ static inline s32 stream_word(UnkStruct_800593A0 *stream) {
 
     p = stream->unk4;
     stream->unk4 = p + 4;
+#ifdef TARGET_PC
+    return (s32) (p[0] | p[1] << 8 | p[2] << 16 | (u32) p[3] << 24); /* (the disc's order) */
+#else
     return *(s32 *) p;
+#endif
 }
 
 /* Moves a text cursor to (x, y), each where it is when < 0 (as
@@ -1140,6 +1144,8 @@ void func_8005C8D4(UnkStruct_8005C8D4 *pic, UnkStruct_800593A0 *stream) {
 #ifdef TARGET_PC
     /* 0x14 bytes: the list node (set below), then unk8..unk12 */
     memcpy(&pic->unk8, stream->unk4 + 0x8, 0xC);
+    port_le32(&pic->unk8, 1);
+    port_le16(&pic->unkC, 4);
     stream->unk4 += 0x14;
 #else
     memcpy(pic, stream->unk4, sizeof(UnkStruct_8005C8D4));
@@ -1155,6 +1161,7 @@ void func_8005C924(UnkStruct_8005C924 *text, UnkStruct_800593A0 *stream) {
     /* 0x14 bytes: the list node and unkC (set below), unk8, unkA, unk10..unk13 */
     memcpy(&text->unk8, stream->unk4 + 0x8, 4);
     memcpy(&text->unk10, stream->unk4 + 0x10, 4);
+    port_le16(&text->unk8, 2);
     stream->unk4 += 0x14;
 #else
     memcpy(text, stream->unk4, sizeof(UnkStruct_8005C924));
@@ -1183,6 +1190,10 @@ void func_8005C9B0(UnkStruct_8005C79C *item, UnkStruct_800593A0 *stream) {
     memcpy(item->unk28, stream->unk4 + 0x28, 0x10);
     memcpy(&item->unk3C, stream->unk4 + 0x3C, 0xC);
     item->unk48 = form_ptr(stream->unk4, 0x48);
+    port_le16(&item->unkC, 4);
+    port_le16(&item->unk18, 4);
+    port_le32((u8 *) &item->unk18 + 8, 1); /* (unk20's bits: 4B16C.h has them by value) */
+    port_le16(&item->unk3C, 4);
     stream->unk4 += 0x4C;
 #else
     memcpy(item, stream->unk4, sizeof(UnkStruct_8005C79C));
@@ -1216,6 +1227,8 @@ void func_8005C9B0(UnkStruct_8005C79C *item, UnkStruct_800593A0 *stream) {
         memcpy(&item->unk48->unk0, stream->unk4, 0x10);
         item->unk48->unk10 = form_ptr(stream->unk4, 0x10);
         memcpy(&item->unk48->unk14, stream->unk4 + 0x14, 0x44);
+        port_le16(&item->unk48->unk0, 8);
+        port_le_array(&item->unk48->unk14, 1, UnkStruct_80043310);
         stream->unk4 += 0x58;
 #else
         memcpy(item->unk48, stream->unk4, sizeof(UnkStruct_8005C9B0));

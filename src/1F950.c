@@ -1532,6 +1532,10 @@ void func_80033094(UnkStruct_800D82D8 *scripts, char *name) {
     } else {
         func_800585B4(&file, scripts, 0xA68);
         func_800585B4(&file, scripts->unkAF4, size);
+#ifdef TARGET_PC
+        port_le32(scripts, 0xA68 / 4); /* (words, the header's and the code's) */
+        port_le32(scripts->unkAF4, (u32) size >> 2);
+#endif
         func_80058618(&file);
         if (scripts->unk0 != 0xA12C) {
             func_8003307C(scripts);

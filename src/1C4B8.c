@@ -147,28 +147,88 @@ s32 func_8002BEA0(s32 at, s32 percent) {
     func_8002C43C(D_80010C18, name, at, D_801F8584, percent);
     if (func_800584B8(&file, name) != 0) {
         func_800585B4(&file, &version, 4);
+#ifdef TARGET_PC
+        port_le32(&version, 1); /* (the disc's words: the host's order, as each arrives) */
+#endif
         if (version == 0x1012) {
             func_800585B4(&file, &D_800D62E0, 0x42);
+#ifdef TARGET_PC
+            port_le_var(&D_800D62E0);
+#endif
             func_800585B4(&file, &D_800D6324, 0x42);
+#ifdef TARGET_PC
+            port_le_var(&D_800D6324);
+#endif
             func_800585B4(&file, &D_800D20E8, 0x98);
+#ifdef TARGET_PC
+            port_le_var(&D_800D20E8);
+#endif
             func_800585B4(&file, &D_800D48DC, 0x80);
+#ifdef TARGET_PC
+            port_le_var(&D_800D48DC);
+#endif
             func_800585B4(&file, &D_800D45DC, 0x180);
+#ifdef TARGET_PC
+            port_le_var(&D_800D45DC);
+#endif
             func_800585B4(&file, &D_800D475C, 0x180);
+#ifdef TARGET_PC
+            port_le_var(&D_800D475C);
+#endif
             func_800585B4(&file, &D_800D495C, 0x156);
+#ifdef TARGET_PC
+            port_le_var(&D_800D495C);
+#endif
             func_800585B4(&file, &D_800D4AB4, 0x120);
+#ifdef TARGET_PC
+            port_le_var(&D_800D4AB4);
+#endif
             func_800585B4(&file, &D_800D38B0, 0x9D8);
+#ifdef TARGET_PC
+            port_le_var(&D_800D38B0);
+#endif
             func_800585B4(&file, &D_800D2F60, 0x48);
+#ifdef TARGET_PC
+            port_le_var(&D_800D2F60);
+#endif
             func_800585B4(&file, &D_800D2FA8, 0x908);
+#ifdef TARGET_PC
+            port_le_var(&D_800D2FA8);
+#endif
             func_800585B4(&file, &D_800D2190, 0xB88);
+#ifdef TARGET_PC
+            port_le_var(&D_800D2190);
+#endif
             func_800585B4(&file, &D_800D2D18, 0x248);
+#ifdef TARGET_PC
+            port_le_var(&D_800D2D18);
+#endif
             func_800585B4(&file, &D_800D4BD4, 0x50C);
+#ifdef TARGET_PC
+            port_le_var(&D_800D4BD4);
+#endif
             func_800585B4(&file, &D_800D4288, 0x340);
+#ifdef TARGET_PC
+            port_le_var(&D_800D4288);
+#endif
             func_800585B4(&file, &D_800D50E0, 0x1200);
+#ifdef TARGET_PC
+            port_le_var(&D_800D50E0);
+#endif
             func_800585B4(&file, &D_800D45C8, 0x14);
+#ifdef TARGET_PC
+            port_le_var(&D_800D45C8);
+#endif
             func_800585B4(&file, &D_801F886C, 4);
+#ifdef TARGET_PC
+            port_le32(&D_801F886C, 1);
+#endif
             D_801F8870 = heap_alloc_bottom(&D_8010304C, D_801F886C * 4);
-            func_800585B4(&file, D_801F8870, D_801F886C * 4);
+            func_800585B4(&file, D_801F8870, D_801F886C * 4); /* (CVECTORs: bytes, 34B68) */
             func_800585B4(&file, &D_801F8878, 4);
+#ifdef TARGET_PC
+            port_le32(&D_801F8878, 1);
+#endif
             i = 0;
             while (1) {
                 if (i >= 4) {
@@ -176,9 +236,15 @@ s32 func_8002BEA0(s32 at, s32 percent) {
                 }
                 D_800D2180[i] = heap_alloc_bottom(&D_8010304C, D_801F8878 * 4);
                 func_800585B4(&file, D_800D2180[i], D_801F8878 * 4);
+#ifdef TARGET_PC
+                port_le32(D_800D2180[i], D_801F8878);
+#endif
                 i++;
             }
             func_800585B4(&file, &D_801F8874, 4);
+#ifdef TARGET_PC
+            port_le32(&D_801F8874, 1);
+#endif
             D_801F887C = heap_alloc_bottom(&D_8010304C, D_801F8874 * sizeof(s16 *));
             i = 0;
             while (1) {
@@ -187,10 +253,19 @@ s32 func_8002BEA0(s32 at, s32 percent) {
                 }
                 D_801F887C[i] = heap_alloc_bottom_b(&D_8010304C, D_801F8878 * 2);
                 func_800585B4(&file, D_801F887C[i], D_801F8878 * 2);
+#ifdef TARGET_PC
+                port_le16(D_801F887C[i], D_801F8878);
+#endif
                 i++;
             }
             func_800585B4(&file, &D_800D1F5C, 0x18C);
+#ifdef TARGET_PC
+            port_le_var(&D_800D1F5C);
+#endif
             func_800585B4(&file, &D_8008EE4C, 0x84);
+#ifdef TARGET_PC
+            port_le_var(&D_8008EE4C);
+#endif
             func_80058618(&file);
             return 1;
         }

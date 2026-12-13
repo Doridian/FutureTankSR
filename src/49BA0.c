@@ -256,7 +256,11 @@ void func_800593A0(UnkStruct_800593A0 *stream, void **dst) {
 
     p = stream->unk4;
     stream->unk4 = p + 4;
+#ifdef TARGET_PC
+    size = p[0] | p[1] << 8 | p[2] << 16 | (u32) p[3] << 24; /* (the disc's order) */
+#else
     size = *(u32 *) p;
+#endif
     if (size <= 80 && size != 0) {
         *dst = heap_alloc_bottom(&D_8010304C, size);
         memcpy(*dst, stream->unk4, size);

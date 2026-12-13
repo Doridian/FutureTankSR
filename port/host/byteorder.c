@@ -56,6 +56,38 @@ static void le64(unsigned char *b, unsigned n) {
 }
 #endif
 
+#if PORT_BIG_ENDIAN
+static void runs_at(unsigned char *base, const PortLeRun *r) {
+    for (; r->n; r++) {
+        unsigned char *b = base + r->off;
+
+        if (r->unit == 2) {
+            port_le16(b, r->n);
+        } else if (r->unit == 4) {
+            port_le32(b, r->n);
+        } else {
+            le64(b, r->n);
+        }
+    }
+}
+#endif
+
+/* n objects of size bytes each at p, by their type's runs (port_le_array) */
+void port_le_runs(void *p, uintptr_t n, uintptr_t size, const struct PortLeRun *runs) {
+#if PORT_BIG_ENDIAN
+    uintptr_t i;
+
+    for (i = 0; i < n; i++) {
+        runs_at((unsigned char *) p + i * size, runs);
+    }
+#else
+    (void) p;
+    (void) n;
+    (void) size;
+    (void) runs;
+#endif
+}
+
 /* a variable the game's C names (gen/byteorder.c has its layout); one it
    doesn't is a bug of the build's */
 void port_le_var(void *var) {
@@ -64,22 +96,10 @@ void port_le_var(void *var) {
 
     for (v = port_le_vars; v->name; v++) {
         void *addr = v->addr ? v->addr : *v->alias;
-        const PortLeRun *r;
-
         if (addr != var) {
             continue;
         }
-        for (r = v->runs; r->n; r++) {
-            unsigned char *b = (unsigned char *) addr + r->off;
-
-            if (r->unit == 2) {
-                port_le16(b, r->n);
-            } else if (r->unit == 4) {
-                port_le32(b, r->n);
-            } else {
-                le64(b, r->n);
-            }
-        }
+        runs_at(addr, v->runs);
         return;
     }
     port_fatal("port_le_var(%p): not a variable gen/byteorder.c has\n", var);
