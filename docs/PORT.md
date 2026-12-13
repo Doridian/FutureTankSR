@@ -86,6 +86,13 @@ futuretanksr [options] DISC.cue
                     (the default: perspective-correct, where the depths are known)
   --filter F        gl above scale 1: the world's textures nearest (the default)
                     or bilinear (after the CLUT lookup)
+  --2d-filter F     gl above scale 1: the 2D art (HUD, menus, pictures, movies) scaled
+                    sharp (the default: sharp bilinear), nearest or xbr ("The 2D art")
+  --pack PATH       gl above scale 1: a resource pack's textures (a .zip or a directory
+                    with a pack.yaml); again for more, the later ones first
+  --no-user-packs   not the packs in the user's data directory's packs/ (a window's
+                    run takes them; a headless one never does)
+  --dump-textures DIR  gl: every texture the game is seen to use, as DIR/NAME.png at exit
   --no-true-color   gl above scale 1: shading cut to 5 bits a component, as the
                     GPU does (the default: in full precision, no banding)
   --precise-stats   the precise path's counts at the end (how its vertices were found)
@@ -1200,6 +1207,143 @@ pictures (frame 4300's hash at max).  The shots are in
 - **The sky's backdrop.**  The skyline drawn into the sky's ring now
   meets real land in front of it.
 
+### Resource packs
+
+A resource pack replaces the game's textures and pictures with the
+player's own, at any whole multiple of their size, in the GL renderer
+above scale 1. It changes only pictures (the proof is below). The idea,
+the zip reader and the YAML parser are DozerEncore's and Fuse64's
+(NOTICES.md); the textures' names are this port's own.
+
+**A pack** is a `.zip` (stored or deflated) or a directory, with a
+`pack.yaml` at its root:
+
+```yaml
+format: 1
+name: my pack                 # optional
+textures:                     # optional: NAME: path in the pack
+  t15-0123456789abcdef: menus/main.png
+```
+
+A texture not listed is looked for as `textures/NAME.png`. Each PNG is
+k times the original's width and height for a whole k (any other size
+is refused with a message). Its alpha is coverage: 0 is transparent (the
+GPU's texel 0x0000), 255 opaque, anything between blended over what is
+there. With several packs the later ones win: first the packs in the
+user's data directory's `packs/` (`$XDG_DATA_HOME/futuretanksr/packs`,
+`%APPDATA%\FutureTankSR\packs`; zips and directories in name order; a
+window's run only, never a headless one, and `--no-user-packs` leaves
+them out), then each `--pack PATH` in order. The page takes one pack
+("Load resource pack", kept in IndexedDB beside the memory card,
+`/save/pack.zip`).
+
+**The names.** A texture is named by its content, not by where a level
+put it in VRAM. Every upload (LoadImage: whole texture pages of 64x256
+halfwords for 4-bit textures or 128x256 for 8-bit ones, TIMs, the
+512x240 full-screen pictures, 4x4 halfwords and up) is a record of its
+rectangle and an FNV-1a 64 hash of its halfwords (low byte first, row by
+row, seeded with its width and height). A record lasts until VRAM under
+it changes: another upload, a fill, a copy, a primitive drawn there. A
+textured polygon whose texels (its texture page's corner plus the range
+of its u, v) lie inside one record is that record's texture:
+
+- `t4-<texels>-<clut>` and `t8-<texels>-<clut>`: a 4-bit or 8-bit
+  texture under one CLUT (the CLUT's 16 or 256 entries hashed as they
+  are when the polygon is drawn);
+- `t4-<texels>` and `t8-<texels>`: the same image under any CLUT
+  (looked for after the CLUT's own name);
+- `t15-<texels>`: a 15-bit image. A `t15` picture uploaded where it is
+  shown (the menus' backgrounds) is drawn from its replacement as it is
+  uploaded.
+
+A polygon sampling part of a texture page samples the same part of the
+page's replacement: the polygon's (u, v) is the record's texel at the
+page's offset in the record. The semi-transparency bit is the original
+texel's (or all set, or all clear, when the original's are so under
+that CLUT), so blending and the mask stay the game's.
+
+**Dumping and making packs.** `--dump-textures DIR` writes, at exit,
+every texture a polygon was seen to sample, as `DIR/NAME.png` (the texels
+sampled, through the CLUT; the rest transparent), and every picture
+uploaded into a display area (`t15`). Mission1's run dumps 201: the menus'
+pictures, the land's, units' and HUD's texture pages and their CLUTs.
+`port/tools/make_pack.py DUMP OUT.zip` makes a pack of a dump, every
+texture upscaled (`--scale 4`, Scale4x by default, `--filter nearest`;
+`--tint R,G,B,A` for a test pack; `--only t15` for some). A dump and
+what is made of it are the game's art: they belong in the player's own
+directories, never in the repository (`scratch/` is ignored).
+
+**What it costs.** The renderer's batches are unchanged (a polygon with
+part-transparent texels is batched as a semi-transparent one, as glyphs
+are). Mission1's 7800 frames at scale 4, headless, take 7.5 s of CPU
+with the sample pack (190 replacements, 4.9 million triangles and 759
+uploads drawn from them) against 5.4 s without; the pack's PNGs are
+decoded once, when first needed.
+
+**The proof.** The renderer draws from the packs; nothing goes back to
+the game. Over mission1 (us, 7800 frames, `setarch -R`, the
+PORT_STATE_SECTIONS build) `--state-log` is identical for the software
+renderer and for GL at scale 4 with `--2d-filter` nearest, sharp and
+xbr, with a Scale4x pack, and with the pack, xbr, 16:9 and
+`--dump-textures` together. `make VERSION=us port-pack-check`
+(tools/port_pack_check.py) does it from scratch: it dumps the textures,
+makes a pack of them tinted magenta, and runs the port with and without
+it; the pack's replacements must be drawn, the sound and the dump run's
+pictures must be unchanged, and so must `--state-log` (with the pack,
+and with xbr). Every changed pixel in 26 shots must move toward magenta
+(9,806,300 of 9,806,755 do; the rest, under one in 10,000, are texel
+edges further off and a red marker drawn under an animated CLUT). With
+no pack the GL renderer's pictures at scale 1 are the software
+renderer's (the same 7800 hashes), and `make gl-check`, `make
+port-check` and `make port-determinism` are unchanged.
+
+**The limits.**
+
+- **Shades of one texture.** The land's texture pages are drawn under
+  16 to 49 CLUTs each (the fog's 16 steps, the lighting), so a `t4-<texels>`
+  replacement, drawn the same under all of them, loses the fog and the
+  shading; one for each CLUT name keeps them, at the cost of many files.
+  Tinting an any-CLUT replacement by how its CLUT differs from a reference
+  CLUT is not written.
+- **Animated CLUTs** (the CLUT at 544,360 is uploaded 6003 times in
+  mission1) give a `<clut>` name for each step; an any-CLUT replacement
+  doesn't animate.
+- **What isn't a record**: textures drawn by the game into VRAM (a
+  record dies when drawn on), a polygon whose texels span two uploads,
+  and uploads under 4x4. These keep the original texels.
+- Scale 1 and the software renderer draw no replacement; eu's names
+  haven't been compared with us's.
+
+### The 2D art
+
+`--2d-filter nearest|sharp|xbr` (GL above scale 1; the default `sharp`)
+scales the game's 2D art: a textured quad square to the screen, its u
+along x and its v along y, with no precise GTE hint (so not a polygon of
+the world) and no texture window. In mission1 that is the HUD, the menus,
+the pictures and the movies (the game draws its 2D as POLY_FT4, never as
+sprites). Pictures drawn straight into VRAM by upload (the menus'
+backgrounds, the movies' strips) are scaled with it.
+
+- `nearest`: the GPU's texel for each pixel. At 4x a picture stretched
+  from 256 to 320 pixels has columns 4 and 8 pixels wide unevenly.
+- `sharp`: sharp bilinear. Each texel's run of whole pixels is kept, and
+  the bilinear weight is squeezed into the run's last pixel:
+  `(f - 0.5) * floor(S / texels a pixel) + 0.5`, clamped. A texel that is
+  a native pixel (the HUD, the menus' text) is exactly the GPU's nearest
+  texel, and a stretched picture has even columns with a one-pixel blend
+  between them. Uploads at a whole scale are as `nearest`.
+- `xbr`: xBR level 1. Each texel's corner nearest the sample is cut
+  along a diagonal where the edge rule finds one (the 4x4 neighbourhood's
+  weighted colour distances); transparent texels are weighted out. It
+  rounds the diagonals of the menus' tiles and the HUD's line art (which
+  gets a little bolder) and smooths the pictures.
+
+A quad samples only its own texels (GlExtra's `uvb`), so no filter
+reaches into a neighbour on the texture page. A replacement from a pack
+is sampled bilinearly, within the polygon's own texels too. Shots at 4x of the menus, the
+HUD and the mission with each filter, with and without the sample pack,
+are in `scratch/packs/shots/`.
+
 ## WebAssembly
 
 The same build for wasm32 with emscripten (after DozerEncore's and
@@ -1289,7 +1433,9 @@ second after the game writes it (`port_card_flush` tells web.c); the
 options as settings kept in `localStorage`: the resolution (`--scale`:
 the window's, 1-4), the shape (`--aspect`: the window's, 4:3, 16:9,
 21:9), the HUD (`--hud`), anti-aliasing (`--msaa`), in-between frames
-(`--interpolate`), high-res text (`--hd-text`), dithering; `?args=` adds
+(`--interpolate`), high-res text (`--hd-text`), dithering; one resource
+pack ("Load resource pack": kept in IDBFS as `/save/pack.zip`, passed as
+`--pack`; "Resource packs", above); `?args=` adds
 options (`?args=--renderer%20soft`), `?env=` environment.  The canvas
 fills the page above its panel; SDL makes its pixels the display's for
 that size, and the page passes any change of its stage (the panel, full
@@ -1398,8 +1544,9 @@ libepoxy) and the page's zip are what a release carries.
 
 ### Renderers
 
-The GL renderer's next steps: the 2D art scaled cleanly (an integer or
-sharp-bilinear scale, or replacements).
+The GL renderer's next steps: resource packs' replacements that keep
+the fog's and the lighting's CLUT shades ("Resource packs", the limits);
+replacements for textures the game draws into VRAM.
 
 ### Enhancements
 
@@ -1422,6 +1569,9 @@ them in full):
 - the PlayStation's artefacts optional: sub-pixel vertices, perspective-
   correct texturing, filtering, true colour, dithering (written: "The
   precise GTE path", above; filtering off by default);
+- the 2D art scaled cleanly, `--2d-filter` (written: "The 2D art",
+  above; sharp bilinear by default), and resource packs (written:
+  `--pack`, "Resource packs", above);
 - `--draw-distance N` (written: "Draw distance", above; off by default,
   up to 2.5) and `--skip-intro` (written: "Skipping the logos and the
   introductions", above);

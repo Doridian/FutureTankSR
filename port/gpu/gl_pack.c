@@ -22,10 +22,12 @@
  * bilinear), placed in shelves the first time a polygon needs them; a
  * polygon carries its replacement's atlas origin, box, scale and layer
  * (GlVtx's rb, rbox, rk) and the shader samples it in place of the texels
- * (gpu_gl.c's FS_DRAW, the functions here).  Alpha is coverage: under half
- * a step transparent (the GPU's texel 0x0000), part-covered pixels blended
- * over what is there in pass 2 (as --hd-text's glyph edges), so such a
- * polygon is batched as a semi-transparent one.  The semi-transparency bit
+ * (gpu_gl.c's FS_DRAW, the functions here).  Alpha is coverage: where the
+ * polygon's texels in the replacement are all opaque or clear (alpha 255 or
+ * 0), the filtered alpha cut at half (the GPU's texel 0x0000 transparent);
+ * where one is part-transparent, part-covered pixels blended over what is
+ * there in pass 2 (as --hd-text's glyph edges), so such a polygon is
+ * batched as a semi-transparent one.  The semi-transparency bit
  * is the original texel's, or every texel's when the original's are all
  * set or all clear under that CLUT.  An upload of a picture whose t15
  * replacement there is (the menus' backgrounds) is drawn into the target

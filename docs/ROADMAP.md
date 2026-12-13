@@ -321,8 +321,12 @@ in NOTICES.md.
         texturing, bilinear after the CLUT (`--filter`, off by default),
         true colour, dithering off above scale 1; the land's LOD
         T-junctions are its mesh's and stay;
-      - the 2D art scaled cleanly (an integer or sharp-bilinear scale,
-        or a resource pack's replacement).
+      - [x] **the 2D art scaled cleanly** (an integer or sharp-bilinear
+        scale, or a resource pack's replacement).  *Written* (docs/
+        PORT.md, "The 2D art"): `--2d-filter nearest|sharp|xbr`, sharp
+        bilinear by default, for the quads square to the screen with no
+        GTE hint and for pictures uploaded where they are shown; the
+        HUD's line art at a native pixel a texel stays the GPU's;
       - [x] **a longer draw distance** (`--draw-distance N|max`): the
         world drawn N times as far, the fog with it.  *Written* (docs/
         PORT.md, "Draw distance"): the view's drawing run again by the
@@ -346,7 +350,15 @@ in NOTICES.md.
       in the browser (DozerEncore's docs/PORT.md, "Performance", took five
       rounds), with the gameplay digest unchanged.
 - [ ] **Resource packs** (replacement textures, as DozerEncore's) and
-      later mod support.
+      later mod support.  *Written* (docs/PORT.md, "Resource packs"):
+      the textures named by their content (a hash of the uploaded
+      texels, and of the CLUT), `--pack` (zips or directories with a
+      `pack.yaml`, any whole multiple of the size), the user's `packs/`,
+      the page's "Load resource pack", `--dump-textures` and
+      `port/tools/make_pack.py`; `--state-log` the same with and without
+      a pack (`make port-pack-check`).  Left: replacements that keep the
+      fog's and the lighting's CLUT shades, textures the game draws into
+      VRAM, eu's names, mod support.
 - [ ] **Multiplayer: every player sees their own full view.**  The
       game's two-player mode is split-screen on one PlayStation.  In the
       port, each player gets a view of their own, the same as
