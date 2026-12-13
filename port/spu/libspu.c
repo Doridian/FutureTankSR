@@ -36,6 +36,7 @@ static void *trace_ctx;
 /* samples the libraries' waits ran ahead, for libspu_port_render() */
 #define AHEAD_MAX 4096
 static int16_t ahead[AHEAD_MAX][2];
+static float ahead_hq[AHEAD_MAX][2]; /* the SPU's high-quality output beside them */
 static size_t ahead_r, ahead_n;
 
 void libspu_port_init(PsxSpu *s) {
@@ -63,17 +64,32 @@ void libspu_port_set_trace(LibspuTrace fn, void *ctx) {
     trace_ctx = ctx;
 }
 
-void libspu_port_render(int16_t *out, size_t frames) {
+void libspu_port_render_hq(int16_t *out, float *hq, size_t frames) {
     PsxSpu *s = libspu_port_spu();
     for (size_t i = 0; i < frames; i++) {
+        float h[2];
         if (ahead_n) {
             out[2 * i] = ahead[ahead_r][0];
             out[2 * i + 1] = ahead[ahead_r][1];
+            h[0] = ahead_hq[ahead_r][0];
+            h[1] = ahead_hq[ahead_r][1];
             ahead_r = (ahead_r + 1) % AHEAD_MAX;
             ahead_n--;
         } else
-            psxspu_tick(s, out + 2 * i);
+            psxspu_tick_hq(s, out + 2 * i, h);
+        if (hq) {
+            hq[2 * i] = h[0];
+            hq[2 * i + 1] = h[1];
+        }
     }
+}
+
+void libspu_port_render(int16_t *out, size_t frames) {
+    libspu_port_render_hq(out, NULL, frames);
+}
+
+size_t libspu_port_ahead(void) {
+    return ahead_n;
 }
 
 void libspu_reg_write(unsigned reg, uint16_t value) {
@@ -136,7 +152,8 @@ static void wait_fs(void) { /* _spu_FwaitFs */
     if (trace)
         trace(trace_ctx, 3, 0, 0, NULL, LIBSPU_WAIT_SAMPLES);
     for (int i = 0; i < LIBSPU_WAIT_SAMPLES && ahead_n < AHEAD_MAX; i++) {
-        psxspu_tick(s, ahead[(ahead_r + ahead_n) % AHEAD_MAX]);
+        size_t k = (ahead_r + ahead_n) % AHEAD_MAX;
+        psxspu_tick_hq(s, ahead[k], ahead_hq[k]);
         ahead_n++;
     }
 }
