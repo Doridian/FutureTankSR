@@ -59,6 +59,7 @@
 #include "host.h"
 #include "port.h"
 #include "libgpu_port.h"
+#include "prof.h"
 
 #define OT_LEN 0x800
 #define FAR_MAX 0x1E00   /* 2.5 times 0xC00: a quarter of the depth under 0x800 */
@@ -537,8 +538,11 @@ int port_far_view(void *vmap, int player, void *vcam) {
     walking = 0;
 
     /* the pass, on the state taken */
+    prof_enter(PROF_FAR_STATE);
     host_game_state_save(state);
+    prof_leave();
     seed = port_rand_seed();
+    prof_enter(PROF_FAR_PASS);
     far_setup(map, player);
     busy = 2;
     host_timing_quiet = 1;
@@ -546,7 +550,10 @@ int port_far_view(void *vmap, int player, void *vcam) {
     host_timing_quiet = 0;
     busy = 1;
     far_collect(map);
+    prof_leave();
+    prof_enter(PROF_FAR_STATE);
     host_game_state_restore(state);
+    prof_leave();
     port_rand_set_seed(seed);
     if (check_state) {
         const char *v;

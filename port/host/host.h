@@ -61,6 +61,7 @@ int host_gl_init(void);
 const uint32_t *host_gl_picture(int *w, int *h); /* RGBA bytes at the internal resolution */
 void host_gl_present(void);
 int host_gl_display_hz(void);      /* the window's display's refresh (0: unknown, headless) */
+double host_gl_bench(void);       /* --bench: the GL renderer's counts this frame (prof.h), the GPU's ms of a recent frame (-1: none) */
 
 /* wide.c: widescreen (--aspect's value: 0 for 4:3, -1 the window's; the
    GL renderer's hooks) */

@@ -97,9 +97,12 @@ static struct {
     uint64_t addr_full;          /* stores dropped: an epoch's table full */
 } st;
 
+/* an address's first slot: a primitive's corners (within 64 bytes, a word
+   apart) in neighbouring slots, so that its stores and its lookups touch a
+   cache line or two rather than one each */
 static inline uint32_t hash_ptr(uintptr_t a) {
-    uint64_t x = (uint64_t) a * 0x9E3779B97F4A7C15ull;
-    return (uint32_t) (x >> (64 - ADDR_BITS));
+    uint64_t x = (uint64_t) (a >> 6) * 0x9E3779B97F4A7C15ull;
+    return ((uint32_t) (x >> (64 - ADDR_BITS + 4)) << 4) | (uint32_t) ((a >> 2) & 15);
 }
 
 /* the table of addresses written now (emptied when its epoch begins) */
@@ -186,14 +189,15 @@ static int find(const void *addr, int16_t x, int16_t y, float *dx, float *dy, fl
         a = addr_slot(o, (uintptr_t) addr);
     uint32_t key = (uint16_t) x | (uint32_t) (uint16_t) y << 16;
     const ValueEntry *v = &values[hash_val(key)];
-    int vok = v->stamp && v->key == key && now - v->stamp <= VALUE_AGE;
     if (a->addr && a->isx == x && a->isy == y) {
         *dx = a->dx, *dy = a->dy, *w = a->w;
-        if (vok && (v->dx != a->dx || v->dy != a->dy))
+        /* (the value looked up only for the count: a cache miss) */
+        if (precise_stats && v->stamp && v->key == key && now - v->stamp <= VALUE_AGE &&
+            (v->dx != a->dx || v->dy != a->dy))
             st.value_disagree++;
         return 1;
     }
-    if (vok) {
+    if (v->stamp && v->key == key && now - v->stamp <= VALUE_AGE) {
         *dx = v->dx, *dy = v->dy, *w = v->w;
         return 2;
     }

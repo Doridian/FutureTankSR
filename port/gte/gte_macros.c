@@ -56,6 +56,15 @@ int port_gtewatch_add(const PortGteWatch *w) {
     return 1;
 }
 
+void port_gtewatch_remove(const PortGteWatch *w) {
+    int n = 0;
+    for (int i = 0; i < nwatchers; i++)
+        if (watchers[i] != w)
+            watchers[n++] = watchers[i];
+    nwatchers = n;
+    port_gtewatch = nwatchers == 0 ? NULL : nwatchers == 1 ? watchers[0] : &fan;
+}
+
 PsxGte *port_gte(void) {
     return &gte;
 }
