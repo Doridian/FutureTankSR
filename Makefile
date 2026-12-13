@@ -543,6 +543,63 @@ port-determinism: port
 	tools/port_determinism.sh $(PORT_EXE) disc/$(VERSION)/*.cue $(PORT_INPUT) $(PORT_FRAMES) \
 		$(PORT_DET_RUNS) $(BUILD_DIR)/port-determinism
 
+# Other hosts (docs/PORT.md, "Big-endian and 32-bit hosts"): the port
+# cross-built with zig cc for each of PORT_HOSTS (s390x: big-endian, run
+# under qemu-s390x; i386: 32-bit) into build/port-<host>[-eu]; mission1's
+# picture hashes, the digest of the game's variables and the sound must be
+# this host's (tools/port_hosts_check.sh, into build/<v>/port-hosts/).
+PORT_HOSTS     ?= s390x i386
+
+# The committed references (docs/PORT.md, "References"): port/ref/<script>.<v>.txt
+# has, for each frame of the script's run (the port alone, headless, the
+# software renderer, no sound), the picture's hash and the digest of the
+# game's variables (--digest-log): hashes only.  port-ref writes it,
+# port-ref-check runs the port and compares.  port-ram-check compares the
+# game's variables with the emulator's RAM at the script's checkpoints
+# (its `# frames:` line), the port run on the emulator's timing as
+# port-check does (port/tools/ram_compare.py; the variables that differ
+# for a known reason go in port/ref/ram_known.<v>.txt, none yet).
+PORT_REF        = port/ref/$(PORT_SCRIPT).$(VERSION).txt
+PORT_REF_RUN    = nice -n 10 $(PORT_EXE) --headless -q --no-sound --renderer soft --frames $(PORT_FRAMES) \
+		--input $(PORT_INPUT) --digest-log $(PORT_CHECK_DIR)/ref.txt disc/$(VERSION)/*.cue
+PORT_RAM_FRAMES = $(shell sed -n 's/^\# frames: *//p' $(PORT_INPUT))
+PORT_RAM_KNOWN  = port/ref/ram_known.$(VERSION).txt
+
+.PHONY: port-hosts-check port-ref port-ref-check port-ram-check
+port-hosts-check: port
+	tools/port_hosts_check.sh $(PORT_EXE) $(VERSION) disc/$(VERSION)/*.cue $(PORT_INPUT) $(PORT_FRAMES) \
+		$(BUILD_DIR)/port-hosts $(PORT_HOSTS)
+
+port-ref: port
+	@mkdir -p $(PORT_CHECK_DIR) port/ref
+	$(PORT_REF_RUN)
+	{ echo "# $(PORT_REF): the port's run of $(PORT_INPUT), $(PORT_FRAMES) frames"; \
+	  echo "# (make VERSION=$(VERSION) port-ref): frame, the picture's hash, the digest of"; \
+	  echo "# the game's variables (port/host/digest.c). Hashes only."; \
+	  cat $(PORT_CHECK_DIR)/ref.txt; } >$(PORT_REF)
+
+port-ref-check: port
+	@mkdir -p $(PORT_CHECK_DIR)
+	$(PORT_REF_RUN)
+	grep -v '^#' $(PORT_REF) | diff -q - $(PORT_CHECK_DIR)/ref.txt >/dev/null \
+		|| { grep -v '^#' $(PORT_REF) | paste -d' ' - $(PORT_CHECK_DIR)/ref.txt \
+		     | awk '$$2 != $$5 || $$3 != $$6 { print "$(PORT_REF): frame " $$1 " differs (" \
+		       ($$2 != $$5 ? "the picture" : "the game'"'"'s variables") ")"; exit }'; exit 1; }
+	@echo "$(PORT_REF): $(PORT_FRAMES) frames, every picture and the game's variables the same"
+
+port-ram-check: port $(PORT_EMU_LOG)
+	@mkdir -p $(PORT_CHECK_DIR)/ram
+	nice -n 10 $(PSX_RUN) $(PSX_CORE) $(CUE) $(PORT_CHECK_DIR)/ram $(PORT_RAM_FRAMES) $(PORT_INPUT) >/dev/null
+	nice -n 10 $(PORT_EXE) --headless -q --no-sound --frames $(lastword $(subst $(comma), ,$(PORT_RAM_FRAMES))) \
+		--input $(PORT_INPUT) $(PORT_TIMING) --digest-log $(PORT_CHECK_DIR)/ram/port \
+		--digest-at $(PORT_RAM_FRAMES) disc/$(VERSION)/*.cue
+	status=0; for f in $(subst $(comma), ,$(PORT_RAM_FRAMES)); do \
+		printf 'frame %s: ' $$f; \
+		$(PYTHON) port/tools/ram_compare.py --gen $(PORT_BUILD)/gen --mask $(PORT_CHECK_DIR)/ram/port.mask \
+			$(if $(wildcard $(PORT_RAM_KNOWN)),--allow $(PORT_RAM_KNOWN)) $(PORT_RAM_FLAGS) \
+			$(PORT_CHECK_DIR)/ram/$$f.ram $(PORT_CHECK_DIR)/ram/port.$$f.ram || status=1; \
+	done; exit $$status
+
 # Resource packs (docs/PORT.md, "Resource packs"): the GL renderer's
 # textures dumped, a tinted pack made of them (port/tools/make_pack.py),
 # the port run with and without it; the pack must be drawn, change only

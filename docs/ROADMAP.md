@@ -268,9 +268,14 @@ in NOTICES.md.
 - [ ] **Deterministic from the start**: headless runs against committed
       references, the gameplay state's digest equal to an emulator's
       (the shift check's harness, phase 2), sanitizers, a big-endian and
-      a 32-bit host, as in DozerEncore.  (The 32-bit host: wasm32 under
-      node gives native's pictures and sound over mission1, docs/PORT.md
-      "WebAssembly".)
+      a 32-bit host, as in DozerEncore.  Done: the committed references
+      (`port/ref/mission1.<v>.txt`, `make port-ref-check`), the digest
+      of the game's variables, the same on every host, the big-endian
+      (s390x) and 32-bit (i386, and wasm32) hosts giving x86-64's
+      pictures, digests and sound (`make port-hosts-check`), the
+      sanitizers.  Left: the variables against the emulator's RAM
+      (`make port-ram-check`) agree but for the differences docs/PORT.md
+      "References" lists.
 - [ ] **Enhancements**, each on by default in a window, each with a
       `--no-` option, none of them changing the simulation (the gameplay
       digest is the same with every one on or off), all of them in the

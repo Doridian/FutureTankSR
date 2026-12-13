@@ -479,6 +479,68 @@ fourteen runs at once are the same.  The check runs GL with
 `AMD_DEBUG=nodcc,nooptvariant`.  (On the port's side, GLSL's `precise`
 would pin that arithmetic, but GLSL 3.30 and ES 3.00 haven't it.)
 
+### References
+
+```
+make VERSION=us port-ref-check                      # ~25 s: the run against port/ref/mission1.us.txt
+make VERSION=us port-ref                            # writes it again
+make VERSION=us port-ram-check                      # the game's variables against the emulator's RAM
+```
+
+`port/ref/<script>.<v>.txt` (mission1's, us and eu) is committed: for
+each of the run's frames (the port alone, headless, software renderer, no
+sound, mission1's input), the picture's hash and a digest of the game's
+variables, nothing of the game's.  `port-ref-check` runs the port and
+says the first frame whose picture or variables differ.
+
+**The digest** (`--digest-log FILE`, port/host/digest.c) is of every
+variable the game's C defines and every one of the asm's it reads, each
+as the PlayStation lays it out (gen/digest.c: exe_data.py's probes of
+both layouts): its scalars little-endian at their PlayStation offsets,
+of each pointer only whether it is NULL, no padding.  So it is the same
+on every host (32-bit, big-endian: above), and the bytes it digests are
+the ones the emulator's RAM has at the same addresses.  Left out
+(exe_data.py's `DIGEST_POOLS`, each with its reason): the heap's and the
+second arena's words (game/heap.h's `D_8010304C`, twice the size on the
+port, and B9E8's `D_801E7D08`: memory the game hands out, holding
+structures with pointers); the marks of how much of the heap things took
+and where its bottom and top were (28D28's `D_801F85EC`..., the
+scripts', the level's), which depend on the size of a pointer; the
+spawn points' SVECTOR pads (`D_800D1EFC`: heap garbage 28D28 never
+writes); `D_801DF20C`'s TIM `crect`, which the copy of the background's
+name past its 20 bytes reaches where a pointer is 4 bytes and doesn't
+where it is 8; and 9 variables whose types the probes can't lay out
+(arrays of function pointers, arrays without a size).  A word the game
+writes as bytes is taken as bytes (`DIGEST_BYTES`: `D_801DF20C`'s TIM
+mode, under that name).
+`--digest-at N,...` writes those frames' variables as a 2 MiB RAM image
+and a mask of their bytes.
+
+**Against the emulator** (`port-ram-check`): psx_run dumps the RAM at
+mission1's 16 checkpoints, the port (on the emulator's timing, as
+port-check) writes its images at the same frames, and
+port/tools/ram_compare.py compares them variable by variable, scalar by
+scalar.  us, 2026-12-12: of 260 variables (473579 bytes), 247 to 258 the
+same at each checkpoint, 30 to 2836 bytes differing.  What differs (none
+of it explained to the end yet; `--allow FILE`, port/ref/ram_known.<v>.txt,
+would list what is):
+
+- the second controller: the emulator has none plugged in (its buffer
+  0xFF, the buttons 0xFFFF), the port a digital pad with no buttons down;
+- values that change within a frame (`D_801F8540`, the vblanks the last
+  frame took; 53738's root-counter spans), and at frame 1000 the frame
+  count stamped into the objects of D924's pools, 2 apart: the
+  emulator's dump and the port's are taken at different points of the
+  game's frame, or the boot's frames are counted differently;
+- halfwords of unions and placeholders whose other member is a pointer
+  (`8005 0000`: an address's high half on the PlayStation, the port's
+  pointer elsewhere): D924's object pools, the units;
+- 49BA0's sound state (`D_8008EBD0`) and the movie player's
+  (`D_801F8C28`) in a few fields.
+
+`port-hosts-check` (below) compares the same digest across hosts, where
+it must be the same in every frame.
+
 ## How it works
 
 ### The build
@@ -2014,7 +2076,8 @@ cmake --build build/port-macos
 
 ### Cross builds
 
-`port/tools/cross-<target>.cmake` (`win64`, `aarch64`, `macos`) build
+`port/tools/cross-<target>.cmake` (`win64`, `aarch64`, `macos`, and
+`s390x` and `i386`: "Big-endian and 32-bit hosts" below) build
 the port with zig cc (Fuse64's `cross-zig.cmake`; zig is `$ZIG`, the
 PATH's, or `~/.local/opt/zig/zig`): static, headless executables
 (`aarch64-linux-musl` for arm64 Linux) that wine and qemu-aarch64 run
@@ -2037,6 +2100,73 @@ arm64, run in its container under qemu) and the x86-64 AppImage (clang
 (native, wine and zig's aarch64).
 CI has no disc, so there its packages only start (`--help`,
 `--version`).
+
+### Big-endian and 32-bit hosts
+
+```
+make VERSION=us port-hosts-check                    # build/port-s390x, build/port-i386; build/us/port-hosts/
+make VERSION=us port-hosts-check PORT_HOSTS=i386
+```
+
+builds the port for each of `PORT_HOSTS` with zig cc
+(`port/tools/cross-s390x.cmake`: big-endian 64-bit Linux, run under
+qemu-s390x; `cross-i386.cmake`: 32-bit x86 Linux, run here), runs it and
+this host's port over mission1 headless with the software renderer, and
+compares every frame's picture hash, the digest of the game's variables
+(`--digest-log`, "References" above) and the sound (`--wav`): they must
+be the same files (tools/port_hosts_check.sh).  The s390x run takes about
+a minute under qemu.  For s390x exe_data.py and game_vars.py read the C
+with zig's own clang and headers (`PORT_AST_ZIG`: cross-zig.cmake writes
+`zig-ast-cc`, a wrapper with zig's include paths), since the host's
+glibc headers don't parse for it.
+
+It holds, us, mission1's 7800 frames (2026-12-12): s390x and i386 give
+x86-64's picture hashes (`85e914c8...`), digests and sound.  Big-endian
+aarch64 was tried first and dropped: zig's clang vectorises the MDEC's
+IDCT table setup into NEON loads that come out wrong there (the tables
+were zeros, under qemu-aarch64_be at least).
+
+**The byte order.**  As DozerEncore decided, the game's memory holds every
+value in the host's order, at its PlayStation offset: the C reads and
+writes its fields as it does on the PlayStation, and data is put in the
+host's order where it arrives from the disc, by its type:
+
+- the executable's data (exe_fill, "The executable's data"): each run of
+  a variable's scalars is swapped by its width as it is copied (unit 2, 4
+  or 8 in gen/exe_fill.c; bytes, padding and pointers aren't), a run of
+  bitfields by the word it is in, and data the C doesn't declare that a
+  pointer points at the start of by the pointer's type (the pads'
+  button tables, 3370's);
+- what the game reads from files: `port_le_var(&var)` after a typed read
+  (a table exe_data.py generates per variable from its type,
+  gen/byteorder.c), `port_le_array(p, n, Type)` for arrays on the heap,
+  `port_le16`/`port_le32` for runs of halfwords or words (images, CLUTs,
+  scripts' code), and the readers that take a word at a time from a
+  stream (28D28's level chunks, 4B16C's forms, 49BA0's blocks) read
+  little-endian bytes; all under `TARGET_PC`, no-ops on a little-endian
+  host;
+- a structure with bitfields that comes from the disc (4B16C's
+  `UnkStruct_8005C79C.unk20`) has them declared the other way round on a
+  big-endian host, which allocates bitfields from the word's top, so
+  that the word's value is the PlayStation's;
+- the libraries convert at their edges: libgpu assembles each GPU
+  command's words from the primitive's fields by the command's kind
+  (colours as bytes, vertices as two halfwords: `prim_words_be`) and
+  writes its log little-endian, LoadImage and StoreImage move halfwords,
+  ReadTIM converts a TIM in place; libpress writes the MDEC's output as
+  halfwords; the GTE stores SXY as two halfwords; libspu's DMA and I/O
+  writes take SPU RAM's halfwords from bytes; libsnd converts a VAB's
+  header in place; the CD's sectors and XA audio are bytes.
+
+What changed: about 50 lines in 8 of the game's files (`TARGET_PC`
+blocks, most a `port_le` call after a read; 3370's pad word built by
+value), the edges of libgpu, libpress, libspu, libsnd and the GTE, and
+exe_data.py's units and tables (port/host/exefill.c, byteorder.c).
+
+**32-bit.**  The port was LP64 first; i386 needed nothing more than
+wasm32 did ("WebAssembly"): the layouts exe_data.py probes are the
+host's, and the pointer-sized heap words (game/heap.h's `HEAP_WORDS`,
+twice the PlayStation's) are room enough for either.
 
 ## Planned
 
@@ -2127,9 +2257,12 @@ them in full):
   host's side.
 - **eu**: runs mission1.eu.txt to its end, the emulator's frame for frame
   but for the emulator's own wrong pixels (`make port-check`, above).
-- **Determinism**: a gameplay digest against the emulator's, committed
-  references for headless runs, a big-endian host (the 32-bit one,
-  wasm32, gives native's pictures and sound: "WebAssembly"); the GL
+- **Determinism**: the game's variables against the emulator's RAM
+  agree but for the heap's marks and the differences "References" lists
+  (the second controller plugged in on the port, values taken at a
+  different point of the frame, unions holding pointers), not yet each
+  explained or made the same; eu's port-hosts-check not run (us's holds);
+  the GL
   renderer's pictures on radeonsi with delta colour compression and its
   background shader variants (a frame now and then, "Determinism" above); the two
   unset reads MemorySanitizer finds (harmless with locals zeroed).
