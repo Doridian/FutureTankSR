@@ -506,6 +506,23 @@ port-determinism: port
 	tools/port_determinism.sh $(PORT_EXE) disc/$(VERSION)/*.cue $(PORT_INPUT) $(PORT_FRAMES) \
 		$(PORT_DET_RUNS) $(BUILD_DIR)/port-determinism
 
+# Resource packs (docs/PORT.md, "Resource packs"): the GL renderer's
+# textures dumped, a tinted pack made of them (port/tools/make_pack.py),
+# the port run with and without it; the pack must be drawn, change only
+# pictures (the sound the same) toward its tint, and leave the game's
+# state alone (--state-log, from PORT_STATE_BUILD: a PORT_STATE_SECTIONS
+# build, made here).  Everything it makes, the game's art, stays in
+# build/<v>/port-pack-check/ (tools/port_pack_check.py).
+PORT_STATE_BUILD ?= build/port-state
+
+.PHONY: port-pack-check
+port-pack-check: port
+	test -f $(PORT_STATE_BUILD)/CMakeCache.txt || cmake -S port -B $(PORT_STATE_BUILD) -G Ninja \
+		-DCMAKE_C_COMPILER=clang -DPORT_VERSION=$(VERSION) -DPORT_STATE_SECTIONS=ON
+	nice -n 10 cmake --build $(PORT_STATE_BUILD)
+	$(PYTHON) tools/port_pack_check.py $(PORT_EXE) disc/$(VERSION)/*.cue $(PORT_INPUT) $(PORT_FRAMES) \
+		$(BUILD_DIR)/port-pack-check --state-exe $(PORT_STATE_BUILD)/futuretanksr
+
 # The port's movies and CD audio (port/mdec/, port/xa/, their READMEs):
 # - test_mdec, test_xa (in selftest): disc-free unit tests.
 # - av-oracle-check (in selftest): port/mdec's MDEC and port/xa's decoder
