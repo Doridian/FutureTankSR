@@ -1767,8 +1767,10 @@ checkout's `scratch/mp/` (not in git).
 - **One window per instance.**  Two windows from one simulation, one
   for each player at one machine, aren't written.  Two players at one
   machine have the split screen, as on the PlayStation.
-- **Not checked on eu.**  eu has no versus scripts yet.  Its screen is
-  0x100 lines high, and views.c takes that into account.
+- **Little checked on eu.**  eu's versus scripts (versus.eu.txt,
+  versus2.eu.txt) pass `make VERSION=eu port-net-check`; the views
+  themselves weren't looked at on eu.  Its screen is 0x100 lines high, and
+  views.c takes that into account.
 
 ## Performance
 

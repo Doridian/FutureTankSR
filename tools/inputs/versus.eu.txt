@@ -1,0 +1,41 @@
+# Controller 1 of the two-player game (eu, PAL: 50 frames a second), from
+# power-on with blank memory cards, with tools/inputs/versus2.eu.txt on
+# controller 2: versus.us.txt (which has the run's story) 100 frames later
+# from the main menu on, as eu's menu comes (by 1100).  The prototype
+# selection for both players at 1300, the arena selection (Ramp Romp) by
+# 1400, the match in play from about 1800 (frames of the port's own run).
+#
+# frames: 1300,1400,1900,2500,3100,3700,4300,4900,5500,6100
+200  - every 60 START
+900  -
+1100 DOWN
+1104 -
+1200 - every 90 CROSS
+1800 -
+1900 UP every 30 CROSS
+2000 - every 20 CROSS
+2200 LEFT every 20 CROSS
+2240 - every 20 CROSS
+2500 RIGHT
+2580 - every 25 CROSS
+2800 UP every 60 TRIANGLE
+2860 - every 20 CROSS
+3100 DOWN every 20 CROSS
+3160 - every 20 CROSS
+3400 - every 80 R1
+3500 - every 20 CROSS
+3700 LEFT every 30 SQUARE
+3740 - every 20 SQUARE
+4000 - every 60 CIRCLE
+4100 - every 20 CROSS
+4300 UP every 90 L1
+4360 - every 20 CROSS
+4600 RIGHT every 30 CROSS
+4640 - every 20 CROSS
+4900 L2 every 40 CROSS
+5200 UP LEFT every 30 CROSS
+5260 - every 20 CROSS
+5500 DOWN RIGHT every 40 SQUARE
+5540 - every 20 CROSS
+5800 UP every 30 CROSS
+5860 - every 20 CROSS

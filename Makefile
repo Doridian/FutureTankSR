@@ -647,8 +647,7 @@ port-pack-check: port
 # through port/tools/signal_server.py; their --net-logs must be the same,
 # and a PORT_STATE_SECTIONS build's (PORT_NET_STATE_BUILD) two players'
 # --state-logs and the split screen's replaying the match's pads too
-# (port/tools/net_check.py, into build/<v>/port-net-check/).  us only: eu
-# has no versus scripts yet.
+# (port/tools/net_check.py, into build/<v>/port-net-check/).
 PORT_NET_BUILD       ?= build/port-net
 PORT_NET_STATE_BUILD ?= build/port-net-state
 PORT_NET_FRAMES      ?= 3000
