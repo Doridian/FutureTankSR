@@ -1,0 +1,10 @@
+# The pixels PCSX-ReARMed's GPU plugin draws wrong in a script's run
+# (make port-check, with the emulator's timing): where port/gpu's software
+# renderer and Mednafen's GPU draw the emulator's own recorded commands the
+# same and the emulator differs (the edges of large polygons and of lines
+# that run off the screen).  "FRAME X,Y HASH": the VRAM pixel X,Y drawn in
+# FRAME, the FNV-1a hash of the emulator's and the port's value there (no
+# colours).  port_check --exceptions reads it.  It is tools/src/gpu_oracle.c
+# --exceptions's output on the emulator's recording: make port-exceptions
+# writes it, make port-exceptions-check says it still is (docs/PORT.md,
+# "Checking the port against the emulator").

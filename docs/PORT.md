@@ -165,13 +165,16 @@ title, the menus with their cursor, the prototype selection, the loads,
 the first mission played, lost and loaded again); two frames' VRAM
 differs outside the picture (825 and 6941, where the two sides' uploads
 differ in number: 10 against the emulator's 8, 256 against 257).  `rand()`'s numbers are the emulator's to the
-end.  eu's frames 8 to 4546 are the emulator's, and 6903 of its 6993;
-its `rand()` too is the emulator's to the end, and the frames that differ
-(from 4547, a few pixels each, mostly at the edges of large polygons and
-of lines that run off the screen) differ in the same way when
-`gpu_replay` (port/gpu/tools) draws the emulator's own recording with the
-port's software renderer: they are where that renderer and the
-emulator's GPU plugin draw the same commands differently, not the game.
+end.  eu's 6993 frames (8 to 7000) are the emulator's too, 90 of them
+(from 4547) but for a few pixels each that the emulator's GPU plugin
+draws wrong: the game's tracers, semi-transparent gouraud lines with an
+end off the screen, where PCSX-ReARMed's renderer steps the colours
+wrongly and the software renderer and Mednafen's GPU agree, pixel for
+pixel (`tools/src/gpu_oracle.c`, below); port-check lists those 599
+pixels as the emulator's and fails on any other.  Its `rand()` too is
+the emulator's to the end.  Three of eu's frames' VRAM differs outside
+the picture (1438, 6553, 6618: the two sides' uploads differ in number,
+as us's 825 and 6941).
 The run is the same every time, picture and sound (`--hash`, `--wav`),
 whatever the addresses (`make port-determinism`, "Determinism" below);
 the sanitizer build (`PORT_SANITIZE`) runs it to the end too, with no
@@ -187,8 +190,8 @@ a vertical blank, libsnd's 6 ticks every 5), the display 256 lines high
 (512x256 in the menus and the mission, 320x256 for the movie and the
 anti-piracy screen: the emulator's sizes).  Its run is the same every
 time too; with the emulator's timing it is the emulator's frame for frame
-to frame 4546 (above, and below, "Checking the port against the
-emulator").
+to its end, but for the emulator's own wrong pixels (above, and below,
+"Checking the port against the emulator").
 
 Saving and loading work in both versions: tools/card_check.py (below,
 "Memory cards") saves a game in the port and in the emulator, and each
@@ -200,6 +203,7 @@ loads the other's.
 make VERSION=us port-check                          # ~40 s; build/us/port-check/
 make VERSION=us port-check PORT_CHECK_FLAGS="--dump DIR --list 3"
 make VERSION=eu PORT_BUILD=build/port-eu PORT_FRAMES=7000 port-check # (an eu tree extracted)
+make VERSION=eu PORT_BUILD=build/port-eu PORT_FRAMES=7000 port-exceptions-check
 ```
 
 runs the original disc in PCSX-ReARMed (psx_run) and the port, both with
@@ -220,6 +224,39 @@ decides).  The recordings are psx_run's `$PSX_RUN_GPULOG` format (its
 header has it); the port writes it with `--gpulog`.  Frames 1-7 are
 left out: the emulator's HLE BIOS has the display on (640x480) before
 the executable runs, the port has no BIOS.
+
+Where the emulator itself is wrong, a frame can't be the emulator's.
+PCSX-ReARMed's GPU plugin (gpulib's "neon" renderer) is not the
+hardware; the software renderer follows psx-spx and Mednafen (port/gpu's
+README).  `tools/src/gpu_oracle.c` (`build/tools/gpu_oracle`) settles it
+for a recording: it draws the emulator's own GPU input frame by frame,
+each frame from the emulator's VRAM, with both the software renderer and
+Mednafen's GPU (src/psx/gpu*.cpp of Mednafen 1.32.1, fetched by
+tools/get_av_oracles.sh, sha256-pinned and never committed, its timing
+left out: `tools/src/gpu_oracle_mednafen.cpp`), and classes every pixel
+where the software renderer differs from the emulator by what Mednafen
+draws there.  On mission1.eu.txt's 7000 frames: 599 pixels in 45 frames
+(each shown twice: the 90 frames), every one drawn by Mednafen as the
+port draws it, none as the emulator; and Mednafen differs from the
+emulator nowhere else.  Every one is the last write of one of the game's
+tracers (a semi-transparent gouraud line, white fading to grey, one end
+off the screen; `gpu_replay --who` shows each): the emulator's renderer
+steps such a line's colours from the wrong end or not at all.  (us's
+port-check is exact: there the emulator draws none wrong.)
+
+So port-check takes a list of the emulator's known wrong pixels,
+`port/tools/emu_exceptions/<script>.txt` (`mission1.eu.txt` has the 599):
+lines `FRAME X,Y HASH`, the VRAM pixel drawn in that frame and a hash of
+the emulator's and the port's value there (no colours).  `port_check
+--exceptions` excuses a pixel from its frame on, for as long as both
+sides keep those values, and counts a frame whose only differences are
+excused as the same (reported apart: "90 pictures ... the same but for
+1198 of the emulator's known pixels"); any other difference, or the same
+pixel with other values, still fails.  `make port-exceptions` writes the
+list from the emulator's recording with `gpu_oracle --exceptions` (only
+the pixels where Mednafen draws the port's value);
+`make port-exceptions-check` fails if Mednafen draws any differing pixel
+as the emulator, or if the list is no longer what `gpu_oracle` gives.
 
 The game's frames depend on time: its mission loop's step is how many
 vertical blanks the last frame took, the CD-wait loop draws a square for
@@ -2013,11 +2050,10 @@ them in full):
   here); swapping cards while the game runs (a window's menu, the flag
   set again).
 - **The frames that still differ from the emulator's** (`make
-  port-check`): none of us's; eu's from 4547 (90 of 6993), the software
-  renderer's edges of large polygons and of lines off the screen against
-  the emulator's GPU plugin's (`gpu_replay` shows them on the emulator's
-  own commands).  Longer runs, other missions and the other scripts
-  haven't been compared.
+  port-check`): none of us's or eu's, but for the 599 pixels of eu's
+  tracers the emulator's GPU plugin draws wrong (Mednafen's GPU draws them
+  as the port: `port/tools/emu_exceptions/mission1.eu.txt`).  Longer
+  runs, other missions and the other scripts haven't been compared.
 - **The debug menus' string tables** (8E34's lists' `unkC`: `D_8008FF04`,
   `D_8008FF28`, `D_8009025C`, `D_80090270`, `D_800902F4`, `D_8009030C`,
   `D_801F8668`, `D_801F8694`): arrays of `char *` no C declares, which
@@ -2036,8 +2072,8 @@ them in full):
   drawing cells the game's map state hasn't prepared (their fog, CLUT and
   light are kept in the cells), so it needs that state computed on the
   host's side.
-- **eu**: runs mission1.eu.txt to its end; checked against the emulator
-  to frame 4546 (`make port-check`, above).
+- **eu**: runs mission1.eu.txt to its end, the emulator's frame for frame
+  but for the emulator's own wrong pixels (`make port-check`, above).
 - **Determinism**: a gameplay digest against the emulator's, committed
   references for headless runs, a big-endian host (the 32-bit one,
   wasm32, gives native's pictures and sound: "WebAssembly"); the GL
