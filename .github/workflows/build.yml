@@ -89,7 +89,7 @@ jobs:
           name: futuretanksr-${{ matrix.version }}-linux-x86_64
           path: futuretanksr-${{ matrix.version }}-linux-x86_64.tar.gz
 
-  # the page (us's: docs/PORT.md, "The page")
+  # the page, for either version's disc (docs/PORT.md, "The page")
   web:
     runs-on: ubuntu-24.04
     steps:
@@ -105,17 +105,24 @@ jobs:
           version: ${{ env.EMSDK_VERSION }}
           actions-cache-folder: emsdk-cache
 
-      - name: Build the WebAssembly page
+      - name: Build the WebAssembly page (both versions' modules)
         run: |
-          emcmake cmake -S port -B build/web -G Ninja -DPORT_SNAPSHOT=ON -DPORT_VERSION=us -DPORT_WASM_TARGET=web
-          grep -q PORT_HAVE_GL build/web/compile_commands.json
-          cmake --build build/web
+          for v in us eu; do
+              emcmake cmake -S port -B build/web-$v -G Ninja -DPORT_SNAPSHOT=ON -DPORT_VERSION=$v -DPORT_WASM_TARGET=web
+              grep -q PORT_HAVE_GL build/web-$v/compile_commands.json
+              cmake --build build/web-$v
+          done
 
       - name: Assemble the site
         run: |
+          # one page (index.html, either build's: they differ only in the
+          # inert script tag emcc writes) that loads the module of the
+          # disc's version
           mkdir _site
-          cp build/web/futuretanksr.{html,js,wasm} _site/
-          cp build/web/futuretanksr.html _site/index.html
+          for v in us eu; do
+              cp build/web-$v/futuretanksr-$v.{js,wasm} _site/
+          done
+          cp build/web-us/futuretanksr-us.html _site/index.html
           # only the page's files, none of the disc's (no disc here to scan
           # for its bytes: docs/PORT.md, "The page")
           python3 port/tools/disc_free_check.py --page _site

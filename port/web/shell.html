@@ -10,11 +10,17 @@
   the browser's storage (IndexedDB, as Blobs: read a piece at a time, never
   loaded whole), so the next visit only needs "Play"; the memory card is a
   file in IDBFS (/save), and the options are the page's settings.
+
+  One page for both versions: the disc's SYSTEM.CNF says which (SCUS_949.02
+  us, SCES_010.23 eu), and the page loads that version's module
+  (futuretanksr-us.js or futuretanksr-eu.js, built beside it).  The
+  {{{ SCRIPT }}} tag emcc writes below is inert, in a <template>: the page
+  adds the script itself once it knows the disc.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FutureTankSR</title>
 <link rel="icon" href="data:,">
 <style>
@@ -27,21 +33,52 @@
      display's pixels), and the picture takes the stage's shape (--aspect
      window) or the one the settings ask for, in the middle */
   canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block;
-           background: #000; outline: none; touch-action: none; user-select: none; }
+           background: #000; outline: none; touch-action: none; user-select: none;
+           -webkit-user-select: none; -webkit-touch-callout: none; }
   #intro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
-           justify-content: center; text-align: center; padding: 1em; box-sizing: border-box; }
+           justify-content: center; text-align: center; padding: 1em; box-sizing: border-box; overflow: auto; }
   #intro h1 { margin: 0 0 0.3em; font-size: 28px; letter-spacing: 0.05em; }
   #intro p { max-width: 42em; margin: 0.3em 0; color: var(--dim); }
   #intro .note { color: var(--fg); border: 1px solid #444; border-radius: 6px; padding: 0.5em 1em; margin: 0.8em 0; }
-  #panel { padding: 0.6em 16px; text-align: center; }
-  #panel label { margin: 0 0.5em; white-space: nowrap; }
+  #intro #rnote { color: #e8c86f; }
+  #panel { padding: 0.5em 16px; text-align: center; max-width: 100%; box-sizing: border-box; }
   button, .file { background: var(--accent); color: #111; border: 0; border-radius: 4px;
                   padding: 0.4em 1em; font: inherit; cursor: pointer; display: inline-block; margin: 0.2em; }
   button.quiet { background: #333; color: var(--fg); }
+  button.small { padding: 0.1em 0.6em; font-size: 12px; margin: 0 0.15em; }
   .file input { display: none; }
-  select { font: inherit; background: #222; color: var(--fg); border: 1px solid #444; border-radius: 3px; }
+  select, input[type=range] { font: inherit; background: #222; color: var(--fg); border: 1px solid #444; border-radius: 3px; }
   #status { color: var(--dim); margin-top: 0.3em; min-height: 1.4em; }
   #keys { color: var(--dim); font-size: 12px; }
+  /* the settings */
+  dialog { background: #1a1a1a; color: var(--fg); border: 1px solid #444; border-radius: 8px; padding: 0;
+           width: min(46em, 96vw); max-height: 92vh; }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+  dialog form { padding: 0.8em 1.2em 1em; }
+  dialog h2 { margin: 0 0 0.4em; font-size: 18px; display: flex; justify-content: space-between; align-items: center; }
+  fieldset { border: 1px solid #333; border-radius: 6px; margin: 0.6em 0; padding: 0.4em 0.9em 0.6em; }
+  legend { color: var(--accent); padding: 0 0.4em; font-weight: 600; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 1em; margin: 0.25em 0; }
+  .row > span:first-child { flex: 1; }
+  .hint { color: var(--dim); font-size: 12px; margin: 0.2em 0 0.4em; }
+  .grey { opacity: 0.45; }
+  table.keys { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.keys td { padding: 0.15em 0.3em; border-bottom: 1px solid #262626; }
+  table.keys td:nth-child(2) { color: var(--fg); }
+  table.keys td:last-child { text-align: right; white-space: nowrap; }
+  .kbd { display: inline-block; border: 1px solid #555; border-radius: 3px; padding: 0 0.35em; margin: 0 0.1em;
+         background: #262626; font-size: 12px; }
+  .capturing { background: #e8c86f !important; color: #111 !important; }
+  /* the touch controls: over the picture, on phones and tablets */
+  #touch { position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
+  #touch .tb { position: absolute; pointer-events: auto; touch-action: none; display: flex; align-items: center;
+               justify-content: center; color: rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.13);
+               border: 2px solid rgba(255, 255, 255, 0.28); box-sizing: border-box; font: 600 16px system-ui, sans-serif; }
+  #touch .tb.on { background: rgba(111, 176, 232, 0.45); }
+  #touch .round { border-radius: 50%; width: 58px; height: 58px; font-size: 22px; }
+  #touch .dp { width: 54px; height: 54px; border-radius: 8px; }
+  #touch .sh { width: 64px; height: 34px; border-radius: 8px; font-size: 14px; }
+  #touch .mid { width: 64px; height: 26px; border-radius: 13px; font-size: 11px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -52,47 +89,103 @@
     <h1>FutureTankSR</h1>
     <p>A port of Steel Reign (Chantemar Creations / Sony, PlayStation, 1997), built from its decompilation.</p>
     <p class="note">Nothing of the game is in this page: bring your own disc.<br>
-      Choose your Steel Reign disc image: the <b>.cue</b> together with its <b>.bin</b> files (select them all),
-      a single <b>.bin</b> of the data track (no CD music then), or the Redump <b>.zip</b>.
-      It stays in this browser (its storage), and nothing is sent anywhere.</p>
+      Choose your Steel Reign disc image (the US or the European release): the <b>.cue</b> together with its
+      <b>.bin</b> files (select them all), a single <b>.bin</b> of the data track (no CD music then), or the
+      Redump <b>.zip</b>.  It stays in this browser (its storage), and nothing is sent anywhere.</p>
     <p id="disc"></p>
+    <p id="rnote" hidden></p>
   </div>
+  <div id="touch" hidden></div>
 </div>
 <div id="panel">
   <div id="start">
     <label class="file">Choose the disc (.cue + .bin, .bin or .zip)<input type="file" id="pick" multiple accept=".cue,.bin,.zip,.img"></label>
     <button id="play" hidden>Play</button>
     <button id="forget" class="quiet" hidden>Forget the disc</button>
-    <br>
-    <label>Resolution <select id="scale">
-      <option value="window">the window's</option><option value="1">1x (the PlayStation's)</option>
-      <option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></label>
-    <label>Shape <select id="aspect">
-      <option value="window">the window's</option><option value="4:3">4:3</option>
-      <option value="16:9">16:9</option><option value="21:9">21:9</option></select></label>
-    <label>HUD <select id="hud"><option value="edges">at the edges</option><option value="centre">where the game puts it</option></select></label>
-    <label>Anti-aliasing <select id="msaa"><option value="0">off</option><option value="2">2x</option><option value="4">4x</option></select></label>
-    <label><input type="checkbox" id="interp" checked> in-between frames (above 60 Hz displays)</label>
-    <label><input type="checkbox" id="hdtext" checked> high-res text</label>
-    <label><input type="checkbox" id="dither"> dithering</label>
-    <label>Draw distance <select id="distance"><option value="1">the game's</option><option value="1.5">1.5x</option>
-      <option value="2">2x</option><option value="max">2.5x (the most)</option></select></label>
-    <label><input type="checkbox" id="skipintro" checked> skip the logos and the intro</label>
   </div>
-  <div id="status">Loading...</div>
+  <button id="opensettings" class="quiet">Settings</button>
   <button id="full" class="quiet" hidden>Full screen</button>
-  <div id="keys">Arrows = d-pad, X or Space = &#x2715;, C = &#x25CB;, Z = &#x25A1;, S = &#x25B3;, Q W A D = L1 R1 L2 R2,
-    Enter = Start, Backspace or Right Shift = Select; a gamepad works too.  Click the picture for the keyboard.</div>
+  <div id="status">Loading...</div>
+  <div id="keys"></div>
 </div>
+
+<dialog id="settings">
+<form method="dialog">
+  <h2>Settings <button class="quiet small" value="close">Close</button></h2>
+  <div class="hint" id="restart" hidden>The game is running: these take effect the next time it starts (reload the
+    page), except the volume and the touch controls.</div>
+
+  <fieldset>
+    <legend>Display</legend>
+    <div class="row"><span>Renderer</span><select id="renderer">
+      <option value="auto">automatic</option><option value="gl">accelerated (WebGL 2)</option>
+      <option value="soft">software (the PlayStation's picture, no enhancements)</option></select></div>
+    <div class="hint" id="rauto"></div>
+    <div class="row"><span>Resolution</span><select id="scale">
+      <option value="window">the window's</option><option value="1">1x (the PlayStation's)</option>
+      <option value="2">2x</option><option value="3">3x</option><option value="4">4x</option></select></div>
+    <div class="row"><span>Shape</span><select id="aspect">
+      <option value="window">the window's (wider shows more)</option><option value="4:3">4:3 (the PlayStation's)</option>
+      <option value="16:9">16:9</option><option value="21:9">21:9</option></select></div>
+    <div class="row"><span>HUD in a wide picture</span><select id="hud">
+      <option value="edges">at the edges</option><option value="centre">where the game puts it</option></select></div>
+    <div class="row"><span>Anti-aliasing</span><select id="msaa">
+      <option value="0">off</option><option value="2">2x</option><option value="4">4x</option></select></div>
+    <div class="row"><span>Dithering (the PlayStation's, above 1x)</span><input type="checkbox" id="dither"></div>
+    <div class="row"><span>In-between frames (displays above 60 Hz)</span><input type="checkbox" id="interp" checked></div>
+    <div class="row"><span>Frames a second, at most</span><select id="fps">
+      <option value="0">the display's refresh</option><option value="90">90</option><option value="120">120</option>
+      <option value="144">144</option></select></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Enhancements</legend>
+    <div class="hint">The accelerated renderer's, above 1x; none changes how the game plays.</div>
+    <div class="row"><span>High-resolution text</span><input type="checkbox" id="hdtext" checked></div>
+    <div class="row"><span>Sub-pixel vertices (no wobble)</span><input type="checkbox" id="subpixel" checked></div>
+    <div class="row"><span>Perspective-correct textures</span><input type="checkbox" id="perspective" checked></div>
+    <div class="row"><span>Texture filtering</span><select id="filter">
+      <option value="nearest">nearest (the PlayStation's)</option><option value="bilinear">bilinear</option></select></div>
+    <div class="row"><span>True colour (no banding)</span><input type="checkbox" id="truecolor" checked></div>
+    <div class="row"><span>Draw distance</span><select id="distance"><option value="1">the game's</option>
+      <option value="1.5">1.5x</option><option value="2">2x</option><option value="max">2.5x (the most)</option></select></div>
+    <div class="row"><span>Skip the logos and the intro</span><input type="checkbox" id="skipintro" checked></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Sound</legend>
+    <div class="row"><span>Sound</span><input type="checkbox" id="sound" checked></div>
+    <div class="row"><span>Volume</span><input type="range" id="volume" min="0" max="100" value="100"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Controls</legend>
+    <div class="hint">The keyboard is pad 1 (click the picture first). "Set" waits for a key (Escape to cancel),
+      "Add" adds another.</div>
+    <table class="keys" id="keytable"></table>
+    <div class="row"><span></span><button type="button" class="quiet small" id="keyreset">Default keys</button></div>
+    <div class="hint" id="pads">Gamepads (a standard layout: Xbox, PlayStation, Switch Pro...) are pads 1 and 2:
+      the d-pad, A/Cross = &#x2715;, B/Circle = &#x25CB;, X/Square = &#x25A1;, Y/Triangle = &#x25B3;, the shoulders L1 R1,
+      the triggers L2 R2, Start, Back/Select = Select.  Press a button for the browser to show it.<span id="padlist"></span></div>
+    <div class="row"><span>On-screen buttons (touch)</span><select id="touchmode">
+      <option value="auto">on touch screens</option><option value="on">always</option><option value="off">never</option></select></div>
+  </fieldset>
+  <div class="row"><span class="hint">Kept in this browser.</span><button type="button" class="quiet small" id="resetall">All to their defaults</button></div>
+</form>
+</dialog>
+
+<template>{{{ SCRIPT }}}</template>
 <script>
   'use strict';
-  var statusEl = document.getElementById('status');
+  var $ = function (id) { return document.getElementById(id); };
+  var statusEl = $('status');
   function status(s) { statusEl.textContent = s; }
   var CARD = '/save/card1.mcd';
-  var ready = false, started = false, syncTimer = 0, disc = null;
+  var VERSIONS = { 'SCUS_949.02': ['us', 'US, SCUS-94902'], 'SCES_010.23': ['eu', 'European, SCES-01023'] };
+  var ready = false, started = false, syncTimer = 0, disc = null, loading = null;
 
   var Module = {
-    canvas: document.getElementById('canvas'),
+    canvas: $('canvas'),
     print: function (s) { console.log(s); },
     printErr: function (s) { console.warn(s); if (/^futuretanksr:/.test(s)) status(s); },
     setStatus: function (s) { if (!started && s) status(s); },
@@ -110,10 +203,8 @@
       FS.mkdir('/disc');
       FS.syncfs(true, function (err) {
         if (err) console.warn('IndexedDB (the card):', err);
-        loadDisc().then(function (d) {
-          ready = true;
-          showDisc(d);
-        }).catch(function (e) { ready = true; status('The browser\'s storage: ' + e.message); });
+        ready = true;
+        showDisc(disc);
       });
     },
     /* the game wrote its memory card (port/host/web.c): to IndexedDB once
@@ -124,17 +215,252 @@
         FS.syncfs(false, function (err) { if (err) console.warn('saving the card:', err); });
       }, 500);
     },
+    touchButtons: 0,
   };
 
-  /* ---- the settings (localStorage) ---- */
-  var SETTINGS = ['scale', 'aspect', 'hud', 'msaa', 'interp', 'hdtext', 'dither', 'distance', 'skipintro'];
+  /* ---- the settings (localStorage), each the default of a window
+     (docs/PORT.md, "Planned": each enhancement on) ---- */
+  var SETTINGS = ['renderer', 'scale', 'aspect', 'hud', 'msaa', 'dither', 'interp', 'fps', 'hdtext', 'subpixel',
+                  'perspective', 'filter', 'truecolor', 'distance', 'skipintro', 'sound', 'volume', 'touchmode'];
+  var defaults = {};
+  function val(id) { var el = $(id); return el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; }
+  function setVal(id, v) {
+    var el = $(id);
+    if (el.type === 'checkbox') el.checked = v === '1';
+    else { el.value = v; if (el.value !== String(v)) el.value = defaults[id]; }   /* (not one of its choices) */
+  }
+  function on(id) { return $(id).checked; }
   SETTINGS.forEach(function (id) {
-    var el = document.getElementById(id), v = localStorage.getItem('futuretanksr.' + id);
-    if (v !== null) { if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; }
-    el.onchange = function () {
-      localStorage.setItem('futuretanksr.' + id, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value);
-    };
+    defaults[id] = val(id);
+    var v = localStorage.getItem('futuretanksr.' + id);
+    if (v !== null) setVal(id, v);
+    $(id).addEventListener(id === 'volume' ? 'input' : 'change', function () {
+      localStorage.setItem('futuretanksr.' + id, val(id));
+      settingsChanged(id);
+    });
   });
+  function settingsChanged(id) {
+    if (id === 'volume') setVolume();
+    if (id === 'touchmode') showTouch();
+    greyOut();
+  }
+  function greyOut() {
+    var soft = chosenRenderer() === 'soft';
+    ['scale', 'aspect', 'hud', 'msaa', 'dither', 'interp', 'fps', 'hdtext', 'subpixel', 'perspective', 'filter',
+     'truecolor'].forEach(function (id) { $(id).closest('.row').classList.toggle('grey', soft); });
+    $('fps').closest('.row').classList.toggle('grey', soft || !on('interp'));
+    $('volume').closest('.row').classList.toggle('grey', !on('sound'));
+  }
+  function setVolume() {
+    var v = +$('volume').value / 100;
+    Module.audioVolume = v * v;     /* (a slider that sounds even) */
+    var A = Module.webAudio;
+    if (A && A.gain) A.gain.gain.value = Module.audioVolume;
+  }
+  setVolume();
+  $('resetall').onclick = function () {
+    SETTINGS.forEach(function (id) { setVal(id, defaults[id]); localStorage.removeItem('futuretanksr.' + id); });
+    keys = defaultKeys();
+    saveKeys();
+    setVolume(); showTouch(); greyOut();
+  };
+  $('opensettings').onclick = function () {
+    $('restart').hidden = !started;
+    $('settings').showModal();
+  };
+
+  /* ---- the renderer: WebGL 2 where the GPU runs it, else the software
+     renderer (no WebGL 2, or one the CPU draws: SwiftShader, llvmpipe) ---- */
+  var glInfo = (function () {
+    var c = document.createElement('canvas'), gl = null, fast = null, name = '';
+    try { fast = c.getContext('webgl2', { failIfMajorPerformanceCaveat: true }); } catch (e) {}
+    try { gl = fast || document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+    if (!gl) return { ok: false, why: 'this browser has no WebGL 2' };
+    try {
+      var x = gl.getExtension('WEBGL_debug_renderer_info');
+      name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+    } catch (e) {}
+    var lose = gl.getExtension('WEBGL_lose_context');
+    if (lose) lose.loseContext();
+    var cpu = /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render/i.exec(name);
+    if (cpu)
+      return { ok: false, name: name, why: 'this browser\'s WebGL 2 runs on the CPU (' + cpu[0] + ')' };
+    if (!fast)
+      return { ok: false, name: name, why: 'the browser says its WebGL 2 is slow here (no GPU acceleration)' };
+    return { ok: true, name: name };
+  })();
+  function chosenRenderer() {
+    var r = $('renderer').value;
+    return r === 'auto' ? (glInfo.ok ? 'gl' : 'soft') : r;
+  }
+  function rendererNote() {
+    $('rauto').textContent = glInfo.ok ? 'Automatic: accelerated (' + (glInfo.name || 'WebGL 2') + ').' :
+      'Automatic: software, as ' + glInfo.why + '.';
+    var n = $('rnote');
+    n.hidden = glInfo.ok || $('renderer').value !== 'auto';
+    n.textContent = 'Note: ' + glInfo.why + ', so the page uses the software renderer (the PlayStation\'s picture, ' +
+      'without the enhancements).  Settings, Display, Renderer to choose the accelerated one anyway.';
+  }
+  $('renderer').addEventListener('change', rendererNote);
+  rendererNote();
+  greyOut();
+
+  /* ---- the keyboard's mapping (port/host/input.c's, --key BUTTON=KEY with
+     SDL's key names) ---- */
+  var BUTTONS = [['UP', 'Up'], ['DOWN', 'Down'], ['LEFT', 'Left'], ['RIGHT', 'Right'], ['CROSS', '✕ Cross'],
+                 ['CIRCLE', '○ Circle'], ['SQUARE', '□ Square'], ['TRIANGLE', '△ Triangle'],
+                 ['L1', 'L1'], ['R1', 'R1'], ['L2', 'L2'], ['R2', 'R2'], ['START', 'Start'], ['SELECT', 'Select']];
+  function defaultKeys() {
+    return { UP: ['Up'], DOWN: ['Down'], LEFT: ['Left'], RIGHT: ['Right'], CROSS: ['X', 'Space'], CIRCLE: ['C'],
+             SQUARE: ['Z'], TRIANGLE: ['S'], L1: ['Q'], R1: ['W'], L2: ['A'], R2: ['D'], START: ['Return'],
+             SELECT: ['Right Shift', 'Backspace'] };
+  }
+  var keys = defaultKeys();
+  try {
+    var kept = JSON.parse(localStorage.getItem('futuretanksr.keys') || 'null');
+    if (kept) BUTTONS.forEach(function (b) { if (Array.isArray(kept[b[0]])) keys[b[0]] = kept[b[0]].slice(0, 4); });
+  } catch (e) {}
+  function saveKeys() { localStorage.setItem('futuretanksr.keys', JSON.stringify(keys)); drawKeys(); }
+  /* a key's DOM code as SDL names its scancode (SDL_GetScancodeFromName) */
+  function sdlName(code) {
+    var m;
+    if ((m = /^Key([A-Z])$/.exec(code))) return m[1];
+    if ((m = /^Digit(\d)$/.exec(code))) return m[1];
+    if ((m = /^Numpad(\d)$/.exec(code))) return 'Keypad ' + m[1];
+    if ((m = /^F(\d+)$/.exec(code))) return code;
+    if ((m = /^Arrow(Up|Down|Left|Right)$/.exec(code))) return m[1];
+    if ((m = /^(Shift|Control|Alt|Meta)(Left|Right)$/.exec(code)))
+      return m[2] + ' ' + { Shift: 'Shift', Control: 'Ctrl', Alt: 'Alt', Meta: 'GUI' }[m[1]];
+    return { Space: 'Space', Enter: 'Return', Backspace: 'Backspace', Tab: 'Tab', Comma: ',', Period: '.', Slash: '/',
+             Semicolon: ';', Quote: '\'', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=',
+             Backquote: '`', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert',
+             Delete: 'Delete', NumpadEnter: 'Keypad Enter', NumpadAdd: 'Keypad +', NumpadSubtract: 'Keypad -',
+             NumpadMultiply: 'Keypad *', NumpadDivide: 'Keypad /', NumpadDecimal: 'Keypad .',
+             CapsLock: 'CapsLock' }[code] || null;
+  }
+  var capture = null;   /* [button, add] while waiting for a key */
+  function drawKeys() {
+    var t = $('keytable');
+    t.textContent = '';
+    BUTTONS.forEach(function (b) {
+      var tr = t.insertRow(), name = tr.insertCell(), ks = tr.insertCell(), act = tr.insertCell();
+      name.textContent = b[1];
+      if (capture && capture[0] === b[0]) ks.innerHTML = '<i>press a key...</i>';
+      else keys[b[0]].forEach(function (k) {
+        var s = document.createElement('span');
+        s.className = 'kbd';
+        s.textContent = k;
+        ks.appendChild(s);
+      });
+      [['Set', false], ['Add', true]].forEach(function (a) {
+        var bt = document.createElement('button');
+        bt.type = 'button';
+        bt.className = 'quiet small' + (capture && capture[0] === b[0] && capture[1] === a[1] ? ' capturing' : '');
+        bt.textContent = a[0];
+        bt.disabled = a[1] && keys[b[0]].length >= 4;
+        bt.onclick = function () { capture = [b[0], a[1]]; drawKeys(); };
+        act.appendChild(bt);
+      });
+    });
+    keyHint();
+  }
+  addEventListener('keydown', function (e) {
+    if (!capture) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.code !== 'Escape') {
+      var n = sdlName(e.code);
+      if (!n) { status('That key (' + e.code + ') can\'t be bound.'); return; }
+      /* a key is one button's: taken from any other */
+      BUTTONS.forEach(function (b) {
+        if (b[0] !== capture[0]) keys[b[0]] = keys[b[0]].filter(function (k) { return k !== n; });
+      });
+      if (capture[1]) { if (keys[capture[0]].indexOf(n) < 0) keys[capture[0]].push(n); }
+      else keys[capture[0]] = [n];
+    }
+    capture = null;
+    saveKeys();
+  }, true);
+  $('keyreset').onclick = function () { keys = defaultKeys(); capture = null; saveKeys(); };
+  function keyHint() {
+    var k = function (b) { return keys[b].join('/') || '(none)'; };
+    $('keys').textContent = 'Arrows: ' + [k('UP'), k('LEFT'), k('DOWN'), k('RIGHT')].join(' ') + ', ✕ ' + k('CROSS') +
+      ', ○ ' + k('CIRCLE') + ', □ ' + k('SQUARE') + ', △ ' + k('TRIANGLE') + ', L1 R1 L2 R2 ' +
+      [k('L1'), k('R1'), k('L2'), k('R2')].join(' ') + ', Start ' + k('START') + ', Select ' + k('SELECT') +
+      '; gamepads too (Settings, Controls).  Click the picture for the keyboard.';
+  }
+  function keyArgs() {
+    var d = defaultKeys(), out = [];
+    BUTTONS.forEach(function (b) {
+      if (keys[b[0]].join('|') === d[b[0]].join('|')) return;
+      if (!keys[b[0]].length) out.push('--key', b[0] + '=none');
+      keys[b[0]].forEach(function (k) { out.push('--key', b[0] + '=' + k); });
+    });
+    return out;
+  }
+  drawKeys();
+  addEventListener('gamepadconnected', function (e) {
+    var g = navigator.getGamepads ? Array.prototype.filter.call(navigator.getGamepads(), Boolean) : [];
+    $('padlist').textContent = '  Connected: ' + g.map(function (p) { return p.id.replace(/\s*\(.*$/, ''); }).join(', ') + '.';
+  });
+
+  /* ---- the touch controls: pad 1's buttons (port/host/web.c reads
+     Module.touchButtons each vertical blank; input.c's bits) ---- */
+  var PAD = { SELECT: 1, START: 8, UP: 16, RIGHT: 32, DOWN: 64, LEFT: 128, L2: 256, R2: 512, L1: 1024, R1: 2048,
+              TRIANGLE: 4096, CIRCLE: 8192, CROSS: 16384, SQUARE: 32768 };
+  (function () {
+    var T = $('touch');
+    /* [button, label, class, CSS position] */
+    [['UP', '▲', 'dp', 'left:76px;bottom:132px'], ['DOWN', '▼', 'dp', 'left:76px;bottom:20px'],
+     ['LEFT', '◀', 'dp', 'left:20px;bottom:76px'], ['RIGHT', '▶', 'dp', 'left:132px;bottom:76px'],
+     ['TRIANGLE', '△', 'round', 'right:78px;bottom:132px'], ['CROSS', '✕', 'round', 'right:78px;bottom:18px'],
+     ['SQUARE', '□', 'round', 'right:136px;bottom:75px'], ['CIRCLE', '○', 'round', 'right:20px;bottom:75px'],
+     ['L1', 'L1', 'sh', 'left:20px;top:12px'], ['L2', 'L2', 'sh', 'left:92px;top:12px'],
+     ['R2', 'R2', 'sh', 'right:92px;top:12px'], ['R1', 'R1', 'sh', 'right:20px;top:12px'],
+     ['SELECT', 'SELECT', 'mid', 'left:calc(50% - 72px);bottom:14px'],
+     ['START', 'START', 'mid', 'left:calc(50% + 8px);bottom:14px']].forEach(function (b) {
+      var d = document.createElement('div');
+      d.className = 'tb ' + b[2];
+      d.dataset.b = b[0];
+      d.textContent = b[1];
+      d.style.cssText = b[3];
+      T.appendChild(d);
+    });
+    var held = {};   /* pointer id -> its button */
+    function update() {
+      var bits = 0;
+      for (var id in held) if (held[id]) bits |= PAD[held[id]];
+      Module.touchButtons = bits;
+      Array.prototype.forEach.call(T.children, function (d) { d.classList.toggle('on', !!(bits & PAD[d.dataset.b])); });
+    }
+    function at(e) {
+      var el = document.elementFromPoint(e.clientX, e.clientY);
+      return el && el.parentNode === T ? el.dataset.b : null;
+    }
+    T.addEventListener('pointerdown', function (e) {
+      if (!e.target.dataset.b) return;
+      e.preventDefault();
+      held[e.pointerId] = e.target.dataset.b;
+      update();
+    });
+    /* a thumb slides from one button to the next (a touch's pointer is
+       captured by the element it went down on: let go of it, and follow
+       the pointer over the whole page) */
+    T.addEventListener('gotpointercapture', function (e) { e.target.releasePointerCapture(e.pointerId); });
+    addEventListener('pointermove', function (e) {
+      if (!(e.pointerId in held)) return;
+      held[e.pointerId] = at(e);
+      update();
+    });
+    function up(e) { if (e.pointerId in held) { delete held[e.pointerId]; update(); } }
+    ['pointerup', 'pointercancel'].forEach(function (n) { addEventListener(n, up); });
+  })();
+  var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  function showTouch() {
+    var m = $('touchmode').value;
+    $('touch').hidden = !started || m === 'off' || (m === 'auto' && !coarse);
+    if ($('touch').hidden) Module.touchButtons = 0;
+  }
 
   /* ---- the disc in IndexedDB: 'meta' (the image's files) and each file's
      parts, Blobs ('part:NAME:I') ---- */
@@ -160,7 +486,45 @@
   function get(key) { return tx('readonly', function (s) { return s.get(key); }); }
   function clearDisc() { return tx('readwrite', function (s) { s.clear(); }); }
 
-  /* the kept image: { name, cue: NAME or null, cueText, files: [{ name, size, blob }] } */
+  /* the version of an image, as port/host/disc.c tells it: the data track
+     (the first file) as 2352-byte sectors, the ISO 9660 volume at sector
+     16, the root directory's SYSTEM.CNF, its BOOT line's executable */
+  function discVersion(d) {
+    var f = d.files[0];
+    function sectors(lba, n) {
+      return f.blob.slice(lba * 2352, (lba + n) * 2352).arrayBuffer().then(function (b) {
+        var raw = new Uint8Array(b), out = new Uint8Array(n * 2048);
+        for (var i = 0; i < n; i++) {
+          var s = i * 2352, at = raw[s + 15] === 1 ? 16 : 24;   /* MODE1, else MODE2 form 1 */
+          out.set(raw.subarray(s + at, s + at + 2048), i * 2048);
+        }
+        return out;
+      });
+    }
+    function le32(a, o) { return (a[o] | a[o + 1] << 8 | a[o + 2] << 16 | a[o + 3] << 24) >>> 0; }
+    function str(a, o, n) { return String.fromCharCode.apply(null, a.subarray(o, o + n)); }
+    var notPS = new Error(d.name + ': not a PlayStation disc image (its data track has no ISO 9660 volume)');
+    return sectors(16, 1).then(function (pvd) {
+      if (str(pvd, 1, 5) !== 'CD001') throw notPS;
+      var ext = le32(pvd, 156 + 2), size = le32(pvd, 156 + 10);
+      return sectors(ext, Math.min(16, Math.ceil(size / 2048)));
+    }).then(function (dir) {
+      for (var o = 0; o < dir.length;) {
+        var n = dir[o];
+        if (!n) { o = (Math.floor(o / 2048) + 1) * 2048; continue; }
+        if (str(dir, o + 33, dir[o + 32]).split(';')[0].toUpperCase() === 'SYSTEM.CNF')
+          return sectors(le32(dir, o + 2), 1).then(function (s) { return str(s, 0, Math.min(le32(dir, o + 10), 2048)); });
+        o += n;
+      }
+      throw new Error(d.name + ': no SYSTEM.CNF: not a PlayStation game\'s disc');
+    }).then(function (cnf) {
+      var m = /BOOT\s*=\s*cdrom:\\?([^;\s]+)/i.exec(cnf), exe = m ? m[1].replace(/^.*\\/, '').toUpperCase() : '?';
+      if (!VERSIONS[exe]) throw new Error(d.name + ': its executable is ' + exe + ': not Steel Reign\'s (SCUS_949.02, SCES_010.23)');
+      return { exe: exe, version: VERSIONS[exe][0], label: VERSIONS[exe][1] };
+    }, function (e) { throw e.message ? e : notPS; });
+  }
+
+  /* the kept image: { name, cue: NAME or null, cueText, files: [{ name, size, blob }], version, label } */
   function loadDisc() {
     return get('meta').then(function (meta) {
       if (!meta) return null;
@@ -172,21 +536,39 @@
           return { name: f.name, size: f.size, blob: new Blob(ps) };
         });
       })).then(function (files) {
-        return { name: meta.name, cue: meta.cue, cueText: meta.cueText, files: files };
+        var d = { name: meta.name, cue: meta.cue, cueText: meta.cueText, files: files };
+        return discVersion(d).then(function (v) { d.version = v.version; d.label = v.label; return d; },
+                                   function (e) { d.error = e.message; return d; });
       });
     }).catch(function (e) { console.warn('the kept disc:', e); return null; });
   }
+  /* the module of the disc's version (futuretanksr-<v>.js beside the page);
+     another version's already running: the page again */
+  function loadModule(v) {
+    if (loading === v) return;
+    if (loading) { status('Reloading the page for the ' + v + ' disc...'); location.reload(); return; }
+    loading = v;
+    status('Loading the game (' + v + ')...');
+    var s = document.createElement('script');
+    s.src = 'futuretanksr-' + v + '.js';
+    s.onerror = function () { status('This page has no build of the ' + v + ' version (' + s.src.replace(/^.*\//, '') + ').'); };
+    document.body.appendChild(s);
+  }
   function showDisc(d) {
     disc = d;
-    document.getElementById('play').hidden = !d;
-    document.getElementById('forget').hidden = !d;
+    var ok = d && !d.error;
+    $('play').hidden = !ok || !ready;
+    $('forget').hidden = !d;
     var mb = d ? d.files.reduce(function (a, f) { return a + f.size; }, 0) / 1048576 : 0;
-    document.getElementById('disc').textContent = d ?
-      'Kept in this browser: ' + d.name + ' (' + d.files.length + ' file' + (d.files.length > 1 ? 's' : '') +
-      ', ' + mb.toFixed(0) + ' MB' + (d.cue ? '' : ', no cue sheet: no CD music') + ').' : '';
-    status(d ? 'Ready: press Play.' : 'Choose your disc image.');
+    $('disc').textContent = d ?
+      'Kept in this browser: ' + d.name + (ok ? ', the ' + d.label + ' release' : '') + ' (' + d.files.length + ' file' +
+      (d.files.length > 1 ? 's' : '') + ', ' + mb.toFixed(0) + ' MB' + (d.cue ? '' : ', no cue sheet: no CD music') + ').' : '';
+    if (!d) status('Choose your disc image.');
+    else if (d.error) status(d.error);
+    else if (!ready) loadModule(d.version);
+    else status('Ready: press Play.');
   }
-  document.getElementById('forget').onclick = function () {
+  $('forget').onclick = function () {
     clearDisc().then(function () { showDisc(null); });
   };
 
@@ -225,18 +607,23 @@
         if (want.length !== 1)
           throw new Error(want.length ? 'several .bin files: choose the .cue with them' : 'no .cue or .bin among the files');
       }
-      var meta = { name: label || (cueE ? cueE.name : want[0].name), cue: cueE ? cueE.name : null,
-                   cueText: cueText, files: [] };
-      return clearDisc().then(function () {
-        var p = Promise.resolve();
-        want.forEach(function (e, i) {
-          p = p.then(function () {
-            status('Keeping ' + e.name + ' (' + (i + 1) + ' of ' + want.length + ')...');
-            if (e.blob) return put('part:' + e.name + ':0', e.blob).then(function () { return 1; });
-            return e.parts(function (j, blob) { return put('part:' + e.name + ':' + j, blob); });
-          }).then(function (n) { meta.files.push({ name: e.name, size: e.size, parts: n }); });
+      /* (a disc of another game, or none, isn't kept: its data track first) */
+      var first = want[0];
+      var check = first.blob ? discVersion({ name: first.name, files: [first] }) : Promise.resolve(null);
+      return check.then(function () {
+        var meta = { name: label || (cueE ? cueE.name : want[0].name), cue: cueE ? cueE.name : null,
+                     cueText: cueText, files: [] };
+        return clearDisc().then(function () {
+          var p = Promise.resolve();
+          want.forEach(function (e, i) {
+            p = p.then(function () {
+              status('Keeping ' + e.name + ' (' + (i + 1) + ' of ' + want.length + ')...');
+              if (e.blob) return put('part:' + e.name + ':0', e.blob).then(function () { return 1; });
+              return e.parts(function (j, blob) { return put('part:' + e.name + ':' + j, blob); });
+            }).then(function (n) { meta.files.push({ name: e.name, size: e.size, parts: n }); });
+          });
+          return p.then(function () { return put('meta', meta); });
         });
-        return p.then(function () { return put('meta', meta); });
       });
     }).then(loadDisc);
   }
@@ -303,19 +690,19 @@
       },
     };
   }
-  document.getElementById('pick').onchange = function (e) {
+  $('pick').onchange = function (e) {
     var picked = Array.prototype.slice.call(e.target.files);
-    if (!picked.length || !ready) return;
+    if (!picked.length || started) return;
     status('Reading...');
     keep(picked).then(function (d) {
+      if (!d) { status('The browser didn\'t keep the disc (its storage full?)'); return; }
       showDisc(d);
-      if (!d) status('The browser didn\'t keep the disc (its storage full?)');
     }).catch(function (err) { status(err.message); });
   };
 
   /* ---- the game ---- */
   function start() {
-    if (started || !ready || !disc) return;
+    if (started || !ready || !disc || disc.error) return;
     started = true;
     /* the .cue into the program's files (/disc), the .bin files the
        browser's (port/host/web.c reads them a piece at a time) */
@@ -326,31 +713,45 @@
       FS.writeFile('/disc/' + disc.cue, disc.cueText);
       image = '/disc/' + disc.cue;
     }
-    var v = function (id) { return document.getElementById(id).value; };
-    var args = ['--card1', CARD, '--scale', v('scale'), '--aspect', v('aspect'), '--hud', v('hud')];
-    if (v('msaa') !== '0') args.push('--msaa', v('msaa'));
-    if (!document.getElementById('hdtext').checked) args.push('--no-hd-text');
-    if (!document.getElementById('interp').checked) args.push('--no-interpolate');
-    args.push(document.getElementById('dither').checked ? '--dither' : '--no-dither');
+    var v = function (id) { return $(id).value; };
+    var r = chosenRenderer();
+    var args = ['--card1', CARD, '--renderer', r];
+    if (r === 'gl') {
+      args.push('--scale', v('scale'), '--aspect', v('aspect'), '--hud', v('hud'));
+      if (v('msaa') !== '0') args.push('--msaa', v('msaa'));
+      args.push(on('dither') ? '--dither' : '--no-dither');
+      if (!on('interp')) args.push('--no-interpolate');
+      else if (v('fps') !== '0') args.push('--fps', v('fps'));
+      if (!on('hdtext')) args.push('--no-hd-text');
+      if (!on('subpixel')) args.push('--no-subpixel');
+      if (!on('perspective')) args.push('--no-perspective');
+      if (v('filter') !== 'nearest') args.push('--filter', v('filter'));
+      if (!on('truecolor')) args.push('--no-true-color');
+    }
     if (v('distance') !== '1') args.push('--draw-distance', v('distance'));
-    args.push(document.getElementById('skipintro').checked ? '--skip-intro' : '--no-skip-intro');
+    args.push(on('skipintro') ? '--skip-intro' : '--no-skip-intro');
+    if (!on('sound')) args.push('--no-sound');
+    args = args.concat(keyArgs());
     /* more from the address: ?args=--renderer%20soft */
     var q = new URLSearchParams(location.search);
     if (q.get('args')) args = args.concat(q.get('args').split(' ').filter(Boolean));
     args.push(image);
-    document.getElementById('start').hidden = true;
-    document.getElementById('intro').hidden = true;
-    document.getElementById('full').hidden = !document.fullscreenEnabled;
-    status('Running. Click the picture for the keyboard.');
+    console.log('futuretanksr ' + args.join(' '));
+    $('start').hidden = true;
+    $('intro').hidden = true;
+    $('full').hidden = !document.fullscreenEnabled;
+    showTouch();
+    status('Running: ' + disc.version + ', the ' + (r === 'gl' ? 'accelerated' : 'software') + ' renderer.');
     Module.canvas.focus();
     Module.callMain(args);
     dispatchEvent(new Event('resize'));
   }
-  document.getElementById('play').onclick = start;
+  $('play').onclick = start;
   Module.canvas.addEventListener('click', function () { Module.canvas.focus(); });
-  /* the browser may start the sound suspended: any input resumes it */
+  /* the browser may start the sound suspended until the player's input
+     (its autoplay rules): any key, click or touch resumes it */
   function resumeAudio() {
-    var ac = Module.SDL2 && Module.SDL2.audioContext;
+    var ac = Module.audioContext || (Module.SDL2 && Module.SDL2.audioContext);
     if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume();
   }
   ['keydown', 'pointerdown', 'touchstart'].forEach(function (e) { addEventListener(e, resumeAudio, true); });
@@ -358,14 +759,14 @@
      events: any change of the stage (full screen, the panel) is passed on
      as one */
   if (window.ResizeObserver)
-    new ResizeObserver(function () { if (started) dispatchEvent(new Event('resize')); })
-      .observe(document.getElementById('stage'));
-  document.getElementById('full').onclick = function () {
-    document.getElementById('stage').requestFullscreen().then(function () {
+    new ResizeObserver(function () { if (started) dispatchEvent(new Event('resize')); }).observe($('stage'));
+  $('full').onclick = function () {
+    $('stage').requestFullscreen().then(function () {
       Module.canvas.focus();
     }).catch(function (e) { status('Full screen: ' + e.message); });
   };
+
+  loadDisc().then(showDisc).catch(function (e) { status('The browser\'s storage: ' + e.message); });
 </script>
-{{{ SCRIPT }}}
 </body>
 </html>

@@ -3,7 +3,8 @@
    12-15 TRIANGLE CIRCLE CROSS SQUARE), from the keyboard and SDL's game
    controllers, and from --input's script (tools/src/psx_run.c's format,
    as tools/inputs/ has them: controller 1).  The keys after
-   Fuse64's port/host/input.c (the same author: NOTICES.md). */
+   Fuse64's port/host/input.c (the same author: NOTICES.md); --key
+   BUTTON=KEY binds others (the page's settings write them). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -129,6 +130,80 @@ static uint16_t script_buttons(void) {
     return b;
 }
 
+/* the keys of each button (SDL's scancodes, up to 4 a button): the
+   defaults, or --key's */
+#define KEYS_MAX 4
+#ifdef PORT_HAVE_SDL
+static struct {
+    uint16_t bit;
+    int key[KEYS_MAX]; /* SDL_Scancode, 0: none */
+    int set;           /* replaced by --key */
+} keymap[] = {
+    { PAD_UP, { SDL_SCANCODE_UP }, 0 },
+    { PAD_DOWN, { SDL_SCANCODE_DOWN }, 0 },
+    { PAD_LEFT, { SDL_SCANCODE_LEFT }, 0 },
+    { PAD_RIGHT, { SDL_SCANCODE_RIGHT }, 0 },
+    { PAD_CROSS, { SDL_SCANCODE_X, SDL_SCANCODE_SPACE }, 0 },
+    { PAD_CIRCLE, { SDL_SCANCODE_C }, 0 },
+    { PAD_SQUARE, { SDL_SCANCODE_Z }, 0 },
+    { PAD_TRIANGLE, { SDL_SCANCODE_S }, 0 },
+    { PAD_L1, { SDL_SCANCODE_Q }, 0 },
+    { PAD_R1, { SDL_SCANCODE_W }, 0 },
+    { PAD_L2, { SDL_SCANCODE_A }, 0 },
+    { PAD_R2, { SDL_SCANCODE_D }, 0 },
+    { PAD_START, { SDL_SCANCODE_RETURN }, 0 },
+    { PAD_SELECT, { SDL_SCANCODE_RSHIFT, SDL_SCANCODE_BACKSPACE }, 0 },
+};
+#endif
+
+/* --key BUTTON=KEY (CROSS=Space, L1=Left Shift: SDL's key names; none:
+   no key): the first for a button replaces its keys, the next ones add to
+   them */
+void host_input_key(const char *spec) {
+    const char *eq = strchr(spec, '=');
+    size_t k;
+
+    for (k = 0; eq && k < sizeof(button_names) / sizeof(button_names[0]); k++) {
+        if (strlen(button_names[k].name) == (size_t) (eq - spec) &&
+            strncmp(spec, button_names[k].name, (size_t) (eq - spec)) == 0) {
+            break;
+        }
+    }
+    if (!eq || k == sizeof(button_names) / sizeof(button_names[0])) {
+        port_fatal("--key %s: BUTTON=KEY, BUTTON one of CROSS CIRCLE SQUARE TRIANGLE START SELECT UP DOWN LEFT "
+                   "RIGHT L1 R1 L2 R2\n", spec);
+    }
+#ifdef PORT_HAVE_SDL
+    {
+        int none = strcmp(eq + 1, "none") == 0;
+        int sc = none ? 0 : SDL_GetScancodeFromName(eq + 1);
+        size_t j;
+
+        if (!none && sc == SDL_SCANCODE_UNKNOWN) {
+            port_fatal("--key %s: no key \"%s\" (SDL's names: X, Space, Return, Left Shift, Keypad 8...)\n", spec,
+                       eq + 1);
+        }
+        for (j = 0; j < sizeof(keymap) / sizeof(keymap[0]); j++) {
+            int n = 0;
+
+            if (keymap[j].bit != button_names[k].bit) {
+                continue;
+            }
+            if (!keymap[j].set) {
+                memset(keymap[j].key, 0, sizeof(keymap[j].key));
+                keymap[j].set = 1;
+            }
+            while (n < KEYS_MAX && keymap[j].key[n]) {
+                n++;
+            }
+            if (!none && n < KEYS_MAX) {
+                keymap[j].key[n] = sc;
+            }
+        }
+    }
+#endif
+}
+
 void host_input_event(const void *sdl_event) {
 #ifdef PORT_HAVE_SDL
     const SDL_Event *ev = sdl_event;
@@ -161,23 +236,22 @@ void host_input_poll(void) {
     }
     {
         const uint8_t *k = SDL_GetKeyboardState(NULL);
+        size_t j;
+        int n;
 
-        if (k[SDL_SCANCODE_UP]) b |= PAD_UP;
-        if (k[SDL_SCANCODE_DOWN]) b |= PAD_DOWN;
-        if (k[SDL_SCANCODE_LEFT]) b |= PAD_LEFT;
-        if (k[SDL_SCANCODE_RIGHT]) b |= PAD_RIGHT;
-        if (k[SDL_SCANCODE_X] || k[SDL_SCANCODE_SPACE]) b |= PAD_CROSS;
-        if (k[SDL_SCANCODE_C]) b |= PAD_CIRCLE;
-        if (k[SDL_SCANCODE_Z]) b |= PAD_SQUARE;
-        if (k[SDL_SCANCODE_S]) b |= PAD_TRIANGLE;
-        if (k[SDL_SCANCODE_Q]) b |= PAD_L1;
-        if (k[SDL_SCANCODE_W]) b |= PAD_R1;
-        if (k[SDL_SCANCODE_A]) b |= PAD_L2;
-        if (k[SDL_SCANCODE_D]) b |= PAD_R2;
-        if (k[SDL_SCANCODE_RETURN]) b |= PAD_START;
-        if (k[SDL_SCANCODE_RSHIFT] || k[SDL_SCANCODE_BACKSPACE]) b |= PAD_SELECT;
+        for (j = 0; j < sizeof(keymap) / sizeof(keymap[0]); j++) {
+            for (n = 0; n < KEYS_MAX && keymap[j].key[n]; n++) {
+                if (k[keymap[j].key[n]]) {
+                    b |= keymap[j].bit;
+                }
+            }
+        }
     }
     down[0] |= b;
+#ifdef PORT_WASM_WEB
+    /* the page's on-screen buttons (touch: shell.html), as pad 1's */
+    down[0] |= host_web_touch_buttons();
+#endif
     for (i = 0; i < 2; i++) {
         SDL_GameController *c = pads[i];
         uint16_t p = 0;

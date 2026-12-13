@@ -317,7 +317,10 @@ if(EMSCRIPTEN)
             -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
             -sEXPORTED_RUNTIME_METHODS=callMain,FS,IDBFS,ENV
             --shell-file ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
-        set_target_properties(futuretanksr PROPERTIES SUFFIX ".html")
+        # futuretanksr-<v>.html, .js, .wasm: the page loads the module of
+        # the disc's version, so both versions' sit beside one page
+        # (docs/PORT.md, "WebAssembly")
+        set_target_properties(futuretanksr PROPERTIES SUFFIX ".html" OUTPUT_NAME futuretanksr-${PORT_VERSION})
         set_property(TARGET futuretanksr APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
     endif()
 endif()

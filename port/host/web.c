@@ -13,7 +13,9 @@
      animation frame while the next vertical blank is more than a third of
      a display frame away, so the picture is shown on the display's beat;
    - the memory cards are files in IDBFS (/save), synced to IndexedDB after
-     the game writes one (cards.c's port_card_flush). */
+     the game writes one (cards.c's port_card_flush);
+   - the page's on-screen buttons (touch) are pad 1's too (input.c);
+   - the sound is audio.c's AudioWorklet. */
 #include "host.h"
 
 #ifdef PORT_WASM_WEB
@@ -136,8 +138,9 @@ static double waited; /* the time in the browser's turns, s */
 /* one of the browser's turns while the next vertical blank (`next`) is more
    than 5 ms away: 1, and main.c may draw an in-between image (--interpolate)
    before the next; else 0, after a turn anyway if the last was 50 ms ago */
+static double last_turn; /* when the last turn came (a display refresh) */
+
 int host_web_turn(double next) {
-    static double last_turn;
     double t = now_s(), t0 = t;
     int more = 0;
 
@@ -151,6 +154,11 @@ int host_web_turn(double next) {
     }
     waited += t - t0;
     return more;
+}
+
+/* when the last of the browser's turns came, on main.c's clock */
+double host_web_turn_time(void) {
+    return last_turn;
 }
 
 /* the display's refresh rate, from the animation frames' spacing (the
@@ -175,6 +183,17 @@ EMSCRIPTEN_KEEPALIVE uint32_t web_frames(void) {
 
 EMSCRIPTEN_KEEPALIVE double web_waited_ms(void) {
     return waited * 1000;
+}
+
+/* and the in-between images presented (--interpolate, main.c) */
+static uint32_t inbetweens;
+
+void host_web_inbetween_shown(void) {
+    inbetweens++;
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t web_inbetweens(void) {
+    return inbetweens;
 }
 
 /* the GL renderer's batches and draws so far (gpu_gl.h's PsxGlStats) */
@@ -205,6 +224,16 @@ EMSCRIPTEN_KEEPALIVE double web_gl_draws(void) {
 
 void host_web_cards_written(void) {
     web_cards_written();
+}
+
+/* the page's on-screen buttons held (shell.html's touch controls: pad bits,
+   active high), read at each vertical blank as the keyboard is */
+EM_JS(int, web_touch_buttons, (void), {
+    return Module.touchButtons | 0;
+});
+
+uint16_t host_web_touch_buttons(void) {
+    return (uint16_t) web_touch_buttons();
 }
 
 #endif /* PORT_WASM_WEB */

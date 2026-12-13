@@ -4,12 +4,16 @@
 //
 //   node port/tools/web_check.mjs BUILD_DIR DISC_FILE... [options]
 //
-// Serves BUILD_DIR (a -DPORT_WASM_TARGET=web build) on a free local port,
-// opens futuretanksr.html in headless Chromium (muted), gives the page the
+// Serves BUILD_DIR (the site: index.html and futuretanksr-us/-eu's .js and
+// .wasm, as build.yml's web job assembles it; or one -DPORT_WASM_TARGET=web
+// build's futuretanksr-<v>.html) on a local port, opens the page in
+// headless Chromium (muted), gives the page the
 // disc's files through its file picker (a .cue and its .bin files, a .bin,
 // or the Redump .zip), presses Play, and prints every 5 s the game's speed
 // (vertical blanks a second), how busy the game's thread was (the time
-// outside its waits for the browser) and the WebGL draw calls a frame.
+// outside its waits for the browser), the WebGL draw calls a frame, the
+// in-between images presented a second (--interpolate) and the sound's
+// worklet (its samples written, underruns and loudest sample).
 // Nothing of the disc is copied anywhere but the browser's own storage, in
 // a profile that is thrown away at the end (unless --profile DIR).
 //
@@ -19,6 +23,9 @@
 //   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt): written
 //                     into the page's files and passed as --input
 //   --keys "S:KEY..." keys pressed at S seconds after Play ("8:Enter,9.5:x")
+//   --taps "S:BUTTON..." the page's on-screen buttons pressed (the mouse's
+//                     pointer, as a finger's: "8:START,9.5:CROSS"; with
+//                     --set touchmode=on)
 //   --shots DIR       a screenshot of the page every --shot-every seconds (5)
 //   --shot-every S
 //   --gpu             the machine's GPU (ANGLE on Vulkan, or --angle B); the
@@ -31,6 +38,15 @@
 //                     slower machine's CPU; the GPU process isn't throttled)
 //   --port N          the local port (default 8765: the page's storage is the
 //                     origin's, port included, so --profile needs the same one)
+//   --fast-raf        animation frames as fast as Chromium can make them
+//                     (--disable-gpu-vsync --disable-frame-rate-limit): a
+//                     display above 60 Hz, for the in-between images
+//   --raf-hz N        the page's animation frames on a beat of N a second (a
+//                     timer stands in for the display: a 120 or 144 Hz
+//                     display's turns, which headless Chromium can't make)
+//   --flags "..."     more of Chromium's flags (--disable-webgl2: no WebGL 2)
+//   --settings-shot F a screenshot of the page with its settings open to F
+//                     (and of the dialog alone beside it), before Play
 //
 // Environment: PLAYWRIGHT_CORE (playwright-core's directory, if node can't
 // find it), CHROMIUM (default the one on PATH), VW and VH (the viewport,
@@ -42,12 +58,13 @@ import path from 'path';
 import { execSync } from 'child_process';
 
 const argv = process.argv.slice(2);
-const opt = { secs: 30, args: '', set: '', input: '', keys: '', shots: '', 'shot-every': 5, angle: 'vulkan',
+const opt = { secs: 30, args: '', set: '', input: '', keys: '', taps: '', shots: '', 'shot-every': 5, angle: 'vulkan',
               profile: '', hash: '', port: 8765, throttle: 1 };
 const pos = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--gpu') opt.gpu = true;
+  else if (a === '--fast-raf') opt.fastRaf = true;
   else if (a.startsWith('--')) opt[a.slice(2)] = argv[++i];
   else pos.push(a);
 }
@@ -61,9 +78,15 @@ const pw = require(process.env.PLAYWRIGHT_CORE ? path.resolve(process.env.PLAYWR
 const chromium = process.env.CHROMIUM || execSync('readlink -f "$(command -v chromium)"').toString().trim();
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const pageName = fs.existsSync(path.join(dir, 'index.html')) ? 'index.html' :
+  fs.readdirSync(dir).find(n => /^futuretanksr-(us|eu)\.html$/.test(n));
+if (!pageName) {
+  console.error(`web_check.mjs: no index.html or futuretanksr-<v>.html in ${dir}`);
+  process.exit(2);
+}
 const srv = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x');
-  const f = path.join(dir, path.normalize(u.pathname));
+  const f = path.join(dir, path.normalize(u.pathname === '/' ? '/' + pageName : u.pathname));
   fs.readFile(f, (e, d) => {
     if (e) { r.writeHead(404); r.end(); return; }
     r.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
@@ -75,18 +98,36 @@ await new Promise(ok => srv.listen(+opt.port, '127.0.0.1', ok));
 const gl = opt.gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=' + opt.angle, '--enable-features=Vulkan']
                    : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const launch = { executablePath: chromium, headless: true,
-                 args: gl.concat(['--mute-audio', '--autoplay-policy=no-user-gesture-required']) };
+                 args: gl.concat(['--mute-audio', '--autoplay-policy=no-user-gesture-required'],
+                                 opt.fastRaf ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [],
+                                 opt.flags ? opt.flags.split(' ').filter(Boolean) : []) };
 const viewport = { width: +(process.env.VW || 1280), height: +(process.env.VH || 800) };
 const profile = opt.profile || fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'web_check-'));
 const ctx = await pw.chromium.launchPersistentContext(profile, { ...launch, viewport });
 const page = ctx.pages()[0] || await ctx.newPage();
 const hashes = [];
+let stopped = false;   // (the port's --frames reached)
 page.on('console', m => {
   const t = m.text();
   if (/^\d+ [0-9a-f]{8}$/.test(t)) { hashes.push(t); return; }
+  if (/^stopped at frame/.test(t)) stopped = true;
   console.log('page: ' + t);
 });
 page.on('pageerror', e => console.log('page error: ' + e.message));
+if (opt['raf-hz']) await page.addInitScript(hz => {
+  /* a display of hz: the frame callbacks at the next tick of a clock of
+     1000/hz ms, each given the tick's time */
+  const P = 1000 / hz;
+  let q = [], timer = 0, last = 0;   // (last: the last tick served: a timer may fire a little early)
+  window.requestAnimationFrame = cb => {
+    q.push(cb);
+    if (!timer) {
+      const now = performance.now(), tick = (Math.floor(Math.max(now, last) / P + 1e-6) + 1) * P;
+      timer = setTimeout(() => { const cbs = q; q = []; timer = 0; last = tick; for (const c of cbs) c(tick); }, tick - now);
+    }
+    return q.length;
+  };
+}, +opt['raf-hz']);
 await page.addInitScript(() => {
   /* the animation frames, and WebGL's draw calls */
   window.__raf = 0;
@@ -105,7 +146,7 @@ await page.addInitScript(sets => {
 let args = opt.args;
 if (opt.input) args = ('--input /input.txt ' + args).trim();
 if (opt.hash) args = ('--hash ' + args).trim();
-await page.goto(`http://127.0.0.1:${srv.address().port}/futuretanksr.html` + (args ? '?args=' + encodeURIComponent(args) : ''));
+await page.goto(`http://127.0.0.1:${srv.address().port}/${pageName}` + (args ? '?args=' + encodeURIComponent(args) : ''));
 await page.waitForFunction(() => /Ready|Choose/.test(document.getElementById('status').textContent), null, { timeout: 60000 });
 if (discFiles.length) {
   const t0 = Date.now();
@@ -114,6 +155,16 @@ if (discFiles.length) {
                              null, { timeout: 900000, polling: 500 });
   console.log('disc: ' + await page.textContent('#status') + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s) ' +
               await page.textContent('#disc'));
+}
+console.log('renderer: ' + await page.evaluate(() => (glInfo.ok ? 'WebGL 2 on the GPU: ' + glInfo.name : glInfo.why) +
+                                              '; the page chooses ' + chosenRenderer()));
+if (opt['settings-shot']) {
+  await page.click('#opensettings');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: opt['settings-shot'] });
+  const dlg = await page.$('#settings');
+  await dlg.screenshot({ path: opt['settings-shot'].replace(/(\.png)?$/, '_dialog.png') });
+  await page.keyboard.press('Escape');
 }
 if (opt.input) {
   const text = fs.readFileSync(opt.input, 'utf8');
@@ -129,10 +180,11 @@ if (+opt.throttle > 1) {
 }
 await page.click('#play');
 const t0 = Date.now();
-const keys = opt.keys ? opt.keys.split(',').map(s => { const i = s.indexOf(':'); return [+s.slice(0, i), s.slice(i + 1)]; }) : [];
+const timed = o => o ? o.split(',').map(s => { const i = s.indexOf(':'); return [+s.slice(0, i), s.slice(i + 1)]; }) : [];
+const keys = timed(opt.keys), taps = timed(opt.taps);
 let last = { t: t0, f: 0, w: 0, raf: 0, d: 0, b: 0, rd: 0 }, nextShot = +opt['shot-every'], nextReport = 5;
 const rows = [];
-while (Date.now() - t0 < opt.secs * 1000) {
+while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
   await page.waitForTimeout(100);
   const s = (Date.now() - t0) / 1000;
   while (keys.length && keys[0][0] <= s) {
@@ -141,6 +193,16 @@ while (Date.now() - t0 < opt.secs * 1000) {
     await page.waitForTimeout(120);
     await page.keyboard.up(k);
   }
+  while (taps.length && taps[0][0] <= s) {
+    const [, b] = taps.shift();
+    const box = await page.locator(`#touch [data-b="${b}"]`).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(120);
+    const held = await page.evaluate(() => Module.touchButtons);
+    await page.mouse.up();
+    console.log(`tap ${b}: the page's buttons ${held} while held`);
+  }
   if (opt.shots && s >= nextShot) {
     const f = await page.evaluate(() => Module._web_frames ? Module._web_frames() : 0);
     await page.screenshot({ path: path.join(opt.shots, `${String(Math.round(nextShot)).padStart(4, '0')}s_${f}.png`) });
@@ -148,16 +210,22 @@ while (Date.now() - t0 < opt.secs * 1000) {
   }
   if (s >= nextReport) {
     const n = await page.evaluate(() => ({ f: Module._web_frames(), w: Module._web_waited_ms(), raf: window.__raf, d: window.__draws,
-                                            b: Module._web_gl_batches(), rd: Module._web_gl_draws() }));
+                                            b: Module._web_gl_batches(), rd: Module._web_gl_draws(),
+                                            ib: Module._web_inbetweens(), au: Module.audioStats || null,
+                                            ac: Module.audioContext ? Module.audioContext.state : 'none' }));
     const now = Date.now(), dt = (now - last.t) / 1000, df = n.f - last.f;
     const row = { s: Math.round(s), fps: df / dt, busy: 1 - (n.w - last.w) / 1000 / dt, raf: (n.raf - last.raf) / dt,
                   draws: df ? (n.d - last.d) / df : 0, batches: df ? (n.b - last.b) / df : 0,
-                  rdraws: df ? (n.rd - last.rd) / df : 0, frame: n.f };
+                  rdraws: df ? (n.rd - last.rd) / df : 0, frame: n.f, ib: (n.ib - (last.ib || 0)) / dt,
+                  au: n.au };
     rows.push(row);
     console.log(`[${row.s}s] frame ${n.f}: ${row.fps.toFixed(1)} frames/s, the game's thread busy ` +
                 `${(100 * row.busy).toFixed(0)}% (${(1000 * row.busy / Math.max(row.fps, 1e-9)).toFixed(1)} ms a frame), ` +
                 `${row.raf.toFixed(0)} animation frames/s; a frame: ${row.batches.toFixed(1)} batches, ` +
-                `${row.rdraws.toFixed(1)} of their draws, ${row.draws.toFixed(1)} WebGL draws in all`);
+                `${row.rdraws.toFixed(1)} of their draws, ${row.draws.toFixed(1)} WebGL draws in all; ` +
+                `${row.ib.toFixed(1)} in-between images/s; sound: ` +
+                (n.au ? `${n.ac} at ${n.au.rate} Hz, ${n.au.written} frames written, ${n.au.underruns} underruns, ` +
+                        `${(n.au.queuedMs || 0).toFixed(0)} ms queued, loudest ${(n.au.peak || 0).toFixed(3)}` : n.ac));
     last = { t: now, ...n };
     nextReport += 5;
   }
@@ -167,7 +235,8 @@ if (tail.length) {
   const avg = k => tail.reduce((a, r) => a + r[k], 0) / tail.length;
   console.log(`from 5 s on: ${avg('fps').toFixed(1)} frames/s, busy ${(100 * avg('busy')).toFixed(0)}% ` +
               `(${(1000 * avg('busy') / avg('fps')).toFixed(1)} ms a frame); a frame: ${avg('batches').toFixed(1)} batches, ` +
-              `${avg('rdraws').toFixed(1)} of their draws, ${avg('draws').toFixed(1)} WebGL draws in all`);
+              `${avg('rdraws').toFixed(1)} of their draws, ${avg('draws').toFixed(1)} WebGL draws in all; ` +
+              `${avg('ib').toFixed(1)} in-between images/s, ${avg('raf').toFixed(1)} animation frames/s`);
 }
 if (opt.hash) fs.writeFileSync(opt.hash, hashes.join('\n') + '\n');
 await ctx.close();

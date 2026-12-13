@@ -58,6 +58,8 @@ futuretanksr [options] DISC.cue
   --shot-every N
   --shot-from N     no shots before frame N
   --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)
+  --key BUTTON=KEY  a key for a button of pad 1 (CROSS=Space, L1=Left Shift: SDL's
+                    key names; none); the first for a button replaces its keys
   --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)
   --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE, below)
   --timing-hooks    list the calls --timing follows, for psx_run, and exit
@@ -79,7 +81,8 @@ futuretanksr [options] DISC.cue
   --interpolate     gl: in-between pictures between the game's frames, up to the
                     display's refresh (the default with a window: "Frame rate")
   --no-interpolate  gl: only the game's frames
-  --fps N           headless --interpolate: N pictures a second (shots, --hash)
+  --fps N           headless --interpolate: N pictures a second (shots, --hash);
+                    with a window: at most N a second (the display's refresh)
   --no-subpixel     gl above scale 1: vertices at the GTE's whole pixels (the
                     default: where the projection really is, "The precise GTE path")
   --no-perspective  gl above scale 1: textures mapped affinely, as the GPU does
@@ -113,7 +116,11 @@ emulator runs), so a test never depends on the user's saves.
 
 With a window: the arrow keys, X or Space (cross), C (circle), Z
 (square), S (triangle), Q W A D (L1 R1 L2 R2), Return (start), Right
-Shift or Backspace (select), and SDL's game controllers.
+Shift or Backspace (select), and SDL's game controllers.  `--key
+BUTTON=KEY` binds others (port/host/input.c): the first for a button
+replaces its keys, the next add to them (up to 4), `none` leaves it
+without; KEY is SDL's name for the key (`SDL_GetScancodeFromName`: X,
+Space, Return, Left Shift, Keypad 8...).  The page's settings write them.
 
 `--input` takes the scripts `make shift-check` plays in the emulator
 (tools/inputs/, tools/src/psx_run.c has the format), so a headless run
@@ -487,7 +494,7 @@ alone, with the same `--hash` over mission1 for both versions, and the
 page plays from it in headless Chromium (web_check.mjs, the us disc: the
 executable's data filled, 60 frames/s). `disc_free_check.py --disc` finds
 nothing of the disc's in the snapshots, the native binary or the page's
-three files. A test declaration of an asm variable in src/ fails the check
+files. A test declaration of an asm variable in src/ fails the check
 and the build ("no answer for whether the 0xCC bytes at 0x75904 are
 zeros").
 
@@ -950,7 +957,10 @@ docs/PORT.md, "Frame rate"), redone for this game's renderer
 (59.94 or 50 Hz); between two vertical blanks, while a display refresh's
 time is left, an in-between picture is presented with vsync, at the phase
 it will be shown (the display's refresh from SDL's display mode; at 60 Hz
-or less, none).  Headless, `--fps N` draws N pictures a second of the
+or less, none).  With `--fps N` there are at most N pictures a second,
+the game's own and the in-between ones together, each on a refresh (120
+on a 240 Hz display: every second refresh); the page's settings offer
+90, 120 and 144.  Headless, `--fps N` draws N pictures a second of the
 PlayStation's clock (60000/1001 vertical blanks a second for us, 50 for
 eu): `--shots` writes them as NNNNNN_K.bmp beside the frame's NNNNNN.bmp,
 `--hash` as lines `N.K hash`, and `--shot-from N` starts the shots at
@@ -1216,7 +1226,15 @@ node build/port-wasm/futuretanksr.js --headless --frames 7800 --hash \
     --input tools/inputs/mission1.us.txt "disc/us/Steel Reign (USA).cue"
 
 emcmake cmake -S port -B build/port-web -G Ninja -DPORT_WASM_TARGET=web
-cmake --build build/port-web   # futuretanksr.html, .js, .wasm: serve the three
+cmake --build build/port-web   # futuretanksr-us.html, .js, .wasm: serve the three
+
+# the page for either disc, as CI deploys it: both versions' modules, one page
+for v in us eu; do
+    emcmake cmake -S port -B build/web-$v -G Ninja -DPORT_WASM_TARGET=web -DPORT_VERSION=$v
+    cmake --build build/web-$v
+done
+mkdir -p build/site && cp build/web-us/futuretanksr-us.{js,wasm} build/web-eu/futuretanksr-eu.{js,wasm} build/site/
+cp build/web-us/futuretanksr-us.html build/site/index.html
 ```
 
 **The build.**  CMake's `EMSCRIPTEN` branch (`port/CMakeLists.txt`)
@@ -1263,10 +1281,26 @@ turn at least every 50 ms anyway.  With `--interpolate` (on by default,
 as with a window) an in-between image is drawn after each turn, as the
 native loop does between refreshes, when the display is faster than 61 Hz
 (its rate from the animation frames' spacing: SDL can't tell in a
-browser).  The sound is SDL's WebAudio (a `ScriptProcessorNode`, whose
-callback runs on the page's thread between the turns) fed by
-`SDL_QueueAudio` as natively; the page resumes a suspended `AudioContext`
-on any key or click.
+browser); `--fps N` caps them as natively ("Frame rate").
+
+**The sound in the page** is an `AudioWorklet` of the port's own
+(`port/host/audio.c`: Fuse64's, after DozerEncore's, NOTICES.md), not
+SDL's WebAudio, whose deprecated `ScriptProcessorNode` runs its callback
+on the page's one thread, which the game holds between its turns.  Each
+vertical blank's samples (735 or 882 at 44100 Hz, the same deterministic
+ones `--wav` writes) are posted to the worklet, the buffer transferred
+rather than shared: no `SharedArrayBuffer`, so no COOP/COEP headers,
+which GitHub Pages can't send.  The worklet plays them from a ring of its
+own on the browser's audio thread, steering the queue's low points to 30
+ms (up to 0.5% faster or slower, Catmull-Rom, while they are more than 5
+ms off) against the drift between the page's clock and the device's;
+run dry, it plays silence until 40 ms are queued again, and past 250 ms
+(a hidden page) it drops all but 40.  A `GainNode` after it is the
+settings' volume.  The browser's autoplay rules may start the context
+suspended: the page resumes it on any key, click or touch.  Without
+`AudioWorklet` (no secure context: plain HTTP from another host than
+localhost) the sound goes through SDL as before (`?env=PORT_AUDIO_SDL=1`
+forces that).
 
 **The disc in the page.**  disc.c opens and reads the .bin files through
 `bin_open` and `bin_read`; in the page those are the player's files, kept
@@ -1285,18 +1319,79 @@ central directory read by the page, each entry inflated by the browser's
 664 MB of us's); its files kept in IndexedDB (`futuretanksr-disc`), so
 the next visit only needs "Play" ("Forget the disc" clears it); the
 memory card `card1.mcd` in IDBFS at `/save`, synced to IndexedDB half a
-second after the game writes it (`port_card_flush` tells web.c); the
-options as settings kept in `localStorage`: the resolution (`--scale`:
-the window's, 1-4), the shape (`--aspect`: the window's, 4:3, 16:9,
-21:9), the HUD (`--hud`), anti-aliasing (`--msaa`), in-between frames
-(`--interpolate`), high-res text (`--hd-text`), dithering; `?args=` adds
-options (`?args=--renderer%20soft`), `?env=` environment.  The canvas
-fills the page above its panel; SDL makes its pixels the display's for
-that size, and the page passes any change of its stage (the panel, full
-screen) on as a resize.  A Full screen button; SDL's keyboard (the
-port's mapping, above) and the browser's gamepads (SDL's game
-controllers).  The build output has nothing of the game: the three files
-and the player's disc.
+second after the game writes it (`port_card_flush` tells web.c), one
+card for both versions as a real one is.  `?args=` adds options
+(`?args=--renderer%20soft`), `?env=` environment.  The canvas fills the
+page above its panel; SDL makes its pixels the display's for that size,
+and the page passes any change of its stage (the panel, full screen) on
+as a resize.  A Full screen button.  The build output has nothing of the
+game: the page, the two modules and the player's disc.
+
+**Either disc.**  The page reads the disc's version before it loads any
+of the game, as disc.c does (the data track's ISO 9660 volume, the root
+directory's SYSTEM.CNF, its BOOT line: SCUS_949.02 us, SCES_010.23 eu;
+a disc of another game is refused before it is kept), and loads that
+version's module, `futuretanksr-us.js` or `futuretanksr-eu.js` (and its
+.wasm), which CMake names after `PORT_VERSION` in a web build; another
+disc of the other version reloads the page.  emcc's `{{{ SCRIPT }}}` tag
+is left inert in a `<template>`.  Two modules rather than one that
+carries both versions: the version is the C's `VERSION_US`/`VERSION_EU`
+(`#if`s in the game's C and the host's, the executable's data filled per
+version, PAL's 50 Hz), so one module would mean compiling the game twice
+into one link under different names or turning every `#if` into a
+branch, for no gain to the player, who downloads only their disc's
+module (2.2 MB, as before); the page's file is the same for both.
+
+**The settings** (the Settings button, a dialog; kept in
+`localStorage`; each the default a window has, so every enhancement on
+but the draw distance; they take effect when the game starts, but for
+the volume and the touch controls):
+
+- *Display*: the renderer (automatic, accelerated or software), the
+  resolution (`--scale`: the window's, 1-4), the shape (`--aspect`: the
+  window's, 4:3, 16:9, 21:9), the HUD (`--hud`), anti-aliasing
+  (`--msaa`), dithering, in-between frames (`--interpolate`) and the
+  frames a second at most (`--fps`: the display's refresh, 90, 120,
+  144);
+- *Enhancements*: high-resolution text (`--hd-text`), sub-pixel
+  vertices (`--subpixel`), perspective-correct textures
+  (`--perspective`), texture filtering (`--filter`), true colour
+  (`--true-color`), the draw distance (`--draw-distance`: the game's,
+  1.5, 2, 2.5), skipping the logos and the intro (`--skip-intro`);
+- *Sound*: on or off (`--no-sound`), the volume (the worklet's gain,
+  changed as the slider moves);
+- *Controls*: the keyboard's mapping, each button's keys set or added
+  by pressing them (written as `--key BUTTON=KEY`, the DOM's key code
+  turned into SDL's name for it; a key is one button's), back to the
+  defaults with one button; the gamepads (SDL's game controllers, pads 1
+  and 2, standard layout) explained and listed once the browser shows
+  them; the on-screen buttons.
+
+The options of the accelerated renderer are greyed out with the
+software one.  The panel's line under the picture shows the current
+keys.
+
+**The renderer by itself.**  At load the page asks for a WebGL 2
+context twice, once with `failIfMajorPerformanceCaveat` (which the
+browser refuses where it would draw on the CPU), and reads its
+renderer's name (`WEBGL_debug_renderer_info`'s unmasked renderer, else
+`RENDERER`): no WebGL 2, a name that says the CPU draws it (SwiftShader,
+llvmpipe, softpipe, lavapipe, Microsoft Basic Render, "software"), or a
+context refused for its performance, and "automatic" is the software
+renderer (`--renderer soft`: the PlayStation's picture through SDL's 2D
+renderer, which falls back to a canvas without WebGL), with a note on
+the page saying why and that the setting chooses the accelerated one
+anyway.  SwiftShader's WebGL 2 managed 13 frames/s in the prototype
+selection at the window's scale; the software renderer keeps 60.
+
+**Touch.**  On a touch screen (`(pointer: coarse)`, or always or never
+as the settings say) the page lays pad 1's buttons over the picture: a
+d-pad, the four face buttons, L1 L2 R1 R2, Select and Start, held by
+any number of fingers and followed as a finger slides from one to the
+next (pointer events, the touch's capture let go).  web.c reads their
+bits (`Module.touchButtons`) at each vertical blank with the keyboard
+(input.c), so they are input like any other.  The siblings' pages have
+no touch controls; these are the page's own.
 
 **How it was checked** (us, 2026-12-12; `port/tools/web_check.mjs`
 plays the page in headless Chromium through playwright-core, gives it
@@ -1316,6 +1411,58 @@ renderer's batches and draws a frame):
   through the movie, the menus, the prototype selection and the briefing
   into the first mission with the keyboard (screenshots: the main
   checkout's scratch/web/).
+
+And the finished page (P20, 2026-12-12, both versions; Chromium 159;
+web_check.mjs also prints the sound worklet's counts and the in-between
+images a second; screenshots of the settings and of play in the main
+checkout's scratch/page/):
+
+- the page against native, both versions: the site (index.html and both
+  modules, built from the snapshot) given the us disc's .cue and .bin
+  files gives mission1's 7800 picture hashes (`--renderer soft`) equal
+  to native's (`setarch -R`, a new card as the page's); given the eu
+  disc's, its 6993 equal to native's with `--renderer soft` and with the
+  GL renderer on the GPU's WebGL 2 at scale 1, 4:3, with dithering.  The
+  page loaded the eu module by itself from the eu disc's SYSTEM.CNF, and
+  the eu Redump .zip plays the same way (50 frames/s, the anti-piracy
+  screen skipped, into the briefing).
+- the sound: the worklet runs (its context `running`, also under
+  Chromium's default autoplay rule: pressing Play is the activation),
+  plays what the game makes (44100 frames a second written, its loudest
+  sample 0.2 in the menus, 0.3-0.4 by the prototype selection, up to 1.0
+  in the mission) with 30-80 ms queued, and runs dry 0-3 times in a 40 s run (when the game's
+  thread is held: a load), 6 times in 75 s with the thread 50-95% busy
+  drawing in-between images as fast as the browser asks.
+- the renderer by itself: SwiftShader (web_check's default) is seen as
+  the CPU's, and "automatic" runs the software renderer, at 60 frames/s
+  over all of mission1 (the game's thread 1.2-4.8 ms a frame), the
+  prototype selection included, where SwiftShader's WebGL 2 managed 13;
+  with `--disable-webgl2` (no WebGL 2 at all) it does the same and says
+  so; on the GPU it is the accelerated renderer.
+- the settings: each option reaches the command line (the page logs it),
+  a rebound key works and the old one doesn't (`{"CROSS":["K"]}`: X no
+  longer selects, K does), a value the select doesn't have falls back to
+  its default.
+- touch: the on-screen buttons (`--set touchmode=on`, pressed with the
+  mouse's pointer as a finger's: `--taps`) set their bits while held,
+  and take the menus to the prototype selection.
+- in-between frames above 60 Hz: headless Chromium's animation frames
+  are 60 a second even with `--disable-gpu-vsync
+  --disable-frame-rate-limit` while the page draws nothing between (an
+  extra frame comes at once after each, then the next a vertical blank
+  later), so two measures: with those flags, once in-between images are
+  drawn the browser asks for more, and the page presents 300-650 of them
+  a second over the mission while the game keeps 60.0 frames a second;
+  with web_check's `--raf-hz N` (the animation frames on a timer's beat of
+  N, a display of N Hz), 144 Hz gives 66 in-between images a second and
+  240 Hz 60 (each costing about 4 ms of the thread there: WebGL's
+  presentation outside the browser's own frames), and `--fps 120` on 240
+  Hz exactly 60 in-between images and 60 of the game's.  The simulation
+  is untouched either way (its frames 60.0 a second; the hashes above
+  have no in-between images, as natively).
+- `disc_free_check.py --page` on the site (its five files only) and
+  `--disc` with each version's extract (the us and the eu disc's runs):
+  none of the disc's bytes in any of them.
 
 **Performance** (headless Chromium 158, the machine's GPU through ANGLE on
 Vulkan, a Radeon RX 7900 XTX; mission1's script, 60 s to 130 s):
@@ -1339,17 +1486,13 @@ thirds of the frame to spare, so an ordinary laptop's CPU keeps up; its
 GPU's share (the fill at the window's resolution) wasn't measured here.
 SwiftShader (Chromium's CPU WebGL) keeps 60 in the menus but falls to
 13 frames/s in the prototype selection at the window's scale: there the
-page should use the software renderer (`?args=--renderer%20soft`), which
-the page doesn't yet choose by itself.
+page uses the software renderer by itself ("The renderer by itself").
 
-Left to do: choosing the software renderer where WebGL 2 is
-the CPU's; the sound through an `AudioWorklet` of the port's own, as
-DozerEncore's and Fuse64's, in place of SDL's deprecated
-`ScriptProcessorNode`; in-between frames on a display above 60 Hz seen in
-a browser (headless Chromium's frames are 60 Hz); touch input; eu in the
-page (built and run the same way, not yet tried; the deployed page is
-us's, and an eu disc is refused there); the CPU's and GPU's share on a
-real laptop.
+Left to do: the CPU's and GPU's share on a real laptop, and in-between
+frames on a real display above 60 Hz (headless Chromium can't make its
+animation frames faster than 60 without drawing: above); the touch
+controls on a real phone or tablet (checked with the mouse's pointer
+only); a second pad's buttons on the touch overlay (only pad 1's).
 
 ## The page and packages
 
@@ -1361,7 +1504,7 @@ none in any artifact):
 |---|---|---|
 | `snapshot` | `ubuntu-24.04` | `snapshot.py --check` (both versions' snapshots current against the C, no disc: "The snapshot") and `disc_free_check.py --snapshot` on each |
 | `linux` | `ubuntu-24.04`, us and eu | clang and lld, SDL2 and libepoxy from apt (libepoxy's pkg-config file wants `libx11-dev`), `PORT_SNAPSHOT=ON`; checked to have SDL and GL and to start (`--help`); port/gpu's, spu's, mdec's and xa's tests; `futuretanksr-<v>-linux-x86_64.tar.gz` (the binary, LICENSE, NOTICES.md) |
-| `web` | `ubuntu-24.04`, emsdk `EMSDK_VERSION` (6.0.12) | the page, us's (`PORT_WASM_TARGET=web`): `futuretanksr-web.zip`, and on `main` the Pages artifact (`futuretanksr.html` also as `index.html`, `.js`, `.wasm`), checked by `disc_free_check.py --page` to hold only those files |
+| `web` | `ubuntu-24.04`, emsdk `EMSDK_VERSION` (6.0.12) | the page (`PORT_WASM_TARGET=web`), us's and eu's modules: `futuretanksr-web.zip`, and on `main` the Pages artifact (`index.html`, `futuretanksr-us.js`, `.wasm`, `futuretanksr-eu.js`, `.wasm`), checked by `disc_free_check.py --page` to hold only those files |
 | `pages` | | on a push to `main`, once `snapshot` and `web` pass: deploys the page to GitHub Pages (`actions/deploy-pages`; the repository's Pages source is GitHub Actions) |
 | `release` | | on a `v*` tag, once the others pass: creates the tag's release if there is none (`gh release create --verify-tag --generate-notes`) and uploads every artifact to it (`--clobber`) |
 
@@ -1371,10 +1514,12 @@ in the siblings (Renovate keeps them current).
 
 ### The page
 
-<https://doridian.github.io/FutureTankSR/> is `main`'s page: the three
+<https://doridian.github.io/FutureTankSR/> is `main`'s page: the five
 files of the `web` job, served as they are (one thread, no special
-headers: "WebAssembly"). The player brings their own US disc (SCUS-94902)
-as the page asks; it is kept in the browser's storage, never uploaded.
+headers: "WebAssembly"). The player brings their own disc, US
+(SCUS-94902) or European (SCES-01023), as the page asks; it is kept in
+the browser's storage, never uploaded, and the page loads the module of
+its version.
 CI has no disc to scan the page's files for its bytes, so it checks the
 site's files are only the page's (no emscripten preload package, no file
 of the disc's names, nothing larger than the module could be); the scan

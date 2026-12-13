@@ -163,8 +163,11 @@ void port_host_vblank(void) {
     }
     if (!host_no_pace) {
         int hz = host_interp_active() && !host_headless ? host_gl_display_hz() : 0;
-
-        double t = now_s();
+        /* --fps N with a window: at most N pictures a second, the game's
+           own and the in-between ones together (each refresh's otherwise);
+           a picture may come half a refresh early */
+        double gap = interp_fps > 0 ? 1.0 / interp_fps : 0;
+        double t = now_s(), shown = t;
 
         if (next == 0 || t > next + 0.25) {
             next = t;
@@ -173,16 +176,23 @@ void port_host_vblank(void) {
 #ifdef PORT_WASM_WEB
         /* the browser's turns (web.c: animation frames) until the next
            vertical blank; with --interpolate an in-between image after each,
-           as below (shown at the next refresh) */
+           as below (shown at the next refresh).  The picture just made goes
+           up at the refresh after the turn it was made in: --fps's cap
+           counts from that turn */
+        if (t - host_web_turn_time() < period) {
+            shown = host_web_turn_time();
+        }
         while (host_web_turn(next)) {
             hz = host_interp_active() ? host_web_display_hz() : 0;
             t = now_s();
-            if (hz > 61 && next - t > 0.5 / hz) {
+            if (hz > 61 && next - t > 0.5 / hz && t - shown >= gap - 0.5 / hz) {
                 double phase = 1.0 - (next - t - 1.0 / hz) / period;
 
                 if (phase > 0.0 && phase < 1.0 && host_interp_image(phase)) {
                     host_gl_present();
                     host_interp_done();
+                    host_web_inbetween_shown();
+                    shown = t;
                 }
             }
         }
@@ -196,10 +206,16 @@ void port_host_vblank(void) {
                waits for it) */
             if (hz > 61 && next - t > 0.5 / hz) {
                 double phase = 1.0 - (next - t - 1.0 / hz) / period;
+                double wait = shown + gap - 0.5 / hz - t; /* (--fps's cap) */
 
-                if (phase > 0.0 && phase < 1.0 && host_interp_image(phase)) {
+                if (wait > 0) {
+                    if (wait < next - t) {
+                        ts.tv_nsec = (long) (wait * 1e9);
+                    }
+                } else if (phase > 0.0 && phase < 1.0 && host_interp_image(phase)) {
                     host_gl_present();
                     host_interp_done();
+                    shown = now_s();
                     continue;
                 }
             }
@@ -222,6 +238,8 @@ static void usage(void) {
             "  --shot-every N\n"
             "  --shot-from N     no shots before frame N\n"
             "  --input SCRIPT    controller 1 from a script (tools/inputs/*.txt's format)\n"
+            "  --key BUTTON=KEY  a key for a button of pad 1 (CROSS=Space, L1=Left Shift: SDL's\n"
+            "                    key names, none); the first for a button replaces its keys\n"
             "  --gpulog FILE     record what the GPU is fed (psx_run's format, port_check)\n"
             "  --timing TRACE    the emulator's timing (psx_run's $PSX_RUN_TRACE: docs/PORT.md)\n"
             "  --timing-hooks    list the calls --timing follows, for psx_run, and exit\n"
@@ -247,7 +265,8 @@ static void usage(void) {
             "  --interpolate     gl: in-between images between the game's frames, up to the\n"
             "                    display's refresh (the default with a window)\n"
             "  --no-interpolate  gl: only the game's frames\n"
-            "  --fps N           headless --interpolate: N images a second (shots, --hash)\n"
+            "  --fps N           headless --interpolate: N images a second (shots, --hash);\n"
+            "                    with a window: at most N a second (the display's refresh)\n"
             "  --aspect A        gl: the picture's shape, window (the default with a window), 4:3\n"
             "                    (headless's), 16:9, 21:9, W:H: wider shows more of the world\n"
             "  --no-widescreen   gl: 4:3 (as --aspect 4:3)\n"
@@ -296,6 +315,8 @@ int main(int argc, char **argv) {
         } else if (strcmp(a, "--input") == 0 && i + 1 < argc) {
             host_input_script(argv[++i]);
             scripted = 1;
+        } else if (strcmp(a, "--key") == 0 && i + 1 < argc) {
+            host_input_key(argv[++i]);
         } else if (strcmp(a, "--shot-from") == 0 && i + 1 < argc) {
             host_shot_from = atol(argv[++i]);
         } else if (strcmp(a, "--interpolate") == 0) {
