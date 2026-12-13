@@ -57,7 +57,8 @@ typedef struct UnkStruct_801014A4 {
     /* 0x1D8 */ u8 unk1D8[16][6];  /* per player (D_801F8588): items 500..505 held */
     /* 0x238 */ u16 unk238[16];    /* per player: a count (func_8005B98C) */
     /* 0x258 */ u16 unk258[16];    /* per player: a count of 500..550 (func_8005B9C0) */
-    /* 0x278 */ u8 unk278[16];
+    /* 0x278 */ u8 unk278[16];     /* by a vehicle's number: it may be chosen (func_8005FD88; D924
+                                      sets one as its pick-up is taken, 8E34's codes the next or all) */
     /* 0x288 */ s32 unk288;        /* the sum of the words before it */
 } UnkStruct_801014A4;
 SIZE_CHECK(UnkStruct_801014A4, 0x28C);
@@ -226,7 +227,6 @@ extern UnkStruct_801DED1C D_801DED1C;
 extern char *D_801DECDC[];  /* the files' titles' words: " ALPHA", " BRAVO", ... */
 extern s32 D_801F8AF0;      /* a common, after the libraries' .sbss */
 extern UnkStruct_801DF20C D_801DF20C;
-extern u8 D_8010171C[];     /* by a vehicle's number: it may be chosen (func_8005FD88) */
 /* colours in .data (the 3370 piece; zero there, set where the asm doesn't
    name them), declared without a size (func_8005E528 keeps the address of
    [0] in a register, as GCC does for an array of unknown size): [0] the
