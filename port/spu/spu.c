@@ -472,6 +472,12 @@ static void reverb(PsxSpu *spu, const int16_t in[2], int32_t out[2]) {
 
 static float sinc_tab[SINC_LEN * SINC_RES + 2];
 static float kaiser_tab[KAISER_RES + 2];
+/* at pitch 0x1000 and below the kernel is always the same: its 32 taps
+   (k = -15..16 from the point's base) at 256 phases, the taps interpolated
+   between neighbouring phases */
+#define POLY_PHASES 256
+#define POLY_TAPS   (2 * HQ_ZEROS)
+static float poly_tab[POLY_PHASES + 1][POLY_TAPS];
 static int hq_tables_done;
 
 static double bessel_i0(double x) {
@@ -497,6 +503,17 @@ static void hq_tables(void) {
         double u = (double)i / KAISER_RES;
         kaiser_tab[i] = u >= 1 ? 0 : (float)(bessel_i0(HQ_BETA * sqrt(1 - u * u)) / bessel_i0(HQ_BETA));
     }
+    for (int p = 0; p <= POLY_PHASES; p++) {
+        double t[POLY_TAPS], sum = 0;
+        for (int m = 0; m < POLY_TAPS; m++) {
+            double x = (m - HQ_ZEROS + 1) - (double)p / POLY_PHASES, u = x / HQ_ZEROS;
+            double sinc = x == 0 ? 1 : sin(SPU_PI * HQ_CUT * x) / (SPU_PI * HQ_CUT * x);
+            t[m] = u * u >= 1 ? 0 : sinc * bessel_i0(HQ_BETA * sqrt(1 - u * u)) / bessel_i0(HQ_BETA);
+            sum += t[m];
+        }
+        for (int m = 0; m < POLY_TAPS; m++)
+            poly_tab[p][m] = (float)(t[m] / sum);
+    }
     hq_tables_done = 1;
 }
 
@@ -518,6 +535,16 @@ static float hq_kernel(float x, float fc, float inv_hw) {
 /* voice v's sample at full quality: `step` its pitch counter's step this
    sample (0x1000: the source's rate is the output's) */
 static float hq_voice(const Voice *v, uint32_t step) {
+    if (step <= 0x1000) {
+        /* (the taps past the newest decoded sample are the zeros key on
+           left, in the samples just after it: avail is 11 or more after) */
+        unsigned ph = v->phase >> 4, base = v->ring_r + 1 - HQ_DELAY - (HQ_ZEROS - 1);
+        float w = (float)(v->phase & 15) / 16.0f, acc = 0;
+        const float *t0 = poly_tab[ph], *t1 = poly_tab[ph + 1];
+        for (int m = 0; m < POLY_TAPS; m++)
+            acc += (t0[m] + (t1[m] - t0[m]) * w) * (float)v->ring[(base + (unsigned)m) & RING_MASK];
+        return acc < -32768.0f ? -32768.0f : acc > 32767.0f ? 32767.0f : acc;
+    }
     /* the point: where the Gaussian's is (between the ring's second and
        third taps, at the phase), HQ_DELAY samples back, so that HQ_DELAY + 9
        decoded samples lie ahead of it (the decoder keeps at least 11
