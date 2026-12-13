@@ -660,9 +660,6 @@ void func_8005A458(UnkStruct_8008EBD0 *snd, s32 skippable, s32 time) {
 
     end = D_801F8538 + time;
     while (func_800564C8() && D_801F8538 < end) {
-#ifdef TARGET_PC
-        port_idle(); /* (D_801F8538: the vertical blank's count) */
-#endif
         if (skippable) {
             func_80017EEC(&D_8008E6AC);
             if (func_80018F6C(&D_8008E6AC, 0)) {
@@ -670,6 +667,12 @@ void func_8005A458(UnkStruct_8008EBD0 *snd, s32 skippable, s32 time) {
                 return;
             }
         }
+#ifdef TARGET_PC
+        /* (D_801F8538: the vertical blank's count; after the pad's poll,
+           which the PlayStation's loop makes at once, in the frame it
+           comes in: a press's edge needs a poll that saw it up) */
+        port_idle();
+#endif
     }
 }
 
