@@ -82,7 +82,7 @@ s32 func_8001B130(UnkStruct_8001AED4 *menu, s32 i);
 
 /* The menus' items and the cheat codes (.data, the 3370 piece) */
 extern UnkStruct_8001A460 D_8008FF44[]; /* the debug menu (func_800194E8) */
-extern UnkStruct_8001A460 D_800900D0[]; /* the sound test (func_800194E8) */
+extern UnkStruct_8001A460 D_800900D0[11]; /* the sound test (func_800194E8) */
 extern UnkStruct_8001A460 D_80090318[]; /* the debug menu (func_80019D30) */
 extern UnkStruct_8001A460 D_80090558[]; /* Polygon Statistics */
 extern UnkStruct_8001A460 D_800906C0[]; /* Memory Usage */

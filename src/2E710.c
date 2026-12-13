@@ -615,7 +615,7 @@ void func_8003F4C0(UnkStruct_800D8DE8_5F8 *cell, SVECTOR *pos) {
 
     q = D_800D1EF8;
     if (q != NULL) {
-        func_8001F8B0(q, pos, &D_80102CFC[0], &D_80102CFC[1]);
+        func_8001F8B0(q, pos, &D_80102C9C[4], &D_80102C9C[7]);
         func_8002B568(&D_800D1074, q);
     }
     func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
@@ -646,7 +646,7 @@ void func_8003F64C(UnkStruct_800D8DE8_5F8 *cell, SVECTOR *pos) {
 
     q = D_800D1EF8;
     if (q != NULL) {
-        func_8001F8B0(q, pos, &D_80102CFC[0], &D_80102CFC[1]);
+        func_8001F8B0(q, pos, &D_80102C9C[4], &D_80102C9C[7]);
         func_8002B568(&D_800D1074, q);
     }
     func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
@@ -969,12 +969,12 @@ s32 func_8003FCDC(UnkStruct_800D8DE8 *map, s32 kind, UnkStruct_80057E58 *body, U
                         if (kind != 15) {
                             q = D_800D1EF8;
                             if (q != NULL) {
-                                func_8001F978(q, &body->unk48, &D_80102CFC[0], &D_80102CFC[1]);
+                                func_8001F978(q, &body->unk48, &D_80102C9C[4], &D_80102C9C[7]);
                                 func_8002B568(&D_800D1074, q);
                             }
                             q = D_800D1EF8;
                             if (q != NULL) {
-                                func_8001F8B0(q, &body->unk48, &D_80102CFC[0], &D_80102CFC[1]);
+                                func_8001F8B0(q, &body->unk48, &D_80102C9C[4], &D_80102C9C[7]);
                                 func_8002B568(&D_800D1074, q);
                                 func_8005A1CC(&D_8008EBD0, 8, 0xFF, 0xFF);
                             }

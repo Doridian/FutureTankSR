@@ -136,8 +136,8 @@ SIZE_CHECK(UnkStruct_8001D7C4, 0x5C);
 typedef struct UnkStruct_8001F670 {
     /* 0x00 */ UnkStruct_80055930 unk0;
     /* 0x08 */ struct UnkStruct_800219C4 *unk8;
-    /* 0x0C */ struct UnkStruct_80102CFC *unkC;
-    /* 0x10 */ struct UnkStruct_80102CFC *unk10;
+    /* 0x0C */ struct UnkStruct_80102C9C *unkC; /* animations (D_80102C9C's), only tested for NULL */
+    /* 0x10 */ struct UnkStruct_80102C9C *unk10;
     /* 0x14 */ s16 unk14; /* frames between two */
     /* 0x16 */ s16 unk16;
     /* 0x18 */ u32 unk18; /* frame counts (D_801F8538) */

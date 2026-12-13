@@ -64,6 +64,20 @@ ALIAS_FIELD = {
     'D_8008EE84',
 }
 
+# Names inside another variable's data that stay objects of their own on
+# the host, without a warning: what lies over them is the other's last
+# element, past its data.
+APART = {
+    # 5DD08.h's units by player, [3][4] pointers, 0xC bytes into
+    # D_800927FC[0x47]: 28D28's func_8003D178 clears 0x48 kinds where the
+    # data has 0x47 and 0x24 bytes, so the last one's unk28 (NULL) lands on
+    # D_8009344C[0][3], and a level's kind 0x47 would write its unk18.vz to
+    # unk20 over [0][0..2].  Row 0 (units with no player) is never set
+    # otherwise, so it stays NULL on both, unless a level has a kind 0x47
+    # (where the PlayStation would take its coordinates for units).
+    'D_8009344C',
+}
+
 # Arrays the C declares without a size whose code reaches further than the
 # data the original gives them: the port defines them with this many.
 HOST_COUNT = {
@@ -751,6 +765,8 @@ def main():
                         if es:
                             expr = navigate(cand_types(want, tentative)[v][0], v, cand_types(want, tentative)[v][1],
                                             syms[m][0] - a, es, sc[1])
+            if expr is None and m in APART:
+                continue
             if expr is None:
                 print('exe_data.py: warning: %s (0x%X bytes) holds %s at +0x%X: two objects on the host'
                       % (v, vsize, m, syms[m][0] - a))

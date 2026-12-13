@@ -18,10 +18,21 @@
 
 #include "common.h"
 
+/* The arena's words.  The port's are twice as many: what the game keeps
+   there (the level's tables, 53F38's primitive pools, 4B16C's forms) is
+   allocated by the host's sizeof, larger where it holds pointers or
+   primitives (mission1, us: 197,000 words at most against the
+   PlayStation's 155,000, 27,700 left of 224,696). */
+#ifdef TARGET_PC
+#define HEAP_WORDS (0x36DB8 * 2)
+#else
+#define HEAP_WORDS 0x36DB8
+#endif
+
 typedef struct UnkStruct_8010304C {
     /* 0x0 */ s32 unk0;        /* index into unk8 of the lowest word handed out from the top */
     /* 0x4 */ s32 unk4;        /* index into unk8 of the first word not handed out from the bottom */
-    /* 0x8 */ u32 unk8[0x36DB8];
+    /* 0x8 */ u32 unk8[HEAP_WORDS];
     /* 0xDB6E8 */ u32 unkDB6E8; /* the word after the arena: 0xC0C0C0C0
                                    while nothing ran over it (func_8001428C
                                    sets it, B9E8's func_8001C3DC checks it) */
