@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "host.h"
+#include "hdhud.h"
 #include "hdtext.h"
 #include "precise.h"
 #include "interp.h"
@@ -140,6 +141,11 @@ int host_gl_init(void) {
             hdtext_on = 0;
         }
     }
+    /* --hd-hud: the HUD's images traced and its shapes anti-aliased
+       (hdhud.c recognizes them; the renderer draws them above scale 1) */
+    if (hdhud_on < 0)
+        hdhud_on = 1;
+    psxgl_set_hud(gl, hdhud_on);
     /* resource packs, --dump-textures, --2d-filter (pack.c) */
     host_pack_attach(gl);
     PsxRenderer r = psxgl_renderer(gl);

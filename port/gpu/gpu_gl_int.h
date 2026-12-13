@@ -47,11 +47,12 @@ enum {
     EF_SHARP = 1 << 2,            /* the 2D art: sharp bilinear (gl_pack.c) */
     EF_XBR = 1 << 3,              /* the 2D art: xBR */
     EF_REPL = 1 << 4,             /* a resource pack's replacement (rb, rbox, rk) */
+    EF_VEC = 1 << 5,              /* --hd-hud: a traced image (gl_hud.c: rb, rbox, rk[0] its scale k) */
 };
 
-/* what gl_pack.c adds to a polygon's triangles (gl_pack.c's psxgl__pack_prim) */
+/* what gl_pack.c (or gl_hud.c) adds to a polygon's triangles (gl_pack.c's psxgl__pack_prim) */
 typedef struct GlExtra {
-    int ef;                       /* EF_SHARP, EF_XBR, EF_REPL */
+    int ef;                       /* EF_SHARP, EF_XBR, EF_REPL, EF_VEC */
     int semi;                     /* batched as a semi-transparent one (part-covered pixels) */
     uint8_t uvb[4];
     int32_t rb[2];
@@ -105,6 +106,7 @@ typedef struct GlDest {
 
 typedef struct GlWide GlWide;
 typedef struct GlPack GlPack;
+typedef struct GlHud GlHud;
 
 struct PsxGl {
     int es;                       /* an ES 3.0 context (GLSL ES 3.00) */
@@ -137,6 +139,7 @@ struct PsxGl {
     uint32_t wcount;
     struct GlText *text;          /* --hd-text's atlas, or NULL */
     struct GlPack *pack;          /* resource packs and the 2D filter (gl_pack.c) */
+    struct GlHud *hud;            /* --hd-hud's traced images (gl_hud.c) */
     unsigned dirty_gen;           /* changes when a block gets dirty */
 
     PsxDisplay disp;
@@ -227,6 +230,20 @@ void psxgl__pack_drawn(PsxGl *gl, int x0, int y0, int x1, int y1);
 /* an upload's piece x, y, w, h into the target from a replacement or with
    the 2D filter: 1 if done (else gpu_gl.c's sync_up) */
 int psxgl__pack_up(PsxGl *gl, int x, int y, int w, int h);
+
+/* gl_hud.c's, for gpu_gl.c */
+int psxgl__hud_create(PsxGl *gl);
+void psxgl__hud_free(PsxGl *gl);
+int psxgl__hud_on(const PsxGl *gl);
+void psxgl__hud_bind(PsxGl *gl);        /* the atlas to its unit (6), before a batch is drawn */
+/* the image a textured polygon with an image hint shows, traced at k
+   pixels a texel: its extras (EF_VEC) into ex; 0: draw its texels */
+int psxgl__hud_image(PsxGl *gl, const PsxPrim *p, const PsxGlHud *hint, int k, GlExtra *ex);
+/* VRAM changed (after PsxGl's serials of it were stepped): an upload, a
+   fill; a copy, before (after 0) and after (1) its serials were stepped */
+void psxgl__hud_upload(PsxGl *gl, int x, int y, int w, int h, const uint16_t *data);
+void psxgl__hud_fill(PsxGl *gl, int x, int y, int w, int h, uint16_t color);
+void psxgl__hud_copy(PsxGl *gl, int sx, int sy, int dx, int dy, int w, int h, int after);
 
 /* gl_wide.c's, for gpu_gl.c */
 void psxgl__wide_free(PsxGl *gl);

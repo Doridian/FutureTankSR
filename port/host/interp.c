@@ -164,10 +164,11 @@ typedef struct {
     int32_t vtx[4];       /* the frame's Vtx of each corner, -1 none */
     /* its hints (p.hint's chain, gpu.h) by kind, the chain itself gone by
        the time it is drawn again: the wide picture's side, the glyph (a
-       static table's: hdtext.c) */
+       static table's: hdtext.c), the HUD's image or shape (hdhud.c's, static too) */
     int8_t side;
     uint8_t world, wide_only; /* the wide picture's draw call (psxgl_wide_state) */
     const PsxGlGlyph *glyph;
+    const PsxGlHud *hud;
     /* the precise path's hint (port/host/precise.c), kept: its offsets are
        added to the move, its depths kept (pre.world 0: none) */
     PsxGlPrecise pre;
@@ -436,6 +437,7 @@ static void note_hints(RPrim *r, const PsxPrim *p) {
     int world = 0, only = 0;
     r->side = (int8_t) (w ? w->side : 0);
     r->glyph = psxhint_find(p->hint, PSXGL_GLYPH_MAGIC);
+    r->hud = psxhint_find(p->hint, PSXGL_HUD_MAGIC);
     const PsxGlPrecise *pre = psxhint_find(p->hint, PSXGL_PRECISE_MAGIC);
     if (pre && pre->world && !pre->moved)
         r->pre = *pre;
@@ -534,7 +536,7 @@ static void r_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
     Frame *f = g ? frame_for(g->x0, g->y0, g->x1, g->y1) : frame_for(x, y, x + w - 1, y + h - 1);
     RPrim *r = add(f);
     r->kind = R_FILL;
-    r->side = 0, r->glyph = NULL, r->world = r->wide_only = 0, r->pre.world = 0;
+    r->side = 0, r->glyph = NULL, r->hud = NULL, r->world = r->wide_only = 0, r->pre.world = 0;
     r->fx = x, r->fy = y, r->fw = w, r->fh = h, r->fcolor = color;
     cur_prim = NULL;
     inner.fill(inner.ctx, x, y, w, h, color);
@@ -798,7 +800,7 @@ static PsxGlPrecise *moved_hint(PsxGlPrecise *q, const RPrim *r) {
 
 /* r's hints again, after `first` (a precise one, or NULL) */
 static const void *hints(int i, const RPrim *r, PsxGlPrecise *first) {
-    const void *chain = r->glyph;
+    const void *chain = r->glyph ? (const void *) r->glyph : (const void *) r->hud;
     if (r->side) {
         PsxGlWideHint *w = &whint[i];
         w->h.magic = PSXGL_WIDE_MAGIC;

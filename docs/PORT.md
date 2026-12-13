@@ -83,6 +83,8 @@ futuretanksr [options] [DISC.cue]
   --hd-text [FONT]  gl above scale 1: the game's text from an outline font (the
                     default; FONT a .ttf/.otf, else the built-in Rajdhani Bold)
   --no-hd-text      gl: the game's text as its bitmap fonts draw it
+  --hd-hud          gl above scale 1: the HUD's line art as vectors (the default)
+  --no-hd-hud       gl: the HUD's line art as the GPU's texels and pixels
   --aspect A        gl: the picture's shape, window (the default with a window), 4:3
                     (headless's), 16:9, 21:9, W:H: wider shows more of the world
   --no-widescreen   gl: 4:3 (as --aspect 4:3)
@@ -1216,7 +1218,9 @@ picture from port/gpu's software renderer, `psxsoft_display_rgba()`, or
 the GL renderer's, to an SDL window, BMP shots and a hash per frame),
 `video_gl.c` (`--renderer gl`: the window's OpenGL context, or
 headless an offscreen one, and the renderer), `hdtext.c` (`--hd-text`:
-the game's characters recognized for the GL renderer, docs/FONTS.md), `input.c` (keyboard,
+the game's characters recognized for the GL renderer, docs/FONTS.md),
+`hdhud.c` (`--hd-hud`: the HUD's images and shapes, "The HUD's line
+art"), `input.c` (keyboard,
 controllers, `--input`'s scripts), `cards.c` (the memory cards' files),
 `wide.c` (widescreen's options and hooks, below), `state.c`
 (`--state-log`), `discfind.c` (the disc when none is given: "Packages"),
@@ -1258,7 +1262,8 @@ front end libgpu feeds (port/gpu/README.md):
   `PsxGlGlyph`; the renderer fits Rajdhani Bold's glyph to the bitmap
   glyph's ink and draws it anti-aliased with the game's colour,
   semi-transparency and font 2's drop shadow.  Text baked into images
-  (the briefing, LOADING) stays as it is.
+  (the briefing, LOADING) stays as it is.  The HUD's line art is drawn
+  as vectors too (`--hd-hud`, "The HUD's line art", below).
 
 ### Widescreen
 
@@ -1932,6 +1937,78 @@ is sampled bilinearly, within the polygon's own texels too. Shots at 4x of the m
 HUD and the mission with each filter, with and without the sample pack,
 are in `scratch/packs/shots/`.
 
+### The HUD's line art
+
+`--hd-hud` (GL above scale 1, on by default; `--no-hd-hud` for the
+GPU's pixels) draws the HUD's green line art at the target's
+resolution instead of as the 320x240 picture's pixels made bigger.  The
+game draws it two ways, and each is drawn again its own way:
+
+- **Lines and flat polygons**: the radar's box (four `LINE_G2`), its
+  dots and marks, the gauges (`POLY_F4`, `POLY_G3`).  The host's
+  `hdhud.c` hints every untextured primitive the HUD's code takes from
+  the pools (wide.c's ranges, the ones `--hud` already knows) as a
+  shape; the renderer draws the polygon, or a line's quad, at its
+  vertices' places, grown by a pixel, with each pixel's coverage at its
+  centre from its distance to the edges, blended in pass 2.  The edges
+  are smooth at any scale; where they lie on native pixels' edges (the
+  box, the gauges) the picture is the GPU's but for the edge pixels.
+- **Images**: the radar's ring, frame, arrow and shields, the sight in
+  the middle of the screen, the lock-on box, the weapons' and the
+  tank's outlines and the radar's arrows are the level's HUD images
+  (D_800D8DE8's `unkBE`..`unkC8`, `unkDA`, `unk146`, each an entry of
+  D_801F85A4: its tpage, CLUTs and four u, v), and the game draws each
+  as one `POLY_FT4` or `POLY_GT4` with exactly those, turned or not.
+  `hdhud.c` recognizes such a quad by them (as `hdtext.c` recognizes a
+  character by its font's image and cell) and hints its texels'
+  rectangle.  The renderer reads those texels and the CLUT (from a copy
+  of VRAM kept on the CPU, a serial per 16x16 block telling when it
+  changed) and traces the image once (port/gpu/hud_trace.c): each
+  colour's texels, and all the opaque ones together, along their edges
+  into closed paths, the paths' staircases straightened (a step of a
+  diagonal replaced by its edges' midpoints; corners, a run's ends and
+  the outlines' right angles kept), two passes of Chaikin's corner
+  cutting between the corners, and filled with exact area coverage at k
+  pixels a texel (k the quad's texture map at the scale, 1 to 16).  The
+  atlas keeps, for each pixel, the CLUT entry it shows and the
+  outline's coverage; the quad samples it in place of the texels, the
+  colour from the CLUT as the frame has it, modulated by the quad's
+  colours as the GPU would (the shields' quad is Gouraud-shaded).  So
+  the quad's place, turn, colours, semi-transparency and blinking (the
+  game drawing it or not, or with another of the image's three CLUTs,
+  each traced once) are the game's, every frame; an image is traced
+  again only when its texels or CLUT change in VRAM.
+
+What is not vectorized, and why:
+
+- the map's picture under the radar (`unkBC`): a picture, not line art,
+  sampled turned with the tank; the 2D art's filter has it;
+- the game's text: `--hd-text`'s;
+- the picture inside the radar's arrow and any other many-coloured part
+  of an image: each colour is traced as the line art is, so a texel of
+  picture noise becomes a rounded square; the pictures are a few texels
+  across and the outline round them is what reads at a glance;
+- the compass's letters and anything else of the HUD drawn from an
+  image not in the level's list: they are as the 2D art's filter draws
+  them;
+- at scale 1 and in the software renderer, nothing: the hints are
+  ignored, and `make gl-check` and `make port-check` see the GPU's
+  pixels.
+
+A resource pack's replacement for one of the images wins over its trace.
+Widescreen moves the HUD with the hints in place (the hint is
+on the primitive, the side `wide.c`'s), `--interpolate`'s in-between
+frames keep it (interp.c's recorded primitives carry the hint), and the
+colours, blinking and semi-transparency come from the game's primitives
+as they are.  The simulation is untouched: hdhud.c only reads the
+game's tables, and the PORT_STATE_SECTIONS build's `--state-log` over
+mission1's 7800 frames is the same with `--hd-hud`, `--no-hd-hud` (GL,
+scale 4, 16:9) and the software renderer, for us and for eu.  mission1
+traces 12 images (the arrow's again for each k the turning arrow takes);
+headless at scale 4 its 7800 frames take 4.85 s with `--hd-hud`, 4.61 s
+without.  Shots of us's and eu's mission1 at 4x with and without, and at
+16:9, are in `scratch/hd-hud/`.
+
 ### Multiplayer
 
 Steel Reign's two-player game is a split screen on one PlayStation.
@@ -2516,7 +2593,8 @@ the volume and the touch controls):
   (`--msaa`), dithering, in-between frames (`--interpolate`) and the
   frames a second at most (`--fps`: the display's refresh, 90, 120,
   144);
-- *Enhancements*: high-resolution text (`--hd-text`), sub-pixel
+- *Enhancements*: high-resolution text (`--hd-text`), the HUD's line
+  art as vectors (`--hd-hud`), sub-pixel
   vertices (`--subpixel`), perspective-correct textures
   (`--perspective`), texture filtering (`--filter`), true colour
   (`--true-color`), the draw distance (`--draw-distance`: the game's,
@@ -3069,6 +3147,8 @@ them in full):
 - `--hd-text [FONT]` (`--no-hd-text`): the game's text from an outline
   font fitted to its bitmap fonts' metrics (written, above; the debug
   menu's text not yet seen);
+- `--hd-hud` (`--no-hd-hud`): the HUD's line art as vectors (written:
+  "The HUD's line art", above);
 - the PlayStation's artefacts optional: sub-pixel vertices, perspective-
   correct texturing, filtering, true colour, dithering (written: "The
   precise GTE path", above; filtering off by default);

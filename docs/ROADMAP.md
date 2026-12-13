@@ -347,7 +347,7 @@ in NOTICES.md.
         bilinear by default, for the quads square to the screen with no
         GTE hint and for pictures uploaded where they are shown; the
         HUD's line art at a native pixel a texel stays the GPU's;
-      - [ ] **the HUD's green line art as vectors**: the radar, the
+      - [x] **the HUD's green line art as vectors**: the radar, the
         compass ring, the sights and lock-on boxes, the weapon and tank
         outlines and the other green wireframe and line graphics drawn
         at the window's resolution, not as the 320x240 picture's pixels
@@ -359,7 +359,17 @@ in NOTICES.md.
         (recognized as `--hd-text` recognizes the font's glyphs, by
         page, CLUT and cells) and draw those, with the game's colours,
         positions, blinking and semi-transparency kept, `--no-hd-hud`
-        for the original's; the simulation untouched (`--state-log`);
+        for the original's; the simulation untouched (`--state-log`).
+        *Written* (docs/PORT.md, "The HUD's line art"): the host's
+        hdhud.c hints the HUD's untextured primitives as shapes and
+        knows the level's HUD images by tpage, CLUT and u, v; above
+        scale 1 the shapes are drawn with coverage from their edges and
+        the images traced once each (hud_trace.c: staircases
+        straightened, Chaikin between the corners, exact area coverage)
+        into an atlas of CLUT entries and coverage, coloured from the
+        live CLUT; the radar's map and the text are left to the 2D
+        filter and `--hd-text`; `--state-log` the same on and off, us
+        and eu;
       - [x] **a longer draw distance** (`--draw-distance N|max`): the
         world drawn N times as far, the fog with it.  *Written* (docs/
         PORT.md, "Draw distance"): the view's drawing run again by the

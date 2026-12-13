@@ -169,6 +169,7 @@
     <legend>Enhancements</legend>
     <div class="hint">The accelerated renderer's, above 1x; none changes how the game plays.</div>
     <div class="row"><span>High-resolution text</span><input type="checkbox" id="hdtext" checked></div>
+    <div class="row"><span>The HUD's line art as vectors</span><input type="checkbox" id="hdhud" checked></div>
     <div class="row"><span>Sub-pixel vertices (no wobble)</span><input type="checkbox" id="subpixel" checked></div>
     <div class="row"><span>Perspective-correct textures</span><input type="checkbox" id="perspective" checked></div>
     <div class="row"><span>Texture filtering</span><select id="filter">
@@ -277,7 +278,7 @@
 
   /* ---- the settings (localStorage), each the default of a window
      (docs/PORT.md, "Planned": each enhancement on) ---- */
-  var SETTINGS = ['renderer', 'scale', 'aspect', 'hud', 'msaa', 'dither', 'interp', 'fps', 'hdtext', 'subpixel',
+  var SETTINGS = ['renderer', 'scale', 'aspect', 'hud', 'msaa', 'dither', 'interp', 'fps', 'hdtext', 'hdhud', 'subpixel',
                   'perspective', 'filter', 'filter2d', 'truecolor', 'distance', 'skipintro', 'sound', 'volume',
                   'hqaudio', 'touchmode', 'analog'];
   var defaults = {};
@@ -304,7 +305,7 @@
   }
   function greyOut() {
     var soft = chosenRenderer() === 'soft';
-    ['scale', 'aspect', 'hud', 'msaa', 'dither', 'interp', 'fps', 'hdtext', 'subpixel', 'perspective', 'filter',
+    ['scale', 'aspect', 'hud', 'msaa', 'dither', 'interp', 'fps', 'hdtext', 'hdhud', 'subpixel', 'perspective', 'filter',
      'filter2d', 'packpick', 'truecolor'].forEach(function (id) { $(id).closest('.row').classList.toggle('grey', soft); });
     $('fps').closest('.row').classList.toggle('grey', soft || !on('interp'));
     $('volume').closest('.row').classList.toggle('grey', !on('sound'));
@@ -922,6 +923,7 @@
       if (!on('interp')) args.push('--no-interpolate');
       else if (v('fps') !== '0') args.push('--fps', v('fps'));
       if (!on('hdtext')) args.push('--no-hd-text');
+      if (!on('hdhud')) args.push('--no-hd-hud');
       if (!on('subpixel')) args.push('--no-subpixel');
       if (!on('perspective')) args.push('--no-perspective');
       if (v('filter') !== 'nearest') args.push('--filter', v('filter'));

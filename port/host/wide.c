@@ -14,7 +14,8 @@
  *    compass) and func_80053FF4 (the messages at the top corners).
  * The primitives in those ranges carry a PsxGlWideHint (libgpu's hint
  * hook) when they are drawn, and the renderer moves them to the wide
- * picture's sides.
+ * picture's sides (not with --hud centre).  --hd-hud (hdhud.c) takes the
+ * flat polygons and lines in them for the HUD's shapes, at any aspect.
  *
  * The sky's ring of columns (34B68's func_800467B8) is drawn a quarter at a
  * time, 45 degrees on each side of the way the camera looks: enough for
@@ -33,6 +34,7 @@
 #include <string.h>
 
 #include "host.h"
+#include "hdhud.h"
 #include "hdtext.h"
 #include "precise.h"
 #include "libgpu_port.h"
@@ -173,7 +175,7 @@ void port_wide_hud(const void *pools, int side) {
         ranges_clear();
     }
     range_close(p);
-    if (side != 0 && !host_hud_centre) {
+    if (side != 0) {
         open_side = side;
         for (i = 0; i < POOLS; i++) {
             open_lo[i] = (uintptr_t) p[i];
@@ -224,6 +226,7 @@ void host_wide_slot_clear(void) {
 
 #ifdef PORT_HAVE_GL
 static PsxGl *wide_gl;
+static int hud_hints;              /* --hd-hud's hints (hdhud.c) */
 static const PsxGlWideHint hint_left = {{PSXGL_WIDE_MAGIC, NULL}, -1};
 static const PsxGlWideHint hint_right = {{PSXGL_WIDE_MAGIC, NULL}, 1};
 /* a side's hint ahead of --hd-text's glyph (the renderer reads hints as it
@@ -245,7 +248,7 @@ static void sky_draw(void) {
     nsky = 0;
 }
 
-/* the HUD side the primitive is at (0: none) */
+/* the HUD side the primitive is at (0: none, not the HUD's) */
 static int prim_side(const void *prim) {
     uintptr_t a = (uintptr_t) prim;
     int i, k;
@@ -268,9 +271,14 @@ static int prim_side(const void *prim) {
 
 static const void *hint_chain(const void *prim) {
     const void *glyph = hdtext_on == 1 ? hdtext_hint(prim) : NULL;
-    int side = wide_gl ? prim_side(prim) : 0;
+    int range = wide_gl || hud_hints ? prim_side(prim) : 0;
+    int side = wide_gl && !host_hud_centre ? range : 0;
     PsxGlWideHint *h;
 
+    /* (a glyph or a HUD image or shape: never two of them) */
+    if (glyph == NULL && hud_hints) {
+        glyph = hdhud_hint(prim, range != 0);
+    }
     if (side == 0) {
         return glyph;
     }
@@ -289,8 +297,12 @@ static const void *prim_hint(const void *prim) {
     return host_precise_hint(prim, hint_chain(prim));
 }
 
+static void draw_hook(int begin);
+
 void host_hints_attach(void) {
-    libgpu_port_set_prim_hint(wide_gl || hdtext_on == 1 || host_precise_active() ? prim_hint : NULL);
+    hud_hints = hdhud_on == 1;
+    libgpu_port_set_prim_hint(wide_gl || hdtext_on == 1 || hud_hints || host_precise_active() ? prim_hint : NULL);
+    libgpu_port_set_draw_hook(wide_gl || hud_hints ? draw_hook : NULL);
 }
 
 static void draw_hook(int begin) {
@@ -300,13 +312,17 @@ static void draw_hook(int begin) {
         if (drawing_world) {
             ranges_used = 1;
         }
-        psxgl_wide_begin(wide_gl, drawing_world);
+        if (wide_gl) {
+            psxgl_wide_begin(wide_gl, drawing_world);
+        }
 
     } else {
         if (drawing_world && nsky) {
             sky_draw(); /* (none of the game's columns was drawn) */
         }
-        psxgl_wide_end(wide_gl);
+        if (wide_gl) {
+            psxgl_wide_end(wide_gl);
+        }
         drawing_world = 0;
     }
 }
@@ -317,7 +333,6 @@ void host_wide_attach(PsxGl *gl) {
     wide_gl = gl;
     wide_on = 1;
     host_hints_attach();
-    libgpu_port_set_draw_hook(draw_hook);
 }
 #else
 void host_hints_attach(void) {}
