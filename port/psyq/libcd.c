@@ -151,12 +151,15 @@ static u8 status(void) {
     return st;
 }
 
-/* the track sector `lba` (absolute) is in, 0 if none */
+/* the track sector `lba` (absolute) is in, 0 if none: its pregap (INDEX
+   00, before its start) included, as the drive's subchannel says (CdGetToc's
+   starts are whole seconds: a track is played from its pregap) */
 static int track_of(uint32_t lba) {
     int t;
 
     for (t = 1; t <= port_disc_tracks(); t++) {
-        if (lba >= port_disc_track_start(t) && lba < port_disc_track_end(t)) {
+        if (lba >= (t > 1 ? port_disc_track_end(t - 1) : port_disc_track_start(t)) &&
+            lba < port_disc_track_end(t)) {
             return t;
         }
     }
@@ -730,16 +733,26 @@ s32 CdDataSync(s32 mode) {
 }
 
 /* the tracks: loc[0] the disc's end, loc[1..] each track's start; the
-   number of tracks */
+   number of tracks.  As libcd's, from the drive's GetTD: its minute and
+   second only (the drive gives no sector), the sector and track bytes
+   left as they were (the game's are zero, so a track plays from the start
+   of its second, as on the PlayStation: port-ram-check) */
+static void toc_entry(s32 lba, CdlLOC *loc) {
+    CdlLOC p;
+
+    CdIntToPos(lba, &p);
+    loc->minute = p.minute;
+    loc->second = p.second;
+}
+
 s32 CdGetToc(CdlLOC *loc) {
     s32 n = port_disc_tracks();
     s32 i;
 
     for (i = 1; i <= n; i++) {
-        CdIntToPos((s32) port_disc_track_start(i) - 150, &loc[i]);
-        loc[i].track = (u8) i;
+        toc_entry((s32) port_disc_track_start(i) - 150, &loc[i]);
     }
-    CdIntToPos((s32) port_disc_track_end(n) - 150, &loc[0]);
+    toc_entry((s32) port_disc_track_end(n) - 150, &loc[0]);
     return n;
 }
 
