@@ -67,17 +67,20 @@ int interp_debug;
 /* hash maps: 64-bit keys (never 0) to int32, stamped with a generation */
 
 typedef struct {
-    uint64_t *k;
-    int32_t *v;
-    uint32_t *gen;
+    uint64_t k;
+    int32_t v;
+    uint32_t gen;
+} MapSlot;
+
+typedef struct {
+    MapSlot *s;           /* (a slot's key, value and stamp side by side: one miss a probe) */
     uint32_t cap, cur;
+    int local;            /* keys that are addresses: a 64-byte line's words in neighbouring slots */
 } Map;
 
 static void map_init(Map *m, uint32_t cap) {
-    m->k = calloc(cap, sizeof *m->k);
-    m->v = calloc(cap, sizeof *m->v);
-    m->gen = calloc(cap, sizeof *m->gen);
-    if (!m->k || !m->v || !m->gen)
+    m->s = calloc(cap, sizeof *m->s);
+    if (!m->s)
         port_fatal("interpolate: out of memory\n");
     m->cap = cap;
     m->cur = 1;
@@ -87,7 +90,8 @@ static void map_clear(Map *m) {
     if (!m->cap)
         map_init(m, 1 << 16);
     if (++m->cur == 0) {
-        memset(m->gen, 0, m->cap * sizeof *m->gen);
+        for (uint32_t i = 0; i < m->cap; i++)
+            m->s[i].gen = 0;
         m->cur = 1;
     }
 }
@@ -99,35 +103,50 @@ static uint32_t mix(uint64_t k) {
     return (uint32_t) k;
 }
 
-/* full maps keep what they have (a frame that big isn't interpolated well
+/* key's slot, or the empty one it would go in; NULL when the map is full
+   (full maps keep what they have: a frame that big isn't interpolated well
    anyway) */
-static void map_put(Map *m, uint64_t key, int32_t v) {
-    uint32_t i = mix(key) & (m->cap - 1);
+static MapSlot *map_slot(const Map *m, uint64_t key) {
+    /* (local: a primitive's corners, stored and looked up together, touch
+       a cache line or two rather than one each; cap is 1 << 16) */
+    uint32_t i = m->local ? ((uint32_t) (((key >> 6) * 0x9E3779B97F4A7C15ull) >> (64 - 16 + 4)) << 4) |
+                                (uint32_t) ((key >> 2) & 15)
+                          : mix(key) & (m->cap - 1);
     for (uint32_t n = 0; n < m->cap / 2; n++, i = (i + 1) & (m->cap - 1)) {
-        if (m->gen[i] != m->cur) {
-            m->gen[i] = m->cur;
-            m->k[i] = key;
-            m->v[i] = v;
-            return;
-        }
-        if (m->k[i] == key) {
-            m->v[i] = v;
-            return;
-        }
+        MapSlot *s = &m->s[i];
+        if (s->gen != m->cur || s->k == key)
+            return s;
+    }
+    return NULL;
+}
+
+static void map_put(Map *m, uint64_t key, int32_t v) {
+    MapSlot *s = map_slot(m, key);
+    if (s) {
+        s->gen = m->cur;
+        s->k = key;
+        s->v = v;
     }
 }
 
 static int32_t map_get(const Map *m, uint64_t key) {
     if (!m->cap)
         return -1;
-    uint32_t i = mix(key) & (m->cap - 1);
-    for (uint32_t n = 0; n < m->cap / 2; n++, i = (i + 1) & (m->cap - 1)) {
-        if (m->gen[i] != m->cur)
-            return -1;
-        if (m->k[i] == key)
-            return m->v[i];
+    const MapSlot *s = map_slot(m, key);
+    return s && s->gen == m->cur ? s->v : -1;
+}
+
+/* key's value (0 if it has none), and one more kept */
+static int32_t map_inc(Map *m, uint64_t key) {
+    MapSlot *s = map_slot(m, key);
+    if (!s)
+        return 0;
+    if (s->gen != m->cur) {
+        s->gen = m->cur;
+        s->k = key;
+        s->v = 0;
     }
-    return -1;
+    return s->v++;
 }
 
 /* ------------------------------------------------------------------ */
@@ -244,6 +263,22 @@ static void w_load(int slot, const void *src) {
     vsrc[slot] = keyable(src) ? src : NULL;
 }
 
+/* new_vtx's last projection: the GTE's registers as they were, and what
+   was made of them (ok 0: none; port_view and the build's end drop it) */
+static struct {
+    struct {
+        int16_t m[9];
+        int32_t t[3];
+        int32_t ofx, ofy;
+        uint16_t h;
+    } raw;
+    double r[9], t[3];
+    float ofx, ofy, h;
+    int nviews;
+    uint8_t world;
+    int ok;
+} pc;
+
 static int32_t new_vtx(const PsxGte *g, int i) {
     if (bnv == bvcap) {
         bvcap = bvcap ? bvcap * 2 : 4096;
@@ -252,49 +287,60 @@ static int32_t new_vtx(const PsxGte *g, int i) {
             port_fatal("interpolate: out of memory\n");
     }
     Vtx *x = &bv[bnv];
-    int16_t r[9];
-    for (int k = 0; k < 4; k++) {
-        uint32_t w = psx_gte_read_ctrl(g, (unsigned) k);
-        r[k * 2] = (int16_t) w;
-        r[k * 2 + 1] = (int16_t) (w >> 16);
+    /* the GTE's matrix, translation and projection, and whether they are
+       the view's own, worked out again only when they change (most
+       vertices come in runs of a model's, under one) */
+    if (!pc.ok || pc.nviews != bnviews || memcmp(pc.raw.m, g->mtx[0], sizeof pc.raw.m) ||
+        memcmp(pc.raw.t, g->vec[0], sizeof pc.raw.t) || pc.raw.ofx != g->ofx || pc.raw.ofy != g->ofy ||
+        pc.raw.h != g->h) {
+        memcpy(pc.raw.m, g->mtx[0], sizeof pc.raw.m);
+        memcpy(pc.raw.t, g->vec[0], sizeof pc.raw.t);
+        pc.raw.ofx = g->ofx, pc.raw.ofy = g->ofy, pc.raw.h = g->h;
+        for (int k = 0; k < 9; k++)
+            pc.r[k] = g->mtx[0][k];
+        for (int k = 0; k < 3; k++)
+            pc.t[k] = (double) g->vec[0][k];
+        pc.ofx = (float) (g->ofx / 65536.0);
+        pc.ofy = (float) (g->ofy / 65536.0);
+        pc.h = (float) g->h;
+        pc.nviews = bnviews;
+        pc.world = 0;
+        if (bnviews > 0) {
+            const View *w = &bviews[bnviews - 1];
+            int same = 1;
+            for (int k = 0; k < 9 && same; k++)
+                same = w->m[k / 3][k % 3] == pc.r[k];
+            for (int k = 0; k < 3 && same; k++)
+                same = w->t[k] == pc.t[k];
+            pc.world = (uint8_t) same;
+        }
+        pc.ok = 1;
     }
-    r[8] = (int16_t) psx_gte_read_ctrl(g, 4);
-    uint32_t xy = psx_gte_read_data(g, (unsigned) (i * 2));
-    int16_t v[3] = {(int16_t) xy, (int16_t) (xy >> 16), (int16_t) psx_gte_read_data(g, (unsigned) (i * 2 + 1))};
+    const int16_t *v = g->v[i];
     for (int k = 0; k < 3; k++) {
-        double s = (double) r[k * 3] * v[0] + (double) r[k * 3 + 1] * v[1] + (double) r[k * 3 + 2] * v[2];
-        x->c[k] = (double) (int32_t) psx_gte_read_ctrl(g, (unsigned) (5 + k)) + s / 4096.0;
+        double s = pc.r[k * 3] * v[0] + pc.r[k * 3 + 1] * v[1] + pc.r[k * 3 + 2] * v[2];
+        x->c[k] = pc.t[k] + s / 4096.0;
     }
-    x->ofx = (float) ((int32_t) psx_gte_read_ctrl(g, 24) / 65536.0);
-    x->ofy = (float) ((int32_t) psx_gte_read_ctrl(g, 25) / 65536.0);
-    x->h = (float) (uint16_t) psx_gte_read_ctrl(g, 26);
-    x->ofxr = (int32_t) psx_gte_read_ctrl(g, 24);
-    x->ofyr = (int32_t) psx_gte_read_ctrl(g, 25);
+    x->ofx = pc.ofx;
+    x->ofy = pc.ofy;
+    x->h = pc.h;
+    x->ofxr = pc.raw.ofx;
+    x->ofyr = pc.raw.ofy;
     x->src = vsrc[i];
-    x->n = 0;
-    if (x->src) {
-        uint64_t key = (uint64_t) (uintptr_t) x->src;
-        int32_t c = map_get(&b_count, key);
-        x->n = c < 0 ? 0 : (uint32_t) c;
-        map_put(&b_count, key, (int32_t) x->n + 1);
-    }
+    x->n = x->src ? (uint32_t) map_inc(&b_count, (uint64_t) (uintptr_t) x->src) : 0;
     x->view = (int16_t) (bnviews - 1);
-    x->world = 0;
-    if (bnviews > 0) {
-        const View *w = &bviews[bnviews - 1];
-        int same = 1;
-        for (int k = 0; k < 9 && same; k++)
-            same = w->m[k / 3][k % 3] == r[k];
-        for (int k = 0; k < 3 && same; k++)
-            same = w->t[k] == (double) (int32_t) psx_gte_read_ctrl(g, (unsigned) (5 + k));
-        x->world = (uint8_t) same;
-    }
+    x->world = pc.world;
     x->stored = x->used = 0;
     x->sxy = 0;
     return bnv++;
 }
 
 static void w_rtp(const PsxGte *g, int n) {
+    static int points;
+    if (++points == 32) { /* (a point in the game's work, every few models: main.c's) */
+        points = 0;
+        host_frame_point();
+    }
     if (n == 1) {
         fifo[0] = fifo[1];
         fifo[1] = fifo[2];
@@ -325,6 +371,7 @@ void port_view(const void *view) {
     if (!rec_on || bnviews == MAX_VIEWS)
         return;
     View *w = &bviews[bnviews++];
+    pc.ok = 0;
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 3; j++)
             w->m[i][j] = m->m[i][j];
@@ -376,6 +423,7 @@ static void build_done(void) {
     pending_from = -1;
     bnv = 0;
     bnviews = 0;
+    pc.ok = 0;
     fifo[0] = fifo[1] = fifo[2] = -1;
     map_clear(&b_addr);
     map_clear(&b_value);
@@ -648,6 +696,7 @@ PsxRenderer host_interp_wrap(PsxRenderer r, void *gl) {
     glr = gl;
     stack_ref = &here;
     attached = 1;
+    b_addr.local = b_count.local = 1;
     map_clear(&b_addr);
     map_clear(&b_value);
     map_clear(&b_count);
@@ -658,6 +707,8 @@ PsxRenderer host_interp_wrap(PsxRenderer r, void *gl) {
 }
 
 int host_interp_active(void) { return attached; }
+int host_interp_recording(void) { return rec_on; }
+uint32_t host_interp_flips(void) { return disp_serial; }
 
 /* ------------------------------------------------------------------ */
 /* the in-between image */
@@ -667,16 +718,22 @@ static Frame *displayed(void) {
     return frame_at(disp.x, disp.y);
 }
 
+/* a vertex's name as the names' key: its SVECTOR's address (a model's
+   vertices side by side in the map, as in memory), the projections of it
+   before and the view above the address's bits */
+static uint64_t name_key(const Vtx *x) {
+    return (uint64_t) (uintptr_t) x->src ^ ((uint64_t) x->n << 48) ^ ((uint64_t) (x->view + 1) << 60);
+}
+
 static void names_make(Frame *f) {
     if (f->names_made)
         return;
+    f->names.local = 1;
     map_clear(&f->names);
     for (int i = 0; i < f->nv; i++) {
         const Vtx *x = &f->vtx[i];
         if (x->src)
-            map_put(&f->names, ((uint64_t) (uintptr_t) x->src * 0x9E3779B97F4A7C15ull) ^ ((uint64_t) x->n << 20) ^
-                                   (uint64_t) (x->view + 1) ^ 1ull,
-                    i);
+            map_put(&f->names, name_key(x), i);
     }
     f->names_made = 1;
 }
@@ -721,8 +778,7 @@ static int moved_far(const double a[3], const double b[3]) {
    its name, 1 by the world held still, 0 not known */
 static int previous(Frame *d, const Frame *n, const Vtx *x, double out[3]) {
     if (x->src && !x->world) {
-        int32_t k = map_get(&d->names, ((uint64_t) (uintptr_t) x->src * 0x9E3779B97F4A7C15ull) ^
-                                           ((uint64_t) x->n << 20) ^ (uint64_t) (x->view + 1) ^ 1ull);
+        int32_t k = map_get(&d->names, name_key(x));
         if (k >= 0) {
             const Vtx *q = &d->vtx[k];
             if (q->src == x->src && q->n == x->n && q->view == x->view && !moved_far(q->c, x->c)) {
@@ -1017,6 +1073,7 @@ static void rec_set(int on) {
     pending_from = -1;
     bnv = 0;
     bnviews = 0;
+    pc.ok = 0;
     fifo[0] = fifo[1] = fifo[2] = -1;
     map_clear(&b_addr);
     map_clear(&b_value);
@@ -1025,9 +1082,11 @@ static void rec_set(int on) {
     if (on) {
         port_gtewatch_add(&watch);
         libgpu_port_set_prim_watch(w_prim);
+        libgpu_port_set_after_otag(host_frame_point);
     } else {
         port_gtewatch_remove(&watch);
         libgpu_port_set_prim_watch(NULL);
+        libgpu_port_set_after_otag(NULL);
     }
     if (interp_debug)
         port_log("interp: frame %u: recording %s\n", port_vblanks, on ? "on" : "off");
@@ -1130,6 +1189,8 @@ PsxRenderer host_interp_wrap(PsxRenderer r, void *gl) {
     return r;
 }
 int host_interp_active(void) { return 0; }
+int host_interp_recording(void) { return 0; }
+uint32_t host_interp_flips(void) { return 0; }
 int host_interp_image(double phase) {
     (void) phase;
     return 0;

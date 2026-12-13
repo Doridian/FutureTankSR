@@ -29,6 +29,7 @@ static int attached, soft_attached;
 static LibgpuPrimHint prim_hint;
 static LibgpuPrimWatch prim_watch;
 static void (*draw_hook)(int begin);
+static void (*after_otag)(void);
 
 static DRAWENV draw_env; /* the last PutDrawEnv()'s */
 static DISPENV disp_env; /* the last PutDispEnv()'s */
@@ -82,6 +83,7 @@ void libgpu_port_set_ot_walk(LibgpuOtWalk hook) { ot_walk = hook; }
 LibgpuOtWalk libgpu_port_get_ot_walk(void) { return ot_walk; }
 void libgpu_port_set_prim_watch(LibgpuPrimWatch hook) { prim_watch = hook; }
 void libgpu_port_set_draw_hook(void (*fn)(int begin)) { draw_hook = fn; }
+void libgpu_port_set_after_otag(void (*fn)(void)) { after_otag = fn; }
 
 /* a primitive's words (its OTTag first) straight to the GPU: not recorded,
    without a hint (wide.c's sky, drawn only in the wide picture); the
@@ -666,6 +668,8 @@ void DrawOTag(OTTag *p) {
         prim_watch(NULL);
     if (draw_hook)
         draw_hook(0);
+    if (after_otag)
+        after_otag();
 }
 
 DRAWENV *PutDrawEnv(DRAWENV *env) {

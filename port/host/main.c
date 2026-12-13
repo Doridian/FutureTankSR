@@ -154,6 +154,105 @@ static double now_s(void) {
     return ts.tv_sec + ts.tv_nsec / 1e9;
 }
 
+#ifdef PORT_WASM_WEB
+/* The page on a display faster than 61 Hz (docs/PORT.md, "Frame rate"):
+   the browser shows a picture at each of its turns, and the page has one
+   thread.  When the game's own frame takes most of a vertical blank, a
+   turn at the vertical blank alone leaves no room for a second picture.
+   So the game's frame is shown inside the next one's: once the display
+   has flipped to it (after VSync) and the display's next refresh is due,
+   at one of interp.c's points in the game's work (the end of a DrawOTag,
+   the GTE's projections), it is presented and the browser gets a turn;
+   the in-between image goes up at the vertical blank's turn, between the
+   frame shown before and that one, both still whole then.  The game sees
+   none of it: the turns only wait. */
+static int fp_armed;           /* this frame may be shown at a point in the game's work */
+static uint32_t fp_flips;      /* the display's flips at the vertical blank (interp.c's) */
+static int fp_hz;              /* the display's refresh rate then */
+static int fp_shown;           /* the frame was shown at such a point */
+static double real_at;         /* the turn the game's last frame was shown at (main.c's clock) */
+static double ib_at;           /* and the last in-between image */
+
+void host_frame_point(void) {
+    double t;
+
+    if (!fp_armed || host_interp_flips() == fp_flips) {
+        return;
+    }
+#ifdef PORT_ROLLBACK
+    if (host_resim) {
+        return;
+    }
+#endif
+    t = now_s();
+    if (t < host_web_turn_time() + 1.0 / fp_hz - 0.001) {
+        return; /* (the next refresh not yet due: later, or at the vertical blank) */
+    }
+    fp_armed = 0;
+    prof_enter(PROF_PRESENT);
+    host_gl_present();
+    prof_leave();
+    host_web_turn_once();
+    prof_skip(); /* (the browser's turn isn't the frame's) */
+    real_at = host_web_turn_time();
+    fp_shown = 1;
+}
+
+/* whether the game keeps its pace with the in-between images: they are
+   left out while its vertical blanks come more than 5% apart than the
+   PlayStation's (an average over about 16), and tried again 2 s after it
+   has kept it (a slow machine plays the game at its speed first: its
+   frames are its time, the in-between images only pictures) */
+static int ib_ok = 1;
+
+static void ib_pace(double t, double period) {
+    static double last, avg;
+    static int wait;
+
+    if (last > 0 && t - last < 0.25) {
+        avg = avg > 0 ? avg + (t - last - avg) / 16 : t - last;
+    }
+    last = t;
+    if (ib_ok && avg > period * 1.05) {
+        ib_ok = 0;
+        wait = 120;
+    } else if (!ib_ok && avg < period * 1.01 && --wait <= 0) {
+        ib_ok = 1;
+    }
+}
+
+/* an in-between image for the browser's next turn, if one is due before
+   the game's next frame is shown (after the last, shown at real_at) */
+static int web_inbetween(int hz, double period, double gap) {
+    double t = now_s(), at = host_web_turn_time() + 1.0 / hz, phase;
+
+    if (!ib_ok) {
+        return 0;
+    }
+
+    if (at < t) {
+        at = t;
+    }
+    phase = (at - real_at) / period;
+    if (hz <= 61 || real_at <= 0 || phase <= 0 || at > real_at + period - 0.5 / hz) {
+        return 0;
+    }
+    if (at - (ib_at > real_at ? ib_at : real_at) < gap - 0.5 / hz) {
+        return 0; /* (--fps's cap) */
+    }
+    if (!host_interp_image(phase)) {
+        return 0;
+    }
+    host_gl_present();
+    host_interp_done();
+    host_web_inbetween_shown();
+    ib_at = at;
+    return 1;
+}
+#else
+void host_frame_point(void) {}
+#endif
+
 /* the end of a vertical blank (VSync, port/psyq/libetc.c): the picture,
    the input, the pace (59.94 Hz NTSC, 50 Hz PAL), --frames' end */
 void port_host_vblank(void) {
@@ -185,7 +284,17 @@ void port_host_vblank(void) {
     port_vblanks++;
     libgpu_port_log_frame(port_vblanks);
     prof_enter(PROF_PRESENT);
+#ifdef PORT_WASM_WEB
+    /* (shown already in the frame: the window's events only) */
+    fp_armed = 0;
+    if (fp_shown) {
+        host_video_events();
+    } else {
+        host_video_frame();
+    }
+#else
     host_video_frame();
+#endif
     prof_leave();
     /* (the frames recorded for in-between images only when they can be
        shown: headless with --fps, else on a display faster than 61 Hz) */
@@ -251,24 +360,37 @@ void port_host_vblank(void) {
            as below (shown at the next refresh).  The picture just made goes
            up at the refresh after the turn it was made in: --fps's cap
            counts from that turn */
-        if (t - host_web_turn_time() < period) {
-            shown = host_web_turn_time();
-        }
-        while (host_web_turn(next)) {
-            prof_skip(); /* (the browser's turn: an in-between image after it counts in the next frame) */
-            hz = host_interp_active() ? host_web_display_hz() : 0;
-            t = now_s();
-            if (hz > 61 && next - t > 0.5 / hz && t - shown >= gap - 0.5 / hz) {
-                double phase = 1.0 - (next - t - 1.0 / hz) / period;
+        (void) shown;
+        hz = host_interp_active() ? host_web_display_hz() : 0;
+        ib_pace(t, period);
+        {
+            /* the frame shown just now (not in the game's work, above):
+               its turn first, then the in-between images (each shown at
+               the turn after it) */
+            int first = !fp_shown && hz > 61, turns = 0;
 
-                if (phase > 0.0 && phase < 1.0 && host_interp_image(phase)) {
-                    host_gl_present();
-                    host_interp_done();
-                    host_web_inbetween_shown();
-                    shown = t;
+            for (;;) {
+                int drew = !(first && turns == 0) && web_inbetween(hz, period, gap);
+                int turned = host_web_turn(next);
+
+                if (!turned && (drew || (first && turns == 0))) {
+                    host_web_turn_once();
+                    turned = 1;
                 }
+                if (!turned) {
+                    break;
+                }
+                prof_skip(); /* (the browser's turn) */
+                if (first && turns == 0) {
+                    real_at = host_web_turn_time();
+                }
+                turns++;
             }
         }
+        fp_shown = 0;
+        fp_hz = hz;
+        fp_flips = host_interp_flips();
+        fp_armed = hz > 61 && host_interp_recording();
 #else
         while ((t = now_s()) < next) {
             struct timespec ts = { 0, (long) ((next - t) * 1e9) };

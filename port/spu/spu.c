@@ -478,6 +478,9 @@ static float kaiser_tab[KAISER_RES + 2];
 #define POLY_PHASES 256
 #define POLY_TAPS   (2 * HQ_ZEROS)
 static float poly_tab[POLY_PHASES + 1][POLY_TAPS];
+/* and those interpolated at each of the pitch counter's 4096 phases, as
+   hq_voice would between its two phases (the same floats: the same sums) */
+static float poly_fine[POLY_PHASES * 16][POLY_TAPS];
 static int hq_tables_done;
 
 static double bessel_i0(double x) {
@@ -514,6 +517,12 @@ static void hq_tables(void) {
         for (int m = 0; m < POLY_TAPS; m++)
             poly_tab[p][m] = (float)(t[m] / sum);
     }
+    for (int ph = 0; ph < POLY_PHASES * 16; ph++) {
+        const float *t0 = poly_tab[ph >> 4], *t1 = poly_tab[(ph >> 4) + 1];
+        float w = (float)(ph & 15) / 16.0f;
+        for (int m = 0; m < POLY_TAPS; m++)
+            poly_fine[ph][m] = t0[m] + (t1[m] - t0[m]) * w;
+    }
     hq_tables_done = 1;
 }
 
@@ -538,11 +547,17 @@ static float hq_voice(const Voice *v, uint32_t step) {
     if (step <= 0x1000) {
         /* (the taps past the newest decoded sample are the zeros key on
            left, in the samples just after it: avail is 11 or more after) */
-        unsigned ph = v->phase >> 4, base = v->ring_r + 1 - HQ_DELAY - (HQ_ZEROS - 1);
-        float w = (float)(v->phase & 15) / 16.0f, acc = 0;
-        const float *t0 = poly_tab[ph], *t1 = poly_tab[ph + 1];
-        for (int m = 0; m < POLY_TAPS; m++)
-            acc += (t0[m] + (t1[m] - t0[m]) * w) * (float)v->ring[(base + (unsigned)m) & RING_MASK];
+        unsigned base = (v->ring_r + 1 - HQ_DELAY - (HQ_ZEROS - 1)) & RING_MASK;
+        float acc = 0;
+        const float *t = poly_fine[v->phase & 0xFFF];
+        if (base + POLY_TAPS <= RING) {
+            const int16_t *r = &v->ring[base];
+            for (int m = 0; m < POLY_TAPS; m++)
+                acc += t[m] * (float)r[m];
+        } else {
+            for (int m = 0; m < POLY_TAPS; m++)
+                acc += t[m] * (float)v->ring[(base + (unsigned)m) & RING_MASK];
+        }
         return acc < -32768.0f ? -32768.0f : acc > 32767.0f ? 32767.0f : acc;
     }
     /* the point: where the Gaussian's is (between the ring's second and
@@ -695,13 +710,18 @@ void psxspu_tick(PsxSpu *spu, int16_t out[2]) {
             step = v->pitch;
         if (step > 0x3FFF)
             step = 0x3FFF;
-        if (spu->noise_mode & bit)
+        if (!v->env_level)
+            s = 0; /* (silent: its sample times the level is 0 whatever it is) */
+        else if (spu->noise_mode & bit)
             s = (int16_t)spu->lfsr;
         else {
             int16_t taps[4];
             for (int i = 0; i < 4; i++)
                 taps[i] = v->ring[(v->ring_r + i) & RING_MASK];
-            s = clamp16(spu->interp(spu->interp_ctx, taps, v->phase));
+            /* (the hardware's own Gaussian called straight: no indirect
+               call a voice a sample) */
+            s = clamp16(spu->interp == psxspu_interp_gauss ? psxspu_interp_gauss(NULL, taps, v->phase)
+                                                            : spu->interp(spu->interp_ctx, taps, v->phase));
         }
         s = (s * (int16_t)v->env_level) >> 15;
         v->out = s;
