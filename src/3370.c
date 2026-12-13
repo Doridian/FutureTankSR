@@ -667,6 +667,9 @@ void func_800130C8(UnkStruct_8008527C *game) {
         if (d >= 5) {
             D_801F8540 = 4;
         }
+#ifdef TARGET_PC
+        port_interp_step(D_801F8540);
+#endif
         last = D_801F8538;
         if (D_801F863C == 1) {
             func_800631A0(D_8008E5C0.unk0);

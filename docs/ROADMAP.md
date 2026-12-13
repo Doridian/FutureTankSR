@@ -302,8 +302,10 @@ in NOTICES.md.
         under the two views where a vertex has no name, sprites by their
         centre, cuts skipped, the 2D overlay as the next frame draws it;
         the simulation's state and sound the same with it on or off
-        (`--state-log`, `--wav`).  Left: the corners the game moves on the
-        CPU after the GTE (docs/PORT.md, "Frame rate");
+        (`--state-log`, `--wav`); every stored position checked against
+        the GTE's own arithmetic (the "1 in 10" corners thought the
+        CPU's were the floating-point check's rounding), the pictures
+        timed by the game's step (docs/PORT.md, "Frame rate");
       - [x] **widescreen**: a wider picture to the window's shape
         (`--aspect window`, `W:H`), the game's projection going on past
         the 4:3 edges in the GL renderer (the GTE and the game's SX

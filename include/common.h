@@ -45,6 +45,11 @@ void port_timing_now(void);
    the entries of (port/host/timing.c's hooks, by its symbol): the frame of
    the emulator's entry into it. */
 void port_timing_mark(const char *fn);
+/* The mission loop's step (D_801F8540, the vertical blanks the next frame's
+   simulation moves on by), told as it is set: the in-between images
+   (--interpolate, port/host/interp.c) take the frame being drawn as lasting
+   that long.  Only looks. */
+void port_interp_step(int step);
 /* Widescreen (port/host/wide.c; docs/PORT.md, "Widescreen"): the frame
    being built has the 3D view, and the HUD's primitives taken from the
    pools (the cursors at pools, game/display.h's UnkStruct_8001C088) from

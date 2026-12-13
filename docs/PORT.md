@@ -1434,16 +1434,23 @@ docs/PORT.md, "Frame rate"), redone for this game's renderer
   never changed by an in-between picture.
 - Cuts and teleports: a vertex that moved more than a quarter of its
   distance (plus 32) is a different one and stays where the next frame
-  has it; when more than half of at least 16 do, the frame is a cut and
-  no in-between is drawn (9 in mission1).  A corner the GTE's clamps hold
+  has it; when more than half of at least 16 do, or more than 40% with
+  more than 40% of the models' vertices not found by their names (a
+  camera's snap: frames 2892 and 7250), the frame is a cut and no
+  in-between is drawn (9 pictures at `--fps 144` in mission1).  A corner the GTE's clamps hold
   (too near the eye, too far out) moves with its primitive's others.
 - The 2D overlay (the HUD, text, menus, movies, pictures) has no GTE
   vertices and stays where the next frame draws it; a frame with no 3D
   (the menus) gets no in-between, and nor does one with a VRAM transfer
   into it.
 - t is the vertical blanks since the displayed frame was first shown,
-  plus the picture's phase in the current one, over how long frames stay
-  up (the shorter of the last two holds, 1 to 4).
+  plus the picture's phase in the current one, over the game's step from
+  the displayed frame to the next: the mission loop's `D_801F8540`, the
+  vertical blanks the next frame's simulation moves on by, which 3370
+  tells the host as it sets it (`port_interp_step`, under `TARGET_PC`,
+  only looking), so the in-between pictures go at the game's own time.
+  Outside the mission loop (no step told for the frame) it is the shorter
+  of the last two holds, 1 to 4.
 
 **Pacing.**  With a window the simulation keeps the PlayStation's clock
 (59.94 or 50 Hz); between two vertical blanks, while a display refresh's
@@ -1467,21 +1474,42 @@ the same files with `--no-interpolate` as with `--fps 120` and `--fps
 unchanged too, and `make port-check` (the software renderer, no
 interpolation) is as before.
 
-**Results.**  mission1 at `--fps 144`: 15229 in-between pictures, 47
-million corners moved (8.6 million by name, 38 million holding still in
-the world, 38 thousand too far), 15.3 of 16.5 million primitives moved,
-390 thousand of them sprites.  At scale 4 (headless, Radeon RX 7900 XTX),
+**Results.**  mission1 at `--fps 144`: 15229 in-between pictures, 52
+million corners moved (10.0 million by name, 41.9 million holding still
+in the world, 38 thousand too far), 16.1 of 16.7 million primitives
+moved, 445 thousand of them sprites; 15027 of the pictures timed by the
+game's step.  At scale 4 (headless, Radeon RX 7900 XTX),
 an in-between picture costs about 0.5 ms at 4:3 and 1.3 ms at 16:9 (a
 frame of the game's 1.1 ms there), so the renderer can draw some 2000
 pictures a second at 4:3 and 750 at 16:9: any display's refresh.
 
-**Limits.**  Corners whose screen position isn't their projection's
-(about 1 in 10: positions the game computes or adjusts on the CPU after the GTE)
-aren't moved and go with their primitive's other corners; a primitive
-with none moved stays where the next frame has it.  The HUD's 3D parts
-(the radar's compass ring, the target's reticle) move as sprites or not
-at all.  The hold is a guess from the last two, so a frame that comes
-sooner or later than the last ones is reached early or late.
+**The corners that seemed the CPU's.**  About one stored position in
+eight (4.7 million of mission1's at `--fps 120`) used to fail the check
+that it is its vertex's projection, and so was taken for a position the
+game had made or moved on the CPU after the GTE.  None is: the check
+projected in floating point, and the GTE works in whole units (IR1, IR2
+and SZ3 are MAC >> 12, its divider a reciprocal table), which near the
+eye, where a unit of depth is a large part of it, is several pixels off.
+The check now projects as the GTE does (interp.c's `proj_gte`, gte.c's
+divider), and every stored position matches it: 0 "not as projected"
+over mission1, and those corners are moved like the others (13.28 of
+13.72 million primitives moved, against 12.76).  What the game does make
+on the CPU is the sprites' corners (a projected centre plus a size), moved
+as billboards; a sprite corner that happens to equal some vertex's
+position (one corner of a polygon found by its value alone, none by
+where it was stored) is no longer taken for that vertex, which tore the
+sprite.  No stored position is changed in place afterwards (a corner
+found by its address always has its vertex's value).  What is left
+without a vertex in a polygon with others found is about 0.1% of the
+corners (mostly lines, the beams), which go with the others.
+
+**Limits.**  A primitive with no corner moved stays where the next frame
+has it.  The HUD's 3D parts (the radar's compass ring, the target's
+reticle) move as sprites or not at all.  The game's step is the time its
+simulation moves on, and the display shows each frame until the next
+flip: where those differ (with `--timing`, the emulator's two and three
+vertical blanks), the in-between pictures keep the game's time and the
+next frame comes when it comes, as on the console.
 
 ### The precise GTE path
 
@@ -3146,7 +3174,4 @@ them in full):
   renderer's pictures on radeonsi with delta colour compression and its
   background shader variants (a frame now and then, "Determinism" above); the two
   unset reads MemorySanitizer finds (harmless with locals zeroed).
-- **Frame rate**: the corners whose screen position the game changes on
-  the CPU after the GTE (about 1 in 10) moved from what it does to them; the
-  holds read from the game's step instead of guessed ("Frame rate").
 - The enhancements above; the page's "Left to do" ("WebAssembly").
