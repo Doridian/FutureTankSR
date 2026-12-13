@@ -409,11 +409,15 @@ frames 5 and 6 were lost.  Under `--timing` the drive now stops at a
 stream's sector until the emulator's libcd has taken it
 (`StCdInterrupt`, a hook): every frame is the emulator's, shown in the
 same vertical blank, and differs only by PCSX-ReARMed's MDEC rounding
-(1 in 31 in a component, about 7% of the pixels).  On its own timing
-(the drive's seek model) the port loses none: it shows all of the
-movie's frames, one each 4 vertical blanks, starting 34 blanks after
-the emulator's, 29 of them from the loads before the movie (the drive's
-reads in DuckStation's model against PCSX-ReARMed's), 5 from the seek.
+(1 in 31 in a component, about 7% of the pixels); the emulator's
+interrupts of a frame come in before a `StGetNext` that finds nothing
+idles, as they come while the game polls.  On its own timing the port
+loses none, by default (instant reads; checked on us's level movie and
+eu's, and on eu's intro: every frame from the first, in order, none
+lost) and with `--drive-timing` (us: all of the movie's frames, one each
+4 vertical blanks, 34 blanks after the emulator's, 29 of them from the
+loads before the movie, DuckStation's reads against PCSX-ReARMed's, 5
+from the seek).
 
 Bugs this found, now fixed: B9E8's POLY_GT4 pools (0x12C00 bytes on the
 host) overran `D_801E7D08` (0x10000) into .sdata, which made the
