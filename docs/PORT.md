@@ -518,12 +518,16 @@ second arena's words (game/heap.h's `D_8010304C`, twice the size on the
 port, and B9E8's `D_801E7D08`: memory the game hands out, holding
 structures with pointers); the marks of how much of the heap things took
 and where its bottom and top were (28D28's `D_801F85EC`..., the
-scripts', the level's), which depend on the size of a pointer; the
-spawn points' SVECTOR pads (`D_800D1EFC`: heap garbage 28D28 never
-writes); `D_801DF20C`'s TIM `crect`, which the copy of the background's
+scripts', the level's), which depend on the size of a pointer; every
+SVECTOR's and VECTOR's `pad` (what the memory held there: 28D28 never
+writes a level's spawn points', a message carries its caller's stack's;
+the GTE never reads it); `D_801DF20C`'s TIM `crect`, which the copy of the background's
 name past its 20 bytes reaches where a pointer is 4 bytes and doesn't
-where it is 8; and 9 variables whose types the probes can't lay out
-(arrays of function pointers, arrays without a size).  A word the game
+where it is 8; the unions that hold a pointer (a message's `unk8`, a
+script's value or a cell: read as the number, it would be an address);
+and the variables whose types the probes can't lay out (arrays of
+function pointers, arrays without a size: gen/digest.c's comment lists
+them).  A word the game
 writes as bytes is taken as bytes (`DIGEST_BYTES`: `D_801DF20C`'s TIM
 mode, under that name).
 `--digest-at N,...` writes those frames' variables as a 2 MiB RAM image
@@ -533,8 +537,8 @@ and a mask of their bytes.
 mission1's 16 checkpoints, the port (on the emulator's timing, as
 port-check) writes its images at the same frames, and
 port/tools/ram_compare.py compares them variable by variable, scalar by
-scalar.  us, 2026-12-12: of 260 variables (473579 bytes), 247 to 258 the
-same at each checkpoint, 30 to 2836 bytes differing.  What differs (none
+scalar.  us, 2026-12-12: of 260 variables (432373 bytes), 250 to 258 the
+same at each checkpoint, 30 to 2110 bytes differing.  What differs (none
 of it explained to the end yet; `--allow FILE`, port/ref/ram_known.<v>.txt,
 would list what is):
 
@@ -545,9 +549,8 @@ would list what is):
   count stamped into the objects of D924's pools, 2 apart: the
   emulator's dump and the port's are taken at different points of the
   game's frame, or the boot's frames are counted differently;
-- halfwords of unions and placeholders whose other member is a pointer
-  (`8005 0000`: an address's high half on the PlayStation, the port's
-  pointer elsewhere): D924's object pools, the units;
+- from 6600 (the mission's second try), a few units' positions and
+  headings by a few units (`D_800934AC`), with the same pictures;
 - 49BA0's sound state (`D_8008EBD0`) and the movie player's
   (`D_801F8C28`) in a few fields.
 
@@ -2405,7 +2408,7 @@ with zig's own clang and headers (`PORT_AST_ZIG`: cross-zig.cmake writes
 glibc headers don't parse for it.
 
 It holds, us, mission1's 7800 frames (2026-12-12): s390x and i386 give
-x86-64's picture hashes (`85e914c8...`), digests and sound.  Big-endian
+x86-64's picture hashes, digests and sound (`port/ref/mission1.us.txt`).  Big-endian
 aarch64 was tried first and dropped: zig's clang vectorises the MDEC's
 IDCT table setup into NEON loads that come out wrong there (the tables
 were zeros, under qemu-aarch64_be at least).

@@ -409,7 +409,8 @@ class Plan:
         self._fields(expr, fields, kids)
         if is_union and kids:
             kids = kids[:1]  # (a union holding pointers: its first member)
-        return ('rec', size, True, kids)
+        # (a union holding a pointer: 'urec', its first member taken still)
+        return ('urec' if is_union and has else 'rec', size, True, kids)
 
     def _fields(self, expr, fields, kids):
         for name, qt, bits, anon in fields:
@@ -422,6 +423,11 @@ class Plan:
                 kids.extend(sub)
             elif bits or not name:
                 kids.append((None, None))
+            elif name == 'pad' and self.types.classify(qt)[0] == 'scalar':
+                # (libgte's SVECTOR's and VECTOR's: what the code leaves
+                # there is whatever the memory held, the GTE never reads it)
+                kids.append((self.key('__builtin_offsetof(__typeof__(%s), %s)' % (expr, name)),
+                             ('pad', self.key('sizeof(%s.%s)' % (expr, name)), False, None)))
             else:
                 kids.append((self.key('__builtin_offsetof(__typeof__(%s), %s)' % (expr, name)),
                              self.node('%s.%s' % (expr, name), qt)))
@@ -449,10 +455,6 @@ DIGEST_POOLS = {
     'D_801DF20C': ['__builtin_offsetof(UnkStruct_801DF20C, unk4.unk64)',
                    '__builtin_offsetof(UnkStruct_801DF20C, unk4.unk50.crect)'],
     'D_80103040': 'unk4',        # how much of the second arena is taken
-    # unk8's pads: what the heap had under a level's spawn points' pads,
-    # which 28D28's func_80038D54 skips (D924's func_8001D728 copies them)
-    'D_800D1EFC': ['%d * sizeof(UnkStruct_800D1EFC) + __builtin_offsetof(UnkStruct_800D1EFC, unk8.pad)' % i
-                   for i in range(6)],
 }
 # Scalars the game writes as bytes (the digest takes their bytes as they
 # are, not as a value, which a big-endian host keeps the other way round)
@@ -461,6 +463,9 @@ DIGEST_BYTES = {
     # bytes with its ";1", into unk3C[0x14] after ReadTIM: on over unk50's mode
     'D_801DF20C': ['unk4.unk50.mode'],
 }
+
+
+UNIONS_SEEN = None  # a list: evaluate() adds each union holding a pointer, (psx offset, size)
 
 
 def evaluate(node, hv, pv, hbase, pbase, out, problems, what):
@@ -475,9 +480,10 @@ def evaluate(node, hv, pv, hbase, pbase, out, problems, what):
     if hs is None or ps is None:
         problems.append('%s: no size' % what)
         return
-    if not has and (kind == 'scalar' or kind == 'rec' and not kids):
+    if not has and (kind in ('scalar', 'pad') or kind == 'rec' and not kids):
         if hs == ps:
-            out.append(('copy', hbase, pbase, hs, hs if kind == 'scalar' and hs in (2, 4, 8) else 1))
+            out.append(('copy', hbase, pbase, hs, 0 if kind == 'pad' else
+                        hs if kind == 'scalar' and hs in (2, 4, 8) else 1))
         else:
             problems.append('%s: %d bytes on the host, %d on the PlayStation' % (what, hs, ps))
         return
@@ -499,6 +505,8 @@ def evaluate(node, hv, pv, hbase, pbase, out, problems, what):
         for i in range(n):
             evaluate(elem, hv, pv, hbase + i * ehs, pbase + i * eps, out, problems, '%s[%d]' % (what, i))
         return
+    if kind == 'urec' and UNIONS_SEEN is not None:
+        UNIONS_SEEN.append((pbase, ps))
     # a record: field by field, a run of bitfields copied from the end of
     # the field before it to the start of the field after (as bytes), and
     # so is padding the two layouts share (a union: its first member, and
@@ -1014,10 +1022,16 @@ def main():
         pv = probe_values(args.clang, psx_flags, probe)
         for n in names:
             out, prob = [], []
+            global UNIONS_SEEN
+            UNIONS_SEEN = []
             evaluate(roots[n], hv, pv, 0, 0, out, prob, n)
+            unions, UNIONS_SEEN = UNIONS_SEEN, None
             if prob:
                 dig_skipped.append('%s (%s)' % (n, prob[0]))
                 continue
+            # a union that holds a pointer may hold it where its first member,
+            # a number, is: left out
+            out = [l for l in out if not any(lo <= l[2] < lo + size for lo, size in unions)]
             for lo_key, size_key in pool_keys.get(n, []):
                 lo = pv[lo_key]
                 size = pv[size_key] if size_key is not None else 1
