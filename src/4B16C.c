@@ -2185,7 +2185,7 @@ void func_8005E528(UnkStruct_8005C79C *item) {
    broken at spaces, brighter when player 1 has it selected; "(Empty)" for
    none. */
 void func_8005F134(UnkStruct_8005C79C *item) {
-    UnkStruct_80062DA0 t;
+    UnkStruct_80062DA0 t TEXT_ON_STACK;
     char line[40];
     char *s;
     char *end;
@@ -2371,7 +2371,7 @@ void func_8005F4F0(UnkStruct_8005C79C *item) {
 
 /* Draws a text of a form, at its place or the cursor's. */
 void func_8005F810(UnkStruct_8005C924 *text) {
-    UnkStruct_80062DA0 t;
+    UnkStruct_80062DA0 t TEXT_ON_STACK;
     DVECTOR size;
 
     func_80062DA0(&t, 0);
@@ -2388,7 +2388,7 @@ void func_8005F810(UnkStruct_8005C924 *text) {
 
 /* Draws an item, by its kind. */
 void func_8005F8D0(UnkStruct_8005C79C *item) {
-    UnkStruct_80062DA0 t;
+    UnkStruct_80062DA0 t TEXT_ON_STACK;
     char buf[16];
     s32 n;
 
@@ -3261,7 +3261,7 @@ void func_80061804(UnkStruct_800609B8 *form) {
 /* The memory card's state as a message on the screen; in state 0 asks
    whether to format the card. */
 void func_800618B4(UnkStruct_800609B8 *form) {
-    UnkStruct_80062DA0 t;
+    UnkStruct_80062DA0 t TEXT_ON_STACK;
     const char *msg;
 
     msg = NULL;
@@ -3342,7 +3342,7 @@ void func_80061A38(UnkStruct_800609B8 *form) {
 /* Asks player 1 the question till cross or start (the answer: 1 for
    yes) or triangle (0); left or right switches it, from no. */
 s32 func_80061AF8(UnkStruct_800609B8 *form, const char *question) {
-    UnkStruct_80062DA0 t;
+    UnkStruct_80062DA0 t TEXT_ON_STACK;
     s32 yes;
     s32 ret;
     s32 turn;
@@ -3666,7 +3666,7 @@ void func_800624C4(UnkStruct_801DF20C *forms) {
 
 /* Shows `s` alone, in the middle of the screen, at once. */
 void func_800624CC(char *s) {
-    UnkStruct_80062DA0 text;
+    UnkStruct_80062DA0 text TEXT_ON_STACK;
 
     func_8001B2A8(&D_80085CE8);
     func_8001CABC(&D_80085CE8);

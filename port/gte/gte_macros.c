@@ -144,11 +144,13 @@ void port_gte_sttr(void *r0) {
     sw(r0, 8, (s32) psx_gte_read_ctrl(&gte, 7));
 }
 
-/* an SVECTOR into V0-V2's registers (the second word's high half, pad,
-   goes nowhere) */
+/* an SVECTOR into V0-V2's registers.  The second word's high half, pad,
+   goes nowhere (VZ is the low half alone), so it isn't read: the game
+   leaves many an SVECTOR's pad unset (259C4's func_80037164, 34B68's
+   func_8004F540, ...), which the PlayStation's lwc2 loads and drops. */
 static void ldv(unsigned reg, const void *p) {
     psx_gte_write_data(&gte, reg, pack(lh(p, 0), lh(p, 2)));
-    psx_gte_write_data(&gte, reg + 1, pack(lh(p, 4), lh(p, 6)));
+    psx_gte_write_data(&gte, reg + 1, pack(lh(p, 4), 0));
 }
 
 void port_gte_ldv0(const void *r0) {

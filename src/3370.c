@@ -1606,6 +1606,14 @@ void func_80015388(void) {
                 s32 sel[2];
             } buf;
 
+#ifdef TARGET_PC
+            /* func_8005B4AC doesn't fill the items held (unk1D8): it reads
+               them, and clears those whose spawn points have objects out.
+               On the PlayStation they are what the stack held, but nothing
+               reads them after (func_8005BCE0 takes D_801014A4's), so on
+               the port they are 0, not whatever the host's stack held. */
+            memset(&buf, 0, sizeof(buf));
+#endif
             form = func_8006213C(&D_801DF20C, 0x3C);
             if (form != NULL) {
                 func_8005B4AC(&buf.save);

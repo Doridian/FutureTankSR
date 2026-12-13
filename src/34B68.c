@@ -3428,8 +3428,8 @@ static inline void func_80053FF4_draw(UnkStruct_80062DA0 *t, char *s, s32 right)
 }
 
 void func_80053FF4(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
-    UnkStruct_80062DA0 t1;
-    UnkStruct_80062DA0 t2;
+    UnkStruct_80062DA0 t1 TEXT_ON_STACK;
+    UnkStruct_80062DA0 t2 TEXT_ON_STACK;
     char *s;
 
     s = func_8005A8AC(&D_8008EBD0, 2);
@@ -3498,9 +3498,9 @@ static inline void func_800541AC_top(UnkStruct_80062DA0 *t, char *s) {
 /* The messages in the middle of the screen, and the debug line of numbers
    (D_801F863C 2). */
 void func_800541AC(UnkStruct_800D8DE8 *arg0, UnkStruct_800219C4 *arg1) {
-    UnkStruct_80062DA0 t1;
-    UnkStruct_80062DA0 t2;
-    UnkStruct_80062DA0 t3;
+    UnkStruct_80062DA0 t1 TEXT_ON_STACK;
+    UnkStruct_80062DA0 t2 TEXT_ON_STACK;
+    UnkStruct_80062DA0 t3 TEXT_ON_STACK;
     char *s;
 
     s = NULL;
