@@ -345,12 +345,20 @@ apart from `D_801F8594[2]` (exe_data's `HOST_COUNT`), never written: it
 is `D_801F8594[kind - 1]` (GCC takes the -1 into the address, the label
 the disassembly gave), and 34B68's `D_801F8598[unk568]` the same way
 `D_801F859C[unk568 - 1]` (a count per player, 3370's).  And with a
-movie that plays (the levels' movies after a win), the port's drive,
-without seek times, streams the first frames about 25 vertical blanks
-sooner than the emulator's: the ring (32 sectors) is full while the game
-is still busy and frames 5-7 and 9 are lost, so the picture runs 3 frames
-ahead; with no frame lost every frame is the emulator's but for its MDEC
-rounding.  That is for the drive's seek times ("Left to do").
+movie that plays (the levels' movies after a win: the first mission won
+by the pokes at 2500 and the movie left to run), the port's drive
+streamed the movie's first sectors as soon as the game asked, about 25
+vertical blanks before the emulator's (no call of the game's waits for
+them): the ring (32 sectors) filled while the game was still busy and
+frames 5 and 6 were lost.  Under `--timing` the drive now stops at a
+stream's sector until the emulator's libcd has taken it
+(`StCdInterrupt`, a hook): every frame is the emulator's, shown in the
+same vertical blank, and differs only by PCSX-ReARMed's MDEC rounding
+(1 in 31 in a component, about 7% of the pixels).  On its own timing
+(the drive's seek model) the port loses none: it shows all of the
+movie's frames, one each 4 vertical blanks, starting 34 blanks after
+the emulator's, 29 of them from the loads before the movie (the drive's
+reads in DuckStation's model against PCSX-ReARMed's), 5 from the seek.
 
 Bugs this found, now fixed: B9E8's POLY_GT4 pools (0x12C00 bytes on the
 host) overran `D_801E7D08` (0x10000) into .sdata, which made the
@@ -534,26 +542,43 @@ mode, under that name).
 `--digest-at N,...` writes those frames' variables as a 2 MiB RAM image
 and a mask of their bytes.
 
-**Against the emulator** (`port-ram-check`): psx_run dumps the RAM at
-mission1's 16 checkpoints, the port (on the emulator's timing, as
-port-check) writes its images at the same frames, and
+**Against the emulator** (`port-ram-check`, `PORT_SCRIPT=` as port-check):
+psx_run runs the script with the hooks' trace and writes the RAM at each
+checkpoint's first `VSync()` call after the frame's end
+(`$PSX_RUN_RAM_AT=VSync`); the port, on that trace's timing (as
+port-check), writes its variables at the same call of the same frame
+(`--digest-at` under `--timing`, host_digest_point), and
 port/tools/ram_compare.py compares them variable by variable, scalar by
-scalar.  us, 2026-12-12: of 260 variables (432373 bytes), 250 to 258 the
-same at each checkpoint, 30 to 2110 bytes differing.  What differs (none
-of it explained to the end yet; `--allow FILE`, port/ref/ram_known.<v>.txt,
-would list what is):
+scalar.  What may differ is port/ref/ram_known.<v>.txt (`--allow`: a
+variable's field, by name, offset and stride, each with its reason above
+it; the check fails on anything else).  us, 2026-12-12: mission1's 16
+checkpoints, missions', saveload's, twoplayer's and versus's all equal
+but for the allow list's one entry, the voices of the looping sound
+effects (`D_801DE73C[].unk8`: libsnd chooses a voice by the voices'
+envelopes, dfsound's in the emulator, the hardware's in the port,
+port/spu/README.md).  What differed before, and why:
 
-- the second controller: the emulator has none plugged in (its buffer
-  0xFF, the buttons 0xFFFF), the port a digital pad with no buttons down;
-- values that change within a frame (`D_801F8540`, the vblanks the last
-  frame took; 53738's root-counter spans), and at frame 1000 the frame
-  count stamped into the objects of D924's pools, 2 apart: the
-  emulator's dump and the port's are taken at different points of the
-  game's frame, or the boot's frames are counted differently;
-- from 6600 (the mission's second try), a few units' positions and
-  headings by a few units (`D_800934AC`), with the same pictures;
-- 49BA0's sound state (`D_8008EBD0`) and the movie player's
-  (`D_801F8C28`) in a few fields.
+- the second controller: the emulator's run has none plugged in (the
+  BIOS's buffer 0xFF 0xFF); the port gave a digital pad with nothing
+  pressed.  Now the port has none unless a script presses its buttons,
+  `--input2`/`--pads` gives it, an online match is on or a second game
+  controller is plugged in (`port_pad_present`);
+- values that change within a frame and stamps 2 apart: the dumps were
+  taken at different points of the game's frame (now both at the same
+  `VSync()` call), and where the game reads the vertical blank count
+  (`D_801F8538`) mid-frame, after work that takes the emulator's CPU
+  time, the port's `--timing` now catches up with the emulator's frame
+  at that function's entry (`port_timing_mark`, as the radar's): D924's
+  `func_8002A4A8` (stamps every pooled object at a level's start),
+  2E710's `func_800426F0` (the shots that hit), D924's `func_80029944`
+  (a hit unit, its shields' times) and 49BA0's `func_8005A14C` (a sound
+  effect's next time);
+- the units' positions and headings from 6600 (`D_800934AC`): they
+  followed the hits' stamps, and are equal with the marks above;
+- 49BA0's (`D_8008EBD0`) and the movie player's (`D_801F8C28`) fields:
+  equal with the dumps at the same point and `CdGetToc` giving minutes
+  and seconds only (the drive's GetTD: a track plays from its pregap, as
+  on the PlayStation).
 
 `port-hosts-check` (below) compares the same digest across hosts, where
 it must be the same in every frame.

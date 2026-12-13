@@ -327,6 +327,26 @@ static void xa_sector(const u8 *raw) {
     psx_cdaudio_xa(a, raw[19], raw + 24);
 }
 
+/* --timing: a stream's sectors (CdRead2's, to the ring) come no sooner
+   than the emulator's (libcd's StCdInterrupt, one a sector): no call of the
+   game's waits for them, so the port's drive would fill the ring while the
+   game is still busy, and lose frames the emulator doesn't.  The drive
+   stops at a stream sector until the emulator's has come. */
+static unsigned stream_allowed; /* the emulator's stream sectors not yet read */
+static int stream_held;         /* the drive waits at one */
+
+static void read_sector(void);
+
+static void timing_stream_cb(uint32_t a0, uint32_t a1) {
+    (void) a0;
+    (void) a1;
+    stream_allowed++;
+    if (stream_held && drive == DRIVE_READING) {
+        stream_held = 0;
+        read_sector();
+    }
+}
+
 static void read_sector(void) {
     u8 raw[2352];
     u8 result[8];
@@ -339,6 +359,14 @@ static void read_sector(void) {
             ready_cb(CdlDiskError, result);
         }
         return;
+    }
+    if (streaming && cdread_left == 0 && port_timing_following()
+        && !((cd_mode & CdlModeRT) && raw[15] == 2 && (raw[18] & 0x64) == 0x64)) {
+        if (stream_allowed == 0) {
+            stream_held = 1;
+            return;
+        }
+        stream_allowed--;
     }
     cd_pos++;
     head = cd_pos;
@@ -925,5 +953,8 @@ s32 CdRead2(s32 mode) {
     set_speed((cd_mode & CdlModeSpeed) != 0);
     start(DRIVE_READING);
     streaming = (mode & CdlModeStream) != 0;
+    stream_allowed = 0;
+    stream_held = 0;
+    port_timing_set_callback(PORT_T_STREAM, timing_stream_cb);
     return 1;
 }

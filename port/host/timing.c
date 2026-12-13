@@ -65,6 +65,9 @@ static const struct {
        keep the GPU's DMA interrupt busy; the port runs it after the blanks
        the emulator did, port_timing_vsync_callback) */
     [PORT_T_VSYNC_CB] = {"VSyncCallback", "func_800141DC", "I"},
+    /* libcd's StCdInterrupt: a movie's sector into the ring (the port's
+       drive delivers a stream's sectors no sooner, libcd.c) */
+    [PORT_T_STREAM] = {"StCdInterrupt", "StCdInterrupt", "I"},
     [PORT_T_CDSEARCHFILE] = {"CdSearchFile", "CdSearchFile", "R"},
     [PORT_T_CDINIT] = {"CdInit", "CdInit", "R"},
     /* the frame only: when the game's CPU time shows (the screen changing
