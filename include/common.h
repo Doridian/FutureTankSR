@@ -119,4 +119,15 @@ extern s64 port_scratchpad[0x100]; /* (0x100 of game/stack.h's 8-byte words) */
     typedef char SIZE_CHECK_##type[(sizeof(type) == (size)) ? 1 : -1]
 #endif
 
+/* A symbol's name in an asm label (`__asm__(ASM_NAME("D_8008E6AC"))`): the
+   C's name as the object file has it, which on macOS (Mach-O) begins with
+   an underscore. */
+#if defined(TARGET_PC)
+#define ASM_NAME_STR_(x) #x
+#define ASM_NAME_STR(x) ASM_NAME_STR_(x)
+#define ASM_NAME(name) ASM_NAME_STR(__USER_LABEL_PREFIX__) name
+#else
+#define ASM_NAME(name) name
+#endif
+
 #endif /* COMMON_H */

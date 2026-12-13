@@ -58,7 +58,7 @@ typedef struct UnkStruct_8008E6AC_48EB4 {
     /* 0x0 */ u32 unk0;
 } UnkStruct_8008E6AC_48EB4;
 SIZE_CHECK(UnkStruct_8008E6AC_48EB4, 0x4);
-extern UnkStruct_8008E6AC_48EB4 D_8008E6AC_48EB4 __asm__("D_8008E6AC");
+extern UnkStruct_8008E6AC_48EB4 D_8008E6AC_48EB4 __asm__(ASM_NAME("D_8008E6AC"));
 
 void func_80017EEC(UnkStruct_8008E6AC *pad);            /* 3370: reads the pads */
 s32 func_80018F6C(UnkStruct_8008E6AC *pads, s32 i); /* 8E34: pad i's cross or start pressed */

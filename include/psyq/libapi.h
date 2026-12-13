@@ -29,6 +29,12 @@
 #define SwCARD    0xF4000001
 #define HwCARD    0xF0000011
 
+#ifdef TARGET_PC
+/* the kernel's, the port's (port/psyq/libapi.c), not Windows' function of
+   the same name (kernel32's) */
+#define EnterCriticalSection port_bios_EnterCriticalSection
+#define ExitCriticalSection port_bios_ExitCriticalSection
+#endif
 void EnterCriticalSection(void);
 void ExitCriticalSection(void);
 
