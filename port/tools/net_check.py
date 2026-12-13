@@ -192,6 +192,15 @@ def main():
         print('another input delay: %s (exits %s, %s)' % ('both refuse' if refused else 'NOT REFUSED',
                                                           res['host'], res['join']))
         ok = ok and refused
+        # a peer with the drive's console timing (--drive-timing): both refuse
+        r = argparse.Namespace(**vars(a))
+        r.frames, r.shots, r.join_args = 300, 0, a.join_args + ' --drive-timing'
+        res = match(a.exe, a.disc, a.outdir, '.t2', r, port, False)
+        outs = [open(os.path.join(a.outdir, '%s.t2.out' % k)).read() for k in ('host', 'join')]
+        refused = all(res[k] == 1 for k in ('host', 'join')) and all('--drive-timing' in o for o in outs)
+        print('another choice of --drive-timing: %s (exits %s, %s)' % ('both refuse' if refused else 'NOT REFUSED',
+                                                                      res['host'], res['join']))
+        ok = ok and refused
         # a peer with a mod (mods.c; the disc's own BG.TIM, from the
         # extract, as port_mod_check.py makes it): both refuse
         tim = os.path.join(ROOT, 'assets', 'disc', 'files', 'STEEL', 'TIM', 'BG.TIM')

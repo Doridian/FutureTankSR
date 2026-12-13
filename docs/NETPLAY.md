@@ -51,7 +51,9 @@ the same:
 - **The memory cards.**  A match plays with blank cards on both sides
   (the page leaves its card out).  The hello compares the cards' digest
   anyway.
-- **The options that change the game.**  `--skip-intro` and the mods
+- **The options that change the game.**  `--skip-intro`, `--drive-timing`
+  (the CD drive's seeks and reads in the console's time, off by default:
+  when a load ends moves the frames) and the mods
   (`--mod`: docs/PORT.md, "Mods"; the page's too) do, and the hello
   compares them (the mods' digest: each replaced file's path, size and
   bytes; 0 without mods, as an older hello's spare bytes).  The views, renderers, `--draw-distance` and
@@ -176,7 +178,7 @@ first):
   both players log `netplay: DESYNC: frame N's digest differs`, and a
   headless run stops with exit status 4.  A window plays on.
 - **The hello.**  Before the match, the two peers exchange a hello:
-  the protocol, the player, the input delay, `--skip-intro`, the version,
+  the protocol, the player, the input delay, `--skip-intro`, `--drive-timing`, the version,
   and a digest of the disc's executable, of both memory cards and of the
   mods.  A
   peer that differs in any of these, or a second host, is refused: both
@@ -281,7 +283,7 @@ signal_server.py:
 | match | the host plays `tools/inputs/versus.us.txt` and the joiner `versus2.us.txt`, 3000 frames, headless and unpaced, each showing its own view: both exit 0 without a desync, and the two `--net-log`s are the same file |
 | match, state | the same match with the state build under `setarch -R`: both players' `--state-log`s and the split screen's (a third run replaying the match's pads with `--pads`) are the same, line for line |
 | desync | `PORT_NET_TEST_DESYNC=400` on the host makes its digest of frame 400 wrong: both peers report frame 400 and stop (exit status 4) |
-| refusal | a joiner with another `--net-delay`: both refuse the match (exit status 1, the reason in their logs); and a joiner with a mod (the disc's own BG.TIM, from the extract): both refuse it too |
+| refusal | a joiner with another `--net-delay`: both refuse the match (exit status 1, the reason in their logs); a joiner with `--drive-timing`; and a joiner with a mod (the disc's own BG.TIM, from the extract): both refuse it too |
 | through TURN only | with `PORT_NET_TURN=BUILD/futuretanksr_turn`: a 1500-frame match with `--net-relay` through it on 127.0.0.1; each peer gives the other relayed candidates only, and the two `--net-log`s are the same |
 
 Run on 2026-12-12 (us, x86-64, libdatachannel 0.25.0 with libnice):

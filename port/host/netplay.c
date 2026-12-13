@@ -19,7 +19,7 @@
  *
  * The handshake (hello): the version, the protocol, a digest of the disc's
  * executable, of both memory cards, of the mods (--mod: mods.c, 0 without)
- * and of the options that change the game (--skip-intro), the input delay
+ * and of the options that change the game (--skip-intro, --drive-timing), the input delay
  * and the player; any difference
  * refuses the match, as does a second host.  Each frame's digest (state.c's
  * host_state_net_digest: the frame's rand() calls, the GTE's registers and
@@ -244,6 +244,7 @@ static void hello_make(void) {
     hello[6] = (uint8_t) opt.delay;
     hello[7] = (uint8_t) (host_skip_intro > 0);
     memcpy(hello + 8, port_disc_version(), 2);
+    hello[10] = (uint8_t) (port_drive_timing != 0); /* (the drive's timing changes when the game's reads end) */
     if (exe) {
         d = fnv(d, exe, exe_size);
         free(exe);
@@ -285,6 +286,9 @@ static const char *hello_check(const uint8_t *h) {
     }
     if (h[7] != hello[7]) {
         return "another choice of --skip-intro";
+    }
+    if (h[10] != hello[10]) {
+        return "another choice of --drive-timing";
     }
     if (h[5] == hello[5]) {
         return h[5] == 0 ? "a host too: one of the two joins" : "a guest too: one of the two hosts";
