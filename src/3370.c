@@ -1004,6 +1004,11 @@ void func_80014A0C(void) {
     if (func_80014A0C_pads()) {
         return;
     }
+#ifdef TARGET_PC
+    if (port_skip_intro(3)) { /* --skip-intro: as the line above leaves them out */
+        return;
+    }
+#endif
     time = 180;
     if (D_801F8570 == 0 && D_801F856C == 0) {
         time = 600;
@@ -2123,6 +2128,9 @@ s32 main(void) {
     D_801F8574 = -1;
     track_set_offset(&D_8008EBD0, 0);
 #if VERSION_EU
+#ifdef TARGET_PC
+    if (!port_skip_intro(1)) { /* --skip-intro: not the anti-piracy screen */
+#endif
     SetDispMask(1);
     func_80014688(D_80010078_eu);
     do {
@@ -2130,6 +2138,9 @@ s32 main(void) {
         frame++;
     } while (frame < 200);
     SetDispMask(0);
+#ifdef TARGET_PC
+    }
+#endif
 #endif
     func_80012C48(0);
     SetDispMask(0);

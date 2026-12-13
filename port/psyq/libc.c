@@ -12,6 +12,12 @@
    not checked against a BIOS) */
 static u32 bios_seed = 0x24040001;
 
+/* --draw-distance's pass (port/host/distance.c) draws with the game's code,
+   some of which draws random numbers (5DD08's lines): it keeps the seed
+   and gives it back after */
+u32 port_rand_seed(void) { return bios_seed; }
+void port_rand_set_seed(u32 seed) { bios_seed = seed; }
+
 s32 rand(void) {
     s32 r;
 

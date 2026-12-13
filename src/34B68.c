@@ -8,6 +8,15 @@
 #include "34B68.h"
 #include "53BF0.h"
 
+/* How far away a model is drawn, and where its fog is full: 0xC00.  On
+   the port, N times that in --draw-distance's pass (port/host/distance.c),
+   which draws but doesn't keep anything of the game's. */
+#ifdef TARGET_PC
+#define DRAW_FAR port_far_dist(0xC00)
+#else
+#define DRAW_FAR 0xC00
+#endif
+
 /* The HUD's pen: where the next gauge is drawn, and its sizes. */
 static s32 D_801F8A70; /* x */
 static s32 D_801F8A74; /* y: the bottom of the next gauge */
@@ -1051,10 +1060,10 @@ void func_800470DC(UnkStruct_800D8DE8 *map, MATRIX *view, UnkStruct_80043310 *ca
         dx = obj->unk8.unk48.vx - cam->unk8.vx;
         dz = obj->unk8.unk48.vz - cam->unk8.vz;
         d = SquareRoot0(dx * dx + dz * dz);
-        if (d > 0xC00) {
+        if (d > DRAW_FAR) {
             goto next;
         }
-        far = 0xC00;
+        far = DRAW_FAR;
         if (map->unk44 >= 100 || d < (near = map->unk44 * far / 100)) {
             clut = 0;
             fade = 0;
@@ -1266,11 +1275,11 @@ void func_80049128(UnkStruct_800D8DE8 *map, UnkStruct_800219C4 *unit, UnkStruct_
     dx = unit->unk6C.unkBC.vx - cam->unk8.vx;
     dz = unit->unk6C.unkBC.vz - cam->unk8.vz;
     d = SquareRoot0(dx * dx + dz * dz);
-    if (d > 0xC00) {
+    if (d > DRAW_FAR) {
         goto far_away;
     }
     func_80047FA0(map, unit, view);
-    far = 0xC00;
+    far = DRAW_FAR;
     if (map->unk44 >= 100 || d < (near = map->unk44 * far / 100)) {
         clut = 0;
         fade = 0;
@@ -1716,7 +1725,7 @@ void func_8004CD4C(UnkStruct_800D8DE8 *map, UnkStruct_8001FADC *p, UnkStruct_800
     dz = p->unk10.unk48.vz - cam->unk8.vz;
     d = SquareRoot0(dx * dx + dz * dz);
     kind = p->unk8;
-    if (d > 0xC00 || kind == 0x7A) {
+    if (d > DRAW_FAR || kind == 0x7A) {
         return;
     }
     clut = 0;
@@ -1795,10 +1804,10 @@ void func_8004D5AC(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
         dx = p->unk28.vx - cam->unk8.vx;
         dz = p->unk28.vz - cam->unk8.vz;
         d = SquareRoot0(dx * dx + dz * dz);
-        if (d > 0xC00) {
+        if (d > DRAW_FAR) {
             goto next;
         }
-        far = 0xC00;
+        far = DRAW_FAR;
         if (map->unk44 >= 100 || d < (near = map->unk44 * far / 100)) {
             clut = 0;
             fade = 0;
@@ -2656,7 +2665,7 @@ void func_8005120C(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, MATRIX *vie
             break;
         }
         e = &map->unk2869C.unk18[i];
-        if (D_801F8578 < 2 && e->unk48 >= 0xC00) {
+        if (D_801F8578 < 2 && e->unk48 >= DRAW_FAR) {
             goto next;
         }
         if (e->unk44 == 0) {

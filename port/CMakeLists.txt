@@ -158,8 +158,10 @@ add_custom_command(
 
 # for everything: the version, the host's C
 set(PORT_DEFS TARGET_PC ${PORT_VERSION_DEFINE}=1 PORT_VERSION_NAME="${PORT_VERSION}")
+# (locals start zeroed; PORT_AUTO_VAR_INIT=pattern shows whether anything reads one unset)
+set(PORT_AUTO_VAR_INIT zero CACHE STRING "-ftrivial-auto-var-init=: zero, pattern or uninitialized")
 set(PORT_C_FLAGS -fsigned-char -fno-strict-aliasing -fwrapv -ffp-contract=off -fno-common
-    -ftrivial-auto-var-init=zero)
+    -ftrivial-auto-var-init=${PORT_AUTO_VAR_INIT})
 if(PORT_SANITIZE)
     # (not alignment: the game's heap, D_8010304C, hands out 4-byte-aligned words, as
     # on the PlayStation, and x86-64 and WebAssembly read those fine)
@@ -173,7 +175,26 @@ endif()
 # the game's C: as written for GCC 2.7.2 (gnu89), its near misses' C too
 # (NON_MATCHING: functionally the same as their asm), warnings for what a
 # host must not get wrong (pointers as integers, a missing prototype)
-add_library(sr_game OBJECT ${GAME_TUS})
+# each through gen/vars/<object>.c, which adds the table of every variable
+# it defines (port/tools/game_vars.py: the host takes and gives back the
+# game's whole state, port/host/gamevars.c)
+set(GAME_VARS_TUS)
+foreach(tu ${GAME_TUS})
+    get_filename_component(name ${tu} NAME)
+    list(APPEND GAME_VARS_TUS ${GEN}/vars/${name})
+endforeach()
+add_custom_command(
+    OUTPUT ${GAME_VARS_TUS} ${GEN}/game_vars.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/game_vars.py --gen ${GEN}
+        --clang ${CMAKE_C_COMPILER} --flag=-std=gnu89 --flag=-fsigned-char --flag=-DTARGET_PC
+        --flag=-D${PORT_VERSION_DEFINE}=1 --flag=-DNON_MATCHING --flag=-DPORT_ALIASES
+        --flag=-I${ROOT}/include --flag=-I${CMAKE_CURRENT_SOURCE_DIR}/include
+        --flag=-I${CMAKE_CURRENT_SOURCE_DIR}/gte --flag=-include --flag=${GEN}/port_aliases.h
+        ${GAME_TUS}
+    DEPENDS ${GAME_TUS} ${GEN}/port_aliases.h ${CMAKE_CURRENT_SOURCE_DIR}/tools/game_vars.py
+    COMMENT "port/tools/game_vars.py: the game's variables"
+    VERBATIM)
+add_library(sr_game OBJECT ${GAME_VARS_TUS})
 target_compile_definitions(sr_game PRIVATE ${PORT_DEFS} NON_MATCHING PORT_ALIASES)
 target_include_directories(sr_game PRIVATE ${ROOT}/include ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/gte)
@@ -237,8 +258,9 @@ add_custom_command(OUTPUT ${GEN}/hdtext_font.c
     VERBATIM)
 add_executable(futuretanksr
     host/main.c host/disc.c host/exefill.c host/video.c host/video_gl.c host/input.c host/audio.c host/timing.c
-    host/cards.c host/discfind.c host/wide.c host/state.c host/hdtext.c host/interp.c host/precise.c ${GEN}/hdtext_font.c
-    ${GEN}/exe_fill.c
+    host/cards.c host/discfind.c host/wide.c host/state.c host/intro.c host/distance.c host/gamevars.c host/hdtext.c
+    host/interp.c host/precise.c ${GEN}/hdtext_font.c
+    ${GEN}/exe_fill.c ${GEN}/game_vars.c
     $<TARGET_OBJECTS:sr_game>)
 target_compile_definitions(futuretanksr PRIVATE ${PORT_DEFS})
 target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -246,6 +268,9 @@ target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host
 target_compile_options(futuretanksr PRIVATE -std=gnu11 ${PORT_C_FLAGS} -Wall -Wextra -Wno-unused-parameter)
 # hdtext.c reads the game's font tables through the game's headers
 set_source_files_properties(host/hdtext.c host/interp.c host/precise.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include)
+# distance.c calls the game's drawing functions, with its names for parts of others
+set_source_files_properties(host/distance.c PROPERTIES INCLUDE_DIRECTORIES ${ROOT}/include
+    COMPILE_OPTIONS "-include;${GEN}/port_aliases.h" OBJECT_DEPENDS ${GEN}/port_aliases.h)
 # the game's C and the libraries call each other both ways (Apple's ld
 # searches every archive again by itself, and has no --start-group)
 if(APPLE)

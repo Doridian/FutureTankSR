@@ -36,7 +36,10 @@ through SDL2; off: headless only), `PORT_STATIC` (SDL2 and libepoxy
 linked statically: the default on Windows, below "Windows"),
 `PORT_RELEASE` (a tag's name, `v1.2.3`, which `--help` and `--version`
 print: CI's packages on a tag) and `PORT_SANITIZE` (AddressSanitizer
-and UndefinedBehaviorSanitizer, for the game's C and the host alike).
+and UndefinedBehaviorSanitizer, for the game's C and the host alike);
+`PORT_AUTO_VAR_INIT` is `-ftrivial-auto-var-init`'s value (`zero`, the
+default: locals start zeroed; `pattern` or `uninitialized` to see whether
+anything reads one unset: "Determinism", below).
 The compiler must be clang (port/tools/exe_data.py reads the C through
 clang's AST).  The port was written for 64-bit hosts (LP64) first; the
 WebAssembly build (below, "WebAssembly": `PORT_WASM_TARGET`,
@@ -91,6 +94,11 @@ futuretanksr [options] [DISC.cue]
   --no-true-color   gl above scale 1: shading cut to 5 bits a component, as the
                     GPU does (the default: in full precision, no banding)
   --precise-stats   the precise path's counts at the end (how its vertices were found)
+  --draw-distance N the world drawn N times as far (1: the game's, the default; up
+                    to max, 2.5), the fog pushed out with it ("Draw distance")
+  --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro
+                    movie or logos (the default with a window, without --input)
+  --no-skip-intro   show them
   --state-log FILE  a digest of the game's variables each frame (a
                     PORT_STATE_SECTIONS build: "Widescreen", below)
   --state-dump N    and frame N's variables beside it
@@ -150,7 +158,8 @@ of lines that run off the screen) differ in the same way when
 `gpu_replay` (port/gpu/tools) draws the emulator's own recording with the
 port's software renderer: they are where that renderer and the
 emulator's GPU plugin draw the same commands differently, not the game.
-The run is the same every time, picture and sound (`--hash`, `--wav`);
+The run is the same every time, picture and sound (`--hash`, `--wav`),
+whatever the addresses (`make port-determinism`, "Determinism" below);
 the sanitizer build (`PORT_SANITIZE`) runs it to the end too, with no
 AddressSanitizer error and its pictures the plain build's (all 7793
 frames the emulator's, us), and the UndefinedBehaviorSanitizer reports
@@ -263,6 +272,70 @@ returning 0 past their box tests where the PlayStation returns what the
 last test left in `$v0` (`in_box_v0`); the VSyncCallback function run
 after a blank the emulator lost (the CD-wait squares blinking a frame
 early from 6964); the radar's blink read a frame early (eu's 2036).
+
+### Determinism
+
+```
+make VERSION=us port-determinism                    # ~40 s; build/us/port-determinism/
+make VERSION=us port-determinism PORT_DET_RUNS=5
+```
+
+runs the port `PORT_DET_RUNS` (2) times with each renderer at once
+(tools/port_determinism.sh): the software renderer, and GL at scale 2 and
+16:9 without in-between images, headless with mission1's input for
+`PORT_FRAMES` (7800) frames, ASLR on (each run's heap, stack, libraries
+and the executable itself somewhere else), and compares every frame's
+picture hash and the sound (`--hash`, `--wav`) across the runs: they must
+be the same files.  A pointer used as a number, a read of memory the run
+never set, anything that depends on where things are or on the time
+shows up there.
+
+It holds: 5 or 6 runs of each, five times over, all the same (and the
+software renderer's 40 runs before that, and the sanitizer build's).
+What else was tried, mission1.us, us:
+
+- the PORT_STATE_SECTIONS build's `--state-log` with ASLR on: the
+  variables' digests differ from the first frame (pointers are among
+  their bytes), but the GTE's registers and the `rand()` results and
+  seeds are the same in every frame, with either renderer;
+- `PORT_AUTO_VAR_INIT=pattern` and `=uninitialized`: the same pictures as
+  the default `zero`;
+- MemorySanitizer (`-fsanitize=memory`, PORT_SDL and PORT_GL off): reads
+  of unset stack in two places, neither of which changes what is drawn (the
+  runs above): 4B16C's `func_800628CC` updates the box of a text
+  (`unk20`-`unk2C` of `UnkStruct_80062DA0`) that `func_800626F0`'s
+  callers never set first (`func_80062DA0` doesn't: on the PlayStation it
+  starts as what the stack held), and the GTE's `ldv` reads an SVECTOR's
+  `pad`, which the register drops (259C4's `func_80037164`, 34B68's
+  `func_8004F540` and others leave it unset).
+
+What did differ from run to run was the GL renderer on an RX 7900 XTX
+(radeonsi, and zink on RADV too; Mesa 26.3.2), with or without ASLR
+(`setarch -R`): about every other run of mission1 at scale 2, one frame's
+picture, a different frame each run (its simulation, `--state-log`'s GTE
+and `rand()`, the same).  Drawing the display twice in a row gave two
+pictures 4 to 16 pixels apart, a 2x2-native-pixel tile of the target as
+it was before the frame's last draws into it; the second was right.
+`glFinish()` before the display hid it at 4:3 but not at 16:9 (the wide
+screens sample the target mid-frame), `glFlush()` and
+`glTextureBarrier()` at each framebuffer change didn't, and no draw has a
+texture both bound to a unit its program samples and attached to its
+framebuffer.  With AMD's delta colour compression off (`AMD_DEBUG=nodcc`,
+`RADV_DEBUG=nodcc`) and with llvmpipe every run is the same, so it is the
+driver's handling of compressed targets, not the port's; the check runs
+GL with it off.
+
+The precise GTE path's floating point (sub-pixel vertices, perspective,
+the true colour: on by default above scale 1) brought a second one: with
+the machine busy (a dozen runs at once), one frame in three runs of
+fourteen (1461 most often: 2 pixels a unit of green apart) differed,
+`setarch -R` or not, `--no-subpixel --no-perspective --no-true-color`
+never.  radeonsi compiles an optimised variant of a shader in the
+background and draws with the first one until it is ready, and the two
+round the precise path's arithmetic apart; with `AMD_DEBUG=nooptvariant`
+fourteen runs at once are the same.  The check runs GL with
+`AMD_DEBUG=nodcc,nooptvariant`.  (On the port's side, GLSL's `precise`
+would pin that arithmetic, but GLSL 3.30 and ES 3.00 haven't it.)
 
 ## How it works
 
@@ -1018,6 +1091,122 @@ it) stay whole pixels, and their polygons get no perspective.  The cost
 is small: two tables of 1.5 MB, and the shader's extra work only for
 textured world polygons.
 
+### Skipping the logos and the introductions
+
+`--skip-intro` (`--no-skip-intro`; on by default with a window and
+without `--input`, as DozerEncore's, whose logos can always be skipped)
+goes straight to the main menu.  Before it, the game shows (src/3370.c's
+`main`): eu's anti-piracy screen (PIRACY.TIM, 200 frames, which nothing
+skips), the intro movie (STEEL.STR, 48EB4's `func_80058ECC`, which CROSS
+held at its start leaves out, as START or CROSS stops it), then the
+front end's state 0, `func_80014A0C`: the Sony and Chantemar logos
+(BG.TIM, CHANT.TIM, 600 frames each, which a button press ends).  Each
+is left out by the game's own way of leaving it out, through one
+`port_skip_intro()` hook each (port/host/intro.c): the anti-piracy loop
+not run (eu); `D_801F88FA` set, as CROSS held at the movie's start sets
+it; and `func_80014A0C` returning as its pad test returns.  The menu then
+loads the demo level and shows its form as it does after the logos.
+
+The proof (`scratch/distance/proof_intro*`, a PORT_STATE_SECTIONS build
+under `setarch -R`): a run with `--skip-intro` against one with START
+tapped every 8 frames from the first, each dumped one frame after the
+main menu's form first shows (us: frames 10 and 97; eu: 14 and 299).  The
+variables differ only in the frame counters (`D_801F8538`,
+`D_801F853C`) and the timestamps the loading stored from them, all by the
+same number of frames (0x10 in us, 0x16 in eu), the pad's previous
+buttons and timestamp, and the movie player's own variables (its stream
+is never opened: `D_801F88F4`..`D_801F8900`, `D_801F8C28`, and in eu its
+two environments `D_80102EE4`, which it sets again whenever a movie
+starts).  `rand()` is seeded once (`srand(0x17)`, frame 1) and not called
+again before the first mission in either run, so the sequence is the
+same.
+
+### Draw distance
+
+`--draw-distance N` (a multiplier from 1, the game's and the default, or
+`max`) draws the world N times as far, with the fog pushed out to match.
+It changes only the picture: the simulation's state is the game's
+(below).
+
+**What decides what is drawn.**  259C4's `func_80037164` draws a view:
+the land's cells in a fan from the camera out to 0xC00 (`func_80036720`,
+`func_80035BA8`: 45 degrees on each side, 25 rows at most), each cell's
+fog from its distance (`func_800352C0`: a CLUT step 0-15 and a fade, from
+`map->unk44` percent of the far distance to all of it at 0xC00), 53F38's
+patches from those cells, the units (34B68's `func_80049128`: culled at
+0xC00), the things, wrecks and objects (34B68, five tests at 0xC00 with
+the same fog), 5DD08's lines and the sky.  The fog is CLUT-based: each
+cell or model takes one of 16 darker CLUTs and a fade by its distance,
+none of it baked into the textures, so scaling the far distance scales
+the fog with it.  Two players' split screen uses 0x733.
+
+**Why not just widen it.**  Drawing keeps state the simulation reads: a
+unit within 0xC00 gets its points and wheels from its model
+(`func_8004B3CC`), one farther away an estimate (`func_8004B018`); the
+projected positions the lock-on reads; the cells' flags and fog; 5DD08
+draws random numbers; the primitive pools' cursors (the radar returns
+early when its pool is full); the land's blocks come from free lists
+that grow from the heap.  Widening any test in place would change those.
+
+**How.**  `func_80037164` asks `port_far_view()` first (port/host/
+distance.c).  It runs `func_80037164` as the game does, so the game's
+state after it is the game's own.  It then takes the game's whole
+state: every variable the game's C defines (`port/tools/game_vars.py`
+writes their table from the C through clang's AST, about 1.7 MB in 335
+variables, port/host/gamevars.c), the scratchpad, the GTE's registers
+and `rand()`'s seed.  Then it runs a second pass of the same drawing
+calls, the far distance N times 0xC00 (the models' tests through 34B68's
+`DRAW_FAR`, `port_far_dist()`), with these changes:
+
+- into the host's own ordering table of 0x800 places;
+- into the host's own primitive pools (eight times the game's, set up
+  as `func_8001C088` sets up the game's);
+- with the host's own blocks for the land's ten free lists (grown when
+  they run out), and the heap made full, so nothing comes from the
+  game's memory;
+- with its own land rows: the fan out to the far distance, at least 60
+  degrees on each side for wide pictures, up to the map's 64 rows.
+
+The timing meter and the image loads between the calls are left out.
+The library calls the pass makes (the sky dome's `LoadImage` and
+`DrawSync`, the same image to the same place again) are kept out of
+`--timing` and the state digest (timing.c's `host_timing_quiet`).
+Afterwards every variable is given back.  When DrawOTag sends the game's
+table, libgpu's walk hook sends, in each of its 0x800 places, the pass's
+primitives in place of those the game's run put there.  What was put in
+the place before the view and after it (the HUD) is sent as before.  A
+primitive the pass put outside the host's memory would be copied out
+before the state is given back.  Over mission1 there are none.
+
+**The proof.**  Over mission1 (`setarch -R`, the PORT_STATE_SECTIONS
+build), `--state-log` is identical for `--draw-distance` 1, 2 and max:
+us 7200 frames, eu 7000.  `PORT_FAR_CHECK=1` compares every variable
+after each frame's pass with what it took, and stops at the first that
+differs: none over mission1 at max.  With `--timing` (port-check's trace)
+at max, the summary is the same as without the option: 970659 calls
+followed, `rand()` the emulator's throughout.  `make port-check` runs
+without the option and is unchanged.  The wasm build draws the same
+pictures (frame 4300's hash at max).  The shots are in
+`scratch/distance/shots4x/` (4x, 16:9, 1, 2 and max).
+
+**The limits.**
+
+- **The ordering table.**  The game sorts by a quarter of the depth into
+  0x800 places, and tests for an OTZ under 0x800 throughout, so nothing
+  past a depth of about 0x2000 can be sorted.  `max` is 2.5 (0x1E00).
+  Going further would mean changing those tests and the Z shift in the
+  game's drawing code for the pass.
+- **The land is all there.**  The map is 64 by 64 cells, all loaded,
+  and the rows are clamped to it, so the edge of the level shows where
+  the game never let it.
+- **Two players.**  The split screen keeps the game's 0x733.
+- **The cost.**  Each frame's view is drawn twice, and the pass's
+  primitives (18 million over mission1 at max) replace the game's.
+  Headless with the software renderer, mission1's 7200 frames take 14.6 s
+  at max against 10.5 s without: under a millisecond a frame.
+- **The sky's backdrop.**  The skyline drawn into the sky's ring now
+  meets real land in front of it.
+
 ## WebAssembly
 
 The same build for wasm32 with emscripten (after DozerEncore's and
@@ -1452,7 +1641,10 @@ them in full):
 - the PlayStation's artefacts optional: sub-pixel vertices, perspective-
   correct texturing, filtering, true colour, dithering (written: "The
   precise GTE path", above; filtering off by default);
-- `--draw-distance`, `--no-hq-audio`, `--skip-intro`.
+- `--draw-distance N` (written: "Draw distance", above; off by default,
+  up to 2.5) and `--skip-intro` (written: "Skipping the logos and the
+  introductions", above);
+- `--no-hq-audio`.
 
 ## Left to do
 
@@ -1505,7 +1697,10 @@ them in full):
   to frame 4546 (`make port-check`, above).
 - **Determinism**: a gameplay digest against the emulator's, committed
   references for headless runs, a big-endian host (the 32-bit one,
-  wasm32, gives native's pictures and sound: "WebAssembly").
+  wasm32, gives native's pictures and sound: "WebAssembly"); the GL
+  renderer's pictures on radeonsi with delta colour compression and its
+  background shader variants (a frame now and then, "Determinism" above); the two
+  unset reads MemorySanitizer finds (harmless with locals zeroed).
 - **Frame rate**: the corners whose screen position the game changes on
   the CPU after the GTE (about 1 in 10) moved from what it does to them; the
   holds read from the game's step instead of guessed ("Frame rate").
