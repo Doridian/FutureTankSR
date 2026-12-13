@@ -109,6 +109,9 @@ static inline void *heap_alloc_bottom_halves(UnkStruct_8010304C *heap, u16 n) {
     u32 words = (u32) (n + 1) >> 1;
     u32 *p;
 
+#ifdef TARGET_PC
+    words = heap_words_pc(heap, words);
+#endif
     if ((u32) (heap->unk0 - heap->unk4) < words) {
         heap->unkDB6EC = 1;
         p = NULL;
@@ -125,6 +128,9 @@ static inline void *heap_alloc_top_halves(UnkStruct_8010304C *heap, u32 n) {
     u32 words = (u32) (n + 1) >> 1;
     u32 *p;
 
+#ifdef TARGET_PC
+    words = heap_words_pc(heap, words);
+#endif
     if ((u32) (heap->unk0 - heap->unk4) < words) {
         heap->unkDB6EC = 1;
         p = NULL;
@@ -140,6 +146,9 @@ static inline void *heap_alloc_top_halves(UnkStruct_8010304C *heap, u32 n) {
 static inline void *heap_alloc_top_words(UnkStruct_8010304C *heap, u32 words) {
     u32 *p;
 
+#ifdef TARGET_PC
+    words = heap_words_pc(heap, words);
+#endif
     if ((u32) (heap->unk0 - heap->unk4) < words) {
         heap->unkDB6EC = 1;
         p = NULL;
@@ -161,6 +170,9 @@ static inline void *heap_alloc_bottom_rounded(UnkStruct_8010304C *heap, s32 size
     u32 words = (u32) (size + 3) >> 2;
     u32 *p;
 
+#ifdef TARGET_PC
+    words = heap_words_pc(heap, words);
+#endif
     if ((u32) (heap->unk0 - heap->unk4) < words) {
         heap->unkDB6EC = 1;
         p = NULL;
@@ -184,6 +196,9 @@ static inline void *heap_realloc_top(UnkStruct_8010304C *heap, s32 mark, s32 siz
 
     heap->unk0 = mark;
     words = (u32) (size + 3) >> 2;
+#ifdef TARGET_PC
+    words = heap_words_pc(heap, words);
+#endif
     if ((u32) (heap->unk0 - heap->unk4) < words) {
         heap->unkDB6EC = 1;
         p = NULL;
@@ -199,6 +214,9 @@ static inline void *heap_realloc_top(UnkStruct_8010304C *heap, s32 mark, s32 siz
 static inline void *heap_alloc_top_above(UnkStruct_8010304C *heap, s32 bottom, u32 words) {
     u32 *p;
 
+#ifdef TARGET_PC
+    words = heap_words_pc(heap, words);
+#endif
     if ((u32) (heap->unk0 - bottom) < words) {
         heap->unkDB6EC = 1;
         p = NULL;

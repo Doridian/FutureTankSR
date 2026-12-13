@@ -136,6 +136,7 @@ static int32_t map_get(const Map *m, uint64_t key) {
 typedef struct {
     double c[3];          /* in the camera's space: TR + R V / 4096 */
     float h, ofx, ofy;    /* the projection: H, OFX and OFY in pixels */
+    int32_t ofxr, ofyr;   /* OFX and OFY as the GTE has them (16.16) */
     const void *src;      /* where V came from (NULL: not an SVECTOR in memory, or on the stack) */
     uint32_t n;           /* how many projections of src came before in the frame */
     int16_t view;         /* the view (port_view) the vertex was projected under, -1 none */
@@ -183,6 +184,7 @@ typedef struct {
     int complete;         /* its last primitives' vertices are in */
     int vram_op;          /* a transfer into it: not to be replayed */
     uint32_t shown;       /* the vertical blank its picture was first shown at (0: not yet) */
+    int step;             /* the game's step to the next frame (port_interp_step; 0: not told) */
     RPrim *prims;
     int np, cap;
     Vtx *vtx;
@@ -224,7 +226,7 @@ static const char *stack_ref;
 static struct {
     uint64_t images, cuts, none, frames_2d;
     uint64_t verts, by_name, by_world, too_far, unknown, mismatch, clamped;
-    uint64_t billboards, prims_moved, prims;
+    uint64_t billboards, prims_moved, prims, stepped;
 } st;
 
 static int keyable(const void *src) {
@@ -266,6 +268,8 @@ static int32_t new_vtx(const PsxGte *g, int i) {
     x->ofx = (float) ((int32_t) psx_gte_read_ctrl(g, 24) / 65536.0);
     x->ofy = (float) ((int32_t) psx_gte_read_ctrl(g, 25) / 65536.0);
     x->h = (float) (uint16_t) psx_gte_read_ctrl(g, 26);
+    x->ofxr = (int32_t) psx_gte_read_ctrl(g, 24);
+    x->ofyr = (int32_t) psx_gte_read_ctrl(g, 25);
     x->src = vsrc[i];
     x->n = 0;
     if (x->src) {
@@ -390,6 +394,14 @@ static void w_prim(const void *prim) {
 /* ------------------------------------------------------------------ */
 /* the frames */
 
+static int step_told;          /* port_interp_step's, not yet given to a frame */
+static uint32_t step_vblank;    /* when */
+
+void port_interp_step(int step) {
+    step_told = step > 0 ? step : 0;
+    step_vblank = port_vblanks;
+}
+
 static Frame *frame_for(int x0, int y0, int x1, int y1) {
     Frame *f = NULL, *old = NULL;
     for (int i = 0; i < MAX_FRAMES; i++) {
@@ -415,6 +427,11 @@ static Frame *frame_for(int x0, int y0, int x1, int y1) {
         f->vram_op = 0;
         f->complete = 0;
         f->shown = 0;
+        /* (the step set just before the flip that started this frame, in
+           the same iteration of the mission loop: the time from this
+           frame's simulation to the next one's) */
+        f->step = step_told && port_vblanks - step_vblank <= 1 ? step_told : 0;
+        step_told = 0;
         f->seq = ++seq;
         f->disp_serial = disp_serial;
         if (recording == f)
@@ -476,16 +493,32 @@ static void find_vertices(RPrim *r, const PsxPrim *p, int line) {
     if (w[3] != p->op)
         return;
     int shaded = (p->op & 0x10) != 0, tex = !line && (p->op & 0x04) != 0;
+    int32_t ks[4];
+    int by_addr = 0, by_value = 0;
     for (int i = 0; i < p->nverts; i++) {
         const unsigned char *a = w + 4 * (1 + i * (1 + tex) + (shaded ? i : 0));
         uint32_t v;
         memcpy(&v, a, 4);
         int32_t k = map_get(&b_addr, (uint64_t) (uintptr_t) a);
-        if (k < 0 || bv[k].sxy != v)
+        if (k >= 0 && bv[k].sxy == v) {
+            by_addr++;
+        } else {
             k = map_get(&b_value, (uint64_t) v | (1ull << 40));
-        if (k >= 0) {
-            bv[k].used = 1;
-            r->vtx[i] = k;
+            by_value += k >= 0;
+        }
+        ks[i] = k;
+    }
+    /* one corner of a polygon found by its value alone, none by where it
+       was stored: a sprite's corner (its centre plus a size, made on the
+       CPU) that happens to be some vertex's position, not that vertex
+       (moved with it, the sprite would be torn; as a billboard below, it
+       moves with its centre) */
+    if (!line && by_addr == 0 && by_value == 1)
+        return;
+    for (int i = 0; i < p->nverts; i++) {
+        if (ks[i] >= 0) {
+            bv[ks[i]].used = 1;
+            r->vtx[i] = ks[i];
         }
     }
 }
@@ -684,7 +717,8 @@ static int moved_far(const double a[3], const double b[3]) {
     return d > r * 0.25 + 32.0;
 }
 
-/* where the vertex was in the previous frame (camera space): 1 if known */
+/* where the vertex was in the previous frame (camera space): 2 if known by
+   its name, 1 by the world held still, 0 not known */
 static int previous(Frame *d, const Frame *n, const Vtx *x, double out[3]) {
     if (x->src && !x->world) {
         int32_t k = map_get(&d->names, ((uint64_t) (uintptr_t) x->src * 0x9E3779B97F4A7C15ull) ^
@@ -694,7 +728,7 @@ static int previous(Frame *d, const Frame *n, const Vtx *x, double out[3]) {
             if (q->src == x->src && q->n == x->n && q->view == x->view && !moved_far(q->c, x->c)) {
                 memcpy(out, q->c, sizeof q->c);
                 st.by_name++;
-                return 1;
+                return 2;
             }
         }
     }
@@ -730,6 +764,25 @@ static int proj(const Vtx *x, const double c[3], double *sx, double *sy) {
     return clamped;
 }
 
+/* where the GTE put camera-space c with x's projection, as it does it: IR1,
+   IR2 and SZ3 the whole parts (MAC >> 12), saturated, its divider's
+   quotient (gte.c's, the reciprocal table's), MAC0's top half saturated.
+   The floating-point model above (proj) is off from it by the whole parts
+   alone: up to several pixels near the eye, where a unit of SZ3 is a large
+   part of it (about one stored position in seven over mission1, which the
+   check against it took for positions the CPU had made) */
+static void proj_gte(const Vtx *x, const double c[3], int *sx, int *sy) {
+    double X = floor(c[0]), Y = floor(c[1]), Z = floor(c[2]);
+    int64_t ix = X < -32768 ? -32768 : X > 32767 ? 32767 : (int64_t) X;
+    int64_t iy = Y < -32768 ? -32768 : Y > 32767 ? 32767 : (int64_t) Y;
+    uint16_t z = (uint16_t) (Z < 0 ? 0 : Z > 65535 ? 65535 : Z);
+    int ovf;
+    int64_t q = psx_gte_divide((uint16_t) x->h, z, &ovf);
+    int64_t mx = ((int64_t) x->ofxr + ix * q) >> 16, my = ((int64_t) x->ofyr + iy * q) >> 16;
+    *sx = (int) (mx < -1024 ? -1024 : mx > 1023 ? 1023 : mx);
+    *sy = (int) (my < -1024 ? -1024 : my > 1023 ? 1023 : my);
+}
+
 static int move_vertices(Frame *d, Frame *n, double t) {
     if (n->nv > mvcap) {
         mvcap = n->nv + 1024;
@@ -738,7 +791,7 @@ static int move_vertices(Frame *d, Frame *n, double t) {
             port_fatal("interpolate: out of memory\n");
     }
     names_make(d);
-    int tried = 0, failed = 0;
+    int tried = 0, failed = 0, named = 0, unnamed = 0;
     for (int i = 0; i < n->nv; i++) {
         const Vtx *x = &n->vtx[i];
         Move *m = &mv[i];
@@ -748,7 +801,9 @@ static int move_vertices(Frame *d, Frame *n, double t) {
         double px, py;
         int clamped = proj(x, x->c, &px, &py);
         int16_t sx = (int16_t) x->sxy, sy = (int16_t) (x->sxy >> 16);
-        if (fabs(px - sx) > 1.5 || fabs(py - sy) > 1.5) { /* (not this projection) */
+        int gx, gy;
+        proj_gte(x, x->c, &gx, &gy);
+        if (gx != sx || gy != sy) { /* (not this projection) */
             st.mismatch++;
             continue;
         }
@@ -761,7 +816,12 @@ static int move_vertices(Frame *d, Frame *n, double t) {
         tried++;
         st.verts++;
         double p[3];
-        if (!previous(d, n, x, p)) {
+        int how = previous(d, n, x, p);
+        if (x->src && !x->world) {
+            named++;
+            unnamed += how != 2;
+        }
+        if (!how) {
             failed++;
             continue;
         }
@@ -778,8 +838,12 @@ static int move_vertices(Frame *d, Frame *n, double t) {
         m->scale = c[2] > 1.0 && zn > 1.0 ? (float) (zn / c[2]) : 1.0f;
         m->ok = 1;
     }
-    if (tried >= 16 && failed * 2 > tried)
-        return -1; /* a cut */
+    /* a cut: most vertices lost, or many, with many of the models' not
+       found by their names (a camera's snap: mission1's frames 2892 and
+       7250, 47% and 50% lost, half the models' vertices; the most of a
+       frame that isn't, 39% and 11%) */
+    if (tried >= 16 && (failed * 2 > tried || (failed * 5 > tried * 2 && named >= 16 && unnamed * 5 > named * 2)))
+        return -1;
     return tried;
 }
 
@@ -1009,7 +1073,12 @@ static int interp_image(double phase) {
             st.none++;
         return 0;
     }
-    uint32_t hold = holds[0] < holds[1] ? holds[0] : holds[1];
+    /* how long, in vertical blanks, the next frame's simulation is after
+       the displayed one's: the game's step (the mission loop's), else a
+       guess from how long the last two frames stayed up */
+    uint32_t hold = d->step > 0 ? (uint32_t) d->step : holds[0] < holds[1] ? holds[0] : holds[1];
+    if (d->step > 0)
+        st.stepped++;
     if (hold < 1)
         hold = 1;
     if (hold > 4)
@@ -1046,12 +1115,12 @@ void host_interp_report(void) {
     port_log("interpolate: %llu in-between images (%llu cuts, %llu times nothing newer, %llu of 2D frames); "
              "vertices %llu: %llu by name, %llu holding still in the world, %llu too far, %llu unknown "
              "(%llu clamped, %llu not as projected); "
-             "%llu of %llu primitives moved (%llu billboards)\n",
+             "%llu of %llu primitives moved (%llu billboards); %llu images timed by the game's step\n",
              (unsigned long long) st.images, (unsigned long long) st.cuts, (unsigned long long) st.none,
              (unsigned long long) st.frames_2d, (unsigned long long) st.verts, (unsigned long long) st.by_name,
              (unsigned long long) st.by_world, (unsigned long long) st.too_far, (unsigned long long) st.unknown,
              (unsigned long long) st.clamped, (unsigned long long) st.mismatch,
-             (unsigned long long) st.prims_moved, (unsigned long long) st.prims, (unsigned long long) st.billboards);
+             (unsigned long long) st.prims_moved, (unsigned long long) st.prims, (unsigned long long) st.billboards, (unsigned long long) st.stepped);
 }
 
 #else /* no GL: no in-between images */
@@ -1069,5 +1138,6 @@ void host_interp_done(void) {}
 void host_interp_vblank(int want) { (void) want; }
 void host_interp_report(void) {}
 void port_view(const void *view) { (void) view; }
+void port_interp_step(int step) { (void) step; }
 
 #endif

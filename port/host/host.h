@@ -26,6 +26,7 @@ extern int host_hq_audio;      /* --hq-audio (1), --no-hq-audio (0): audio.c */
 extern int host_audio_rate;    /* --audio-rate N (0: the device's) */
 extern const char *host_aspect; /* --aspect (NULL: window with a window, 4:3 headless); --no-widescreen 4:3 */
 extern int host_hud_centre;    /* --hud centre */
+extern int host_debug_menu;    /* --debug-menu: intro.c */
 extern int host_skip_intro;    /* --skip-intro (1), --no-skip-intro (0): intro.c */
 extern double host_draw_distance; /* --draw-distance N (0: max): distance.c */
 
@@ -38,6 +39,7 @@ void host_views_report(void);
 
 /* distance.c: --draw-distance (its walk of DrawOTag's table attached) */
 void host_distance_init(void);
+void host_heap_report(void); /* distance.c: the game heap's least room, at the end */
 void host_distance_report(void);
 
 /* audio.c: the SPU's output to SDL and --wav's file; the CD drive's clock */
@@ -90,6 +92,7 @@ double host_gl_bench(void);       /* --bench: the GL renderer's counts this fram
 double host_aspect_parse(const char *s);
 struct PsxGl;
 void host_wide_attach(struct PsxGl *gl);
+double host_wide_aspect(void); /* the wide picture's aspect now (4:3 when it is off) */
 /* libgpu's hint hook: --hd-text's glyphs and the HUD's sides, chained */
 void host_hints_attach(void);
 
@@ -133,6 +136,9 @@ extern int host_net_local;     /* this instance's player, 0 or 1 */
 int host_net_option(int argc, char **argv, int *i);
 /* rollback.c: the game on a fiber, snapshots (-DPORT_ROLLBACK=ON) */
 int host_rb_option(int argc, char **argv, int *i);
+/* fn(arg) on the host's loop (the game's fiber switched away meanwhile);
+   a plain call outside rollback's fiber */
+void host_rb_on_loop(void (*fn)(void *), void *arg);
 #ifdef PORT_ROLLBACK
 extern int host_resim, host_rb_check, host_rb_fiber, host_rb_slots;
 extern void (*host_rb_hook)(void);
@@ -140,6 +146,7 @@ void host_rb_save(uint32_t frame);
 void host_rb_restore(uint32_t frame);
 void host_rb_yield(void);
 void host_rb_run(void (*entry)(void));
+void host_rb_report(void);
 #else
 #define host_resim 0
 #endif

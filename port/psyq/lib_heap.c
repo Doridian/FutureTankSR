@@ -20,7 +20,7 @@ typedef struct Block {
     struct Block *next; /* (free ones: the next free) */
 } Block;
 
-static _Alignas(ALIGN) unsigned char arena[ARENA] __attribute__((section(".bss.port_lib_heap")));
+static _Alignas(ALIGN) unsigned char arena[ARENA] PORT_LIB_OTHER_SECTION("pn_heap");
 static size_t top;      /* the arena used so far */
 static Block *free_list;
 
@@ -46,6 +46,11 @@ void *port_lib_malloc(size_t n) {
     top += need;
     b->size = need;
     return b + 1;
+}
+
+/* one of the libraries' variables (rollback.c's self-test: in sr_lbss) */
+const char *port_lib_heap_var(void) {
+    return (const char *) &top;
 }
 
 unsigned char *port_lib_heap(size_t *used) {

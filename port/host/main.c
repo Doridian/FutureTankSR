@@ -217,6 +217,10 @@ void port_host_vblank(void) {
         port_log("stopped at frame %u (picture %08x)\n", port_vblanks, host_frame_hash());
         host_interp_report();
         host_distance_report();
+        host_heap_report();
+#ifdef PORT_ROLLBACK
+        host_rb_report();
+#endif
         prof_frame(host_gl_bench());
         prof_report(bench_from, bench_csv);
         host_views_report();
@@ -376,6 +380,8 @@ static void usage(void) {
             "  --net-rollback W  rollback, up to W frames predicted (a -DPORT_ROLLBACK=ON build; 0: lockstep)\n"
             "  --rollback-check D  every frame, the state D frames back restored and played again,\n"
             "                    each frame compared (a -DPORT_ROLLBACK=ON build)\n"
+            "  --rollback-selftest  rollback's switch and snapshot of a stack, without the disc,\n"
+            "                    and exit (0: they work; a -DPORT_ROLLBACK=ON build)\n"
             "  --net-log FILE    each frame's pads and digest\n"
             "  --net-selftest    a data channel between two peers in this process, and exit\n"
             "                    (0: the build's transport works)\n"
@@ -386,6 +392,7 @@ static void usage(void) {
             "  --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro\n"
             "                    movie or logos (the default with a window, without --input)\n"
             "  --no-skip-intro   show them\n"
+            "  --debug-menu      the game's debug menu in place of the main menu, once\n"
             "  --hq-audio        better sound: the voices resampled by a band-limited sinc, the\n"
             "                    reverb at full precision, XA by a sinc too (the default with a\n"
             "                    window; the game and the CD drive are the same either way)\n"
@@ -588,6 +595,8 @@ int main(int argc, char **argv) {
             host_skip_intro = 1;
         } else if (strcmp(a, "--no-skip-intro") == 0) {
             host_skip_intro = 0;
+        } else if (strcmp(a, "--debug-menu") == 0) {
+            host_debug_menu = 1;
         } else if (host_rb_option(argc, argv, &i)) {
         } else if (host_net_option(argc, argv, &i)) {
             /* --netplay, --net-server, --net-delay, --net-ice, --net-log (netplay.c) */

@@ -117,6 +117,8 @@
     <div class="row"><span>Signaling server</span><input type="text" id="netserver" size="26"
       value="ws://127.0.0.1:3536" spellcheck="false"></div>
     <div class="row"><span>Input delay (frames)</span><input type="text" id="netdelay" size="3" value="3"></div>
+    <div class="row"><span>Rollback (frames)</span><input type="text" id="netrollback" size="3" value="0"
+      title="up to this many frames played on a predicted pad and played again when it differs (0: lockstep, the game waits for the other player's pad)"></div>
     <div class="row"><span>STUN/TURN servers</span><input type="text" id="netice" size="26"
       placeholder="stun:stun.l.google.com:19302" spellcheck="false"
       title="space-separated: stun:HOST:PORT, turn:USER:PASS@HOST:PORT (empty: Google's public STUN server)"></div>
@@ -126,8 +128,9 @@
     <p class="hint">Each player runs the game with their own disc and sees their own tank's view;
       only the controllers' buttons cross the network (WebRTC).  The host is player 1 and gives the
       room's code to player 2, who joins it; both need the same signaling server (a matchbox server,
-      or port/tools/signal_server.py) and the same input delay.  Then both choose New game, two
-      players.  ?room=CODE&amp;server=URL in the address fills this in.</p>
+      or port/tools/signal_server.py) and the same input delay.  With rollback each plays on
+      without waiting for the other's buttons, and plays the frames again when they differ from its
+      guess (the two may choose differently).  Then both choose New game, two players.  ?room=CODE&amp;server=URL in the address fills this in.</p>
     <p class="hint" id="netlink"></p>
   </details>
   <button id="opensettings" class="quiet">Settings</button>
@@ -861,6 +864,7 @@
     keep('netroom', 'room');
     keep('netserver', 'server');
     keep('netdelay', 'delay');
+    keep('netrollback', 'rollback');
     keep('netice', 'ice');
     if (q.get('relay') === '1' || localStorage.getItem('futuretanksr.netrelay') === '1') $('netrelay').checked = true;
     $('netrelay').onchange = function () { localStorage.setItem('futuretanksr.netrelay', $('netrelay').checked ? '1' : '0'); };
@@ -893,6 +897,8 @@
     if (netRole) {
       args.push('--netplay', netRole, $('netroom').value.trim(), '--net-server', $('netserver').value.trim(),
                 '--net-delay', String(parseInt($('netdelay').value, 10) || 0));
+      var rb = parseInt($('netrollback').value, 10) || 0;
+      if (rb > 0) args.push('--net-rollback', String(Math.min(rb, 16)));
       $('netice').value.trim().split(/\s+/).filter(Boolean).forEach(function (u) { args.push('--net-ice', u); });
       if ($('netrelay').checked) args.push('--net-relay');
       status('Online match: room ' + $('netroom').value.trim() + ', waiting for the other player...');

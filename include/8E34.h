@@ -87,6 +87,17 @@ extern UnkStruct_8001A460 D_80090318[]; /* the debug menu (func_80019D30) */
 extern UnkStruct_8001A460 D_80090558[]; /* Polygon Statistics */
 extern UnkStruct_8001A460 D_800906C0[]; /* Memory Usage */
 extern UnkStruct_8001A460 D_80090870[]; /* Level Breakdown */
+/* The strings of the items whose value is one of them (their unkC, unk4
+   1), as many as the link's labels hold: the 3370 piece's .data
+   (D_8008FF44's and D_80090318's items, D_80090428) and .sdata */
+extern char *D_8008FF04[9];
+extern char *D_8008FF28[7];
+extern char *D_8009025C[5];
+extern char *D_80090270[33];
+extern char *D_800902F4[6];
+extern char *D_8009030C[3];
+extern char *D_801F8668[2];
+extern char *D_801F8694[2];
 extern s32 D_80090A68[];
 extern s32 D_80090B3C[];
 

@@ -128,7 +128,7 @@ extern u32 D_801F8574;
 /* 3370's .sdata, by player (main sets them up) */
 extern s32 D_801F8594[2];
 extern s32 D_801F859C[2];
-extern s32 D_801F85B4[]; /* (D924.h) */
+extern s32 D_801F85B4[3]; /* (D924.h) */
 extern s32 D_801F85B8[2];
 extern s32 D_801F85C0[2];
 extern s32 D_801F85C8[2];
@@ -667,6 +667,9 @@ void func_800130C8(UnkStruct_8008527C *game) {
         if (d >= 5) {
             D_801F8540 = 4;
         }
+#ifdef TARGET_PC
+        port_interp_step(D_801F8540);
+#endif
         last = D_801F8538;
         if (D_801F863C == 1) {
             func_800631A0(D_8008E5C0.unk0);
@@ -883,6 +886,9 @@ void func_800145CC(void) {
 static inline void *heap_alloc_top_words(UnkStruct_8010304C *heap, u32 words) {
     u32 *p;
 
+#ifdef TARGET_PC
+    words = heap_words_pc(heap, words);
+#endif
     if ((u32) (heap->unk0 - heap->unk4) < words) {
         heap->unkDB6EC = 1;
         p = NULL;
@@ -1744,6 +1750,15 @@ void func_80015388(void) {
                 break;
             }
             func_8002A4A8();
+#ifdef TARGET_PC
+            if (port_debug_menu()) {
+                /* --debug-menu: state 0x19 (what the main menu's item -2
+                   gives, below), with what makes func_8002BCB8 true */
+                D_801014CE = 0xE3;
+                D_801F8544 = 0x19;
+                break;
+            }
+#endif
             form = func_8006213C(&D_801DF20C, 1);
             if (form == NULL) {
                 break;

@@ -88,10 +88,11 @@ jobs:
           release=
           case "$GITHUB_REF" in refs/tags/v*) release=$GITHUB_REF_NAME ;; esac
           # (the online match's transport: libdatachannel fetched and built
-          # in, OpenSSL static, libstdc++ static)
+          # in, OpenSSL static, libstdc++ static; rollback's snapshots)
           cmake -S port -B build/port -G Ninja -DPORT_SNAPSHOT=ON -DPORT_VERSION=${{ matrix.version }} \
               "-DPORT_RELEASE=$release" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-              -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -DPORT_NETPLAY=FETCH -DOPENSSL_USE_STATIC_LIBS=TRUE
+              -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -DPORT_NETPLAY=FETCH -DOPENSSL_USE_STATIC_LIBS=TRUE \
+              -DPORT_ROLLBACK=ON
           # a window, the OpenGL renderer and the transport, not a headless build
           grep -q PORT_HAVE_SDL build/port/compile_commands.json
           grep -q PORT_HAVE_GL build/port/compile_commands.json
@@ -103,6 +104,8 @@ jobs:
           if ldd build/port/futuretanksr | grep -E "libssl|libcrypto|libstdc\+\+"; then exit 1; fi
           # a data channel between two peers in the process (ICE, DTLS, SCTP)
           build/port/futuretanksr --net-selftest
+          # rollback's switch, a stack put back, the libraries' sections
+          build/port/futuretanksr --rollback-selftest
           # OpenSSL's license, for the AppImage (appimage.py takes BUILD/licenses)
           cp /usr/share/doc/libssl-dev/copyright build/port/licenses/OpenSSL-copyright
 
@@ -169,11 +172,14 @@ jobs:
           cmake -S port -B build/port -G Ninja -DPORT_SNAPSHOT=ON -DPORT_VERSION=${{ matrix.version }} \
               "-DPORT_RELEASE=$release" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
               "-DPython3_EXECUTABLE=$(cygpath -m "$(command -v python3)")" \
-              -DPORT_NETPLAY=FETCH -DOPENSSL_USE_STATIC_LIBS=TRUE
+              -DPORT_NETPLAY=FETCH -DOPENSSL_USE_STATIC_LIBS=TRUE -DPORT_ROLLBACK=ON
           grep -q PORT_HAVE_SDL build/port/compile_commands.json
           grep -q PORT_HAVE_GL build/port/compile_commands.json
           grep -q PORT_HAVE_RTC build/port/compile_commands.json
           cmake --build build/port
+          # rollback's switch (port/host/rb_ctx.c's Win64 one), a stack put
+          # back, the libraries' sections (COFF's grouped parts)
+          build/port/futuretanksr.exe --rollback-selftest
 
       - name: Package
         run: |
@@ -269,12 +275,16 @@ jobs:
           cmake -S port -B build/port -G Ninja -DPORT_SNAPSHOT=ON -DPORT_VERSION=${{ matrix.version }} \
               "-DPORT_RELEASE=$release" -DPORT_STATIC=ON "-DCMAKE_PREFIX_PATH=$PWD/sdl2" \
               "-DCMAKE_OSX_ARCHITECTURES=$ARCHS" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
-              -DPORT_NETPLAY=FETCH "-DOPENSSL_ROOT_DIR=$PWD/openssl" -DOPENSSL_USE_STATIC_LIBS=TRUE
+              -DPORT_NETPLAY=FETCH "-DOPENSSL_ROOT_DIR=$PWD/openssl" -DOPENSSL_USE_STATIC_LIBS=TRUE \
+              -DPORT_ROLLBACK=ON
           # a window, the OpenGL renderer and the transport, not a headless build
           grep -q PORT_HAVE_SDL build/port/compile_commands.json
           grep -q PORT_HAVE_GL build/port/compile_commands.json
           grep -q PORT_HAVE_RTC build/port/compile_commands.json
           cmake --build build/port
+          # rollback's switch (rb_ctx.c's aarch64 one: the runner's slice),
+          # a stack put back, the libraries' sections (Mach-O's)
+          build/port/futuretanksr --rollback-selftest
 
       - name: Package (app in a dmg)
         timeout-minutes: 10
@@ -348,11 +358,17 @@ jobs:
           release=
           case "$GITHUB_REF" in refs/tags/v*) release=$GITHUB_REF_NAME ;; esac
           for v in us eu; do
+              # (rollback's snapshots: the game on Emscripten's fibers)
               emcmake cmake -S port -B build/web-$v -G Ninja -DPORT_SNAPSHOT=ON -DPORT_VERSION=$v -DPORT_WASM_TARGET=web \
-                  "-DPORT_RELEASE=$release"
+                  "-DPORT_RELEASE=$release" -DPORT_ROLLBACK=ON
               grep -q PORT_HAVE_GL build/web-$v/compile_commands.json
               cmake --build build/web-$v
           done
+          # the same fibers and sections under node: rollback's self-test
+          emcmake cmake -S port -B build/node-rb -G Ninja -DPORT_SNAPSHOT=ON -DPORT_VERSION=us -DPORT_ROLLBACK=ON \
+              -DPORT_NETPLAY=OFF
+          cmake --build build/node-rb
+          node build/node-rb/futuretanksr.js --rollback-selftest
 
       - name: Assemble the site
         run: |

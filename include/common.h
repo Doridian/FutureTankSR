@@ -48,6 +48,11 @@ void port_timing_mark(const char *fn);
 /* And where it follows a call of such a function: the frame of the
    emulator's return from it. */
 void port_timing_return(const char *fn);
+/* The mission loop's step (D_801F8540, the vertical blanks the next frame's
+   simulation moves on by), told as it is set: the in-between images
+   (--interpolate, port/host/interp.c) take the frame being drawn as lasting
+   that long.  Only looks. */
+void port_interp_step(int step);
 /* Widescreen (port/host/wide.c; docs/PORT.md, "Widescreen"): the frame
    being built has the 3D view, and the HUD's primitives taken from the
    pools (the cursors at pools, game/display.h's UnkStruct_8001C088) from
@@ -67,6 +72,9 @@ void port_wide_gte(int save);
    menu, 1 (eu's anti-piracy screen), 2 (the intro movie, at boot) or 3
    (the logos), by the game's own ways of leaving each out.  Only asks. */
 int port_skip_intro(int what);
+/* --debug-menu (port/host/intro.c): 1 once, at the main menu, for the
+   front end to open its debug menu (func_800194E8) instead.  Only asks. */
+int port_debug_menu(void);
 /* --draw-distance (port/host/distance.c; docs/PORT.md, "Draw distance"):
    259C4's func_80037164 asks first, and when this returns 1 the host has
    drawn the view (the game's own run of it, then its pass that draws

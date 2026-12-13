@@ -31,6 +31,22 @@
 #include "host.h"
 
 int host_skip_intro = -1; /* --skip-intro (1), --no-skip-intro (0); -1: on with a window, off headless or with --input */
+int host_debug_menu;       /* --debug-menu */
+
+/* --debug-menu: the game's own debug menu (8E34's func_800194E8: "Super
+   Shields", "Split Screen", the sound test, "Load Level", "Test Movie"),
+   opened once where the main menu would be shown, as the front end opens it
+   from the main menu's item -2 when func_8002BCB8 is true (its D_801014CE
+   0xE3).  A developer's tool: it changes the game's course, so it is never
+   on by default, and a script with it is a script of its own. */
+int port_debug_menu(void) {
+    if (host_debug_menu != 1) {
+        return 0;
+    }
+    host_debug_menu = 2;
+    port_log("debug-menu: the debug menu in place of the main menu (frame %u)\n", port_vblanks);
+    return 1;
+}
 
 int port_skip_intro(int what) {
     static int movie_done;

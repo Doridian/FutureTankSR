@@ -116,11 +116,36 @@ int host_web_file_open(const char *path, double *size) {
     return web_file_open(path, size);
 }
 
+/* the waits on the host's loop: in rollback's build the game runs on a
+   fiber, and Emscripten unwinds to the browser only from the loop's
+   context (rollback.c's host_rb_on_loop; a plain call otherwise) */
+typedef struct {
+    int h, n, ok;
+    double off;
+} WebFetch;
+
+static void fetch_on_loop(void *p) {
+    WebFetch *f = p;
+
+    f->ok = web_read_fetch(f->h, f->off, f->n);
+}
+
+static void wait_on_loop(void *p) {
+    web_wait(*(double *) p);
+}
+
+static void web_wait_loop(double ms) {
+    host_rb_on_loop(wait_on_loop, &ms);
+}
+
 int host_web_file_read(int h, long off, void *buf, int n) {
+    WebFetch f = { h, n, 0, (double) off };
+
     if (web_read_cached(h, (double) off, buf, n)) {
         return 1;
     }
-    return web_read_fetch(h, (double) off, n) && web_read_cached(h, (double) off, buf, n);
+    host_rb_on_loop(fetch_on_loop, &f);
+    return f.ok && web_read_cached(h, (double) off, buf, n);
 }
 
 static double now_s(void) {
@@ -145,11 +170,11 @@ int host_web_turn(double next) {
     int more = 0;
 
     if (t < next - 0.005) {
-        web_wait((next - t) * 1000);
+        web_wait_loop((next - t) * 1000);
         last_turn = t = now_s();
         more = 1;
     } else if (t - last_turn > 0.05) {
-        web_wait(0);
+        web_wait_loop(0);
         last_turn = t = now_s();
     }
     waited += t - t0;

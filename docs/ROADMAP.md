@@ -126,7 +126,7 @@ disc, back from the asm, sha1-checked, for us and eu (docs/LAYOUT.md,
       where a decompiled source is available under a usable licence, or
       once we write one, it becomes C.  The port replaces them anyway
       (phase 6).
-- [ ] eu's names from us's: `vermap.eu.txt` (`tools/vermap.py`), so eu's
+- [x] eu's names from us's: `vermap.eu.txt` (`tools/vermap.py`), so eu's
       asm carries us's names and the C uses one set of names everywhere.
 
 ## Phase 4 — decompilation
@@ -209,7 +209,7 @@ in NOTICES.md.
       (a debug menu, Memory Usage) is 18 words off, only in scheduling;
       the port builds its NON_MATCHING C (functionally equivalent), the
       PlayStation build keeps its asm.  It need not match first.
-- [ ] **Psy-Q's libraries replaced** by a platform layer with their APIs:
+- [x] **Psy-Q's libraries replaced** by a platform layer with their APIs:
       - libgpu/libgs: ordering tables and primitives handed to a
         renderer interface, primitive by primitive (not a stream of
         VRAM writes), so a back end can draw them at any resolution.
@@ -241,8 +241,8 @@ in NOTICES.md.
         drive's seeks, speed changes and reads take DuckStation's model's
         time only with `--drive-timing`, for comparison); LEVELS.XA's
         18900 Hz channels keep Mednafen's drop rule, which the disc can't
-        tell apart: they are silence.  Left: the model checked on a
-        console.)
+        tell apart: they are silence.  Left, for the user (a console):
+        the model checked on one.)
       - libpress: an MDEC decoder for the movies.  (Done and wired in:
         port/mdec, libcd's streaming; the intro's frames are the
         emulator's, but for PCSX-ReARMed's MDEC rounding.)
@@ -256,7 +256,7 @@ in NOTICES.md.
         emulator and loads each in the other, us and eu; cards put in,
         taken out and swapped while running (keys, a dropped file, the
         page's import and export), `--card-timing`, a frame a vertical
-        blank.  Left: a real BIOS's check.)
+        blank.  Left, for the user: a real BIOS's check.)
       - libapi/libetc: threads, events, VSync and the root counters on the
         host clock.
 - [x] **Every version** runs: us and eu (50 Hz).  (eu to the same point
@@ -295,7 +295,7 @@ in NOTICES.md.
       of the emulator's writes).  Left: the GL renderer's own
       nondeterminism on radeonsi, the driver's (docs/PORT.md,
       "Determinism").)
-- [ ] **Enhancements**, each on by default in a window, each with a
+- [x] **Enhancements**, each on by default in a window, each with a
       `--no-` option, none of them changing the simulation (the gameplay
       digest is the same with every one on or off), all of them in the
       accelerated renderer and so in the browser too.  DozerEncore's
@@ -311,19 +311,22 @@ in NOTICES.md.
         under the two views where a vertex has no name, sprites by their
         centre, cuts skipped, the 2D overlay as the next frame draws it;
         the simulation's state and sound the same with it on or off
-        (`--state-log`, `--wav`).  Left: the corners the game moves on the
-        CPU after the GTE (docs/PORT.md, "Frame rate");
+        (`--state-log`, `--wav`); every stored position checked against
+        the GTE's own arithmetic (the "1 in 10" corners thought the
+        CPU's were the floating-point check's rounding), the pictures
+        timed by the game's step (docs/PORT.md, "Frame rate");
       - [x] **widescreen**: a wider picture to the window's shape
         (`--aspect window`, `W:H`), the game's projection going on past
         the 4:3 edges in the GL renderer (the GTE and the game's SX
         values left as they are: the lock-on reads them), the HUD
         anchored to the edges, menus, the briefing, TIMs and movies
         pillarboxed, the sky's ring extended; the simulation's state the
-        same at 4:3, 16:9 and 21:9 (`--state-log`).  Left: the land's
-        fan past 45 degrees for 21:9 (docs/PORT.md, "Widescreen");
-      - **higher resolution**: the renderer at the window's resolution,
+        same at 4:3, 16:9 and 21:9 (`--state-log`); the land's fan
+        widened past its 45 degrees for pictures wider than 2:1 by the
+        draw distance's pass on saved state (docs/PORT.md, "Widescreen");
+      - [x] **higher resolution**: the renderer at the window's resolution,
         with multisampling (`PORT_GL_MSAA`);
-      - **real fonts in place of the bitmap ones** (`--hd-text [FONT]`):
+      - [x] **real fonts in place of the bitmap ones** (`--hd-text [FONT]`):
         wherever the game draws text through its text routines
         (game/text.h: 4B16C's cursor, one POLY_FT4 a character), the
         glyphs come from an outline font (a freely licensed one fitted
@@ -336,8 +339,8 @@ in NOTICES.md.
         techno sans) from Rajdhani Bold (OFL), recognized from the port's
         side by their image's CLUT, page and cells, fitted per glyph to
         the bitmap's ink box and weight, font 2's baked-in drop shadow
-        kept; the debug menu's text not yet seen;
-      - **the PlayStation's artefacts optional**: sub-pixel vertices (no
+        kept; the debug menus' text too (`--debug-menu`);
+      - [x] **the PlayStation's artefacts optional**: sub-pixel vertices (no
         wobble, from the precise GTE path), perspective-correct
         texturing, no affine seams or T-junction cracks, optional
         dithering, texture filtering (with the CLUT lookup first, so
@@ -420,9 +423,12 @@ in NOTICES.md.
       keeps its own 60 frames/s there, but no in-between image fits: one
       costs 0.87 ms of the CPU natively (the frame's primitives drawn again),
       and with 13.7 ms of the game's own in a 16.7 ms frame the page's one
-      thread can't give the browser two pictures a frame.  docs/PORT.md,
-      "Performance", has the ceiling's numbers and what would pass it.  A
-      laptop's GPU not measured.
+      thread can't give the browser two pictures a frame.  Measured again
+      with `--cpu-profile` (2026-12-13): 0.6 ms an image at 1x, about 3.6
+      at 6x where 1-2.5 are left, and no browser turn inside the frame to
+      show it at; it needs the frame's work cut, a GPU-kept image and a
+      turn at DrawOTag together (docs/PORT.md, "Performance").  A
+      laptop's GPU not measured (the user's to check).
 - [x] **Resource packs** (replacement textures, as DozerEncore's) and
       later mod support.  *Done* (docs/PORT.md, "Resource packs",
       "Mods"): the textures named by their content (a hash of the
@@ -462,20 +468,22 @@ in NOTICES.md.
         the same;
       - `--windows 2`: each player's view in a window of its own, from one
         simulation, the state log the split screen's;
-      - rollback natively (`--net-rollback W`, a `-DPORT_ROLLBACK=ON`
-        build: the game on a fiber, snapshots of its state and the
-        libraries'; `--rollback-check`), lockstep kept as the default and
-        the fallback;
+      - rollback (`--net-rollback W`, a `-DPORT_ROLLBACK=ON` build: the
+        game on a fiber, snapshots of its state and the libraries';
+        `--rollback-check`), lockstep kept as the default and the
+        fallback; on the page (Emscripten's fibers, the page's waits on
+        the host's loop) and in CI's packages (Windows' and macOS's
+        switch the port's own, `--rollback-selftest` in every job);
       - STUN by default, TURN servers and `--net-relay`, natively and on
         the page, which was played in Firefox;
       - the transport in CI's packages.
 
-      Left: eu's versus scripts, rollback on the page and in the packages,
-      a match between two networks across the internet, and Safari.
+      Left, for the user: a match between two networks across the
+      internet, and Safari.
 
 ## Phase 7 — WebAssembly and packages
 
-- [ ] The port in the browser (Emscripten, GitHub Pages): the page asks for
+- [x] The port in the browser (Emscripten, GitHub Pages): the page asks for
       the player's disc image once and keeps it in the browser's storage,
       as DozerEncore's and Fuse64's pages do.  The accelerated renderer on
       WebGL 2 with every enhancement of phase 6 (widescreen, higher frame
@@ -496,8 +504,9 @@ in NOTICES.md.
       in its settings (Display, Enhancements, Sound, Controls: the keys
       rebound, `--key`), on-screen buttons on touch screens, and in-between
       frames above 60 Hz (seen with Chromium's animation frames unlimited).
-      Left: a real laptop's numbers (the CPU's and the GPU's share).
-- [ ] Packages built by CI on every push and attached to `v*` releases:
+      Rollback in online matches too (Emscripten's fibers).  Left, for the
+      user: a real laptop's numbers (the CPU's and the GPU's share).
+- [x] Packages built by CI on every push and attached to `v*` releases:
       an AppImage for Linux (x86-64, arm64), an `.exe` for Windows, an app
       for macOS, and a zip of the page.  None of them carries any of the
       disc's data: the port reads everything from the player's disc.
@@ -516,9 +525,11 @@ in NOTICES.md.
       macOS Mach-Os (zig).  Online matches are in every package
       (`PORT_NETPLAY=FETCH`, OpenSSL and the C++ runtime static, the
       licenses carried, `--net-selftest` run by CI; both AppImages built
-      so here).  Left: CI's first run of the windows and macos jobs (not
-      yet pushed), the app on a real Mac, the GL renderer on Windows (wine
-      here gives no GL context), notarization.
+      so here), and rollback (`-DPORT_ROLLBACK=ON`, `--rollback-selftest`
+      run by CI; the Windows build's rollback checked under wine).  Left,
+      for the user: CI's first run of the windows and macos jobs (not yet
+      pushed), the app on a real Mac, the GL renderer on Windows (wine
+      here gives no GL context).  Notarization isn't planned.
 
 ## Out of scope, for now
 

@@ -18,8 +18,9 @@ symbol_addrs.eu.txt) naming each of eu's functions and data after us's.
   us's 1338 are the same, the rest changed in place).
 - Data, strings, jump tables: what the same instruction of two aligned
   functions refers to (objects.py's address_map(), the most common answer
-  where they differ).  Data only data points at (tables of strings) isn't
-  mapped yet.
+  where they differ).  Data only data points at (tables of strings, and
+  the strings): the words at the same place between two neighbours mapped
+  as far apart in both versions, again until nothing new.
 
 A us name is `func_`, `jtbl_` (a jump table) or `D_` and us's address, as
 splat writes it; a name symbol_addrs.us.txt gives (above or below its
@@ -31,6 +32,7 @@ two sets never collide.  Generated and committed; `make layout-check` runs
 """
 
 import bisect
+import collections
 import os
 import re
 import sys
@@ -121,6 +123,30 @@ def build(v, us=None, other=None):
             (la, lo), (ha, ho) = mapped[k - 1], mapped[k]
             if us.sect(la) == us.sect(ha) == s and lo - la == ho - ha and other.sect(ua + lo - la) == s:
                 add(ua, ua + lo - la, f"{s}, between")
+    # Data only data points at (the menus' tables of strings, 8E34's items'
+    # unkC): between two neighbours mapped as far apart in both, the words
+    # at the same place that point at data in both, the most common answer
+    # for each target; again from what that maps, until nothing new.
+    known = {ua: oa for n, (oa, ua, why) in out.items() if us.sect(ua) not in (None, "text")}
+    data_s = ("rdata", "data", "sdata")
+    while True:
+        votes = collections.defaultdict(collections.Counter)
+        pts = sorted(known.items())
+        for (ua, oa), (ub, ob) in zip(pts, pts[1:]):
+            if ub - ua != ob - oa or us.sect(ua) not in ("data", "sdata") or us.sect(ub) != us.sect(ua):
+                continue
+            for x in range(ua, ub, 4):
+                t, u = us.w(x), other.w(oa + x - ua)
+                if us.sect(t) in data_s and other.sect(u) == us.sect(t) and t not in known:
+                    votes[t][u] += 1
+        new = {t: c.most_common(1)[0][0] for t, c in votes.items()}
+        taken_o = set(known.values())
+        new = {t: u for t, u in new.items() if u not in taken_o}
+        if not new:
+            break
+        for t, u in sorted(new.items()):
+            add(t, u, f"{us.sect(t)}, pointed at")
+            known[t] = u
     return sorted(((n, oa, ua, why) for n, (oa, ua, why) in out.items()), key=lambda x: x[1])
 
 

@@ -36,6 +36,11 @@
  * nothing past a depth of 0x2000 can be sorted; --draw-distance max is 2.5
  * (0x1E00).  Two players' split screen (D_801F8578 2, its own 0x733) is
  * left as the game draws it.
+ *
+ * The same pass, at the game's own 0xC00, widens the land for a wide
+ * picture whose sides are past func_80035BA8's 45 degrees (21:9's 49.4,
+ * fan_short): the pass's rows are at least the picture's half and some,
+ * their cells' fog and light computed by its func_800352C0 and given back.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -83,7 +88,23 @@ void host_game_state_save(void *buf);
 void host_game_state_restore(const void *buf);
 const char *host_game_state_differs(const void *buf);
 
-static int far;          /* the pass's 0xC00 */
+static int far;          /* the pass's 0xC00 (this frame's) */
+static int far_opt;      /* --draw-distance's (-1: the game's; 0: not yet read) */
+static int wide_logged;
+
+/* half the angle across the wide picture's 3D view, in the game's units
+   (0x1000 a turn): the GTE's 4:3 projection is 33.7 degrees each side
+   (tan 2/3), widened in proportion to the aspect */
+static double wide_half(void) {
+    return atan(host_wide_aspect() / 2.0) * 4096.0 / (2 * M_PI);
+}
+
+/* whether the land's fan (func_80035BA8: 45 degrees each side, 0x200)
+   falls short of the picture's sides: wider than about 2:1 (21:9's 49.4
+   degrees; 16:9's 41.6 are inside it) */
+static int fan_short(void) {
+    return wide_half() > 0x200 - 8;
+}
 static int busy;         /* 1: the game's run of the view inside port_far_view, 2: the pass */
 static void *state;      /* the game's state while the pass runs */
 static int check_state = -1; /* PORT_FAR_CHECK=1: the state given back compared, each frame */
@@ -232,6 +253,9 @@ static void rows_make(UnkStruct_800D8DE8 *map, UnkStruct_80043310 *cam, int r) {
     }
     if (half < 0x2AB) {
         half = 0x2AB;
+    }
+    if (half < wide_half() + 0x30) {
+        half = wide_half() + 0x30; /* (32:9's 60.6 degrees, and some) */
     }
     ex = cam->unk8.vx - 0x40 * sin((yaw + 0x800) * k);
     ez = cam->unk8.vz + 0x40 * cos((yaw + 0x800) * k);
@@ -517,8 +541,15 @@ static void far_collect(Pass *P, UnkStruct_800D8DE8 *map) {
 /* a pass's set-up and its primitives, for views.c's pass (a player's own
    view), in memory of its own: the draw distance's pass runs inside it
    (port_far_view, called by the view's func_80037164) with its own */
-void host_pass_setup(int slot, void *map, int player) { far_setup(&view_mem[slot], map, player); }
-void host_pass_collect(int slot, void *map) { far_collect(&view_mem[slot], map); }
+static s32 view_heap_low[2]; /* (the heap made full for the pass: not the game's room) */
+void host_pass_setup(int slot, void *map, int player) {
+    view_heap_low[slot] = port_heap_low;
+    far_setup(&view_mem[slot], map, player);
+}
+void host_pass_collect(int slot, void *map) {
+    far_collect(&view_mem[slot], map);
+    port_heap_low = view_heap_low[slot];
+}
 const void *host_pass_list(int slot) { return &view_mem[slot].ot[OT_LEN - 1]; }
 
 int port_far_dist(int d) {
@@ -532,6 +563,7 @@ int port_far_view(void *vmap, int player, void *vcam) {
     OTTag *ot = ds->unk0;
     u32 seed;
     int k, quiet, slot = host_views_busy ? host_view_slot : 0;
+    s32 heap_low;
     FarWalk *w = &fw[slot];
 
     /* (not two players' split screen, but a player's own view's pass, which
@@ -540,22 +572,31 @@ int port_far_view(void *vmap, int player, void *vcam) {
     if (busy || D_801F8578 >= 2 || D_801F8880 != 0 || ds->unk4 != &ot[OT_LEN - 1]) {
         return 0;
     }
-    if (far == 0) {
+    if (far_opt == 0) {
         double f = host_draw_distance;
 
-        far = f <= 0 ? FAR_MAX : (int) lround(0xC00 * f);
-        if (far > FAR_MAX) {
-            far = FAR_MAX;
+        far_opt = f <= 0 ? FAR_MAX : (int) lround(0xC00 * f);
+        if (far_opt > FAR_MAX) {
+            far_opt = FAR_MAX;
         }
-        if (far <= 0xC00) {
-            far = -1;
+        if (far_opt <= 0xC00) {
+            far_opt = -1;
         }
-        if (far > 0) {
-            port_log("draw distance: 0x%X (%.2f times the game's 0xC00)\n", far, far / (double) 0xC00);
+        if (far_opt > 0) {
+            port_log("draw distance: 0x%X (%.2f times the game's 0xC00)\n", far_opt, far_opt / (double) 0xC00);
         }
         if (check_state < 0) {
             const char *e = getenv("PORT_FAR_CHECK");
             check_state = e && *e == '1';
+        }
+    }
+    far = far_opt;
+    if (far < 0 && fan_short()) {
+        /* the game's distance, the land's fan widened for the picture's sides */
+        far = 0xC00;
+        if (!wide_logged) {
+            port_log("draw distance: the land's fan widened for a picture wider than its 45 degrees\n");
+            wide_logged = 1;
         }
     }
     if (far < 0) {
@@ -590,7 +631,9 @@ int port_far_view(void *vmap, int player, void *vcam) {
     busy = 2;
     quiet = host_timing_quiet; /* (1 already in a player's own view's pass) */
     host_timing_quiet = 1;
+    heap_low = port_heap_low; /* (the heap made full for the pass: not the game's room) */
     far_body(map, player, cam);
+    port_heap_low = heap_low;
     host_timing_quiet = quiet;
     busy = 1;
     far_collect(&far_mem[slot], map);
@@ -655,9 +698,8 @@ const void *host_far_walk(int slot, const void *prim) {
 static const void *walk(const void *prim) { return host_far_walk(0, prim); }
 
 void host_distance_init(void) {
-    if (host_draw_distance == 1.0) {
-        return;
-    }
+    /* (at the game's distance too: a picture wider than the land's fan,
+       port_far_view) */
     libgpu_port_set_ot_walk(walk);
 }
 
@@ -672,4 +714,15 @@ void host_distance_report(void) {
             }
         }
     }
+}
+
+/* ---- the game's heap (game/heap.h): the fewest words it has had left,
+   an allocation's taken out, reported at the end (below 0: one didn't
+   fit) ---- */
+s32 port_heap_low = HEAP_WORDS; /* (set back after the pass, port_far_view) */
+
+void host_heap_report(void) {
+    port_log("heap: at most %d of its %d words used, %d left at the least%s\n",
+             (int) (HEAP_WORDS - port_heap_low), (int) HEAP_WORDS, (int) port_heap_low,
+             port_heap_low < 0 ? " (an allocation didn't fit)" : "");
 }

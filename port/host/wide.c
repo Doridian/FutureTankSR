@@ -334,6 +334,9 @@ void host_wide_attach(PsxGl *gl) {
     wide_on = 1;
     host_hints_attach();
 }
+
+double host_wide_aspect(void) { return wide_on && wide_gl ? psxgl_aspect(wide_gl) : 4.0 / 3.0; }
 #else
 void host_hints_attach(void) {}
+double host_wide_aspect(void) { return 4.0 / 3.0; }
 #endif

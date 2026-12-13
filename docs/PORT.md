@@ -119,6 +119,8 @@ futuretanksr [options] [DISC.cue]
   --skip-intro      straight to the main menu: no anti-piracy screen (eu), intro
                     movie or logos (the default with a window, without --input)
   --no-skip-intro   show them
+  --debug-menu      the game's own debug menu in place of the main menu, once
+                    ("Skipping the logos and the introductions")
   --state-log FILE  a digest of the game's variables each frame (a
                     PORT_STATE_SECTIONS build: "Widescreen", below)
   --state-dump N    and frame N's variables beside it
@@ -479,9 +481,12 @@ early from 6964); the radar's blink read a frame early (eu's 2036).
 
 ### The sanitizers' reports
 
-`PORT_SANITIZE` (AddressSanitizer and UndefinedBehaviorSanitizer, without
-the alignment check: the heap's words) over mission1's script reports
-nothing, us (7800 frames) and eu (7000), its pictures the plain build's.
+`PORT_SANITIZE` (AddressSanitizer and UndefinedBehaviorSanitizer, the
+alignment check included now that the heap's blocks are 8-aligned) over
+mission1's script reports nothing, us (7800 frames) and eu (7000), its
+pictures the plain build's; nor over us's missions, saveload and
+twoplayer (the last two found the two reads below, "Indexes past a field
+into the next", fixed).
 What it found and how each was made right, the PlayStation's build
 matching throughout:
 
@@ -516,16 +521,35 @@ matching throughout:
     `s16` and bytes, laid out alike on both.
   - 53F38's copies of 25 `POLY_GT3` of 16, running on over the quads
     copied whole next: the port copies the 16.
+  - 4B16C's `func_8005D514` and `func_8005D328` callers took the level
+    header's images 13 and up through `unk70`, a field of 16: they read
+    through `LEVEL_IMAGES` too (saveload's results screen).
+  - D924's `D_801F85B4[unit->unk568]`, by player from 1: past the
+    one-player word, the two players' `D_801F85B8` (3370's) on the
+    PlayStation.  `D_801F85B4` is declared as the three words, so that
+    exe_data makes `D_801F85B8` its `[1]` on the port (twoplayer).
   - 49BA0's message slots by `player - 1`, where D924's `func_80023388`
     passes 0 for a unit no player drives: the entry before, the previous
     slot's or the field before the array (all `s32`, laid out alike),
     through a pointer on the port (`SLOT_PLAYER`), so that it writes the
     same word.
 - **The heap** (`D_8010304C`): what the game keeps there is allocated by
-  the host's `sizeof`, larger where it holds pointers or primitives.  In
-  mission1 (us) its bottom reaches 197,000 words on the host against the
-  PlayStation's 155,000 (the emulator's RAM), leaving 27,700 of 224,696;
-  `HEAP_WORDS` (game/heap.h) is twice 0x36DB8 on the port.  The
+  the host's `sizeof`, larger where it holds pointers or primitives, and
+  on the port in even words (game/heap.h's `heap_words_pc`, called by
+  every allocator the files have, under `TARGET_PC`), so that each block
+  is 8-aligned, as a host that traps on unaligned 8-byte loads needs.
+  Against the emulator's RAM at the same places of the missions script
+  (us), the host's bottom is 1.19 to 1.20 times the PlayStation's: the
+  first mission's 175,412 words to 147,274, the second's 178,296 to
+  148,223, the third's 186,094 to 156,702 and at its fullest (frame 8534)
+  222,932 to 187,819; what the top holds (files) is the same bytes.  So
+  `HEAP_WORDS` is 1.25 times the PlayStation's 0x36DB8 on the port
+  (280,870 words): whatever fills the PlayStation's heap fits, with room
+  to spare.  With the PlayStation's own count the third mission came
+  within 1,764 words of the end (before the even rounding it ran short
+  there).  The port reports the least room the heap had at the end of a
+  run ("heap: at most N of its 280870 words used"): us's mission1 197,306,
+  missions 222,932, saveload 216,834, twoplayer 178,930.  The
   executable's data has none of it, so only the debug menu's sizes show
   the difference.
 
@@ -662,8 +686,10 @@ console, the writes would have to come 16 samples late, where the
 console's CPU takes about 5 to them (the emulator's cycles) and its
 voices start 4 samples after a key on (Mednafen's model, checked on
 hardware).  Choosing the emulator's voices would mean the port's ENVX
-following dfsound's rendering, not the SPU's, so the entry stays.  What
-differed before, and why:
+following dfsound's rendering, not the SPU's, so the entry stays.  Since 2026-12-13 also 28D28's heap measures of the
+level's parts (`D_801F85F4`...`D_801F8614`, only the debug menu reads
+them): the port allocates in even words, so that every block is 8-aligned
+("The sanitizers' reports", the heap).  What differed before, and why:
 
 - the second controller: the emulator's run has none plugged in (the
   BIOS's buffer 0xFF 0xFF); the port gave a digital pad with nothing
@@ -760,8 +786,14 @@ the game's bytes, so `port/tools/exe_data.py` (run by the build) writes:
 
 At startup `port/host/exefill.c` reads the disc's executable (SYSTEM.CNF's
 boot file), checks the checksum and fills the variables; LIBGTE's tables
-(ratan2's) come from it too.  us: 108 variables, 85 KB, 141 pointers;
-eu: 109, 85 KB, 141.  Where the executable's data ends (what follows is
+(ratan2's) come from it too.  us: 143 variables, 86 KB, 198 pointers;
+eu: 144, 86 KB, 198.  Data the C names only to have it typed counts too:
+8E34's `port_8E34_strings` (under `TARGET_PC`) names the debug menus'
+lists of strings (8E34.h's `D_8008FF04` ... `D_801F8694`, each as long as
+the link's label), which the items' `unkC` point at, so they are arrays
+of `char *` resolved one by one, not 4-byte words a 64-bit host would
+read as 8 (eu's names for them: tools/vermap.py maps data that only data
+points at).  Where the executable's data ends (what follows is
 the .sbss and .bss: zeros) is the link's `main_bss_VRAM`, each
 version's own; of the link's names for one address the C's is the one a
 pointer resolves to (eu's link also has `D_801F8E84_eu`, us's
@@ -1349,15 +1381,24 @@ the side's hint ahead of hdtext.c's glyph in the hint chain
 (`PsxHint.next`).
 
 **Culling.**  What the game draws of the world is decided by angles and
-distances, not by the screen's edges, and none of it is widened (each
-decision is the simulation's or its map's state):
+distances, not by the screen's edges, and none of it is widened in the
+game's run (each decision is the simulation's or its map's state):
 - the land (259C4's `func_80035BA8`): a fan of cells from 0x40 units
   behind the eye, 45 degrees on each side (0x355 of 0x1000 looking down),
   0xC00 units out (0x733 with `D_801F8578` >= 2).  At 16:9 (41.6 degrees)
   the fan covers the whole picture to the full distance.  At 21:9 (49.4)
-  the outer 4.4 degrees on each side have land only within about 0x250
-  units of the eye (where the fan's edge crosses them); past that the
-  dome shows through, as a band at the sides' horizon;
+  the outer 4.4 degrees on each side would have land only within about
+  0x250 units of the eye (where the fan's edge crosses them), the dome
+  showing through past that.  So a picture wider than the fan (half its
+  angle over 0x1F8, about 2:1) gets the land from `--draw-distance`'s
+  pass ("Draw distance", below) at the game's own 0xC00: the view drawn
+  again on the game's state, saved and given back, with the host's land
+  rows, at least 60 degrees on each side and 4 more than the picture's
+  half (32:9's 60.6), whose cells' fog, CLUT and light the pass's
+  `func_800352C0` computes as the game would for cells in its fan, all of
+  it put back after (distance.c's `fan_short`).  The models' tests are the
+  game's (the distance is 0xC00), so only the land at the sides is new
+  (mission1's frame 5700 at 21:9: 1112 pixels, at the horizon's ends);
 - models (34B68's units, things, wrecks): by distance alone (0xC00), all
   of them in every direction;
 - the sky's dome (`func_80045D74`): every face, culled only by its
@@ -1395,7 +1436,8 @@ setarch -R build/port-state/futuretanksr --headless --frames 7800 \
 
 mission1's 7800 frames (the menus, the briefing, the mission played and
 lost; 59263 `rand()` calls) give the same log, line for line, at 4:3,
-16:9, 21:9 and with the software renderer.
+16:9, 21:9 and with the software renderer; at 21:9 that is with the
+land's widened pass in every frame of the 3D view.
 
 ### Frame rate
 
@@ -1463,16 +1505,23 @@ docs/PORT.md, "Frame rate"), redone for this game's renderer
   never changed by an in-between picture.
 - Cuts and teleports: a vertex that moved more than a quarter of its
   distance (plus 32) is a different one and stays where the next frame
-  has it; when more than half of at least 16 do, the frame is a cut and
-  no in-between is drawn (9 in mission1).  A corner the GTE's clamps hold
+  has it; when more than half of at least 16 do, or more than 40% with
+  more than 40% of the models' vertices not found by their names (a
+  camera's snap: frames 2892 and 7250), the frame is a cut and no
+  in-between is drawn (9 pictures at `--fps 144` in mission1).  A corner the GTE's clamps hold
   (too near the eye, too far out) moves with its primitive's others.
 - The 2D overlay (the HUD, text, menus, movies, pictures) has no GTE
   vertices and stays where the next frame draws it; a frame with no 3D
   (the menus) gets no in-between, and nor does one with a VRAM transfer
   into it.
 - t is the vertical blanks since the displayed frame was first shown,
-  plus the picture's phase in the current one, over how long frames stay
-  up (the shorter of the last two holds, 1 to 4).
+  plus the picture's phase in the current one, over the game's step from
+  the displayed frame to the next: the mission loop's `D_801F8540`, the
+  vertical blanks the next frame's simulation moves on by, which 3370
+  tells the host as it sets it (`port_interp_step`, under `TARGET_PC`,
+  only looking), so the in-between pictures go at the game's own time.
+  Outside the mission loop (no step told for the frame) it is the shorter
+  of the last two holds, 1 to 4.
 
 **Pacing.**  With a window the simulation keeps the PlayStation's clock
 (59.94 or 50 Hz); between two vertical blanks, while a display refresh's
@@ -1496,21 +1545,42 @@ the same files with `--no-interpolate` as with `--fps 120` and `--fps
 unchanged too, and `make port-check` (the software renderer, no
 interpolation) is as before.
 
-**Results.**  mission1 at `--fps 144`: 15229 in-between pictures, 47
-million corners moved (8.6 million by name, 38 million holding still in
-the world, 38 thousand too far), 15.3 of 16.5 million primitives moved,
-390 thousand of them sprites.  At scale 4 (headless, Radeon RX 7900 XTX),
+**Results.**  mission1 at `--fps 144`: 15229 in-between pictures, 52
+million corners moved (10.0 million by name, 41.9 million holding still
+in the world, 38 thousand too far), 16.1 of 16.7 million primitives
+moved, 445 thousand of them sprites; 15027 of the pictures timed by the
+game's step.  At scale 4 (headless, Radeon RX 7900 XTX),
 an in-between picture costs about 0.5 ms at 4:3 and 1.3 ms at 16:9 (a
 frame of the game's 1.1 ms there), so the renderer can draw some 2000
 pictures a second at 4:3 and 750 at 16:9: any display's refresh.
 
-**Limits.**  Corners whose screen position isn't their projection's
-(about 1 in 10: positions the game computes or adjusts on the CPU after the GTE)
-aren't moved and go with their primitive's other corners; a primitive
-with none moved stays where the next frame has it.  The HUD's 3D parts
-(the radar's compass ring, the target's reticle) move as sprites or not
-at all.  The hold is a guess from the last two, so a frame that comes
-sooner or later than the last ones is reached early or late.
+**The corners that seemed the CPU's.**  About one stored position in
+eight (4.7 million of mission1's at `--fps 120`) used to fail the check
+that it is its vertex's projection, and so was taken for a position the
+game had made or moved on the CPU after the GTE.  None is: the check
+projected in floating point, and the GTE works in whole units (IR1, IR2
+and SZ3 are MAC >> 12, its divider a reciprocal table), which near the
+eye, where a unit of depth is a large part of it, is several pixels off.
+The check now projects as the GTE does (interp.c's `proj_gte`, gte.c's
+divider), and every stored position matches it: 0 "not as projected"
+over mission1, and those corners are moved like the others (13.28 of
+13.72 million primitives moved, against 12.76).  What the game does make
+on the CPU is the sprites' corners (a projected centre plus a size), moved
+as billboards; a sprite corner that happens to equal some vertex's
+position (one corner of a polygon found by its value alone, none by
+where it was stored) is no longer taken for that vertex, which tore the
+sprite.  No stored position is changed in place afterwards (a corner
+found by its address always has its vertex's value).  What is left
+without a vertex in a polygon with others found is about 0.1% of the
+corners (mostly lines, the beams), which go with the others.
+
+**Limits.**  A primitive with no corner moved stays where the next frame
+has it.  The HUD's 3D parts (the radar's compass ring, the target's
+reticle) move as sprites or not at all.  The game's step is the time its
+simulation moves on, and the display shows each frame until the next
+flip: where those differ (with `--timing`, the emulator's two and three
+vertical blanks), the in-between pictures keep the game's time and the
+next frame comes when it comes, as on the console.
 
 ### The precise GTE path
 
@@ -1630,6 +1700,19 @@ is left out by the game's own way of leaving it out, through one
 not run (eu); `D_801F88FA` set, as CROSS held at the movie's start sets
 it; and `func_80014A0C` returning as its pad test returns.  The menu then
 loads the demo level and shows its form as it does after the logos.
+
+`--debug-menu` (never on by default) opens the game's own debug menu
+once, where the main menu would show (8E34's `func_800194E8`: "Super
+Shields", "Split Screen", "Super Tank", "Test Sound", "Show Vehicles",
+"Compile", "Load Level", "Build All", "Test Movie"), as the front end
+opens it from state 0x19 when `func_8002BCB8` is true: 3370 asks
+`port_debug_menu()` under `TARGET_PC` after the menu's display set-up,
+and sets `D_801014CE` 0xE3 and the state.  It changes the game's course,
+so a run with it is a run of its own.  Its values come from the string
+lists the port now types ("The executable's data": "TOP/BOTTOM",
+"INTRO", the sound test's "BFXLEVEL0", "BFSPLASMA", "BFSMACHINEGUN"), in
+us and eu; with `--hd-text` every line of it, the title, the items and
+their values, is the outline font's (docs/FONTS.md).
 
 The proof (`scratch/distance/proof_intro*`, a PORT_STATE_SECTIONS build
 under `setarch -R`): a run with `--skip-intro` against one with START
@@ -2472,6 +2555,27 @@ with both positions of each corner and drawn again with t as a uniform
 on a mid machine (1-2x, where 3-10 a second are drawn now), not 6x.
 None of it is done.
 
+Measured again on 2026-12-13 with web_check's `--cpu-profile` (the page
+of the rollback build CI ships, `--gpu --raf-hz 120`, 16:9, draw
+distance 1, seconds 40-60, the time under each function counted from
+the profile's samples): at 1x the game's thread drew 18-44 in-between
+images a second, `host_interp_image` taking 345 ms of the 20 s for
+about 580 of them, 0.6 ms an image (the replay 0.45 ms of it, the
+vertices' moves 0.14 ms); at 6x the game's own frame, `sr_main` with
+everything it calls, takes 11.6 ms of the 16.7 (its DrawOTag, the GL
+renderer's share, 3.8 ms; the SPU's ticks with `--hq-audio`, 2.0 ms;
+`func_80046B68`, 1.5 ms), and the thread is busy 14-16 ms a frame in
+all, 82-90 animation frames a second of the 120, 0-0.6 in-between images
+a second (`--fps 120` the same).  An image at 6x would cost about 3.6
+ms where 1-2.5 ms are left, and it could be shown only at a browser
+turn inside the game's frame, which the page doesn't have (its one turn
+a frame comes after the frame).  So an in-between at 6x needs all
+three: the frame's own work cut by a millisecond or more (the SPU's high
+quality voices and the recorder are the largest parts the port owns),
+the image under about 1 ms at 6x (the GPU-kept batches above), and a
+turn inside the frame (an Asyncify wait at DrawOTag).  Not done this
+round: the ceiling stays the game's own 60 pictures a second at 6x.
+
 
 ## WebAssembly
 
@@ -2533,7 +2637,8 @@ files.  Binaryen's inlining of one-caller functions is capped as in
 DozerEncore (an unwind walks every frame on the stack).  The
 instrumentation costs about 5% (node, 7800 frames: 16.3 s with it, 15.5
 without, native 13.2), so there is no remove list.  Under node nothing
-waits, and Asyncify is left out.
+waits, and Asyncify is left out, but in a `PORT_ROLLBACK` build, whose
+game runs on Emscripten's fibers (docs/NETPLAY.md, "Rollback").
 
 **The page's waits** (`port/host/web.c`): main.c's pace is the browser's
 turns, each the next animation frame (a timer while the page is hidden),
@@ -2864,6 +2969,13 @@ executable.
   job on the .exe, and the macOS job on the app (and under Rosetta where
   the runner has it).  The Linux job also checks with `ldd` that neither
   libssl, libcrypto nor libstdc++ is needed of the system.
+- **Rollback** (docs/NETPLAY.md, "Rollback"): every package and the page
+  are built with `-DPORT_ROLLBACK=ON`, and each job runs
+  `--rollback-selftest` on its build (the page's: node's build of the
+  same module): the switch to the game's fiber and back (ucontext on
+  Linux, `port/host/rb_ctx.c`'s own on Windows and macOS, Emscripten's
+  fibers in WebAssembly), a stack and context taken and put back as a
+  snapshot does, and the libraries' sections holding their variables.
 
 Checked here (2026-12-12): the appimage job's steps in its container
 (`port/tools/ci/linux.Containerfile`, now with `libssl-dev` and `git`),
@@ -3180,7 +3292,7 @@ them in full):
   (written: `--scale`, `--msaa`, above);
 - `--hd-text [FONT]` (`--no-hd-text`): the game's text from an outline
   font fitted to its bitmap fonts' metrics (written, above; the debug
-  menu's text not yet seen);
+  menus' text too, `--debug-menu`);
 - `--hd-hud` (`--no-hd-hud`): the HUD's line art as vectors (written:
   "The HUD's line art", above);
 - the PlayStation's artefacts optional: sub-pixel vertices, perspective-
@@ -3220,39 +3332,36 @@ them in full):
   which Mednafen's GPU draws as the port, and twoplayer's `.timing.txt`,
   the second player's terrain light that the vertical blank's interrupt
   changes inside 53F38's loop in the emulator).
-- **The debug menus' string tables** (8E34's lists' `unkC`: `D_8008FF04`,
-  `D_8008FF28`, `D_8009025C`, `D_80090270`, `D_800902F4`, `D_8009030C`,
-  `D_801F8668`, `D_801F8694`): arrays of `char *` no C declares, which
-  exe_data copies as bytes, 4-byte pointers that a 64-bit host reads as 8;
-  the debug menu and the sound test would read wild pointers for those
-  values (not reached by the scripts).  exe_data types such data by the
-  type of the pointer that reaches it only when that type has no pointers
-  (the pads' button tables, for a big-endian host).
-- **The game's heap**: twice the PlayStation's words on the port ("The
-  sanitizers' reports", above): with the PlayStation's it ran short on the
-  64-bit host in the third mission (missions.us.txt, frame 8534: 53F38's
-  `func_80065EF4` taking an `UnkStruct_80063880` off the bottom sets
-  `unkDB6EC`, and `func_800130C8` ends the mission loop with state 0x2F).
-  Its allocations are word-aligned, so the sanitizer build leaves
-  alignment out, and a host that traps on unaligned 8-byte loads would
-  need them 8-aligned (the wrappers in each file round the sizes their own
-  way).
-- **Widescreen**: the land's fan (259C4's `func_80035BA8`) short of
-  21:9's outer 4.4 degrees past about 0x250 units; widening it means
-  drawing cells the game's map state hasn't prepared (their fog, CLUT and
-  light are kept in the cells), so it needs that state computed on the
-  host's side.
-- **eu**: runs mission1.eu.txt to its end, the emulator's frame for frame
-  but for the emulator's own wrong pixels (`make port-check`, above).
 - **Determinism**: the game's variables against the emulator's RAM
   (`make port-ram-check`) agree in every script of us's and eu's but for
-  the allow list's one entry (the looping sounds' voices, libsnd's choice
+  the allow list's entries (the looping sounds' voices, libsnd's choice
   by the SPU's envelopes: the emulator's ENVX is dfsound's late one,
-  "References" above, so it stays); the GL
+  "References" above, so it stays; the level's heap measures, in even
+  words on the port); the GL
   renderer's pictures on radeonsi with delta colour compression and its
   background shader variants (a frame now and then, "Determinism" above); the two
   unset reads MemorySanitizer finds (harmless with locals zeroed).
-- **Frame rate**: the corners whose screen position the game changes on
-  the CPU after the GTE (about 1 in 10) moved from what it does to them; the
-  holds read from the game's step instead of guessed ("Frame rate").
-- The enhancements above; the page's "Left to do" ("WebAssembly").
+- **Performance**: in-between images on a 120 Hz display with the CPU
+  throttled 6x ("Performance", the ceiling's measurements and the three
+  things it needs).
+- **The page**: a second pad's buttons on the touch overlay (only pad
+  1's).
+- **Enhancements**: resource packs at scale 1 and in the software
+  renderer; the HUD's compass letters and many-coloured image interiors
+  ("The HUD's line art").
+
+Only the user can check these (they need a console, a machine or a
+service this one hasn't):
+
+- the drive's timing (`--drive-timing`) and `--card-timing`'s pace
+  against a console, and a real BIOS's card functions (above);
+- the CPU's and GPU's share on a real laptop, in-between frames on a
+  real display above 60 Hz, the touch controls on a real phone or
+  tablet ("WebAssembly");
+- CI's first run of the Windows and macOS jobs (with rollback's
+  self-test there), the app on a real Mac, the GL renderer on Windows
+  (wine gives no GL context here);
+- a match between two networks across the internet, and the page in
+  Safari (docs/NETPLAY.md).
+
+Not done, by decision: notarization of the macOS app.

@@ -59,7 +59,7 @@ reach, so read the cells, not the record, to see a whole sheet.
 |  | 1 | the vehicle's name (SIDEWINDER) |
 |  | 2 | SPEED, ARMOR, SHIELDS, SHELLS, NOTES; the notes in green (HOVER / STRAFE / FIXED TURRET, SPECIAL: QUAD PHOENIX) |
 | HUD (1640-7799) | 2 | messages in the middle (FOLLOW RED ARROW, MINE FIELD DETECTED, GAME OVER), the weapon at the top left and its name sliding in (CHAIN GUN, CANNON : 2, PHOENIX MISSILES : 2, MARK 1 LASER, ION CANNON, PLASMA CANNON) |
-| debug menu (8E34's `func_8001A0E4`, 34B68's line) | 1, 2 | not reached by the run |
+| debug menu (8E34's `func_800194E8`, `--debug-menu`) | 0, 1, 2 | its title (STEELREIGN 1.4, TEST SOUNDS), the items (SUPER SHIELDS:, SPLIT SCREEN:, ...) and their values (NO, TOP/BOTTOM, INTRO, BFXLEVEL0, 96): all the outline font's, us and eu |
 
 **Text that isn't text.**  The briefing (the mission's name, its
 paragraphs, the map's labels), LOADING, the title logo and the button
@@ -172,7 +172,11 @@ without `--hd-text`; the sound the same with and without; `make
 gl-check` (both GL 3.3 and ES 3.0) still every frame exact.  Side by side
 shots: the developer's `scratch/fonts/` (not committed).
 
-**Not done**: the debug menu isn't reached by any input script, so its
-text (fonts 1 and 2, through the same routine) hasn't been seen; eu has
-the same fonts' tables (not run yet); a weight option (DozerEncore's
+The debug menu, reached with `--debug-menu` (docs/PORT.md, "Skipping
+the logos and the introductions"), is drawn through the same routine:
+its title, items and values, in us and in eu, all come out of the
+outline font, with the bitmap's glyphs nowhere left (scale 3, side by
+side with `--no-hd-text`).
+
+**Not done**: a weight option (DozerEncore's
 `PORT_HD_TEXT_WEIGHT`) and a per-font `FONT`.
