@@ -138,33 +138,22 @@ static int32_t map_get(const Map *m, uint64_t key) {
     return s && s->gen == m->cur ? s->v : -1;
 }
 
-/* key's value (0 if it has none), and one more kept */
-static int32_t map_inc(Map *m, uint64_t key) {
-    MapSlot *s = map_slot(m, key);
-    if (!s)
-        return 0;
-    if (s->gen != m->cur) {
-        s->gen = m->cur;
-        s->k = key;
-        s->v = 0;
-    }
-    return s->v++;
-}
-
 /* ------------------------------------------------------------------ */
 /* what the GTE projected */
 
 typedef struct {
     double c[3];          /* in the camera's space: TR + R V / 4096 */
-    float h, ofx, ofy;    /* the projection: H, OFX and OFY in pixels */
-    int32_t ofxr, ofyr;   /* OFX and OFY as the GTE has them (16.16) */
     const void *src;      /* where V came from (NULL: not an SVECTOR in memory, or on the stack) */
-    uint32_t n;           /* how many projections of src came before in the frame */
+    float ofx, ofy;       /* the projection: OFX and OFY in pixels (and H below) */
+    int32_t ofxr, ofyr;   /* OFX and OFY as the GTE has them (16.16) */
+    uint32_t n;           /* how many projections of src came before in the build */
+    uint32_t sxy;         /* its screen position, as stored */
+    int32_t prev, next;   /* the vertices of src's projections before and after it (n - 1, n + 1), -1 none */
+    uint16_t h;
     int16_t view;         /* the view (port_view) the vertex was projected under, -1 none */
     uint8_t stored;       /* its screen position was stored */
     uint8_t used;         /* a primitive's corner is it */
     uint8_t world;        /* projected with the view's own matrix: V is a point of the world */
-    uint32_t sxy;         /* its screen position, as stored */
 } Vtx;
 
 typedef struct {
@@ -216,8 +205,17 @@ typedef struct {
     int nv, vcap;
     View views[MAX_VIEWS];
     int nviews;
-    Map names;            /* (src, n, view) to vtx, made when first needed */
+    Map names;            /* (src, n, view) to vtx, made when first needed (names_make) */
     int names_made;
+    /* the names as the recorder left them: src to its last projection's
+       vertex (the build's b_count, kept when the frame has one build with
+       vertices and it was never full), the others back along Vtx.prev */
+    Map counts;
+    int counts_ok, counts_off, builds;
+    int32_t *stored;      /* its vertices stored, in the order they first were */
+    int nstored, scap;
+    int32_t *spr;         /* its primitives that are or may become sprites (sprite()) */
+    int nspr, sprcap;
     Map values;           /* SXY to the last vtx stored with it, not used by a corner */
     int values_made;
 } Frame;
@@ -237,7 +235,11 @@ static View bviews[MAX_VIEWS];
 static int bnviews;
 static Map b_addr;            /* where a screen position was stored, to its vtx */
 static Map b_value;           /* a screen position, to the last vtx stored with it */
-static Map b_count;           /* src to the projections of it so far */
+static Map b_count;           /* src to its last projection's vertex */
+static int b_full;            /* b_count had no room for a src */
+static int b_named;           /* the build's vertices with a src */
+static int32_t *b_stored;     /* the build's vertices stored, in the order they first were */
+static int b_nstored, b_scap;
 static int32_t fifo[3] = {-1, -1, -1}; /* SXY0-SXY2's vertices */
 static const void *vsrc[3];   /* where V0-V2 came from */
 static int pending_from = -1; /* the first primitive of `recording` whose vtx are the build's */
@@ -281,7 +283,7 @@ static struct {
         uint16_t h;
     } raw;
     double r[9], t[3];
-    float ofx, ofy, h;
+    float ofx, ofy;
     int nviews;
     uint8_t world;
     int ok;
@@ -310,7 +312,6 @@ static int32_t new_vtx(const PsxGte *g, int i) {
             pc.t[k] = (double) g->vec[0][k];
         pc.ofx = (float) (g->ofx / 65536.0);
         pc.ofy = (float) (g->ofy / 65536.0);
-        pc.h = (float) g->h;
         pc.nviews = bnviews;
         pc.world = 0;
         if (bnviews > 0) {
@@ -331,11 +332,32 @@ static int32_t new_vtx(const PsxGte *g, int i) {
     }
     x->ofx = pc.ofx;
     x->ofy = pc.ofy;
-    x->h = pc.h;
+    x->h = pc.raw.h;
     x->ofxr = pc.raw.ofx;
     x->ofyr = pc.raw.ofy;
     x->src = vsrc[i];
-    x->n = x->src ? (uint32_t) map_inc(&b_count, (uint64_t) (uintptr_t) x->src) : 0;
+    x->n = 0;
+    x->prev = x->next = -1;
+    if (x->src) {
+        /* its name: how many projections of src came before, the last of
+           them its prev */
+        MapSlot *s = map_slot(&b_count, (uint64_t) (uintptr_t) x->src);
+        b_named++;
+        if (!s) {
+            b_full = 1;
+        } else {
+            if (s->gen != b_count.cur) {
+                s->gen = b_count.cur;
+                s->k = (uint64_t) (uintptr_t) x->src;
+            } else {
+                x->prev = s->v;
+                bv[s->v].next = bnv;
+                x->n = bv[s->v].n + 1;
+                b_full |= x->n >= 4096; /* (names_make's keys could meet: n above the address's bits) */
+            }
+            s->v = bnv;
+        }
+    }
     x->view = (int16_t) (bnviews - 1);
     x->world = pc.world;
     x->stored = x->used = 0;
@@ -367,7 +389,16 @@ static void w_store(void *dst, unsigned reg) {
     uint32_t v;
     memcpy(&v, dst, 4);
     x->sxy = v;
-    x->stored = 1;
+    if (!x->stored) {
+        if (b_nstored == b_scap) {
+            b_scap = b_scap ? b_scap * 2 : 4096;
+            b_stored = realloc(b_stored, (size_t) b_scap * sizeof *b_stored);
+            if (!b_stored)
+                port_fatal("interpolate: out of memory\n");
+        }
+        b_stored[b_nstored++] = i;
+        x->stored = 1;
+    }
     map_put(&b_addr, (uint64_t) (uintptr_t) dst, i);
     map_put(&b_value, (uint64_t) v | (1ull << 40), i);
 }
@@ -440,9 +471,36 @@ static void build_done(void) {
         }
         if (bnv)
             memcpy(f->vtx + off, bv, (size_t) bnv * sizeof *bv);
-        for (int i = 0; i < bnv; i++)
-            if (f->vtx[off + i].view >= 0)
-                f->vtx[off + i].view = (int16_t) (f->vtx[off + i].view + f->nviews);
+        for (int i = 0; i < bnv; i++) {
+            Vtx *x = &f->vtx[off + i];
+            if (x->view >= 0)
+                x->view = (int16_t) (x->view + f->nviews);
+            if (x->next >= 0)
+                x->next += off;
+            if (x->prev >= 0)
+                x->prev += off;
+        }
+        if (f->nstored + b_nstored > f->scap) {
+            f->scap = f->nstored + b_nstored + 1024;
+            f->stored = realloc(f->stored, (size_t) f->scap * sizeof *f->stored);
+            if (!f->stored)
+                port_fatal("interpolate: out of memory\n");
+        }
+        for (int i = 0; i < b_nstored; i++)
+            f->stored[f->nstored++] = b_stored[i] + off;
+        /* the build's names kept for the frame (a frame of one build with
+           vertices: (src, n) is then one vertex; names_make's map, made of
+           fewer than half its room's keys, would have had room for each) */
+        if (bnv && !f->builds++ && !b_full && b_named < (int) (b_count.cap / 2)) {
+            Map m = f->counts;
+            f->counts = b_count;
+            b_count = m;
+            b_count.local = 1;
+            f->counts_ok = 1;
+            f->counts_off = off;
+        } else if (bnv) {
+            f->counts_ok = 0;
+        }
         for (int i = 0; i < bnviews && f->nviews < MAX_VIEWS; i++)
             f->views[f->nviews++] = bviews[i];
         for (int i = pending_from; i < f->np; i++)
@@ -460,6 +518,7 @@ static void build_done(void) {
     map_clear(&b_addr);
     map_clear(&b_value);
     map_clear(&b_count);
+    b_full = b_named = b_nstored = 0;
 }
 
 static void w_prim(const void *prim) {
@@ -480,6 +539,30 @@ static uint32_t step_vblank;    /* when */
 void port_interp_step(int step) {
     step_told = step > 0 ? step : 0;
     step_vblank = port_vblanks;
+}
+
+/* a sprite: a quad with none of its corners found (prim_move's billboard) */
+static int sprite(const RPrim *r) {
+    if (r->kind != R_POLY || r->p.nverts != 4 || r->glyph)
+        return 0;
+    for (int k = 0; k < 4; k++)
+        if (r->vtx[k] >= 0)
+            return 0;
+    return 1;
+}
+
+/* f's primitive i noted if it is a sprite (its corners are only ever lost
+   after, so the list holds every one) */
+static void spr_note(Frame *f, int i) {
+    if (!sprite(&f->prims[i]))
+        return;
+    if (f->nspr == f->sprcap) {
+        f->sprcap = f->sprcap ? f->sprcap * 2 : 256;
+        f->spr = realloc(f->spr, (size_t) f->sprcap * sizeof *f->spr);
+        if (!f->spr)
+            port_fatal("interpolate: out of memory\n");
+    }
+    f->spr[f->nspr++] = i;
 }
 
 static Frame *frame_for(int x0, int y0, int x1, int y1) {
@@ -505,6 +588,8 @@ static Frame *frame_for(int x0, int y0, int x1, int y1) {
         f->nv = 0;
         f->nviews = 0;
         f->names_made = f->values_made = 0;
+        f->counts_ok = f->builds = 0;
+        f->nstored = f->nspr = 0;
         f->vram_op = 0;
         f->complete = 0;
         f->shown = 0;
@@ -523,9 +608,13 @@ static Frame *frame_for(int x0, int y0, int x1, int y1) {
     if (recording != f) {
         /* (what the last frame drew since its vertices came in loses them) */
         if (recording && pending_from >= 0)
-            for (int i = pending_from; i < recording->np; i++)
-                recording->prims[i].vtx[0] = recording->prims[i].vtx[1] = recording->prims[i].vtx[2] =
-                    recording->prims[i].vtx[3] = -1;
+            for (int i = pending_from; i < recording->np; i++) {
+                RPrim *r = &recording->prims[i];
+                int was = sprite(r);
+                r->vtx[0] = r->vtx[1] = r->vtx[2] = r->vtx[3] = -1;
+                if (!was)
+                    spr_note(recording, i);
+            }
         recording = f;
         pending_from = -1;
     }
@@ -617,6 +706,7 @@ static void r_polygon(void *ctx, const PsxPrim *p) {
     r->p = *p;
     note_hints(r, p);
     find_vertices(r, p, 0);
+    spr_note(f, (int) (r - f->prims));
     r->slot = f->nslots;
     f->nslots += 4;
     if (glr)
@@ -751,6 +841,7 @@ PsxRenderer host_interp_wrap(PsxRenderer r, void *gl) {
     map_clear(&b_addr);
     map_clear(&b_value);
     map_clear(&b_count);
+    b_full = b_named = b_nstored = 0;
     if (getenv("PORT_INTERP_DEBUG"))
         interp_debug = 1;
     PsxRenderer w = {NULL, p_polygon, p_line, p_rect, p_fill, r_vram_write, r_vram_read, r_vram_copy, r_display};
@@ -787,6 +878,35 @@ static void names_make(Frame *f) {
             map_put(&f->names, name_key(x), i);
     }
     f->names_made = 1;
+}
+
+/* the vertex of d named as x is (names_make's map's, checked), NULL none:
+   by the names the recorder left in d, from where the last look for src
+   left off along its projections (the looks go up in n: a step or so
+   each), else from the map, made then */
+static const Vtx *name_find(Frame *d, const Vtx *x) {
+    if (d->counts_ok) {
+        MapSlot *s = map_slot(&d->counts, (uint64_t) (uintptr_t) x->src);
+        if (!s || s->gen != d->counts.cur)
+            return NULL;
+        int32_t k = s->v + d->counts_off, j;
+        uint32_t at = d->vtx[k].n;
+        if ((at > x->n ? at - x->n : x->n - at) <= 64) {
+            while (d->vtx[k].n > x->n && (j = d->vtx[k].prev) >= 0)
+                k = j;
+            while (d->vtx[k].n < x->n && (j = d->vtx[k].next) >= 0)
+                k = j;
+            s->v = k - d->counts_off;
+            const Vtx *o = &d->vtx[k];
+            return o->n == x->n && o->view == x->view ? o : NULL;
+        }
+    }
+    names_make(d);
+    int32_t k = map_get(&d->names, name_key(x));
+    if (k < 0)
+        return NULL;
+    const Vtx *o = &d->vtx[k];
+    return o->src == x->src && o->n == x->n && o->view == x->view ? o : NULL;
 }
 
 static void values_make(Frame *f) {
@@ -840,6 +960,26 @@ static int proj(const Vtx *x, const double c[3], double *sx, double *sy) {
     *sx = *sx < -1024 ? -1024 : *sx > 1023 ? 1023 : *sx;
     *sy = *sy < -1024 ? -1024 : *sy > 1023 ? 1023 : *sy;
     return clamped;
+}
+
+/* proj's clamped, without its divide where the screen's edges are plainly
+   away: ofx + X h / z against -1024 and 1023 as X h against (edge - ofx) z,
+   z > 0 (proj's own when within a hair of an edge, where its roundings
+   could decide) */
+static int proj_clamped(const Vtx *x, const double c[3]) {
+    if (c[0] < -32768 || c[0] > 32767 || c[1] < -32768 || c[1] > 32767 || c[2] * 2 <= x->h)
+        return 1;
+    double z = c[2] > 65535 ? 65535 : c[2];
+    double ex = c[0] * x->h, ey = c[1] * x->h;
+    double lx = (-1024 - x->ofx) * z, hx = (1023 - x->ofx) * z;
+    double ly = (-1024 - x->ofy) * z, hy = (1023 - x->ofy) * z;
+    double m = (fabs(ex) + fabs(ey) + (4096 + fabs(x->ofx) + fabs(x->ofy)) * z) * 1e-9;
+    if (ex - lx > m && hx - ex > m && ey - ly > m && hy - ey > m)
+        return 0;
+    if (ex - lx < -m || hx - ex < -m || ey - ly < -m || hy - ey < -m)
+        return 1;
+    double px, py;
+    return proj(x, c, &px, &py);
 }
 
 /* where the GTE put camera-space c with x's projection, as it does it: IR1,
@@ -922,14 +1062,11 @@ static void hold_make(const Frame *d, const Frame *n) {
    far, its position worked out when needed (held_p) */
 static int previous(Frame *d, Frame *n, const Vtx *x, int i) {
     if (x->src && !x->world) {
-        int32_t k = map_get(&d->names, name_key(x));
-        if (k >= 0) {
-            const Vtx *o = &d->vtx[k];
-            if (o->src == x->src && o->n == x->n && o->view == x->view && !moved_far(o->c, x->c)) {
-                memcpy(pv_p[i], o->c, sizeof o->c);
-                st.by_name++;
-                return P_NAME;
-            }
+        const Vtx *o = name_find(d, x);
+        if (o && !moved_far(o->c, x->c)) {
+            memcpy(pv_p[i], o->c, sizeof o->c);
+            st.by_name++;
+            return P_NAME;
         }
     }
     if (x->view >= 0 && x->view < MAX_VIEWS && hold[x->view].ok) {
@@ -983,15 +1120,6 @@ static struct {
    none), in the same pass as the rest */
 static Map want;
 
-static int sprite(const RPrim *r) {
-    if (r->kind != R_POLY || r->p.nverts != 4 || r->glyph)
-        return 0;
-    for (int k = 0; k < 4; k++)
-        if (r->vtx[k] >= 0)
-            return 0;
-    return 1;
-}
-
 static const int8_t near9[9][2] = {{0, 0}, {-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
 
 /* sprite r's centre's value e (0-8) */
@@ -1005,11 +1133,18 @@ static uint64_t sprite_key(const RPrim *r, int e, float *cxf, float *cyf) {
     return (uint64_t) ((uint16_t) cx | (uint32_t) (uint16_t) cy << 16) | (1ull << 40);
 }
 
-/* want's values, for n's sprites; 0 when there are none */
+/* want's values, for n's sprites; 0 when there are none.  want_bits: a
+   filter of them, so that most vertices aren't looked for in the map */
+static uint64_t want_bits[256];
+
+static uint32_t want_bit(uint32_t sxy) {
+    return (sxy * 0x9E3779B1u) >> (32 - 14);
+}
+
 static int want_make(const Frame *n) {
     int ns = 0;
-    for (int i = 0; i < n->np; i++)
-        ns += sprite(&n->prims[i]);
+    for (int j = 0; j < n->nspr; j++)
+        ns += sprite(&n->prims[n->spr[j]]);
     if (!ns)
         return 0;
     uint32_t cap = 1024;
@@ -1021,19 +1156,40 @@ static int want_make(const Frame *n) {
         map_init(&want, cap);
     }
     map_clear(&want);
-    for (int i = 0; i < n->np; i++) {
-        const RPrim *r = &n->prims[i];
+    memset(want_bits, 0, sizeof want_bits);
+    for (int j = 0; j < n->nspr; j++) {
+        const RPrim *r = &n->prims[n->spr[j]];
         if (!sprite(r))
             continue;
         float cxf, cyf;
-        for (int e = 0; e < 9; e++)
-            map_put(&want, sprite_key(r, e, &cxf, &cyf), -1);
+        for (int e = 0; e < 9; e++) {
+            uint64_t key = sprite_key(r, e, &cxf, &cyf);
+            uint32_t b = want_bit((uint32_t) key);
+            want_bits[b >> 6] |= 1ull << (b & 63);
+            map_put(&want, key, -1);
+        }
     }
     return 1;
 }
 
+/* vertex i's record for the kept frame (pair.vs's, the next): where it was
+   (or, held, its view's map's), the projection, where it is */
+static void vrec_make(const Frame *n, int i) {
+    const Vtx *x = &n->vtx[i];
+    int how = pv_how[i];
+    float *o = pair.vs + 12 * pair.nrec;
+    vrec[i] = pair.nrec++;
+    for (int k = 0; k < 3; k++)
+        o[k] = how == P_HELD ? 0.0f : (float) pv_p[i][k], o[4 + k] = (float) x->c[k];
+    o[3] = x->h, o[7] = x->ofx, o[8] = x->ofy;
+    o[9] = how == P_HELD ? (float) (x->view + 1) : 0.0f;
+    o[10] = o[11] = 0;
+}
+
 /* recs: the vertices' records for the kept frame too (0: no room, the image
-   is replayed) */
+   is replayed).  Only the vertices stored are looked at (the others are
+   P_NONE), and only the ones a primitive's corner is get their records
+   here: a sprite's centre gets its own when keep_records finds it */
 static int pair_prep(Frame *d, Frame *n, int recs) {
     if (pair.d == d && pair.n == n && pair.dseq == d->seq && pair.nseq == n->seq && pair.dnv == d->nv &&
         pair.nnv == n->nv && pair.nnp == n->np && (pair.vrecs || !recs))
@@ -1049,25 +1205,27 @@ static int pair_prep(Frame *d, Frame *n, int recs) {
         if (!pv_how || !pv_p || !vrec)
             port_fatal("interpolate: out of memory\n");
     }
-    names_make(d);
+    if (!d->counts_ok)
+        names_make(d);
     hold_make(d, n);
     int sprites = recs && want_make(n);
+    pair.vs = vs, pair.nrec = 0;
     /* (the counts as the images add them: st's own put back after) */
     uint64_t s0[7] = {st.verts, st.by_name, st.by_world, st.too_far, st.unknown, st.mismatch, st.clamped};
-    int tried = 0, failed = 0, named = 0, unnamed = 0, nrec = 0;
-    for (int i = 0; i < n->nv; i++) {
+    int tried = 0, failed = 0, named = 0, unnamed = 0;
+    memset(pv_how, P_NONE, (size_t) n->nv);
+    for (int j = 0; j < n->nstored; j++) {
+        int i = n->stored[j];
         const Vtx *x = &n->vtx[i];
-        pv_how[i] = P_NONE;
         vrec[i] = -1;
-        if (!x->stored)
-            continue;
-        if (sprites && !x->used) { /* (values_make's map, as far as the sprites look in it) */
-            MapSlot *w = map_slot(&want, (uint64_t) x->sxy | (1ull << 40));
-            if (w && w->gen == want.cur)
-                w->v = i;
+        if (sprites && !x->used) { /* (values_make's map, as far as the sprites look in it: the last such vertex) */
+            uint32_t b = want_bit(x->sxy);
+            if ((want_bits[b >> 6] >> (b & 63)) & 1) {
+                MapSlot *w = map_slot(&want, (uint64_t) x->sxy | (1ull << 40));
+                if (w && w->gen == want.cur && w->v < i)
+                    w->v = i;
+            }
         }
-        double px, py;
-        int clamped = proj(x, x->c, &px, &py);
         int16_t sx = (int16_t) x->sxy, sy = (int16_t) (x->sxy >> 16);
         int gx, gy;
         proj_gte(x, x->c, &gx, &gy);
@@ -1077,7 +1235,7 @@ static int pair_prep(Frame *d, Frame *n, int recs) {
         }
         /* where the GTE's clamps have it (too near, too far out), its
            corners go with the primitive's others */
-        if (clamped) {
+        if (proj_clamped(x, x->c)) {
             st.clamped++;
             continue;
         }
@@ -1090,17 +1248,8 @@ static int pair_prep(Frame *d, Frame *n, int recs) {
         }
         pv_how[i] = (int8_t) how;
         failed += how == P_LOST;
-        if (how != P_LOST && recs) {
-            /* its record: where it was (or, held, its view's map's), the
-               projection, where it is */
-            float *o = vs + 12 * nrec;
-            vrec[i] = nrec++;
-            for (int k = 0; k < 3; k++)
-                o[k] = how == P_HELD ? 0.0f : (float) pv_p[i][k], o[4 + k] = (float) x->c[k];
-            o[3] = x->h, o[7] = x->ofx, o[8] = x->ofy;
-            o[9] = how == P_HELD ? (float) (x->view + 1) : 0.0f;
-            o[10] = o[11] = 0;
-        }
+        if (how != P_LOST && recs && x->used)
+            vrec_make(n, i);
     }
     uint64_t s1[7] = {st.verts, st.by_name, st.by_world, st.too_far, st.unknown, st.mismatch, st.clamped};
     pair.verts = s1[0] - s0[0], pair.by_name = s1[1] - s0[1], pair.by_world = s1[2] - s0[2];
@@ -1110,7 +1259,7 @@ static int pair_prep(Frame *d, Frame *n, int recs) {
     st.mismatch = s0[5], st.clamped = s0[6];
     pair.d = d, pair.n = n, pair.dseq = d->seq, pair.nseq = n->seq;
     pair.dnv = d->nv, pair.nnv = n->nv, pair.nnp = n->np;
-    pair.vrecs = recs, pair.nrec = nrec, pair.vs = vs;
+    pair.vrecs = recs;
     pair.kept = 0;
     /* a cut: most vertices lost, or many, with many of the models' not
        found by their names (a camera's snap: mission1's frames 2892 and
@@ -1372,8 +1521,10 @@ static int keep_records(Frame *d, Frame *n, int slot) {
             float cxf = 0, cyf = 0;
             for (int e = 0; e < 9 && found < 0; e++)
                 found = map_get(&want, sprite_key(r, e, &cxf, &cyf));
-            if (found < 0 || vrec[found] < 0)
+            if (found < 0 || pv_how[found] <= P_LOST)
                 continue;
+            if (vrec[found] < 0)
+                vrec_make(n, found);
             double ext = 0;
             for (int k = 0; k < 4; k++) {
                 float ox = p->v[k].x - p->st.ofs_x - cxf, oy = p->v[k].y - p->st.ofs_y - cyf;
@@ -1467,6 +1618,7 @@ static void rec_set(int on) {
     map_clear(&b_addr);
     map_clear(&b_value);
     map_clear(&b_count);
+    b_full = b_named = b_nstored = 0;
     cur_prim = NULL;
     if (on) {
         const PortGteWatch *pw = host_precise_watch();
