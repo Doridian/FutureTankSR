@@ -149,7 +149,8 @@ typedef struct {
     uint32_t n;           /* how many projections of src came before in the build */
     uint32_t sxy;         /* its screen position, as stored */
     uint32_t gsxy;        /* as the GTE made it (GSXY_NONE: proj_gte's to work out) */
-    int32_t prev, next;   /* the vertices of src's projections before and after it (n - 1, n + 1), -1 none */
+    int32_t prev, next;   /* the vertices of src's projections before and after it (n - 1, n + 1), -1 none;
+                             the first's prev is -2 - the last's (new_vtx) */
     uint16_t h;
     int16_t view;         /* the view (port_view) the vertex was projected under, -1 none */
     uint8_t stored;       /* its screen position was stored */
@@ -166,27 +167,28 @@ typedef struct {
 
 #define MAX_VIEWS 4
 
-/* a recorded primitive */
+/* a recorded primitive (what the kept frame's slots need of it first, in
+   its first cache line with p's op, flags and nverts: keep_records' pass) */
 enum { R_POLY, R_LINE, R_RECT, R_FILL };
 typedef struct {
     uint8_t kind;
-    PsxPrim p;
-    int fx, fy, fw, fh;   /* a fill */
-    uint16_t fcolor;
-    int32_t vtx[4];       /* the frame's Vtx of each corner, -1 none */
     /* its hints (p.hint's chain, gpu.h) by kind, the chain itself gone by
        the time it is drawn again: the wide picture's side, the glyph (a
        static table's: hdtext.c), the HUD's image or shape (hdhud.c's, static too) */
     int8_t side;
     uint8_t world, wide_only; /* the wide picture's draw call (psxgl_wide_state) */
-    const PsxGlGlyph *glyph;
-    const PsxGlHud *hud;
-    /* the precise path's hint (port/host/precise.c), kept: its offsets are
-       added to the move, its depths kept (pre.world 0: none) */
-    PsxGlPrecise pre;
     /* its corners' first slot in the kept frame's moves (psxgl_keep_prim;
        -1: none, drawn by the renderer in a way the moves can't follow) */
     int32_t slot;
+    int32_t vtx[4];       /* the frame's Vtx of each corner, -1 none */
+    const PsxGlGlyph *glyph;
+    const PsxGlHud *hud;
+    PsxPrim p;
+    int fx, fy, fw, fh;   /* a fill */
+    uint16_t fcolor;
+    /* the precise path's hint (port/host/precise.c), kept: its offsets are
+       added to the move, its depths kept (pre.world 0: none) */
+    PsxGlPrecise pre;
 } RPrim;
 
 /* a frame: what is drawn into one buffer (a drawing area) between flips */
@@ -208,9 +210,9 @@ typedef struct {
     int nviews;
     Map names;            /* (src, n, view) to vtx, made when first needed (names_make) */
     int names_made;
-    /* the names as the recorder left them: src to its last projection's
+    /* the names as the recorder left them: src to its first projection's
        vertex (the build's b_count, kept when the frame has one build with
-       vertices and it was never full), the others back along Vtx.prev */
+       vertices and it was never full), the others along Vtx.next and prev */
     Map counts;
     int counts_ok, counts_off, builds;
     int32_t *stored;      /* its vertices stored, in the order they first were */
@@ -236,7 +238,7 @@ static View bviews[MAX_VIEWS];
 static int bnviews;
 static Map b_addr;            /* where a screen position was stored, to its vtx */
 static Map b_value;           /* a screen position, to the last vtx stored with it */
-static Map b_count;           /* src to its last projection's vertex */
+static Map b_count;           /* src to its first projection's vertex */
 static int b_full;            /* b_count had no room for a src */
 static int b_named;           /* the build's vertices with a src */
 static int32_t *b_stored;     /* the build's vertices stored, in the order they first were */
@@ -343,22 +345,25 @@ static int32_t new_vtx(const PsxGte *g, int i) {
     x->prev = x->next = -1;
     if (x->src) {
         /* its name: how many projections of src came before, the last of
-           them its prev */
+           them its prev (b_count has src's first, whose prev is -2 - the
+           last's) */
         MapSlot *s = map_slot(&b_count, (uint64_t) (uintptr_t) x->src);
         b_named++;
         if (!s) {
             b_full = 1;
-        } else {
-            if (s->gen != b_count.cur) {
-                s->gen = b_count.cur;
-                s->k = (uint64_t) (uintptr_t) x->src;
-            } else {
-                x->prev = s->v;
-                bv[s->v].next = bnv;
-                x->n = bv[s->v].n + 1;
-                b_full |= x->n >= 4096; /* (names_make's keys could meet: n above the address's bits) */
-            }
+        } else if (s->gen != b_count.cur) {
+            s->gen = b_count.cur;
+            s->k = (uint64_t) (uintptr_t) x->src;
             s->v = bnv;
+            x->prev = -2 - bnv;
+        } else {
+            Vtx *f = &bv[s->v];
+            int32_t last = -2 - f->prev;
+            x->prev = last;
+            bv[last].next = bnv;
+            x->n = bv[last].n + 1;
+            f->prev = -2 - bnv;
+            b_full |= x->n >= 4096; /* (names_make's keys could meet: n above the address's bits) */
         }
     }
     x->view = (int16_t) (bnviews - 1);
@@ -478,15 +483,22 @@ static void build_done(void) {
     Frame *f = recording;
     if (f && pending_from >= 0) {
         int off = f->nv;
-        if (f->nv + bnv > f->vcap) {
-            f->vcap = f->nv + bnv + 1024;
-            f->vtx = realloc(f->vtx, (size_t) f->vcap * sizeof *f->vtx);
-            if (!f->vtx)
-                port_fatal("interpolate: out of memory\n");
+        if (!off) { /* (the frame's first: the build's buffers become its own) */
+            Vtx *t = f->vtx;
+            int c = f->vcap;
+            f->vtx = bv, f->vcap = bvcap;
+            bv = t, bvcap = c;
+        } else {
+            if (f->nv + bnv > f->vcap) {
+                f->vcap = f->nv + bnv + 1024;
+                f->vtx = realloc(f->vtx, (size_t) f->vcap * sizeof *f->vtx);
+                if (!f->vtx)
+                    port_fatal("interpolate: out of memory\n");
+            }
+            if (bnv)
+                memcpy(f->vtx + off, bv, (size_t) bnv * sizeof *bv);
         }
-        if (bnv)
-            memcpy(f->vtx + off, bv, (size_t) bnv * sizeof *bv);
-        for (int i = 0; i < bnv; i++) {
+        for (int i = 0; (off || f->nviews) && i < bnv; i++) {
             Vtx *x = &f->vtx[off + i];
             if (x->view >= 0)
                 x->view = (int16_t) (x->view + f->nviews);
@@ -494,15 +506,24 @@ static void build_done(void) {
                 x->next += off;
             if (x->prev >= 0)
                 x->prev += off;
+            else if (x->prev < -1)
+                x->prev -= off;
         }
-        if (f->nstored + b_nstored > f->scap) {
-            f->scap = f->nstored + b_nstored + 1024;
-            f->stored = realloc(f->stored, (size_t) f->scap * sizeof *f->stored);
-            if (!f->stored)
-                port_fatal("interpolate: out of memory\n");
+        if (!off && !f->nstored) {
+            int32_t *t = f->stored;
+            int c = f->scap;
+            f->stored = b_stored, f->scap = b_scap, f->nstored = b_nstored;
+            b_stored = t, b_scap = c;
+        } else {
+            if (f->nstored + b_nstored > f->scap) {
+                f->scap = f->nstored + b_nstored + 1024;
+                f->stored = realloc(f->stored, (size_t) f->scap * sizeof *f->stored);
+                if (!f->stored)
+                    port_fatal("interpolate: out of memory\n");
+            }
+            for (int i = 0; i < b_nstored; i++)
+                f->stored[f->nstored++] = b_stored[i] + off;
         }
-        for (int i = 0; i < b_nstored; i++)
-            f->stored[f->nstored++] = b_stored[i] + off;
         /* the build's names kept for the frame (a frame of one build with
            vertices: (src, n) is then one vertex; names_make's map, made of
            fewer than half its room's keys, would have had room for each) */
@@ -518,7 +539,7 @@ static void build_done(void) {
         }
         for (int i = 0; i < bnviews && f->nviews < MAX_VIEWS; i++)
             f->views[f->nviews++] = bviews[i];
-        for (int i = pending_from; i < f->np; i++)
+        for (int i = pending_from; off && i < f->np; i++)
             for (int k = 0; k < 4; k++)
                 if (f->prims[i].vtx[k] >= 0)
                     f->prims[i].vtx[k] += off;
@@ -896,9 +917,9 @@ static void names_make(Frame *f) {
 }
 
 /* the vertex of d named as x is (names_make's map's, checked), NULL none:
-   by the names the recorder left in d, from where the last look for src
-   left off along its projections (the looks go up in n: a step or so
-   each), else from the map, made then */
+   by the names the recorder left in d, src's first projection or where the
+   last look for it left off, along its projections (the looks go up in n:
+   a step each), else from the map, made then */
 static const Vtx *name_find(Frame *d, const Vtx *x) {
     if (d->counts_ok) {
         MapSlot *s = map_slot(&d->counts, (uint64_t) (uintptr_t) x->src);
@@ -955,9 +976,12 @@ static Move *mv;
 static int mvcap;
 
 static int moved_far(const double a[3], const double b[3]) {
-    double d = sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
-    double r = sqrt(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]);
-    return d > r * 0.25 + 32.0;
+    double d2 = (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]);
+    double r2 = b[0] * b[0] + b[1] * b[1] + b[2] * b[2];
+    /* (plainly not, without the roots: (r / 4 + 32)^2 is at least r^2 / 16 + 32^2) */
+    if (d2 < (r2 * 0.0625 + 1024.0) * 0.999)
+        return 0;
+    return sqrt(d2) > sqrt(r2) * 0.25 + 32.0;
 }
 
 /* where the GTE puts camera-space c with x's projection, in floating point:
@@ -978,20 +1002,19 @@ static int proj(const Vtx *x, const double c[3], double *sx, double *sy) {
 }
 
 /* proj's clamped, without its divide where the screen's edges are plainly
-   away: ofx + X h / z against -1024 and 1023 as X h against (edge - ofx) z,
-   z > 0 (proj's own when within a hair of an edge, where its roundings
-   could decide) */
+   away: ofx + X h / z against -1024 and 1023 as X h + ofx z against their
+   z times, z > 0 (proj's own within 1 of an edge, a 1 / z of a pixel,
+   where its roundings could decide: those here are under 1e-5, X h and
+   ofx z each under 2^31) */
 static int proj_clamped(const Vtx *x, const double c[3]) {
     if (c[0] < -32768 || c[0] > 32767 || c[1] < -32768 || c[1] > 32767 || c[2] * 2 <= x->h)
         return 1;
     double z = c[2] > 65535 ? 65535 : c[2];
-    double ex = c[0] * x->h, ey = c[1] * x->h;
-    double lx = (-1024 - x->ofx) * z, hx = (1023 - x->ofx) * z;
-    double ly = (-1024 - x->ofy) * z, hy = (1023 - x->ofy) * z;
-    double m = (fabs(ex) + fabs(ey) + (4096 + fabs(x->ofx) + fabs(x->ofy)) * z) * 1e-9;
-    if (ex - lx > m && hx - ex > m && ey - ly > m && hy - ey > m)
+    double ux = c[0] * x->h + x->ofx * z, uy = c[1] * x->h + x->ofy * z;
+    double lo = -1024 * z, hi = 1023 * z;
+    if (ux > lo + 1 && ux < hi - 1 && uy > lo + 1 && uy < hi - 1)
         return 0;
-    if (ex - lx < -m || hx - ex < -m || ey - ly < -m || hy - ey < -m)
+    if (ux < lo - 1 || ux > hi + 1 || uy < lo - 1 || uy > hi + 1)
         return 1;
     double px, py;
     return proj(x, c, &px, &py);
