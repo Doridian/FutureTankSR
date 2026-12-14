@@ -1011,7 +1011,7 @@ void psxgl__flush_batch(PsxGl *gl, GlBatch *b, const GlDest *d) {
            read before it was done now and then on radeonsi with delta
            colour compression: docs/PORT.md, "Determinism".) */
         GLuint dst = d->copy_tex;
-#ifndef __EMSCRIPTEN__ /* (WebGL 2 has none: tex_barrier stays 0) */
+#if !defined(__EMSCRIPTEN__) && !defined(__APPLE__) /* (WebGL 2 and macOS have none: tex_barrier stays 0) */
         if (gl->tex_barrier && d->tex) {
             glTextureBarrier();
             dst = d->tex;
