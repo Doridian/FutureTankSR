@@ -454,7 +454,7 @@ in NOTICES.md.
       throughout: the game's own frame where it is heavy (14-15 ms at 6x:
       DrawOTag and the SPU), which is good enough as it is (the user's
       decision, 2026-12-13: not cut further).
-- [ ] **The in-between images' vertex moves on the GPU**: `move_vertices`
+- [x] **The in-between images' vertex moves on the GPU**: `move_vertices`
       (port/host/interp.c), every recorded vertex projected again on the
       CPU for each in-between image, the larger part of an image's cost
       since the kept frames (0.85 of its 1.3 s in the sixth round's
@@ -462,12 +462,29 @@ in NOTICES.md.
       positions in the two frames and the two views, with the replay's
       rules (unnamed vertices held, sprites by their centre, cuts skipped)
       kept; the in-between pictures within the kept path's tolerance of
-      `--interp-replay`'s, `--state-log` and `--wav` the same.
-- [ ] **`--hd-text`'s glyphs in the kept frames**: a frame whose text moves
+      `--interp-replay`'s, `--state-log` and `--wav` the same.  *Done*
+      (docs/PORT.md, "The kept frames", "Performance": the seventh round):
+      the pair of frames worked out once for all its images (where each
+      vertex was, by its name or held in the world, the cut), the
+      vertices' and slots' records in two textures, the world held still
+      by the two views' map in the shader where it can't have moved too
+      far; an image a uniform t and the kept batches' draws.  The pictures
+      0.53-0.78% of their pixels from the replay's, 0.0012-0.0027% by
+      more than 32 (as before); `--interp-replay`'s hashes, `--state-log`
+      and `--wav` the same.  Natively an image's CPU time halves where a
+      pair has two (`--fps 120` headless: `interp: images` 0.66 to 0.35
+      ms a frame); in the page at 120 Hz, one image a pair, it is what it
+      was: the pair's own work (each vertex checked, named and held, the
+      cut), which the rules need on the CPU, is the old image's.
+- [x] **`--hd-text`'s glyphs in the kept frames**: a frame whose text moves
       between its two frames has no slots for the glyphs' corners, so its
       in-between images are replayed (about 20 of mission1's 2456); the
       glyphs' quads given slots as the primitives' are, so that every
-      frame's in-between images come from its kept batches.
+      frame's in-between images come from its kept batches.  *Done*
+      (docs/PORT.md, "The kept frames"): the glyph quad's six vertices
+      carry their corners' slots; over mission1 at `--fps 120` (3x 16:9,
+      draw distance 2) all 12682 in-between images come from the kept
+      frames (84 replayed before), none replayed.
 - [x] **Resource packs** (replacement textures, as DozerEncore's) and
       later mod support.  *Done* (docs/PORT.md, "Resource packs",
       "Mods"): the textures named by their content (a hash of the

@@ -244,35 +244,49 @@ recorded frame's primitives and shown without changing VRAM or the
 target.
 
 **Kept frames** (`psxgl_keep_frame`, `psxgl_keep_prim`,
-`psxgl_keep_moves`, `psxgl_keep_draw`; the host's interp.c): an
-in-between picture drawn from the frame's own batches rather than its
-primitives walked again.  While a frame is kept (slot 0-3, one per
-recorded frame), each batch's vertices go into that frame's buffers (16
-MB each, orphaned when the frame starts again) instead of the stream
-buffer, and are drawn from there; the batch's drawing area, mode, mask
-check, semi-transparent box and destination (the target, or a wide
-screen by its serial) are noted, and so are the fills and the depth's
-wraps, in order.  Each primitive's corners carry a slot (`GlVtx.mv`, the
-fourth component of position 0: slot + 1; a polygon's corner k is slot +
-k, a line's two corners slot and slot + 1 with the weight of the second
-in `c1[3]`; --hd-hud's shapes take each grown corner's nearest).  For a
-picture the host fills the moves, (dx, dy) in native pixels from where
-the frame drew each corner (dx 1e30: that primitive drawn as it was), an
-RG32F texture of rows of 1024 (unit 7), and the noted batches are drawn
-again into the twin with `u_move`: the vertex shader moves each corner,
-and passes the point where the frame had it (`v_ref`, interpolated: for
-a triangle the map is affine), at which the fragment shader takes the
+`psxgl_keep_records`, `psxgl_keep_upload`, `psxgl_keep_semi`,
+`psxgl_keep_draw`; the host's interp.c): an in-between picture drawn
+from the frame's own batches rather than its primitives walked again.
+While a frame is kept (slot 0-3, one per recorded frame), each batch's
+vertices go into that frame's buffers (16 MB each, orphaned when the
+frame starts again) instead of the stream buffer, and are drawn from
+there; the batch's drawing area, mode, mask check, semi-transparent box
+and destination (the target, or a wide screen by its serial) are noted,
+and so are the fills and the depth's wraps, in order.  Each primitive's
+corners carry a slot (`GlVtx.mv`, the fourth component of position 0:
+slot + 1; a polygon's corner k is slot + k, a line's two corners slot and
+slot + 1 with the weight of the second in `c1[3]`; --hd-hud's shapes take
+each grown corner's nearest; --hd-text's glyph quads their corners'), and
+the primitives blended in pass 2 are marked by their first slot
+(`psxgl_keep_semi`).  For the pair of frames a picture is between, the
+host fills two RGBA32F textures of rows of 1024 texels, once for all the
+pair's pictures: the slots' records (unit 7: the corner's vertex record,
+how its primitive moves, an offset) and the vertices' (unit 8, three
+texels each: the camera-space position in the frame shown, or for a
+vertex the world holds still its view, whose map from the next frame's
+camera space to the shown one's is a `u_wa`, `u_wb` uniform; the
+position in the next frame; the projection's H, OFX and OFY).  A picture
+is then `u_t` and the noted batches drawn again into the twin with
+`u_move`: the vertex shader works each corner's move out by interp.c's
+rules (where the position at t projects, as the GTE would with its
+clamps, less where the next frame's does; a corner clamped at t by its
+primitive's others; a sprite's corner by its centre's vertex, scaled by
+its depth; lines' and glyphs' moves whole pixels), moves the corner, and
+passes the point where the frame had it (`v_ref`, interpolated: for a
+triangle the map is affine), at which the fragment shader takes the
 triangle's planes (colours, texture coordinates, the perspective's, the
-shapes' edges), so the texture stays on the moved triangle.  The twin's
-depth buffers are cleared before and after (the kept places are older
-than the counter's); a semi-transparent batch's copy is its box grown by
-the largest move.  Triangles outside the drawing area are kept in a kept
-frame (scissored away in the frame itself, joined to their batch as
-opaque ones) when they can move, but for the 4:3 target's beside the wide
+shapes' edges, the glyph's atlas), so the texture stays on the moved
+triangle.  The twin's depth buffers are cleared before and after (the
+kept places are older than the counter's); a semi-transparent batch's
+copy is its box grown by the farthest a blended primitive's corner can
+move.  Triangles outside the drawing area are kept in a kept frame
+(scissored away in the frame itself, joined to their batch as opaque
+ones) when they can move, but for the 4:3 target's beside the wide
 picture.  A kept in-between can differ from the replayed one where moved
 semi-transparent primitives overlap in one batch (each blended against
-the batch's copy) and in the planes' rounding (docs/PORT.md, "Frame
-rate"); without moves (dx 1e30) a primitive is drawn exactly as it was.
+the batch's copy), in the planes' rounding and in the moves' (single
+precision; docs/PORT.md, "Frame rate"); a primitive not moved is drawn
+exactly as it was.
 
 **HD text** (`--hd-text`, docs/FONTS.md): a polygon whose `hint` is a
 `PsxGlGlyph` (`PSXGL_GLYPH_MAGIC`, the font, the character, its cell's

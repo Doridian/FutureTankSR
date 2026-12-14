@@ -1612,11 +1612,11 @@ docs/PORT.md, "Frame rate"), redone for this game's renderer
   copy of the target (and of the wide picture's screens) that VRAM
   transfers don't touch: the game's VRAM is never changed by an
   in-between picture.  It is drawn from the frame's own batches, kept on
-  the GPU as the frame drew them, with the corners moved in the vertex
-  shader ("The kept frames" below); `--interp-replay` draws it the way it
-  was first done, the reference: the next frame's primitives replayed
-  through the renderer, each with its move as a sub-pixel `PsxGlPrecise`
-  hint.
+  the GPU as the frame drew them, with the corners' moves worked out and
+  made in the vertex shader ("The kept frames" below); `--interp-replay`
+  draws it the way it was first done, the reference: the next frame's
+  primitives replayed through the renderer, each with its move as a
+  sub-pixel `PsxGlPrecise` hint.
 - Cuts and teleports: a vertex that moved more than a quarter of its
   distance (plus 32) is a different one and stays where the next frame
   has it; when more than half of at least 16 do, or more than 40% with
@@ -1655,39 +1655,58 @@ are recorded, the GL renderer keeps each one's batches: their vertices go
 into buffers of the frame's (one of four, as the recorder's frames) and
 are drawn from there, and the batches' state, the fills and the depth's
 wraps are noted in order.  Each recorded polygon and line gets slots, one
-a corner, which its triangles' vertices carry.  For an in-between
-picture interp.c works out the moves as the replay would (the same
-function: unnamed vertices held in the world, a sprite by its centre, a
-corner not known with its primitive's others, a line's corners rounded
-to whole pixels, the precise path's offsets), each from where the frame
-drew the corner, writes them into a texture (RG32F, a primitive not moved
-marked so), and the renderer draws the kept batches again with them, a
-few draw calls: the vertex shader moves each corner and hands the
-fragment shader the point where the frame had it, at which the
-triangle's planes (colours, texture coordinates, the perspective's) are
-taken, so the texture moves with the triangle.  What the frame drew
-without moves (the 2D overlay, a frame's unmoved primitives) is drawn
-exactly as it was.  A frame whose kept batches can't be used (a wide
-screen made again since it was drawn, a moved primitive drawn its own
-way: `--hd-text`'s glyphs) is replayed; over mission1 at `--fps 120`
-that is none but for a few glyphs (20 of 2456 pictures by frame 2600).
+a corner, which its triangles' vertices carry, `--hd-text`'s glyph quads
+too.  The moves are the vertex shader's.  What doesn't depend on t is
+worked out once for the pair of frames an image is between, however many
+images it has (interp.c's `pair_prep`, `keep_records`): for each vertex
+of the next frame whether it is moved at all (stored, as projected, not
+clamped), where it was (by its name, or held still in the world) and
+whether the pair is a cut; then two textures, the vertices' records (the
+camera-space positions in the two frames, the projection) and the slots'
+(each corner's vertex and how its primitive moves: by its corners, a
+sprite by its centre, lines and glyphs by whole pixels, the precise
+path's offsets at scale 1).  A vertex the world holds still is given as
+its view: the shader maps where it is under the two views (an affine map
+a view, uniforms), where it can't have moved too far (beyond a distance
+from the eye the two views give, the "quarter of its distance plus 32"
+can't be reached; the CPU works the nearer ones out).  An image is then a
+uniform t and a few draw calls: the vertex shader projects each corner's
+position at t as the GTE would (its saturations and clamps) and moves the
+corner by the difference from where the next frame has it, a corner
+clamped at t by its primitive's others, and hands the fragment shader the
+point where the frame had it, at which the triangle's planes (colours,
+texture coordinates, the perspective's, a glyph's atlas) are taken, so
+the texture moves with the triangle.  What the frame drew without moves
+(the 2D overlay, a frame's unmoved primitives) is drawn exactly as it
+was.  A frame whose kept batches can't be used (a wide screen made again
+since it was drawn, no room for the records) is replayed: over mission1
+at `--fps 120` (3x 16:9, draw distance 2) none is, all 12682 in-between
+pictures come from the kept frames (84 were replayed before the glyphs
+had slots: the 42 frames whose text moves between two frames).
 Triangles outside the drawing area are kept in the batches, scissored
 away in the frame itself, so an in-between can move them in (but for the
-4:3 target's beside the wide picture, whose own in-between isn't drawn).
+4:3 target's beside the wide picture, whose own in-between isn't drawn);
+a semi-transparent batch's copy is grown by the farthest any corner of a
+primitive it blends can go at any t (a projection goes along a line from
+where it was to where it is).
 
 The kept picture is not the replayed one to the bit, and can't cheaply
 be: the replay plans each moved triangle again (its slopes rounded to 12
 fraction bits from the moved corners, its core vertex chosen again), the
-kept one maps the frame's plane affinely onto the moved triangle, and
-moved semi-transparent triangles that come to overlap in one batch are
-each blended against that batch's copy, where the replay would have
-ended the batch.  Over mission1's frames 3000-3120 and 6000-6120 (3x
-16:9, draw distance 2, 480 pictures): 0.5-0.8% of the pixels differ, 90%
-of those by 1 of 255 (the true colour's rounding), 0.001-0.003% by more
-than 32 (single texels at a texture's edge: a sample a hair either side
-of it).  `--interp-replay` keeps the replay, which gives the same
-in-between hashes as before (`--fps 120 --draw-distance 2 --hash`, 20482
-lines), and `--interp-replay` is what checks the rules.
+kept one maps the frame's plane affinely onto the moved triangle, its
+moves in single precision (the replay's are doubles), and moved
+semi-transparent triangles that come to overlap in one batch are each
+blended against that batch's copy, where the replay would have ended the
+batch.  Over mission1's frames 3000-3120 and 6000-6120 (3x 16:9, draw
+distance 2, 480 pictures): 0.5-0.8% of the pixels differ, 90% of those
+by 1 of 255 (the true colour's rounding), 0.001-0.003% by more than 32
+(single texels at a texture's edge: a sample a hair either side of it);
+with the moves in the vertex shader 0.78% and 0.53%, 0.0027% and 0.0012%
+by more than 32, as with them worked out on the CPU (the two kept
+pictures differ in 0.0004-0.0009% of their pixels).  `--interp-replay`
+keeps the replay, which gives the same in-between hashes as before
+(`--fps 120 --draw-distance 2 --hash`, 20482 lines), and `--interp-replay`
+is what checks the rules.
 
 **The proof.**  The simulation is untouched: with `setarch -R`, the
 PORT_STATE_SECTIONS build's `--state-log` (every variable of the game's
@@ -2900,6 +2919,43 @@ off whenever it falls behind.  The image's own cost is now the moves
 (`move_vertices`, 0.85 s of 1.3 in `host_interp_image`): each recorded
 vertex projected again at t on the CPU, which the vertex shader could do
 from the two frames' camera-space positions.
+
+**The seventh round: the moves in the vertex shader** (2026-12-14).  The
+in-between image's moves are the vertex shader's ("The kept frames"):
+what doesn't depend on t is worked out once for the pair of frames,
+however many images it has (whether each vertex is moved, where it was,
+the cut), into two textures of records, and an image is a uniform t and
+the kept batches' draws.  The world held still is mapped in the shader
+by the two views where no vertex can have moved too far.  `--hd-text`'s
+glyphs have slots, so no frame is replayed any more.  The GTE's divider
+counts its leading zeros with the compiler's builtin and has its table
+made by the compiler.  `--interp-replay`'s hashes, the game's frames,
+`--state-log` and `--wav` are the same; the kept pictures are as near
+the replayed ones as before ("Frame rate").
+
+| | before | after |
+| --- | --- | --- |
+| natively, `--bench`: a frame | 3.92 ms | 3.57 ms |
+| natively: `interp: images` | 0.66 ms | 0.35 ms |
+| natively: in-between images replayed | 84 of 12682 | 0 |
+| `make port-bench`: `gl 3x 16:9 all` | 3.67 ms | 3.30 ms |
+| `make port-bench`: `gl 4x heavy` | 5.18 ms | 4.54 ms |
+| `make port-bench`: `gl 3x 16:9`, `gl 1x`, soft | 1.21, 0.94, 1.69 ms | 1.20, 0.92, 1.66 ms |
+| page 1x: frames/s; in-between images/s | 60.0; 33.9 | 59.9; 36.5 |
+| page 1x: `host_interp_image` an image (profile) | 0.23 ms | 0.23 ms |
+| page 6x: frames/s; in-between images/s | 59.4; 28.7 | 59.4; 27.3 |
+| page 6x: `host_interp_image` an image (profile) | 1.38 ms | 1.34 ms |
+
+Natively (gl 3x 16:9, `--fps 120 --draw-distance 2`, frames 2200-5000)
+a frame has two in-between images, and an image's CPU time halves.  The
+page at 120 Hz has one an animation frame, so the pair's work is all of
+it.  That work is what the old image's moves cost: each vertex checked as
+projected, named, held in the world, and the cut.  So in the page an image
+costs what it did, and the in-between images a second are the machine's
+noise.  The rules need that pass on the CPU: a vertex's name decides
+where it was.  What is left of an image is the pair's pass over the
+vertices (`pair_prep`) and the records' upload (`keep_records`, about a
+fifth of it).
 
 
 ## WebAssembly
