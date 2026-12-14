@@ -39,7 +39,13 @@ static void fan_store(void *dst, unsigned reg) {
         watchers[i]->store(dst, reg);
 }
 
-static const PortGteWatch fan = {fan_load, fan_rtp, fan_store};
+static void fan_rtp_done(const PsxGte *g, int n) {
+    for (int i = 0; i < nwatchers; i++)
+        if (watchers[i]->rtp_done)
+            watchers[i]->rtp_done(g, n);
+}
+
+static const PortGteWatch fan = {fan_load, fan_rtp, fan_store, fan_rtp_done};
 
 void port_gtewatch_set(const PortGteWatch *w) {
     nwatchers = 0;
@@ -198,11 +204,13 @@ void port_gte_rtps(void) {
     if (port_gtewatch)
         port_gtewatch->rtp(&gte, 1);
     psx_gte_op(&gte, 0x4A180001);
+    port_gtewatch_rtp_done(&gte, 1);
 }
 void port_gte_rtpt(void) {
     if (port_gtewatch)
         port_gtewatch->rtp(&gte, 3);
     psx_gte_op(&gte, 0x4A280030);
+    port_gtewatch_rtp_done(&gte, 3);
 }
 void port_gte_nclip(void) { psx_gte_op(&gte, 0x4B400006); }
 void port_gte_avsz3(void) { psx_gte_op(&gte, 0x4B58002D); }

@@ -148,6 +148,7 @@ typedef struct {
     int32_t ofxr, ofyr;   /* OFX and OFY as the GTE has them (16.16) */
     uint32_t n;           /* how many projections of src came before in the build */
     uint32_t sxy;         /* its screen position, as stored */
+    uint32_t gsxy;        /* as the GTE made it (GSXY_NONE: proj_gte's to work out) */
     int32_t prev, next;   /* the vertices of src's projections before and after it (n - 1, n + 1), -1 none */
     uint16_t h;
     int16_t view;         /* the view (port_view) the vertex was projected under, -1 none */
@@ -273,6 +274,8 @@ static void w_load(int slot, const void *src) {
     vsrc[slot] = keyable(src) ? src : NULL;
 }
 
+#define GSXY_NONE 0x7FFF7FFFu /* (no screen position the GTE makes: its SX and SY are -0x400..0x3FF) */
+
 /* new_vtx's last projection: the GTE's registers as they were, and what
    was made of them (ok 0: none; port_view and the build's end drop it) */
 static struct {
@@ -362,6 +365,7 @@ static int32_t new_vtx(const PsxGte *g, int i) {
     x->world = pc.world;
     x->stored = x->used = 0;
     x->sxy = 0;
+    x->gsxy = GSXY_NONE;
     return bnv++;
 }
 
@@ -403,7 +407,18 @@ static void w_store(void *dst, unsigned reg) {
     map_put(&b_value, (uint64_t) v | (1ull << 40), i);
 }
 
-static const PortGteWatch watch = {w_load, w_rtp, w_store};
+/* the projections as the GTE made them, for the check that a stored
+   position is its vertex's (pair_prep's): proj_gte's, worked out from the
+   same registers, but where a sum overflowed its 44 bits (FLAG's MAC1-3),
+   which the camera-space position doesn't */
+static void w_rtp_done(const PsxGte *g, int n) {
+    int ovf = (g->flag & 0x7E000000u) != 0;
+    for (int i = 3 - n; i < 3; i++)
+        if (fifo[i] >= 0)
+            bv[fifo[i]].gsxy = ovf ? GSXY_NONE : (uint32_t) (uint16_t) g->sxy[i][0] | (uint32_t) (uint16_t) g->sxy[i][1] << 16;
+}
+
+static const PortGteWatch watch = {w_load, w_rtp, w_store, w_rtp_done};
 
 /* with the precise path on, one watcher for both (its own taken off while
    this records): the camera-space positions new_vtx makes are the ones
@@ -426,7 +441,7 @@ static void wb_store(void *dst, unsigned reg) {
     host_precise_store(dst, reg);
 }
 
-static const PortGteWatch watch_both = {w_load, wb_rtp, wb_store};
+static const PortGteWatch watch_both = {w_load, wb_rtp, wb_store, w_rtp_done};
 static const PortGteWatch *watching; /* the watcher added (watch or watch_both) */
 
 void port_view(const void *view) {
@@ -1226,10 +1241,14 @@ static int pair_prep(Frame *d, Frame *n, int recs) {
                     w->v = i;
             }
         }
-        int16_t sx = (int16_t) x->sxy, sy = (int16_t) (x->sxy >> 16);
-        int gx, gy;
-        proj_gte(x, x->c, &gx, &gy);
-        if (gx != sx || gy != sy) { /* (not this projection) */
+        int as = x->gsxy == x->sxy;
+        if (x->gsxy == GSXY_NONE) {
+            int16_t sx = (int16_t) x->sxy, sy = (int16_t) (x->sxy >> 16);
+            int gx, gy;
+            proj_gte(x, x->c, &gx, &gy);
+            as = gx == sx && gy == sy;
+        }
+        if (!as) { /* (not this projection) */
             st.mismatch++;
             continue;
         }

@@ -212,7 +212,7 @@ void host_precise_sets(int write_mask, int read) {
     tab_read = read;
 }
 
-static const PortGteWatch watch = {w_load, w_rtp, w_store};
+static const PortGteWatch watch = {w_load, w_rtp, w_store, NULL};
 
 /* one watcher for both (interp.c's, while it records): the camera-space
    positions it has made already, and the stores it sees */

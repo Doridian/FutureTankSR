@@ -193,6 +193,7 @@ s32 RotAverageNclip3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, s32 *sxy0, s32 *sxy1
     if (port_gtewatch)
         port_gtewatch->rtp(g, 3);
     psx_gte_op(g, 0x4A280030); /* RTPT */
+    port_gtewatch_rtp_done(g, 3);
     *flag = (s32) psx_gte_read_ctrl(g, 31);
     psx_gte_op(g, 0x4B400006); /* NCLIP */
     opz = (s32) psx_gte_read_data(g, 24);
@@ -222,6 +223,7 @@ s32 RotAverageNclip4(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, s32 *sx
     if (port_gtewatch)
         port_gtewatch->rtp(g, 3);
     psx_gte_op(g, 0x4A280030); /* RTPT */
+    port_gtewatch_rtp_done(g, 3);
     flag3 = psx_gte_read_ctrl(g, 31);
     *flag = (s32) flag3;
     psx_gte_op(g, 0x4B400006); /* NCLIP */
@@ -239,6 +241,7 @@ s32 RotAverageNclip4(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, s32 *sx
         if (port_gtewatch)
             port_gtewatch->rtp(g, 1);
         psx_gte_op(g, 0x4A180001); /* RTPS */
+        port_gtewatch_rtp_done(g, 1);
         put_sxy(sxy3, psx_gte_read_data(g, 14));
         if (port_gtewatch)
             port_gtewatch->store(sxy3, 14);

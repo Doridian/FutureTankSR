@@ -24,6 +24,9 @@ typedef struct PortGteWatch {
     /* the screen position in data register reg (12-14: SXY0-SXY2) stored
        at dst (two halfwords, x first) */
     void (*store)(void *dst, unsigned reg);
+    /* the RTPS or RTPT rtp() told of has run on g: its screen positions
+       are in SXY0-SXY2, FLAG is its (NULL: not wanted) */
+    void (*rtp_done)(const PsxGte *g, int n);
 } PortGteWatch;
 
 /* NULL: none (the only watcher, the others dropped) */
@@ -35,6 +38,12 @@ int port_gtewatch_add(const PortGteWatch *w);
 /* a watcher added before dropped (the others kept, in their order) */
 void port_gtewatch_remove(const PortGteWatch *w);
 extern const PortGteWatch *port_gtewatch;
+
+/* (after each RTPS and RTPT whose rtp() was called) */
+static inline void port_gtewatch_rtp_done(const PsxGte *g, int n) {
+    if (port_gtewatch && port_gtewatch->rtp_done)
+        port_gtewatch->rtp_done(g, n);
+}
 
 #ifdef __cplusplus
 }
