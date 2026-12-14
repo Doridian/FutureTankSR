@@ -90,6 +90,8 @@ static const char *VS_DRAW =
     "uniform float u_t;\n"     /* the image's place between the frames */
     "uniform highp sampler2D u_mvs;\n" /* the slots' records: vertex, kind, (add or offset) */
     "uniform highp sampler2D u_mvv;\n" /* the vertices': camera-space positions then and now, projection */
+    "uniform mat3 u_wa[4];\n"   /* the world held still: each view's map from now to then (u_wa c + u_wb) */
+    "uniform vec3 u_wb[4];\n"
     "out vec2 v_ref;\n"         /* a moved triangle's point where the frame had it (window units), else -1e9 */
     "flat out vec2 v_core;\n"
     "flat out uvec4 v_c0, v_c1, v_tex, v_tw;\n"
@@ -112,9 +114,11 @@ static const char *VS_DRAW =
        depth's scale (a sprite's), w 0 where it isn't moved (none, clamped) */
     "vec4 mvvtx(int i) {\n"
     "    if (i < 0) return vec4(0.0);\n"
-    "    vec4 a = mvt(u_mvv, 3 * i), b = mvt(u_mvv, 3 * i + 1);\n"
-    "    vec2 of = vec2(b.w, mvt(u_mvv, 3 * i + 2).x);\n"
-    "    vec3 c = a.xyz + (b.xyz - a.xyz) * u_t;\n"
+    "    vec4 a = mvt(u_mvv, 3 * i), b = mvt(u_mvv, 3 * i + 1), e = mvt(u_mvv, 3 * i + 2);\n"
+    "    vec2 of = vec2(b.w, e.x);\n"
+    "    int hv = int(e.y) - 1;\n"  /* held still under view hv: where it was is the view's map's */
+    "    vec3 p = hv >= 0 ? u_wa[hv] * b.xyz + u_wb[hv] : a.xyz;\n"
+    "    vec3 c = p + (b.xyz - p) * u_t;\n"
     "    vec3 q = mvproj(c, a.w, of), n = mvproj(b.xyz, a.w, of);\n"
     "    if (q.z == 0.0) return vec4(0.0);\n"
     "    return vec4(q.xy - n.xy, c.z > 1.0 && b.z > 1.0 ? b.z / c.z : 1.0, 1.0);\n"
@@ -1173,6 +1177,34 @@ static int keep_batch(PsxGl *gl, const GlBatch *b) {
     return op->first;
 }
 
+/* the kept frame's primitive at slot blended in pass 2 (psxgl_keep_semi) */
+static void keep_semi(PsxGl *gl, int slot) {
+    GlKeep *k = &gl->keep[gl->keep_cur];
+    if (slot >= k->semi_cap) {
+        int cap = slot + 1 > 2 * k->semi_cap ? slot + 1 + 4096 : 2 * k->semi_cap;
+        uint8_t *m = realloc(k->semi, (size_t)cap);
+        if (!m) {
+            k->ok = 0;
+            return;
+        }
+        k->semi = m, k->semi_cap = cap;
+    }
+    if (slot >= k->semi_n) {
+        memset(k->semi + k->semi_n, 0, (size_t)(slot + 1 - k->semi_n));
+        k->semi_n = slot + 1;
+    }
+    k->semi[slot] = 1;
+}
+
+const uint8_t *psxgl_keep_semi(const PsxGl *gl, int slot, int *n) {
+    if (slot < 0 || slot >= KEEPS) {
+        *n = 0;
+        return NULL;
+    }
+    *n = gl->keep[slot].semi_n;
+    return gl->keep[slot].semi;
+}
+
 static void keep_note(PsxGl *gl, int kind, int x, int y, int w, int h, uint16_t color) {
     if (gl->keep_cur < 0 || gl->twin || !gl->keep[gl->keep_cur].ok)
         return;
@@ -1192,6 +1224,7 @@ static void keeps_free(PsxGl *gl) {
         }
         free(k->chunks);
         free(k->ops);
+        free(k->semi);
         memset(k, 0, sizeof *k);
     }
     for (int i = 0; i < 2; i++) {
@@ -1214,6 +1247,7 @@ void psxgl_keep_frame(PsxGl *gl, int slot, int reset) {
         k->nops = 0;
         k->cur = 0;
         k->used = 0;
+        k->semi_n = 0;
         k->ok = 1;
     }
 }
@@ -1258,8 +1292,9 @@ int psxgl_keep_records(PsxGl *gl, int nslots, int nverts, float **slots, float *
     return 1;
 }
 
-void psxgl_keep_upload(PsxGl *gl, int nslots, int nverts) {
+void psxgl_keep_upload(PsxGl *gl, int nslots, int nverts, const float *world) {
     int n[2] = {nslots, nverts};
+    memcpy(gl->mv_world, world, sizeof gl->mv_world);
     for (int i = 0; i < 2; i++) {
         int rows = (n[i] * mv_texels[i] + 1023) / 1024;
         if (rows < 1)
@@ -1340,6 +1375,10 @@ int psxgl_keep_draw(PsxGl *gl, int slot, float t, float reach) {
             glUseProgram(gl->prog_draw);
             glUniform1i(gl->u_draw_move, 1);
             glUniform1f(gl->u_draw_t, t);
+            for (int v = 0; v < 4; v++) {
+                glUniformMatrix3fv(gl->u_draw_wa + v, 1, GL_FALSE, gl->mv_world + 12 * v);
+                glUniform3fv(gl->u_draw_wb + v, 1, gl->mv_world + 12 * v + 9);
+            }
             if (gl->text) {
                 glActiveTexture(GL_TEXTURE3);
                 glBindTexture(GL_TEXTURE_2D, gltext_texture(gl->text));
@@ -1623,6 +1662,8 @@ static GlVtx *batch_room_tri(PsxGl *gl, GlBatch *b, const PsxPrim *p, Box bx, in
         }
         b->semi = 1;
         b->abr = st->abr;
+        if (gl->mv_base > 0 && gl->keep_cur >= 0 && !gl->twin)
+            keep_semi(gl, (int)gl->mv_base - 1);
     }
     GlVtx *v = &b->v[b->nv];
     b->nv += n;
@@ -2725,6 +2766,8 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_mvv"), 8);
     gl->u_draw_move = glGetUniformLocation(gl->prog_draw, "u_move");
     gl->u_draw_t = glGetUniformLocation(gl->prog_draw, "u_t");
+    gl->u_draw_wa = glGetUniformLocation(gl->prog_draw, "u_wa");
+    gl->u_draw_wb = glGetUniformLocation(gl->prog_draw, "u_wb");
     gl->keep_cur = -1;
     gl->u_draw_mask_check = glGetUniformLocation(gl->prog_draw, "u_mask_check");
     gl->u_draw_scale = glGetUniformLocation(gl->prog_draw, "u_scale");

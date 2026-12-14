@@ -288,8 +288,14 @@ int psxgl_twin_active(const PsxGl *gl);
    corner by its centre's vertex; the precise path's offset to add, or the
    sprite's corner's offset from its centre) and nverts vertices' (12
    floats: the camera-space position in the frame shown, the projection's
-   H, in the next, OFX, then OFY), interp.c's rules; psxgl_keep_upload()
-   gives them to the GPU.  Inside the twin, psxgl_keep_draw() draws the
+   H, in the next, OFX, then OFY and its view + 1 where the world holds it
+   still: where it was is then the view's map's), interp.c's rules;
+   psxgl_keep_upload() gives them to the GPU with the four views' maps
+   (world: 12 floats each, a 3x3 matrix by columns and a vector, from the
+   next frame's camera space to the shown one's).  psxgl_keep_semi() says
+   which of kept frame slot's primitives (by their first slots) are blended
+   in a second pass, whose copies the moves must stay inside of: an array
+   of *n flags.  Inside the twin, psxgl_keep_draw() draws the
    kept frame moved to t (reach: the largest move, which the semi-
    transparent batches' copies are grown by); 0 when it can't (a frame not
    kept whole: a screen made again since, no room).  psxgl_keep_drop()
@@ -298,7 +304,8 @@ void psxgl_keep_frame(PsxGl *gl, int slot, int reset);
 void psxgl_keep_prim(PsxGl *gl, int slot);
 int psxgl_keep_ok(const PsxGl *gl, int slot);
 int psxgl_keep_records(PsxGl *gl, int nslots, int nverts, float **slots, float **verts);
-void psxgl_keep_upload(PsxGl *gl, int nslots, int nverts);
+void psxgl_keep_upload(PsxGl *gl, int nslots, int nverts, const float *world);
+const uint8_t *psxgl_keep_semi(const PsxGl *gl, int slot, int *n);
 int psxgl_keep_draw(PsxGl *gl, int slot, float t, float reach);
 void psxgl_keep_drop(PsxGl *gl);
 

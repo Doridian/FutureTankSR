@@ -134,6 +134,8 @@ typedef struct {
     int cur;                      /* the buffer written now, and its bytes written */
     size_t used;
     int ok;                       /* whole: nothing lost since it began */
+    uint8_t *semi;                /* by a primitive's first slot: blended in pass 2 (psxgl_keep_semi) */
+    int semi_n, semi_cap;
 } GlKeep;
 
 typedef struct GlWide GlWide;
@@ -205,7 +207,8 @@ struct PsxGl {
     int mv_rows[2];               /* the textures' rows */
     int mv_cap[2];                /* the buffers' rows */
     float *mv_buf[2];
-    GLint u_draw_move, u_draw_t;
+    float mv_world[4 * 12];       /* the views' maps for the held vertices: a mat3 by columns, then a vec3 */
+    GLint u_draw_move, u_draw_t, u_draw_wa, u_draw_wb;
     uint64_t tw_dirty[BH];
     unsigned tw_dirty_gen;
     PsxDisplay tw_disp;
