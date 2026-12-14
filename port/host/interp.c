@@ -863,18 +863,14 @@ static void proj_gte(const Vtx *x, const double c[3], int *sx, int *sy) {
 
 /* The pair of frames the image is between (the displayed one, the next):
    what doesn't depend on t, worked out once for all its images.  For each
-   vertex of the next frame, where it was in the displayed one (previous())
-   and where the next one projects it; whether the pair is a cut; the
-   counts its images add (st's); and for the kept frame, the vertices'
-   records (psxgl_keep_records) */
-typedef struct {
-    double p[3];          /* where it was (camera space; held: not worked out yet) */
-    double sx, sy;        /* where the next frame projects it (proj) */
-    int8_t how;           /* previous()'s: 2 by name, 1 the world held still, 0 not known; -1 not tried
-                             (not stored, not as projected, clamped) */
-    int8_t held;          /* the world held still, p not worked out (hold's: it can't move too far) */
-} Prev;
-static Prev *pv;
+   vertex of the next frame, how it is known where it was in the displayed
+   one, and where (previous()); whether the pair is a cut; the counts its
+   images add (st's); and for the kept frame, the vertices' records
+   (psxgl_keep_records).  (Apart, and only what's needed written: a pass
+   over a frame's vertices is its memory's) */
+enum { P_NONE = -1, P_LOST, P_WORLD, P_NAME, P_HELD }; /* P_HELD: P_WORLD, not worked out yet */
+static int8_t *pv_how;    /* previous()'s (P_NONE: not stored, not as projected, clamped) */
+static double (*pv_p)[3]; /* where it was (camera space): P_WORLD's and P_NAME's */
 static int pvcap;
 static int32_t *vrec;     /* a vertex's record in the kept frame's (-1 none) */
 
@@ -920,51 +916,50 @@ static void hold_make(const Frame *d, const Frame *n) {
     }
 }
 
-/* where the vertex was in the displayed frame (camera space, q->p): 2 if
-   known by its name, 1 by the world held still, 0 not known; one the world
-   holds still is left held (q->held: worked out when needed, held_p) where
-   it can't have moved too far */
-static int previous(Frame *d, Frame *n, const Vtx *x, Prev *q) {
-    q->held = 0;
+/* where vertex i was in the displayed frame (camera space, pv_p[i]):
+   P_NAME if known by its name, P_WORLD by the world held still, P_LOST not
+   known; P_HELD where the world holds it still and it can't have moved too
+   far, its position worked out when needed (held_p) */
+static int previous(Frame *d, Frame *n, const Vtx *x, int i) {
     if (x->src && !x->world) {
         int32_t k = map_get(&d->names, name_key(x));
         if (k >= 0) {
             const Vtx *o = &d->vtx[k];
             if (o->src == x->src && o->n == x->n && o->view == x->view && !moved_far(o->c, x->c)) {
-                memcpy(q->p, o->c, sizeof o->c);
+                memcpy(pv_p[i], o->c, sizeof o->c);
                 st.by_name++;
-                return 2;
+                return P_NAME;
             }
         }
     }
     if (x->view >= 0 && x->view < MAX_VIEWS && hold[x->view].ok) {
         const Hold *h = &hold[x->view];
         if (h->fast && x->c[0] * x->c[0] + x->c[1] * x->c[1] + x->c[2] * x->c[2] >= h->rmin2) {
-            q->held = 1;
             st.by_world++;
-            return 1;
+            return P_HELD;
         }
         double w[3];
         unapply(&n->views[x->view], x->c, w);
-        apply(&d->views[x->view], w, q->p);
-        if (!moved_far(q->p, x->c)) {
+        apply(&d->views[x->view], w, pv_p[i]);
+        if (!moved_far(pv_p[i], x->c)) {
             st.by_world++;
-            return 1;
+            return P_WORLD;
         }
         st.too_far++;
-        return 0;
+        return P_LOST;
     }
     st.unknown++;
-    return 0;
+    return P_LOST;
 }
 
 /* a held vertex's position, as previous() works it out */
-static void held_p(const Frame *d, const Frame *n, const Vtx *x, Prev *q) {
-    if (q->held) {
+static void held_p(const Frame *d, const Frame *n, int i) {
+    if (pv_how[i] == P_HELD) {
+        const Vtx *x = &n->vtx[i];
         double w[3];
         unapply(&n->views[x->view], x->c, w);
-        apply(&d->views[x->view], w, q->p);
-        q->held = 0;
+        apply(&d->views[x->view], w, pv_p[i]);
+        pv_how[i] = P_WORLD;
     }
 }
 
@@ -981,6 +976,62 @@ static struct {
     uint64_t prims, prims_moved, billboards;
 } pair;
 
+/* A sprite's centre (prim_move's billboards) is looked for among the values
+   of the vertices stored and not used (values_make's map) at its four
+   corners' mean and the eight beside it.  For the kept frame, only those
+   values are kept (want: each the last such vertex stored with it, -1
+   none), in the same pass as the rest */
+static Map want;
+
+static int sprite(const RPrim *r) {
+    if (r->kind != R_POLY || r->p.nverts != 4 || r->glyph)
+        return 0;
+    for (int k = 0; k < 4; k++)
+        if (r->vtx[k] >= 0)
+            return 0;
+    return 1;
+}
+
+static const int8_t near9[9][2] = {{0, 0}, {-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+
+/* sprite r's centre's value e (0-8) */
+static uint64_t sprite_key(const RPrim *r, int e, float *cxf, float *cyf) {
+    const PsxPrim *p = &r->p;
+    int cx2 = 0, cy2 = 0;
+    for (int k = 0; k < 4; k++)
+        cx2 += p->v[k].x - p->st.ofs_x, cy2 += p->v[k].y - p->st.ofs_y;
+    int cx = (int) floorf(cx2 / 4.0f + 0.5f) + near9[e][0], cy = (int) floorf(cy2 / 4.0f + 0.5f) + near9[e][1];
+    *cxf = cx2 / 4.0f, *cyf = cy2 / 4.0f;
+    return (uint64_t) ((uint16_t) cx | (uint32_t) (uint16_t) cy << 16) | (1ull << 40);
+}
+
+/* want's values, for n's sprites; 0 when there are none */
+static int want_make(const Frame *n) {
+    int ns = 0;
+    for (int i = 0; i < n->np; i++)
+        ns += sprite(&n->prims[i]);
+    if (!ns)
+        return 0;
+    uint32_t cap = 1024;
+    while (cap < (uint32_t) ns * 9 * 4)
+        cap *= 2;
+    if (want.cap < cap) {
+        free(want.s);
+        memset(&want, 0, sizeof want);
+        map_init(&want, cap);
+    }
+    map_clear(&want);
+    for (int i = 0; i < n->np; i++) {
+        const RPrim *r = &n->prims[i];
+        if (!sprite(r))
+            continue;
+        float cxf, cyf;
+        for (int e = 0; e < 9; e++)
+            map_put(&want, sprite_key(r, e, &cxf, &cyf), -1);
+    }
+    return 1;
+}
+
 /* recs: the vertices' records for the kept frame too (0: no room, the image
    is replayed) */
 static int pair_prep(Frame *d, Frame *n, int recs) {
@@ -992,30 +1043,31 @@ static int pair_prep(Frame *d, Frame *n, int recs) {
         recs = 0;
     if (n->nv > pvcap) {
         pvcap = n->nv + 1024;
-        pv = realloc(pv, (size_t) pvcap * sizeof *pv);
+        pv_how = realloc(pv_how, (size_t) pvcap * sizeof *pv_how);
+        pv_p = realloc(pv_p, (size_t) pvcap * sizeof *pv_p);
         vrec = realloc(vrec, (size_t) pvcap * sizeof *vrec);
-        if (!pv || !vrec)
+        if (!pv_how || !pv_p || !vrec)
             port_fatal("interpolate: out of memory\n");
     }
     names_make(d);
     hold_make(d, n);
-    int values = !n->values_made; /* (values_make's, in the same pass) */
-    if (values)
-        map_clear(&n->values);
+    int sprites = recs && want_make(n);
     /* (the counts as the images add them: st's own put back after) */
     uint64_t s0[7] = {st.verts, st.by_name, st.by_world, st.too_far, st.unknown, st.mismatch, st.clamped};
     int tried = 0, failed = 0, named = 0, unnamed = 0, nrec = 0;
     for (int i = 0; i < n->nv; i++) {
         const Vtx *x = &n->vtx[i];
-        Prev *q = &pv[i];
-        q->how = -1;
-        q->held = 0;
+        pv_how[i] = P_NONE;
         vrec[i] = -1;
         if (!x->stored)
             continue;
-        if (values && !x->used)
-            map_put(&n->values, (uint64_t) x->sxy | (1ull << 40), i);
-        int clamped = proj(x, x->c, &q->sx, &q->sy);
+        if (sprites && !x->used) { /* (values_make's map, as far as the sprites look in it) */
+            MapSlot *w = map_slot(&want, (uint64_t) x->sxy | (1ull << 40));
+            if (w && w->gen == want.cur)
+                w->v = i;
+        }
+        double px, py;
+        int clamped = proj(x, x->c, &px, &py);
         int16_t sx = (int16_t) x->sxy, sy = (int16_t) (x->sxy >> 16);
         int gx, gy;
         proj_gte(x, x->c, &gx, &gy);
@@ -1031,27 +1083,25 @@ static int pair_prep(Frame *d, Frame *n, int recs) {
         }
         tried++;
         st.verts++;
-        int how = previous(d, n, x, q);
+        int how = previous(d, n, x, i);
         if (x->src && !x->world) {
             named++;
-            unnamed += how != 2;
+            unnamed += how != P_NAME;
         }
-        q->how = (int8_t) how;
-        failed += !how;
-        if (how && recs) {
+        pv_how[i] = (int8_t) how;
+        failed += how == P_LOST;
+        if (how != P_LOST && recs) {
             /* its record: where it was (or, held, its view's map's), the
                projection, where it is */
             float *o = vs + 12 * nrec;
             vrec[i] = nrec++;
             for (int k = 0; k < 3; k++)
-                o[k] = q->held ? 0.0f : (float) q->p[k], o[4 + k] = (float) x->c[k];
+                o[k] = how == P_HELD ? 0.0f : (float) pv_p[i][k], o[4 + k] = (float) x->c[k];
             o[3] = x->h, o[7] = x->ofx, o[8] = x->ofy;
-            o[9] = q->held ? (float) (x->view + 1) : 0.0f;
+            o[9] = how == P_HELD ? (float) (x->view + 1) : 0.0f;
             o[10] = o[11] = 0;
         }
     }
-    if (values)
-        n->values_made = 1;
     uint64_t s1[7] = {st.verts, st.by_name, st.by_world, st.too_far, st.unknown, st.mismatch, st.clamped};
     pair.verts = s1[0] - s0[0], pair.by_name = s1[1] - s0[1], pair.by_world = s1[2] - s0[2];
     pair.too_far = s1[3] - s0[3], pair.unknown = s1[4] - s0[4], pair.mismatch = s1[5] - s0[5];
@@ -1089,21 +1139,22 @@ static void move_vertices(Frame *d, Frame *n, double t) {
     }
     for (int i = 0; i < n->nv; i++) {
         const Vtx *x = &n->vtx[i];
-        Prev *q = &pv[i];
         Move *m = &mv[i];
         m->ok = 0;
-        if (q->how <= 0)
+        if (pv_how[i] <= P_LOST)
             continue;
-        held_p(d, n, x, q);
-        double c[3], qx, qy;
+        held_p(d, n, i);
+        const double *p = pv_p[i];
+        double c[3], px, py, qx, qy;
         for (int k = 0; k < 3; k++)
-            c[k] = q->p[k] + (x->c[k] - q->p[k]) * t;
+            c[k] = p[k] + (x->c[k] - p[k]) * t;
         if (proj(x, c, &qx, &qy)) {
             st.clamped++;
             continue;
         }
-        m->dx = (float) (qx - q->sx);
-        m->dy = (float) (qy - q->sy);
+        proj(x, x->c, &px, &py);
+        m->dx = (float) (qx - px);
+        m->dy = (float) (qy - py);
         double zn = x->c[2];
         m->scale = c[2] > 1.0 && zn > 1.0 ? (float) (zn / c[2]) : 1.0f;
         m->ok = 1;
@@ -1279,12 +1330,13 @@ static void replay(Frame *n) {
    behind the eye) */
 static double vreach(const Frame *d, const Frame *n, int i) {
     const Vtx *x = &n->vtx[i];
-    Prev *q = &pv[i];
-    held_p(d, n, x, q);
-    if (q->p[2] * 2 <= x->h || q->p[2] > 65535 || x->c[2] > 65535)
+    held_p(d, n, i);
+    const double *p = pv_p[i];
+    if (p[2] * 2 <= x->h || p[2] > 65535 || x->c[2] > 65535)
         return 2048;
-    double sx = x->ofx + q->p[0] * x->h / q->p[2], sy = x->ofy + q->p[1] * x->h / q->p[2];
-    return fmax(fabs(sx - q->sx), fabs(sy - q->sy));
+    double sx = x->ofx + p[0] * x->h / p[2], sy = x->ofy + p[1] * x->h / p[2], nx, ny;
+    proj(x, x->c, &nx, &ny);
+    return fmax(fabs(sx - nx), fabs(sy - ny));
 }
 
 static int keep_records(Frame *d, Frame *n, int slot) {
@@ -1312,23 +1364,16 @@ static int keep_records(Frame *d, Frame *n, int slot) {
         for (int k = 0; k < p->nverts; k++)
             if (r->vtx[k] >= 0) {
                 any = 1;
-                some |= pv[r->vtx[k]].how > 0;
+                some |= pv_how[r->vtx[k]] > P_LOST;
             }
-        if (!any && r->kind == R_POLY && p->nverts == 4 && !r->glyph) {
+        if (!any && sprite(r)) {
             /* a billboard: its centre a vertex projected and stored apart */
-            int cx2 = 0, cy2 = 0;
-            for (int k = 0; k < 4; k++)
-                cx2 += p->v[k].x - p->st.ofs_x, cy2 += p->v[k].y - p->st.ofs_y;
-            static const int8_t near[9][2] = {{0, 0}, {-1, 0}, {1, 0}, {0, -1}, {0, 1},
-                                              {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
             int found = -1;
-            for (int e = 0; e < 9 && found < 0; e++) {
-                int cx = (int) floorf(cx2 / 4.0f + 0.5f) + near[e][0], cy = (int) floorf(cy2 / 4.0f + 0.5f) + near[e][1];
-                found = map_get(&n->values, (uint64_t) ((uint16_t) cx | (uint32_t) (uint16_t) cy << 16) | (1ull << 40));
-            }
+            float cxf = 0, cyf = 0;
+            for (int e = 0; e < 9 && found < 0; e++)
+                found = map_get(&want, sprite_key(r, e, &cxf, &cyf));
             if (found < 0 || vrec[found] < 0)
                 continue;
-            float cxf = cx2 / 4.0f, cyf = cy2 / 4.0f;
             double ext = 0;
             for (int k = 0; k < 4; k++) {
                 float ox = p->v[k].x - p->st.ofs_x - cxf, oy = p->v[k].y - p->st.ofs_y - cyf;
@@ -1342,8 +1387,7 @@ static int keep_records(Frame *d, Frame *n, int slot) {
                    from where it was to where it is) */
                 const Vtx *x = &n->vtx[found];
                 double rc = vreach(d, n, found);
-                const Prev *pq = &pv[found];
-                double z0 = fmin(pq->p[2], x->c[2]), z1 = fmax(pq->p[2], x->c[2]);
+                double z0 = fmin(pv_p[found][2], x->c[2]), z1 = fmax(pv_p[found][2], x->c[2]);
                 double ds = z0 > 1.0 ? fmax(x->c[2] / z0 - 1.0, 1.0 - x->c[2] / z1) : 2048;
                 far = fmax(far, rc + ext * ds);
             }
