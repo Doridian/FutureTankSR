@@ -476,6 +476,27 @@ in NOTICES.md.
       ms a frame); in the page at 120 Hz, one image a pair, it is what it
       was: the pair's own work (each vertex checked, named and held, the
       cut), which the rules need on the CPU, is the old image's.
+- [x] **The pair's CPU pass cut**: `pair_prep` and `keep_records`
+      (port/host/interp.c), all of an in-between image's CPU time in the
+      page, where a pair has one image: each vertex of the next frame
+      named by a map made of the frame before's, projected again for the
+      check, looked up for the sprites; made cheaper with the replay's
+      rules kept, so that the page has time for more images.  *Done*
+      (docs/PORT.md, "The kept frames", "Performance": the eighth round):
+      the names the recorder's own (its map kept with the frame, each
+      projection linked to its source's next), looked for first as far
+      along the frame before as the last; the check against the
+      positions the GTE made (`rtp_done`, a new watcher hook); the pass
+      over the stored vertices only, records only for the corners'; the
+      kept batches' GL state set only where it changes.  The pictures,
+      `--interp-replay`'s hashes, `--state-log` and `--wav` as before,
+      none replayed (us and eu).  An image's CPU time in the page at 6x
+      1.30 to 0.94 ms, `pair_prep`'s 0.88 to 0.51, at 1x 0.23 to 0.15;
+      natively `interp: images` 0.44 to 0.27 ms a frame.  The page's
+      in-between images a second are as before (19-22 at 6x, 34 at 1x):
+      at 120 Hz there is one at most a game frame, and which turns are
+      free for one is decided by the game's own frame (10.4 ms of 16.7
+      at 6x, the page 62% busy), not by the image's millisecond.
 - [x] **`--hd-text`'s glyphs in the kept frames**: a frame whose text moves
       between its two frames has no slots for the glyphs' corners, so its
       in-between images are replayed (about 20 of mission1's 2456); the

@@ -1665,8 +1665,16 @@ whether the pair is a cut; then two textures, the vertices' records (the
 camera-space positions in the two frames, the projection) and the slots'
 (each corner's vertex and how its primitive moves: by its corners, a
 sprite by its centre, lines and glyphs by whole pixels, the precise
-path's offsets at scale 1).  A vertex the world holds still is given as
-its view: the shader maps where it is under the two views (an affine map
+path's offsets at scale 1).  The pass goes over the vertices the next
+frame stored only, which the recorder lists as they are stored (with the
+primitives that may be sprites, for their centres): a vertex's name is
+the recorder's own, the map it counted each SVECTOR's projections in
+kept with the frame and the projections linked, looked for first as far
+along the frame before as the last name found (the game draws its models
+in the same order frame after frame); "as projected" compares the stored
+position with the one the GTE made (its watcher's `rtp_done`); and only
+the vertices a corner uses get a record.  A vertex the world holds still
+is given as its view: the shader maps where it is under the two views (an affine map
 a view, uniforms), where it can't have moved too far (beyond a distance
 from the eye the two views give, the "quarter of its distance plus 32"
 can't be reached; the CPU works the nearer ones out).  An image is then a
@@ -2956,6 +2964,54 @@ noise.  The rules need that pass on the CPU: a vertex's name decides
 where it was.  What is left of an image is the pair's pass over the
 vertices (`pair_prep`) and the records' upload (`keep_records`, about a
 fifth of it).
+
+**The eighth round: the pair's pass** (2026-12-14).  In the page's
+profile (6x, seconds 40-60) the pair's pass was 0.88 ms of an image's
+1.3: a map of every vertex of the frame before made for the names (0.3),
+every stored position projected again for the check, a look in the
+sprites' map for each vertex.  Now ("The kept frames") the names are the
+recorder's own, kept with the frame, and looked for first as far along
+the frame before as the last one found, which is where they mostly are
+(the game draws its models in the same order frame after frame); the
+check compares the stored position with the one the GTE made (the
+watcher's new `rtp_done`: over mission1 the two agree on all 70 million);
+the pass goes over the stored vertices only, a filter keeps most of them
+out of the sprites' map, the clamps are checked without a divide where
+the screen's edges are plainly away, and only the corners' vertices get
+a record.  The kept batches set only the GL state that changes between
+them (in the page, each GL call is a call out of WebAssembly).  The
+recorder does a little more (the lists, the links, the GTE's positions).
+`--interp-replay`'s hashes, the kept in-between hashes, `--state-log`
+and `--wav` are the same; the pictures as near the replayed ones (0.78%
+and 0.53%, 0.0027% and 0.0012% by more than 32), none replayed (12682
+images us, 14360 eu).
+
+| | before | after |
+| --- | --- | --- |
+| natively, `--bench`: a frame | 4.16 ms | 3.95 ms |
+| natively: `interp: images`; `interp: record` | 0.44; 0.34 ms | 0.27; 0.39 ms |
+| `make port-bench`: `gl 3x 16:9 all` | 3.88 ms | 3.26 ms |
+| `make port-bench`: `gl 4x heavy` | 5.19 ms | 4.73 ms |
+| `make port-bench`: `gl 3x 16:9`, `gl 1x`, soft | 1.22, 0.98, 1.70 ms | 1.19, 0.97, 1.71 ms |
+| page 1x: frames/s; in-between images/s | 59.9; 34.3 | 59.9; 33.9 |
+| page 1x: `host_interp_image` an image (profile) | 0.23 ms | 0.15 ms |
+| page 6x: frames/s; in-between images/s (two runs) | 59.4; 19.4, 22.1 | 59.4; 21.6, 21.0 |
+| page 6x: `host_interp_image` an image (profile) | 1.31, 1.30 ms | 0.92, 0.96 ms |
+| page 6x: `pair_prep` an image | 0.90, 0.87 ms | 0.49, 0.52 ms |
+
+The natives were measured on a busy machine (two runs each, alternated;
+the seventh round's were 0.4 ms a frame quicker).  An image's CPU time in
+the page falls by about 0.35 ms at 6x and a third at 1x, but the
+in-between images a second don't follow: at 120 Hz the page shows one at
+most each game frame, in a turn of the browser's that falls between two
+of them, and which turns are free is decided by the game's frame (10.4 ms
+of its 16.7 at 6x, the page 62% busy; at 1x 13%), not by the image's
+millisecond.  Five seconds' count goes from 3 to 60 a second with the
+mission (its 2D screens have none), and two runs of one build differ by
+more than the two builds do.  What is left of an image
+at 6x is the pair's pass (0.5 ms: the names a third of it, the clamps'
+check, the records), the records' upload and the slots (`keep_records`,
+0.19), and the GL calls (0.25 in the calls out of WebAssembly).
 
 
 ## WebAssembly
