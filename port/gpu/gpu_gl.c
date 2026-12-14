@@ -1349,9 +1349,27 @@ int psxgl_keep_draw(PsxGl *gl, int slot, float t, float reach) {
     glUniform1i(gl->u_draw_dither, gl->dither_opt < 0 ? s == 1 : gl->dither_opt);
     glUniform1i(gl->u_draw_true, psxgl__true_color(gl));
     int bound = 0, chunk = -1;
+    /* the state the batches before left, set again only where it changes
+       (on: pass 1's depth test, scissor and pass; blend: blend_state's, 1 on,
+       2 off, -1 not known), and put back as each batch used to leave it before a
+       fill, a depth clear and at the end */
+    int on = 0, blend = -1, abr = -1, mc = -1, vw = -1, vh = -1, dox = 0, doy = 0, dorg = 0;
+    int sx = 0, sy = 0, sw = -1, sh = -1;
+    GLuint fbo = 0;
+    int fbo_ok = 0;
+#define KEEP_OFF()                                                                                          \
+    do {                                                                                                     \
+        if (on || blend != 2) {                                                                              \
+            glDisable(GL_DEPTH_TEST);                                                                        \
+            glDepthMask(GL_TRUE);                                                                            \
+            glDisable(GL_BLEND);                                                                             \
+        }                                                                                                    \
+        on = 0, blend = 2;                                                                                   \
+    } while (0)
     for (int i = 0; i < k->nops; i++) {
         const GlKeepOp *op = &k->ops[i];
         if (op->kind == KEEP_FILL) {
+            KEEP_OFF();
             prof_leave();
             gl_fill(gl, op->x, op->y, op->w, op->h, op->color);
             prof_enter(PROF_GL_DRAW);
@@ -1359,6 +1377,7 @@ int psxgl_keep_draw(PsxGl *gl, int slot, float t, float reach) {
             continue;
         }
         if (op->kind == KEEP_ZCLEAR) {
+            KEEP_OFF();
             keep_zclear(gl);
             bound = 0;
             continue;
@@ -1393,28 +1412,53 @@ int psxgl_keep_draw(PsxGl *gl, int slot, float t, float reach) {
             glBindTexture(GL_TEXTURE_2D, gl->vram_tex);
             bound = 1;
             chunk = -1;
+            fbo_ok = 0, vw = -1, sw = -1, abr = mc = -1, dorg = 0;
         }
         if (op->chunk != chunk) {
             glBindVertexArray(k->chunks[op->chunk].vao);
             chunk = op->chunk;
         }
-        zbuf_for(d.fbo, d.pw, d.ph);
-        glBindFramebuffer(GL_FRAMEBUFFER, d.fbo);
-        glViewport(0, 0, d.pw, d.ph);
-        glEnable(GL_SCISSOR_TEST);
+        if (!fbo_ok || d.fbo != fbo) {
+            zbuf_for(d.fbo, d.pw, d.ph);
+            glBindFramebuffer(GL_FRAMEBUFFER, d.fbo);
+            fbo = d.fbo, fbo_ok = 1;
+        }
+        if (d.pw != vw || d.ph != vh) {
+            glViewport(0, 0, d.pw, d.ph);
+            glUniform2f(gl->u_draw_size, (float)d.pw, (float)d.ph);
+            vw = d.pw, vh = d.ph;
+        }
+        if (!on) {
+            glEnable(GL_SCISSOR_TEST);
+            glUniform1i(gl->u_draw_pass, 1);
+            glEnable(GL_DEPTH_TEST);
+            glDepthFunc(GL_ALWAYS);
+            glDepthMask(GL_TRUE);
+            on = 1;
+        }
         const Box *c = &op->clip;
-        glScissor(c->x0 * s, c->y0 * s, (c->x1 - c->x0 + 1) * s, (c->y1 - c->y0 + 1) * s);
-        glUniform2f(gl->u_draw_size, (float)d.pw, (float)d.ph);
-        glUniform1i(gl->u_draw_abr, op->abr);
-        glUniform1i(gl->u_draw_mask_check, op->mask_check);
-        glUniform2i(gl->u_draw_dorg, d.dox, d.doy);
+        if (c->x0 * s != sx || c->y0 * s != sy || (c->x1 - c->x0 + 1) * s != sw || (c->y1 - c->y0 + 1) * s != sh) {
+            sx = c->x0 * s, sy = c->y0 * s, sw = (c->x1 - c->x0 + 1) * s, sh = (c->y1 - c->y0 + 1) * s;
+            glScissor(sx, sy, sw, sh);
+        }
+        if (op->abr != abr) {
+            glUniform1i(gl->u_draw_abr, op->abr);
+            abr = op->abr;
+        }
+        if (op->mask_check != mc) {
+            glUniform1i(gl->u_draw_mask_check, op->mask_check);
+            mc = op->mask_check;
+        }
+        if (!dorg || d.dox != dox || d.doy != doy) {
+            glUniform2i(gl->u_draw_dorg, d.dox, d.doy);
+            dox = d.dox, doy = d.doy, dorg = 1;
+        }
         GlBatch bs;
         bs.mask_check = op->mask_check;
-        glUniform1i(gl->u_draw_pass, 1);
-        blend_state(&bs, 1);
-        glEnable(GL_DEPTH_TEST);
-        glDepthFunc(GL_ALWAYS);
-        glDepthMask(GL_TRUE);
+        if (blend != (op->mask_check ? 1 : 2)) {
+            blend_state(&bs, 1);
+            blend = op->mask_check ? 1 : 2;
+        }
         glDrawArrays(GL_TRIANGLES, op->first, op->count);
         gl->st.draws++;
         if (op->semi) {
@@ -1442,14 +1486,15 @@ int psxgl_keep_draw(PsxGl *gl, int slot, float t, float reach) {
             glDepthMask(GL_FALSE);
             glDrawArrays(GL_TRIANGLES, op->first, op->count);
             gl->st.draws++;
+            on = 0, blend = 2; /* (pass 2's depth and blending: set again for the next) */
         }
-        glDisable(GL_DEPTH_TEST);
-        glDepthMask(GL_TRUE);
-        glDisable(GL_BLEND);
         if (d.ms_dirty)
             *d.ms_dirty = 1;
         gl->st.batches++;
     }
+    on = 1; /* (pass 2's too) */
+    KEEP_OFF();
+#undef KEEP_OFF
     glUseProgram(gl->prog_draw);
     glUniform1i(gl->u_draw_move, 0);
     keep_zclear(gl); /* (as the replays expect it: below every place) */
