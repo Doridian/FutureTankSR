@@ -11,5 +11,5 @@
     { "region": "Europe", "serial": "SCES-01023", "sha1": "035cf19850ca80643e7216e160fc3a8107e92be9" }
   ],
   "toolchain": "Splat",
-  "status": "in-progress"
+  "status": "playable"
 }
