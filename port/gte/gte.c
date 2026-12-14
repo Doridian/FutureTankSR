@@ -127,19 +127,29 @@ static s16 sat_ir0(u32 *flag, s32 v) {
 /* ---- the divider ---- */
 
 static unsigned clz16(u16 v) {
+#if defined(__GNUC__) || defined(__clang__)
+    return v ? (unsigned) __builtin_clz((unsigned) v) - (unsigned) (8 * sizeof(unsigned) - 16) : 16;
+#else
     unsigned n = 0;
     while (n < 16 && !(v & 0x8000)) {
         v <<= 1;
         n++;
     }
     return n;
+#endif
 }
 
-/* the reciprocal table's entry i (0..0x100), as the hardware's ROM holds
-   it: computable, so computed */
+/* the reciprocal table (entries 0..0x100), as the hardware's ROM holds it:
+   computable, so computed (by the compiler) */
+#define UNR_E(k) (((0x40000 / ((k) + 0x100) + 1) / 2) - 0x101)
+#define UNR1(k) (UNR_E(k) < 0 ? 0u : (u32) UNR_E(k))
+#define UNR4(k) UNR1(k), UNR1((k) + 1), UNR1((k) + 2), UNR1((k) + 3)
+#define UNR16(k) UNR4(k), UNR4((k) + 4), UNR4((k) + 8), UNR4((k) + 12)
+#define UNR64(k) UNR16(k), UNR16((k) + 16), UNR16((k) + 32), UNR16((k) + 48)
+static const u32 unr_table[0x101] = {UNR64(0), UNR64(64), UNR64(128), UNR64(192), UNR1(256)};
+
 static u32 unr_entry(u32 i) {
-    s32 e = (s32) ((0x40000 / (i + 0x100) + 1) / 2) - 0x101;
-    return e < 0 ? 0 : (u32) e;
+    return unr_table[i];
 }
 
 uint32_t psx_gte_divide(uint16_t h, uint16_t sz, int *overflow) {
