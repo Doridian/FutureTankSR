@@ -916,25 +916,31 @@ static void names_make(Frame *f) {
     f->names_made = 1;
 }
 
-/* the vertex of d named as x is (names_make's map's, checked), NULL none:
-   by the names the recorder left in d, src's first projection or where the
-   last look for it left off, along its projections (the looks go up in n:
-   a step each), else from the map, made then */
-static const Vtx *name_find(Frame *d, const Vtx *x) {
+/* the vertex of d named as n's vertex i (x) is (names_make's map's,
+   checked), NULL none.  Where d kept the recorder's names, (src, n) is one
+   vertex of d: first the one as far from i as the last found was from
+   its own (the game draws its models in the same order frame after frame,
+   so the two frames' vertices mostly go side by side: a pass along both,
+   no look in a map), else src's first projection and along the next ones.
+   Else from the map, made then */
+static int32_t name_shift; /* the last found's index in d less its own in n */
+
+static const Vtx *name_find(Frame *d, const Vtx *x, int i) {
     if (d->counts_ok) {
-        MapSlot *s = map_slot(&d->counts, (uint64_t) (uintptr_t) x->src);
-        if (!s || s->gen != d->counts.cur)
-            return NULL;
-        int32_t k = s->v + d->counts_off, j;
-        uint32_t at = d->vtx[k].n;
-        if ((at > x->n ? at - x->n : x->n - at) <= 64) {
-            while (d->vtx[k].n > x->n && (j = d->vtx[k].prev) >= 0)
-                k = j;
-            while (d->vtx[k].n < x->n && (j = d->vtx[k].next) >= 0)
-                k = j;
-            s->v = k - d->counts_off;
-            const Vtx *o = &d->vtx[k];
-            return o->n == x->n && o->view == x->view ? o : NULL;
+        int32_t k = i + name_shift;
+        if (k >= 0 && k < d->nv && d->vtx[k].src == x->src && d->vtx[k].n == x->n)
+            return d->vtx[k].view == x->view ? &d->vtx[k] : NULL;
+        if (x->n <= 64) {
+            const MapSlot *s = map_slot(&d->counts, (uint64_t) (uintptr_t) x->src);
+            if (!s || s->gen != d->counts.cur)
+                return NULL;
+            k = s->v + d->counts_off;
+            while (k >= 0 && d->vtx[k].n < x->n)
+                k = d->vtx[k].next;
+            if (k < 0 || d->vtx[k].n != x->n)
+                return NULL;
+            name_shift = k - i;
+            return d->vtx[k].view == x->view ? &d->vtx[k] : NULL;
         }
     }
     names_make(d);
@@ -1100,7 +1106,7 @@ static void hold_make(const Frame *d, const Frame *n) {
    far, its position worked out when needed (held_p) */
 static int previous(Frame *d, Frame *n, const Vtx *x, int i) {
     if (x->src && !x->world) {
-        const Vtx *o = name_find(d, x);
+        const Vtx *o = name_find(d, x, i);
         if (o && !moved_far(o->c, x->c)) {
             memcpy(pv_p[i], o->c, sizeof o->c);
             st.by_name++;
@@ -1245,6 +1251,7 @@ static int pair_prep(Frame *d, Frame *n, int recs) {
     }
     if (!d->counts_ok)
         names_make(d);
+    name_shift = 0;
     hold_make(d, n);
     int sprites = recs && want_make(n);
     pair.vs = vs, pair.nrec = 0;
