@@ -443,7 +443,15 @@ in NOTICES.md.
       stretches on a quiet machine, the game's own 53 frames/s (47 before)
       where it is heavy; at 1x 37 in-between images a second (22 before).
       Every picture, the sound and `--state-log` the same.  A laptop's GPU
-      not measured (the user's to check).
+      not measured (the user's to check).  *A sixth round* (2026-12-13):
+      one GTE watcher for the precise path and the recorder, and the
+      in-between image drawn from the frame's batches kept on the GPU,
+      its corners moved in the vertex shader (`--interp-replay` the
+      replay, the reference: its hashes as before; the kept picture
+      0.5-0.8% of its pixels differ, 0.001-0.003% by more than 32).  At 6x 24
+      in-between images a second (11 before), 60 in mission1's last
+      stretches; an image 1.0 ms of the page's CPU (2.2).  Still not
+      throughout: the game's own frame where it is heavy.
 - [x] **Resource packs** (replacement textures, as DozerEncore's) and
       later mod support.  *Done* (docs/PORT.md, "Resource packs",
       "Mods"): the textures named by their content (a hash of the

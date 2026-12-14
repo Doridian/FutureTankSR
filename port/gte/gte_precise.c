@@ -18,7 +18,10 @@ void psx_gte_project(const PsxGte *g, const int16_t v[3], PsxGteProj *out) {
     for (int i = 0; i < 3; i++)
         mac[i] = (double)t[i] * 4096.0 + (double)m[i * 3] * v[0] + (double)m[i * 3 + 1] * v[1] +
                  (double)m[i * 3 + 2] * v[2];
-    double x = mac[0] / 4096.0, y = mac[1] / 4096.0, z = mac[2] / 4096.0;
+    psx_gte_project_c(g, mac[0] / 4096.0, mac[1] / 4096.0, mac[2] / 4096.0, out);
+}
+
+void psx_gte_project_c(const PsxGte *g, double x, double y, double z, PsxGteProj *out) {
     out->ok = 0;
     out->sx = out->sy = out->hx = out->hy = 0;
     out->z = (float)z;

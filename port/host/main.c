@@ -297,9 +297,11 @@ void port_host_vblank(void) {
 #endif
     prof_leave();
     /* (the frames recorded for in-between images only when they can be
-       shown: headless with --fps, else on a display faster than 61 Hz) */
+       shown: headless with --fps, else on a display faster than 61 Hz; in
+       the page not while they wait for the game's pace, ib_pace: the
+       recorder's time is the game's then) */
 #ifdef PORT_WASM_WEB
-    host_interp_vblank(host_web_display_hz() > 61);
+    host_interp_vblank(host_web_display_hz() > 61 && ib_ok);
 #else
     host_interp_vblank(host_headless ? interp_fps > 0 : host_gl_display_hz() > 61);
 #endif
@@ -486,6 +488,8 @@ static void usage(void) {
             "  --no-interpolate  gl: only the game's frames\n"
             "  --fps N           headless --interpolate: N images a second (shots, --hash);\n"
             "                    with a window: at most N a second (the display's refresh)\n"
+            "  --interp-replay   the in-between images drawn by replaying the frame's primitives\n"
+            "                    through the renderer (the reference), not from its kept batches\n"
             "  --aspect A        gl: the picture's shape, window (the default with a window), 4:3\n"
             "                    (headless's), 16:9, 21:9, W:H: wider shows more of the world\n"
             "  --no-widescreen   gl: 4:3 (as --aspect 4:3)\n"
@@ -600,6 +604,8 @@ int main(int argc, char **argv) {
             interp_on = 0;
         } else if (strcmp(a, "--fps") == 0 && i + 1 < argc) {
             interp_fps = atoi(argv[++i]);
+        } else if (strcmp(a, "--interp-replay") == 0) {
+            interp_replay = 1;
         } else if (strcmp(a, "--shot-every") == 0 && i + 1 < argc) {
             host_shot_every = atol(argv[++i]);
         } else if (strcmp(a, "--timing") == 0 && i + 1 < argc) {

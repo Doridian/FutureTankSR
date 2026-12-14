@@ -8,6 +8,7 @@
 extern int interp_on;       /* --interpolate (1), --no-interpolate (0); -1: the default (on with a window and gl) */
 extern int interp_fps;      /* --fps N: headless, N images a second on the PlayStation's clock (0: none between) */
 extern int interp_debug;    /* $PORT_INTERP_DEBUG: a line per in-between image */
+extern int interp_replay;   /* --interp-replay: every in-between image replayed through the renderer (the reference) */
 
 /* the renderer libgpu draws with, wrapped so that each frame's primitives
    are recorded (gl: the GL renderer, a PsxGl *); the GTE's watcher and
