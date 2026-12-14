@@ -214,6 +214,24 @@ void host_precise_sets(int write_mask, int read) {
 
 static const PortGteWatch watch = {w_load, w_rtp, w_store};
 
+/* one watcher for both (interp.c's, while it records): the camera-space
+   positions it has made already, and the stores it sees */
+const PortGteWatch *host_precise_watch(void) { return on ? &watch : NULL; }
+
+void host_precise_rtp_c(const PsxGte *g, int n, const double (*c)[3]) {
+    if (n == 1) {
+        fifo.p[0] = fifo.p[1];
+        fifo.p[1] = fifo.p[2];
+        psx_gte_project_c(g, c[0][0], c[0][1], c[0][2], &fifo.p[2]);
+    } else {
+        for (int k = 0; k < 3; k++)
+            psx_gte_project_c(g, c[k][0], c[k][1], c[k][2], &fifo.p[k]);
+    }
+    st.projected += (uint64_t) n;
+}
+
+void host_precise_store(void *dst, unsigned reg) { w_store(dst, reg); }
+
 /* ---- the hints ---- */
 
 #define RING 256
@@ -357,4 +375,11 @@ void host_precise_sets(int write_mask, int read) {
     (void) write_mask, (void) read;
 }
 int host_precise_active(void) { return 0; }
+const PortGteWatch *host_precise_watch(void) { return NULL; }
+void host_precise_rtp_c(const PsxGte *g, int n, const double (*c)[3]) {
+    (void) g, (void) n, (void) c;
+}
+void host_precise_store(void *dst, unsigned reg) {
+    (void) dst, (void) reg;
+}
 #endif

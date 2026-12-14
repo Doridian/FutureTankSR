@@ -23,9 +23,11 @@
 typedef struct {
     float x, y;                   /* native position (the offset added) */
     float z;                      /* the primitive's place in the drawing order (the depth test) */
+    float mv;                     /* --interpolate's kept frames: its corner's slot in the moves + 1 (0: none;
+                                     a line's corner 0, c1[3] the weight of its corner 1: psxgl_keep_draw) */
     float cx, cy;                 /* the plane's origin: the core vertex */
     uint8_t c0[4];                /* the plane at the core: u, v, r, g */
-    uint8_t c1[4];                /* b, flags, -, - */
+    uint8_t c1[4];                /* b, flags, the precise path's flags, a line's corner 1's weight (mv) */
     int32_t dx[4];                /* d/dx of u, v, r, g: 12 fraction bits */
     int32_t dy[4];
     int32_t db[2];                /* db/dx, db/dy */
@@ -104,6 +106,35 @@ typedef struct GlDest {
     int *ms_dirty;                /* set when drawn into a multisampled one */
 } GlDest;
 
+/* --interpolate's kept frames (psxgl_keep_frame): each frame's batches as
+   they were drawn, their vertices left in buffers on the GPU, drawn again
+   for an in-between image with each corner moved (psxgl_keep_draw) */
+#define KEEPS 4
+#define KEEP_CHUNK (16 << 20)     /* a buffer's bytes: a full batch (MAX_VERTS) fits */
+enum { KEEP_BATCH, KEEP_FILL, KEEP_ZCLEAR };
+typedef struct {
+    uint8_t kind;
+    int8_t dest;                  /* KEEP_BATCH: -1 the target, else the wide picture's screen */
+    unsigned serial;              /* that screen's (psxgl__wide_screen_of) */
+    int chunk, first, count;      /* its vertices: a buffer's */
+    Box clip, su;
+    int abr, mask_check, semi;
+    int x, y, w, h;               /* KEEP_FILL */
+    uint16_t color;
+} GlKeepOp;
+typedef struct {
+    GLuint buf, vao;
+} GlKeepChunk;
+typedef struct {
+    GlKeepOp *ops;
+    int nops, cap;
+    GlKeepChunk *chunks;
+    int nchunks, chunk_cap;
+    int cur;                      /* the buffer written now, and its bytes written */
+    size_t used;
+    int ok;                       /* whole: nothing lost since it began */
+} GlKeep;
+
 typedef struct GlWide GlWide;
 typedef struct GlPack GlPack;
 typedef struct GlHud GlHud;
@@ -163,6 +194,13 @@ struct PsxGl {
     int tw_w, tw_h, tw_msaa;
     int tw_ms_dirty;
     GLuint prog_twin;
+    GlKeep keep[KEEPS];
+    int keep_cur;                 /* the kept frame batches go into (-1: none) */
+    float mv_base;                /* the primitive's first slot + 1 (0: none), its corners' GlVtx.mv */
+    GLuint mv_tex;                /* the moves (RG32F, rows of 1024 slots) */
+    int mv_rows;
+    float *mv_buf;
+    GLint u_draw_move;
     uint64_t tw_dirty[BH];
     unsigned tw_dirty_gen;
     PsxDisplay tw_disp;
@@ -260,5 +298,11 @@ int psxgl__wide_display_size(const PsxGl *gl, int *w, int *h);
    twin image drawn into in place of theirs, the others none (nothing is
    drawn into them), and no screen is made or freed until the end */
 int psxgl__wide_twin(PsxGl *gl, int begin, int x, int y, int w, int h);
+/* the screen whose batch b is (its index, and its serial: changed when it
+   is made again), -1 none; screen i's destination for a kept batch: 1, or
+   0 when it isn't twinned, 2 when it is gone or was made again since
+   (serial 0: any), -1 past the last screen */
+int psxgl__wide_screen_of(const PsxGl *gl, const GlBatch *b, unsigned *serial);
+int psxgl__wide_dest(PsxGl *gl, int i, unsigned serial, GlDest *d);
 
 #endif /* PORT_GPU_GL_INT_H */

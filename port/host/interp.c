@@ -52,6 +52,7 @@
 #include "host.h"
 #include "prof.h"
 #include "interp.h"
+#include "precise.h"
 #include "libgpu_port.h"
 #include "gte_watch.h"
 #include "gte_macros.h"
@@ -59,6 +60,7 @@
 int interp_on = -1;
 int interp_fps;
 int interp_debug;
+int interp_replay;
 
 #ifdef PORT_HAVE_GL
 #include "gpu_gl.h"
@@ -192,6 +194,9 @@ typedef struct {
     /* the precise path's hint (port/host/precise.c), kept: its offsets are
        added to the move, its depths kept (pre.world 0: none) */
     PsxGlPrecise pre;
+    /* its corners' first slot in the kept frame's moves (psxgl_keep_prim;
+       -1: none, drawn by the renderer in a way the moves can't follow) */
+    int32_t slot;
 } RPrim;
 
 /* a frame: what is drawn into one buffer (a drawing area) between flips */
@@ -204,6 +209,7 @@ typedef struct {
     int vram_op;          /* a transfer into it: not to be replayed */
     uint32_t shown;       /* the vertical blank its picture was first shown at (0: not yet) */
     int step;             /* the game's step to the next frame (port_interp_step; 0: not told) */
+    int nslots;           /* its primitives' slots in the kept frame (gpu_gl.h, psxgl_keep_frame) */
     RPrim *prims;
     int np, cap;
     Vtx *vtx;
@@ -219,6 +225,7 @@ typedef struct {
 #define MAX_FRAMES 4
 static Frame frames[MAX_FRAMES];
 static Frame *recording;      /* the frame the last primitive went into */
+static Frame *keeping;        /* the frame the GL renderer keeps the batches of */
 static uint64_t seq;
 static uint32_t disp_serial;
 static PsxDisplay disp;
@@ -246,6 +253,7 @@ static struct {
     uint64_t images, cuts, none, frames_2d;
     uint64_t verts, by_name, by_world, too_far, unknown, mismatch, clamped;
     uint64_t billboards, prims_moved, prims, stepped;
+    uint64_t kept, keep_failed;
 } st;
 
 static int keyable(const void *src) {
@@ -366,6 +374,30 @@ static void w_store(void *dst, unsigned reg) {
 
 static const PortGteWatch watch = {w_load, w_rtp, w_store};
 
+/* with the precise path on, one watcher for both (its own taken off while
+   this records): the camera-space positions new_vtx makes are the ones
+   its projections start from (TR + R V / 4096 is exact in a double either
+   way), so each vertex is transformed once and each event is one call */
+static void wb_rtp(const PsxGte *g, int n) {
+    w_rtp(g, n);
+    double c[3][3];
+    if (n == 1) {
+        memcpy(c[0], bv[fifo[2]].c, sizeof c[0]);
+    } else {
+        for (int i = 0; i < 3; i++)
+            memcpy(c[i], bv[fifo[i]].c, sizeof c[i]);
+    }
+    host_precise_rtp_c(g, n, (const double (*)[3]) c);
+}
+
+static void wb_store(void *dst, unsigned reg) {
+    w_store(dst, reg);
+    host_precise_store(dst, reg);
+}
+
+static const PortGteWatch watch_both = {w_load, wb_rtp, wb_store};
+static const PortGteWatch *watching; /* the watcher added (watch or watch_both) */
+
 void port_view(const void *view) {
     const MATRIX *m = view;
     if (!rec_on || bnviews == MAX_VIEWS)
@@ -452,6 +484,7 @@ void port_interp_step(int step) {
 
 static Frame *frame_for(int x0, int y0, int x1, int y1) {
     Frame *f = NULL, *old = NULL;
+    int reset = 0;
     for (int i = 0; i < MAX_FRAMES; i++) {
         Frame *g = &frames[i];
         if (g->used && g->x0 == x0 && g->y0 == y0 && g->x1 == x1 && g->y1 == y1) {
@@ -475,6 +508,8 @@ static Frame *frame_for(int x0, int y0, int x1, int y1) {
         f->vram_op = 0;
         f->complete = 0;
         f->shown = 0;
+        f->nslots = 0;
+        reset = 1;
         /* (the step set just before the flip that started this frame, in
            the same iteration of the mission loop: the time from this
            frame's simulation to the next one's) */
@@ -493,6 +528,10 @@ static Frame *frame_for(int x0, int y0, int x1, int y1) {
                     recording->prims[i].vtx[3] = -1;
         recording = f;
         pending_from = -1;
+    }
+    if (glr && (reset || keeping != f)) {
+        psxgl_keep_frame(glr, (int) (f - frames), reset);
+        keeping = f;
     }
     return f;
 }
@@ -578,6 +617,11 @@ static void r_polygon(void *ctx, const PsxPrim *p) {
     r->p = *p;
     note_hints(r, p);
     find_vertices(r, p, 0);
+    r->slot = -1;
+    if (!r->glyph) /* (--hd-text's glyphs: their own quads) */
+        r->slot = f->nslots, f->nslots += 4;
+    if (glr)
+        psxgl_keep_prim(glr, r->slot);
     inner.polygon(inner.ctx, p);
 }
 
@@ -588,6 +632,10 @@ static void r_line(void *ctx, const PsxPrim *p) {
     r->p = *p;
     note_hints(r, p);
     find_vertices(r, p, 1);
+    r->slot = f->nslots;
+    f->nslots += 2;
+    if (glr)
+        psxgl_keep_prim(glr, r->slot);
     inner.line(inner.ctx, p);
 }
 
@@ -597,7 +645,10 @@ static void r_rect(void *ctx, const PsxPrim *p) {
     r->kind = R_RECT;
     r->p = *p;
     note_hints(r, p);
+    r->slot = -1;
     cur_prim = NULL;
+    if (glr)
+        psxgl_keep_prim(glr, -1);
     inner.rect(inner.ctx, p);
 }
 
@@ -618,6 +669,7 @@ static void r_fill(void *ctx, int x, int y, int w, int h, uint16_t color) {
     RPrim *r = add(f);
     r->kind = R_FILL;
     r->side = 0, r->glyph = NULL, r->hud = NULL, r->world = r->wide_only = 0, r->pre.world = 0;
+    r->slot = -1;
     r->fx = x, r->fy = y, r->fw = w, r->fh = h, r->fcolor = color;
     cur_prim = NULL;
     inner.fill(inner.ctx, x, y, w, h, color);
@@ -936,6 +988,66 @@ static const void *hints(int i, const RPrim *r, PsxGlPrecise *first) {
     return chain;
 }
 
+/* how the next frame's primitive i moves at the image's t: 0 not at all;
+   1 by a moved hint (moved_hint's: the precise path's offsets, if it had
+   them, plus add[k]); 2 its integer corners by lrintf(add[k]) (lines,
+   glyphs) */
+static int prim_move(Frame *n, int i, const RPrim *r, float addx[4], float addy[4]) {
+    const PsxPrim *p = &r->p;
+    float dx[4] = {0}, dy[4] = {0};
+    int nok = 0, any = 0;
+    float sdx = 0, sdy = 0;
+    (void) i;
+    for (int k = 0; k < p->nverts; k++) {
+        if (r->vtx[k] < 0)
+            continue;
+        any = 1;
+        const Move *m = &mv[r->vtx[k]];
+        if (m->ok) {
+            dx[k] = m->dx, dy[k] = m->dy;
+            sdx += m->dx, sdy += m->dy;
+            nok++;
+        }
+    }
+    if (nok && nok < p->nverts) { /* the corners not known go with the others */
+        for (int k = 0; k < p->nverts; k++)
+            if (r->vtx[k] < 0 || !mv[r->vtx[k]].ok)
+                dx[k] = sdx / nok, dy[k] = sdy / nok;
+    }
+    if (!any && r->kind == R_POLY && p->nverts == 4 && !r->glyph) {
+        /* a billboard: its centre a vertex projected and stored apart */
+        int cx2 = 0, cy2 = 0;
+        for (int k = 0; k < 4; k++)
+            cx2 += p->v[k].x - p->st.ofs_x, cy2 += p->v[k].y - p->st.ofs_y;
+        static const int8_t near[9][2] = {{0, 0}, {-1, 0}, {1, 0}, {0, -1}, {0, 1},
+                                          {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+        int found = -1;
+        for (int e = 0; e < 9 && found < 0; e++) {
+            int cx = (int) floorf(cx2 / 4.0f + 0.5f) + near[e][0], cy = (int) floorf(cy2 / 4.0f + 0.5f) + near[e][1];
+            found = map_get(&n->values, (uint64_t) ((uint16_t) cx | (uint32_t) (uint16_t) cy << 16) | (1ull << 40));
+        }
+        if (found >= 0 && mv[found].ok) {
+            const Move *m = &mv[found];
+            float cxf = cx2 / 4.0f, cyf = cy2 / 4.0f;
+            for (int k = 0; k < 4; k++) {
+                float ox = p->v[k].x - p->st.ofs_x - cxf, oy = p->v[k].y - p->st.ofs_y - cyf;
+                addx[k] = cxf + p->st.ofs_x + m->dx + ox * m->scale - p->v[k].x;
+                addy[k] = cyf + p->st.ofs_y + m->dy + oy * m->scale - p->v[k].y;
+            }
+            st.billboards++;
+            st.prims_moved++;
+            return 1;
+        }
+        return 0;
+    }
+    if (!nok)
+        return 0;
+    st.prims_moved++;
+    for (int k = 0; k < p->nverts; k++)
+        addx[k] = dx[k], addy[k] = dy[k];
+    return r->kind == R_POLY && !r->glyph ? 1 : 2;
+}
+
 /* the next frame's primitives, moved, into the twin */
 static void replay(Frame *n) {
     if (n->np > preccap) {
@@ -971,62 +1083,18 @@ static void replay(Frame *n) {
         }
         p = r->p;
         PsxGlPrecise *pq = NULL;
-        float dx[4] = {0}, dy[4] = {0};
-        int nok = 0, any = 0;
-        float sdx = 0, sdy = 0;
-        for (int k = 0; k < p.nverts; k++) {
-            if (r->vtx[k] < 0)
-                continue;
-            any = 1;
-            const Move *m = &mv[r->vtx[k]];
-            if (m->ok) {
-                dx[k] = m->dx, dy[k] = m->dy;
-                sdx += m->dx, sdy += m->dy;
-                nok++;
+        float ax[4], ay[4];
+        int how = prim_move(n, i, r, ax, ay);
+        if (how == 1) {
+            pq = moved_hint(&prec[i], r);
+            for (int k = 0; k < p.nverts; k++) {
+                pq->dx[k] += ax[k];
+                pq->dy[k] += ay[k];
             }
-        }
-        if (nok && nok < p.nverts) { /* the corners not known go with the others */
-            for (int k = 0; k < p.nverts; k++)
-                if (r->vtx[k] < 0 || !mv[r->vtx[k]].ok)
-                    dx[k] = sdx / nok, dy[k] = sdy / nok;
-        }
-        if (!any && r->kind == R_POLY && p.nverts == 4 && !r->glyph) {
-            /* a billboard: its centre a vertex projected and stored apart */
-            int cx2 = 0, cy2 = 0;
-            for (int k = 0; k < 4; k++)
-                cx2 += p.v[k].x - p.st.ofs_x, cy2 += p.v[k].y - p.st.ofs_y;
-            static const int8_t near[9][2] = {{0, 0}, {-1, 0}, {1, 0}, {0, -1}, {0, 1},
-                                              {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
-            int found = -1;
-            for (int e = 0; e < 9 && found < 0; e++) {
-                int cx = (int) floorf(cx2 / 4.0f + 0.5f) + near[e][0], cy = (int) floorf(cy2 / 4.0f + 0.5f) + near[e][1];
-                found = map_get(&n->values, (uint64_t) ((uint16_t) cx | (uint32_t) (uint16_t) cy << 16) | (1ull << 40));
-            }
-            if (found >= 0 && mv[found].ok) {
-                const Move *m = &mv[found];
-                float cxf = cx2 / 4.0f, cyf = cy2 / 4.0f;
-                PsxGlPrecise *q = pq = moved_hint(&prec[i], r);
-                for (int k = 0; k < 4; k++) {
-                    float ox = p.v[k].x - p.st.ofs_x - cxf, oy = p.v[k].y - p.st.ofs_y - cyf;
-                    q->dx[k] += cxf + p.st.ofs_x + m->dx + ox * m->scale - p.v[k].x;
-                    q->dy[k] += cyf + p.st.ofs_y + m->dy + oy * m->scale - p.v[k].y;
-                }
-                st.billboards++;
-                st.prims_moved++;
-            }
-        } else if (nok) {
-            st.prims_moved++;
-            if (r->kind == R_POLY && !r->glyph) {
-                PsxGlPrecise *q = pq = moved_hint(&prec[i], r);
-                for (int k = 0; k < p.nverts; k++) {
-                    q->dx[k] += dx[k];
-                    q->dy[k] += dy[k];
-                }
-            } else {
-                for (int k = 0; k < p.nverts; k++) {
-                    p.v[k].x += (int32_t) lrintf(dx[k]);
-                    p.v[k].y += (int32_t) lrintf(dy[k]);
-                }
+        } else if (how == 2) {
+            for (int k = 0; k < p.nverts; k++) {
+                p.v[k].x += (int32_t) lrintf(ax[k]);
+                p.v[k].y += (int32_t) lrintf(ay[k]);
             }
         }
         if (!pq && r->pre.world) { /* not moved: the precise path's as it was */
@@ -1039,6 +1107,62 @@ static void replay(Frame *n) {
         else
             inner.line(inner.ctx, &p);
     }
+}
+
+/* The kept frame's moves (gpu_gl.h, psxgl_keep_frame): each corner's from
+   where the frame drew it to where the replay above would draw it, the
+   same rules, without the renderer's walk of the primitives.  0 when a
+   primitive that moves has no slot (the image is replayed); *reach the
+   largest move */
+static int keep_moves(Frame *n, float *reach) {
+    float *m = psxgl_keep_moves(glr, n->nslots);
+    if (!m)
+        return 0;
+    values_make(n);
+    int scale1 = psxgl_scale(glr) == 1;
+    float far = 0;
+    uint64_t prims = st.prims, moved = st.prims_moved, bb = st.billboards;
+    for (int i = 0; i < n->np; i++) {
+        const RPrim *r = &n->prims[i];
+        st.prims++;
+        if (r->kind != R_POLY && r->kind != R_LINE)
+            continue;
+        float ax[4], ay[4];
+        int how = prim_move(n, i, r, ax, ay);
+        if (r->slot < 0) {
+            if (how) { /* (the counts as before: the replay counts them) */
+                st.prims = prims, st.prims_moved = moved, st.billboards = bb;
+                return 0;
+            }
+            continue;
+        }
+        float *q = m + 2 * r->slot;
+        int nk = r->kind == R_LINE ? 2 : 4;
+        if (!how) {
+            for (int k = 0; k < nk; k++)
+                q[2 * k] = 1e30f, q[2 * k + 1] = 0;
+            continue;
+        }
+        for (int k = 0; k < nk; k++) {
+            float x = 0, y = 0;
+            if (k < r->p.nverts) {
+                if (how == 2) {
+                    x = (float) lrintf(ax[k]), y = (float) lrintf(ay[k]);
+                } else {
+                    x = ax[k], y = ay[k];
+                    /* (at scale 1 the frame drew it at its integers, the
+                       replay with the precise path's offsets too) */
+                    if (scale1 && r->pre.world)
+                        x += r->pre.dx[k], y += r->pre.dy[k];
+                }
+            }
+            q[2 * k] = x, q[2 * k + 1] = y;
+            if (fabsf(x) > far) far = fabsf(x);
+            if (fabsf(y) > far) far = fabsf(y);
+        }
+    }
+    *reach = far;
+    return 1;
 }
 
 /* each frame's first showing, and how long frames stay up */
@@ -1070,6 +1194,12 @@ static void rec_set(int on) {
     for (int i = 0; i < MAX_FRAMES; i++)
         frames[i].used = 0;
     recording = NULL;
+    keeping = NULL;
+    if (glr) {
+        psxgl_keep_frame(glr, -1, 0);
+        psxgl_keep_drop(glr);
+        psxgl_keep_prim(glr, -1);
+    }
     pending_from = -1;
     bnv = 0;
     bnviews = 0;
@@ -1080,11 +1210,18 @@ static void rec_set(int on) {
     map_clear(&b_count);
     cur_prim = NULL;
     if (on) {
-        port_gtewatch_add(&watch);
+        const PortGteWatch *pw = host_precise_watch();
+        if (pw)
+            port_gtewatch_remove(pw);
+        watching = pw ? &watch_both : &watch;
+        port_gtewatch_add(watching);
         libgpu_port_set_prim_watch(w_prim);
         libgpu_port_set_after_otag(host_frame_point);
     } else {
-        port_gtewatch_remove(&watch);
+        port_gtewatch_remove(watching);
+        if (watching == &watch_both)
+            port_gtewatch_add(host_precise_watch());
+        watching = NULL;
         libgpu_port_set_prim_watch(NULL);
         libgpu_port_set_after_otag(NULL);
     }
@@ -1152,8 +1289,23 @@ static int interp_image(double phase) {
             port_log("interp: frame %u +%.3f: a cut\n", port_vblanks, phase);
         return 0;
     }
-    psxgl_twin_begin(glr, n->x0, n->y0, n->x1 - n->x0 + 1, n->y1 - n->y0 + 1, n->x0, n->y0);
-    replay(n);
+    /* drawn from the frame's batches kept on the GPU, the moves alone
+       worked out here; else (--interp-replay, a frame not kept whole) the
+       frame's primitives replayed through the renderer */
+    int slot = (int) (n - frames), kept = 0;
+    float reach = 0;
+    if (!interp_replay && psxgl_keep_ok(glr, slot) && keep_moves(n, &reach)) {
+        psxgl_twin_begin(glr, n->x0, n->y0, n->x1 - n->x0 + 1, n->y1 - n->y0 + 1, n->x0, n->y0);
+        kept = psxgl_keep_draw(glr, slot, n->nslots, reach);
+        if (!kept)
+            st.keep_failed++;
+        else
+            st.kept++;
+    } else {
+        psxgl_twin_begin(glr, n->x0, n->y0, n->x1 - n->x0 + 1, n->y1 - n->y0 + 1, n->x0, n->y0);
+    }
+    if (!kept)
+        replay(n);
     st.images++;
     if (interp_debug)
         port_log("interp: frame %u +%.3f: t %.3f, %d prims, %d vertices\n", port_vblanks, phase, t, n->np, r);
@@ -1174,12 +1326,14 @@ void host_interp_report(void) {
     port_log("interpolate: %llu in-between images (%llu cuts, %llu times nothing newer, %llu of 2D frames); "
              "vertices %llu: %llu by name, %llu holding still in the world, %llu too far, %llu unknown "
              "(%llu clamped, %llu not as projected); "
-             "%llu of %llu primitives moved (%llu billboards); %llu images timed by the game's step\n",
+             "%llu of %llu primitives moved (%llu billboards); %llu images timed by the game's step; "
+             "%llu drawn from the kept frame\n",
              (unsigned long long) st.images, (unsigned long long) st.cuts, (unsigned long long) st.none,
              (unsigned long long) st.frames_2d, (unsigned long long) st.verts, (unsigned long long) st.by_name,
              (unsigned long long) st.by_world, (unsigned long long) st.too_far, (unsigned long long) st.unknown,
              (unsigned long long) st.clamped, (unsigned long long) st.mismatch,
-             (unsigned long long) st.prims_moved, (unsigned long long) st.prims, (unsigned long long) st.billboards, (unsigned long long) st.stepped);
+             (unsigned long long) st.prims_moved, (unsigned long long) st.prims, (unsigned long long) st.billboards, (unsigned long long) st.stepped,
+             (unsigned long long) st.kept);
 }
 
 #else /* no GL: no in-between images */

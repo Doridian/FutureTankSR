@@ -17,4 +17,15 @@ int host_precise_active(void);
 /* the primitive's PsxGlPrecise ahead of the hint chain next, or next */
 const void *host_precise_hint(const void *prim, const void *next);
 
+/* one GTE watcher for both the precise path and --interpolate's recorder
+   (interp.c, while it records): the precise path's own watcher (NULL when
+   it is off), to be taken off meanwhile; an RTPS/RTPT's camera-space
+   positions (c[k] = TR + R V_k / 4096, as psx_gte_project has them) into
+   its FIFO; a screen position's store */
+struct PortGteWatch;
+struct PsxGte;
+const struct PortGteWatch *host_precise_watch(void);
+void host_precise_rtp_c(const struct PsxGte *g, int n, const double (*c)[3]);
+void host_precise_store(void *dst, unsigned reg);
+
 #endif /* HOST_PRECISE_H */

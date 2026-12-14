@@ -272,6 +272,28 @@ void psxgl_twin_begin(PsxGl *gl, int x, int y, int w, int h, int disp_x, int dis
 void psxgl_twin_end(PsxGl *gl);
 int psxgl_twin_active(const PsxGl *gl);
 
+/* The kept frames: an in-between image drawn from the frame's own batches,
+   kept on the GPU as they were drawn, with each primitive's corners moved
+   in the vertex shader (port/gpu/README.md, "Kept frames").
+   psxgl_keep_frame() says which kept frame (slot 0-3, -1 none) what is
+   drawn from now on goes into, the one before's batches drawn first; reset:
+   it starts again.  psxgl_keep_prim() gives the next primitive's first slot
+   in the moves (a polygon's corner k takes slot + k, a line's corners slot
+   and slot + 1; -1 none: never moved).  For an image, inside the twin:
+   psxgl_keep_moves() has room for nslots moves, (dx, dy) pairs in native
+   pixels from where the frame drew each corner (dx 1e30: the primitive
+   isn't moved, drawn as the frame drew it), and psxgl_keep_draw() draws
+   the kept frame with them (reach: the largest move, which the semi-
+   transparent batches' copies are grown by); 0 when it can't (a frame not
+   kept whole: a screen made again since, no room).  psxgl_keep_drop()
+   forgets every kept frame. */
+void psxgl_keep_frame(PsxGl *gl, int slot, int reset);
+void psxgl_keep_prim(PsxGl *gl, int slot);
+int psxgl_keep_ok(const PsxGl *gl, int slot);
+float *psxgl_keep_moves(PsxGl *gl, int nslots);
+int psxgl_keep_draw(PsxGl *gl, int slot, int nslots, float reach);
+void psxgl_keep_drop(PsxGl *gl);
+
 #ifdef __cplusplus
 }
 #endif

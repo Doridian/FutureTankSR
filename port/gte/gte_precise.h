@@ -32,6 +32,9 @@ typedef struct PsxGteProj {
 /* the projection of v by g's rotation, translation, H and offsets, as
    RTPS's (no register changes) */
 void psx_gte_project(const PsxGte *g, const int16_t v[3], PsxGteProj *out);
+/* the same from the camera-space position (x, y, z) = TR + R V / 4096, as
+   psx_gte_project has it (port/host/interp.c's, computed once for both) */
+void psx_gte_project_c(const PsxGte *g, double x, double y, double z, PsxGteProj *out);
 
 /* the screen FIFO's projections */
 typedef struct PsxGtePreciseFifo {

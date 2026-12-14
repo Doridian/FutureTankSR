@@ -1564,13 +1564,18 @@ docs/PORT.md, "Frame rate"), redone for this game's renderer
   next one's view gives.  A sprite (its corners its projected centre plus
   a size, no corner projected) moves with the vertex its centre is and
   scales with its depth.
-- The picture at t (0 the displayed frame, 1 the next) replays the next
-  frame's primitives into the GL renderer's twin target
+- The picture at t (0 the displayed frame, 1 the next) is the next
+  frame drawn again into the GL renderer's twin target
   (`psxgl_twin_begin`), each corner moved to where lerp(previous, next, t)
-  projects, as the GTE would (its saturations and clamps), as sub-pixel
-  `PsxGlPrecise` hints.  The twin is a copy of the target (and of the wide
-  picture's screens) that VRAM transfers don't touch: the game's VRAM is
-  never changed by an in-between picture.
+  projects, as the GTE would (its saturations and clamps).  The twin is a
+  copy of the target (and of the wide picture's screens) that VRAM
+  transfers don't touch: the game's VRAM is never changed by an
+  in-between picture.  It is drawn from the frame's own batches, kept on
+  the GPU as the frame drew them, with the corners moved in the vertex
+  shader ("The kept frames" below); `--interp-replay` draws it the way it
+  was first done, the reference: the next frame's primitives replayed
+  through the renderer, each with its move as a sub-pixel `PsxGlPrecise`
+  hint.
 - Cuts and teleports: a vertex that moved more than a quarter of its
   distance (plus 32) is a different one and stays where the next frame
   has it; when more than half of at least 16 do, or more than 40% with
@@ -1604,14 +1609,57 @@ eu): `--shots` writes them as NNNNNN_K.bmp beside the frame's NNNNNN.bmp,
 `--hash` as lines `N.K hash`, and `--shot-from N` starts the shots at
 frame N.
 
+**The kept frames** (port/gpu/README.md, "Kept frames").  While frames
+are recorded, the GL renderer keeps each one's batches: their vertices go
+into buffers of the frame's (one of four, as the recorder's frames) and
+are drawn from there, and the batches' state, the fills and the depth's
+wraps are noted in order.  Each recorded polygon and line gets slots, one
+a corner, which its triangles' vertices carry.  For an in-between
+picture interp.c works out the moves as the replay would (the same
+function: unnamed vertices held in the world, a sprite by its centre, a
+corner not known with its primitive's others, a line's corners rounded
+to whole pixels, the precise path's offsets), each from where the frame
+drew the corner, writes them into a texture (RG32F, a primitive not moved
+marked so), and the renderer draws the kept batches again with them, a
+few draw calls: the vertex shader moves each corner and hands the
+fragment shader the point where the frame had it, at which the
+triangle's planes (colours, texture coordinates, the perspective's) are
+taken, so the texture moves with the triangle.  What the frame drew
+without moves (the 2D overlay, a frame's unmoved primitives) is drawn
+exactly as it was.  A frame whose kept batches can't be used (a wide
+screen made again since it was drawn, a moved primitive drawn its own
+way: `--hd-text`'s glyphs) is replayed; over mission1 at `--fps 120`
+that is none but for a few glyphs (20 of 2456 pictures by frame 2600).
+Triangles outside the drawing area are kept in the batches, scissored
+away in the frame itself, so an in-between can move them in (but for the
+4:3 target's beside the wide picture, whose own in-between isn't drawn).
+
+The kept picture is not the replayed one to the bit, and can't cheaply
+be: the replay plans each moved triangle again (its slopes rounded to 12
+fraction bits from the moved corners, its core vertex chosen again), the
+kept one maps the frame's plane affinely onto the moved triangle, and
+moved semi-transparent triangles that come to overlap in one batch are
+each blended against that batch's copy, where the replay would have
+ended the batch.  Over mission1's frames 3000-3120 and 6000-6120 (3x
+16:9, draw distance 2, 480 pictures): 0.5-0.8% of the pixels differ, 90%
+of those by 1 of 255 (the true colour's rounding), 0.001-0.003% by more
+than 32 (single texels at a texture's edge: a sample a hair either side
+of it).  `--interp-replay` keeps the replay, which gives the same
+in-between hashes as before (`--fps 120 --draw-distance 2 --hash`, 20482
+lines), and `--interp-replay` is what checks the rules.
+
 **The proof.**  The simulation is untouched: with `setarch -R`, the
 PORT_STATE_SECTIONS build's `--state-log` (every variable of the game's
 C, the GTE's registers, `rand()`, "Widescreen" above) and `--wav` give
 the same files with `--no-interpolate` as with `--fps 120` and `--fps
 144`, at 4:3 and 16:9, at scale 2 and at scale 4 with 4 samples
-(mission1's 7800 frames).  The game's own frames' picture hashes are
-unchanged too, and `make port-check` (the software renderer, no
-interpolation) is as before.
+(mission1's 7800 frames).  The game's own frames' pictures are those
+without in-between images: with the kept frames, every one of the 7800
+(3x 16:9, draw distance 2, `--hash` with `--fps 120` against without);
+the replay leaves traces in the renderer's own state (its caches), and
+with it 39 of them differed by a level or two in a pixel or two (frames
+5725 on).  `make port-check` (the software renderer, no interpolation) is
+as before.
 
 **Results.**  mission1 at `--fps 144`: 15229 in-between pictures, 52
 million corners moved (10.0 million by name, 41.9 million holding still
@@ -1658,8 +1706,11 @@ renderer can do better without the game knowing: the simulation still
 sees only the bit-exact GTE.
 
 - **The projections.**  port/host/precise.c is a watcher of the GTE
-  (`port/gte/gte_watch.h`, shared with `--interpolate`: several watchers
-  through `port_gtewatch_add`).  Before each RTPS/RTPT it projects the
+  (`port/gte/gte_watch.h`, `port_gtewatch_add`).  While `--interpolate`
+  records, its recorder is the one watcher of both: it takes the precise
+  path's off and hands it the camera-space positions it has made
+  (`host_precise_rtp_c`: TR + R V / 4096 is exact in a double, so the
+  projections are the same) and each store (`host_precise_store`).  Before each RTPS/RTPT it projects the
   vertices again in floating point (`port/gte/gte_precise.c`: the same
   rotation, translation, H and offsets, divided by the depth itself, not
   by SZ3 through the UNR table) beside the GTE's screen FIFO.  A vertex the
@@ -2767,6 +2818,48 @@ moving each by more than the change (two builds run side by side
 disturb each other's GPU, and one after the other the load changed);
 the SPU's share, measured by rdtsc above, is the part that shows.
 
+**The sixth round: one watcher, the kept frame** (2026-12-13).  The
+recorder is the precise path's watcher too while it records ("The precise
+GTE path"): each vertex transformed once, one call an event.  And the
+in-between image is drawn from the frame's batches kept on the GPU, the
+corners moved in the vertex shader ("Frame rate", "The kept frames"),
+not the frame's primitives replayed through the renderer: a few draw
+calls and a texture of moves, where the replay planned every triangle
+again.  The in-between hashes with `--interp-replay` are the same 20482
+lines as before, the game's own frames' too (and now the same as without
+in-between images); the kept pictures differ from the replayed ones by
+the tolerance given there.  The page's recorder now runs only while the
+in-between images aren't waiting for the pace.
+
+Natively (gl 3x 16:9, `--fps 120 --draw-distance 2`, frames 2200-5000,
+`--bench`): 5.32 ms a frame before, 4.77 after; the renderer's triangles
+0.55 ms to 0.45, the wide picture's 0.99 to 0.59 (the in-between's half
+of both gone), its draws 0.09 to 0.18, the in-between images' share
+0.84 to 0.77 (the moves, `move_vertices`, now most of it).  `make
+port-bench`: 3.87 ms a frame with every enhancement (`gl 3x 16:9 all`;
+4.67 the round before), 0.99 for `gl 3x 16:9` and 1.72 for the soft
+renderer (0.94 and 1.67: the machine's load).  In the page
+(seconds 40-60 and the profile of the whole run, the two builds side by
+side, the machine shared):
+
+| | before | after |
+| --- | --- | --- |
+| 6x: frames/s | 59.4 | 59.4 |
+| 6x: in-between images/s (5 s on) | 11.1 | 24.2 |
+| 6x: in-between images/s, seconds 25-60 by 5 s | 0.2, 0.6, 8.3, 4.3, 16.4, 1.2, 31.5, 59.9 | 17.5, 5.9, 41.7, 16.3, 31.4, 33.3, 60.0, 60.0 |
+| 6x: `host_interp_image` an image (profile) | 2.2 ms | 1.0 ms |
+| 1x: `host_interp_image` in all (profile) | 442 ms | 255 ms |
+| 1x: frames/s; in-between images/s | 60.0; 36.7 | 59.9; 36.6 |
+
+The in-between images at 6x doubled, and stretches of mission1 that had
+none have some; still not throughout.  Where it is heavy the game's own
+frame takes 14-15 ms at 6x (`DrawOTag` 6.5 s of the run's profile, the
+SPU's ticks 2.5), and the wait for the pace turns the in-between images
+off whenever it falls behind.  The image's own cost is now the moves
+(`move_vertices`, 0.85 s of 1.3 in `host_interp_image`): each recorded
+vertex projected again at t on the CPU, which the vertex shader could do
+from the two frames' camera-space positions.
+
 
 ## WebAssembly
 
@@ -3563,8 +3656,11 @@ them in full):
   unset reads MemorySanitizer finds (harmless with locals zeroed).
 - **Performance**: in-between images on a 120 Hz display with the CPU
   throttled 6x throughout mission1, not only in its lighter stretches
-  ("Performance", the fifth round: one GTE watcher for the precise path
-  and the recorder, the GPU-kept in-between image).
+  ("Performance", the sixth round: the one watcher and the kept frame
+  doubled them; left are the game's own frame, 14-15 ms at 6x where it
+  is heavy, and the vertices' moves, which the vertex shader could make
+  from the two frames' positions); `--hd-text`'s glyphs moved in the
+  kept frame (such a frame is replayed).
 
 Only the user can check these (they need a console, a machine or a
 service this one hasn't):

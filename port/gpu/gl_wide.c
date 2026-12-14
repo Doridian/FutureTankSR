@@ -45,6 +45,7 @@ typedef struct {
     int live;                     /* its last draw call was a world one */
     int drawn;                    /* drawn into in this draw call */
     unsigned used_at;
+    unsigned serial;              /* when it was made (psxgl__wide_screen_of) */
     /* --interpolate's twin (psxgl__wide_twin): drawn into in place of the
        image while twinned, its handles swapped with the image's */
     int twinned;
@@ -195,7 +196,9 @@ void psxgl__wide_rescale(PsxGl *gl) { screens_free(gl); }
 /* the screens */
 
 static int screen_make(PsxGl *gl, Screen *s, int x, int y, int w, int h) {
+    static unsigned serials;
     memset(s, 0, sizeof *s);
+    s->serial = ++serials;
     if (!psxgl__batch_init(&s->b))
         return 0;
     s->used = 1;
@@ -439,6 +442,31 @@ void psxgl__wide_flush(PsxGl *gl) {
                     s->y, s->ms_fbo ? &s->ms_dirty : NULL};
         psxgl__flush_batch(gl, &s->b, &d);
     }
+}
+
+int psxgl__wide_screen_of(const PsxGl *gl, const GlBatch *b, unsigned *serial) {
+    for (int i = 0; gl->wide && i < MAX_SCREENS; i++)
+        if (gl->wide->s[i].used && b == &gl->wide->s[i].b) {
+            *serial = gl->wide->s[i].serial;
+            return i;
+        }
+    return -1;
+}
+
+/* (-1: past the last screen; 2: gone, or made again since; serial 0: any) */
+int psxgl__wide_dest(PsxGl *gl, int i, unsigned serial, GlDest *d) {
+    if (!gl->wide || i >= MAX_SCREENS)
+        return -1;
+    Screen *s = &gl->wide->s[i];
+    if (!s->used || (serial && s->serial != serial))
+        return 2;
+    if (!s->twinned)
+        return 0;
+    int S = gl->scale;
+    GlDest r = {s->ms_fbo ? s->ms_fbo : s->fbo, s->copy_fbo, s->copy_tex, s->iw * S, s->h * S, s->x - s->off,
+                s->y, s->ms_fbo ? &s->ms_dirty : NULL};
+    *d = r;
+    return 1;
 }
 
 /* the part of x, y, w, h (VRAM) in screen s, moved to its image; 0 if none */
