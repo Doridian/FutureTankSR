@@ -3692,13 +3692,12 @@ them in full):
   by the SPU's envelopes: the emulator's ENVX is dfsound's late one,
   "References" above, so it stays; the level's heap measures, in even
   words on the port).
-- **Performance**: in-between images on a 120 Hz display with the CPU
-  throttled 6x throughout mission1, not only in its lighter stretches
-  ("Performance", the sixth round: the one watcher and the kept frame
-  doubled them; left are the game's own frame, 14-15 ms at 6x where it
-  is heavy, and the vertices' moves, which the vertex shader could make
-  from the two frames' positions); `--hd-text`'s glyphs moved in the
-  kept frame (such a frame is replayed).
+- **Performance**: in-between images with the CPU throttled 6x come at
+  120 Hz in mission1's lighter stretches, not where the game's own frame
+  is heavy (14-15 ms at 6x); good enough, as decided (2026-12-13), and not
+  cut further.  Planned (docs/ROADMAP.md): the vertices' moves in the
+  vertex shader from the two frames' positions, and `--hd-text`'s glyphs
+  moved in the kept frame (such a frame is replayed now).
 
 Only the user can check these (they need a console, a machine or a
 service this one hasn't):

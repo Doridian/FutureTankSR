@@ -451,7 +451,23 @@ in NOTICES.md.
       0.5-0.8% of its pixels differ, 0.001-0.003% by more than 32).  At 6x 24
       in-between images a second (11 before), 60 in mission1's last
       stretches; an image 1.0 ms of the page's CPU (2.2).  Still not
-      throughout: the game's own frame where it is heavy.
+      throughout: the game's own frame where it is heavy (14-15 ms at 6x:
+      DrawOTag and the SPU), which is good enough as it is (the user's
+      decision, 2026-12-13: not cut further).
+- [ ] **The in-between images' vertex moves on the GPU**: `move_vertices`
+      (port/host/interp.c), every recorded vertex projected again on the
+      CPU for each in-between image, the larger part of an image's cost
+      since the kept frames (0.85 of its 1.3 s in the sixth round's
+      profile), done in the vertex shader from each vertex's camera-space
+      positions in the two frames and the two views, with the replay's
+      rules (unnamed vertices held, sprites by their centre, cuts skipped)
+      kept; the in-between pictures within the kept path's tolerance of
+      `--interp-replay`'s, `--state-log` and `--wav` the same.
+- [ ] **`--hd-text`'s glyphs in the kept frames**: a frame whose text moves
+      between its two frames has no slots for the glyphs' corners, so its
+      in-between images are replayed (about 20 of mission1's 2456); the
+      glyphs' quads given slots as the primitives' are, so that every
+      frame's in-between images come from its kept batches.
 - [x] **Resource packs** (replacement textures, as DozerEncore's) and
       later mod support.  *Done* (docs/PORT.md, "Resource packs",
       "Mods"): the textures named by their content (a hash of the
