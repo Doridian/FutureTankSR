@@ -386,7 +386,6 @@ static void xa_sector(const u8 *raw) {
    game is still busy, and lose frames the emulator doesn't.  The drive
    stops at a stream sector until the emulator's has come. */
 static unsigned stream_allowed; /* the emulator's stream sectors not yet read */
-static int stream_held;         /* the drive waits at one */
 
 static void read_sector(void);
 
@@ -399,7 +398,6 @@ static void timing_stream_cb(uint32_t a0, uint32_t a1) {
     /* to the sector the emulator's libcd took: the real-time audio before
        it too, as the emulator's drive read them before it */
     while (stream_allowed > 0 && drive == DRIVE_READING && streaming && n++ < 16) {
-        stream_held = 0;
         read_sector();
     }
 }
@@ -420,8 +418,7 @@ static void read_sector(void) {
     if (streaming && cdread_left == 0 && port_timing_following()
         && !((cd_mode & CdlModeRT) && raw[15] == 2 && (raw[18] & 0x64) == 0x64)) {
         if (stream_allowed == 0) {
-            stream_held = 1;
-            return;
+            return; /* (the drive waits at it) */
         }
         stream_allowed--;
     }
@@ -1046,7 +1043,6 @@ s32 CdRead2(s32 mode) {
     start(DRIVE_READING);
     streaming = (mode & CdlModeStream) != 0;
     stream_allowed = 0;
-    stream_held = 0;
     port_timing_set_callback(PORT_T_STREAM, timing_stream_cb);
     return 1;
 }

@@ -178,7 +178,6 @@ void UnDeliverEvent(u32 ev1, u32 ev2) {
    0xFF 0xFF ---- */
 static u8 *pad_buf[2];
 static s32 pad_len[2];
-static s32 pad_started;
 
 s32 InitPAD(char *bufA, s32 lenA, char *bufB, s32 lenB) {
     pad_buf[0] = (u8 *) bufA;
@@ -189,13 +188,10 @@ s32 InitPAD(char *bufA, s32 lenA, char *bufB, s32 lenB) {
 }
 
 s32 StartPAD(void) {
-    pad_started = 1;
     return 1;
 }
 
-void StopPAD(void) {
-    pad_started = 0;
-}
+void StopPAD(void) {}
 
 void ChangeClearPAD(s32 val) {
     (void) val;
