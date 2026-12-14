@@ -1771,10 +1771,12 @@ static int glyph_quad(PsxGl *gl, GlBatch *b, const PsxPrim *p, const PsxGlGlyph 
     t.dy[1] = (int32_t)((int64_t)(v[2].v - v[0].v) * im->k * 4096 / (y1 - y0));
     float fx0 = (float)x0, fy0 = (float)y0, fx1 = (float)x1, fy1 = (float)y1;
     float xy[6][2] = {{fx0, fy0}, {fx1, fy0}, {fx0, fy1}, {fx1, fy0}, {fx1, fy1}, {fx0, fy1}};
+    static const uint8_t corner[6] = {0, 1, 2, 1, 3, 2}; /* (the quad's corners: v[0..3]) */
     for (int i = 0; i < 6; i++) {
         out[i] = t;
         out[i].x = xy[i][0];
         out[i].y = xy[i][1];
+        out[i].mv = gl->mv_base > 0 ? gl->mv_base + (float)corner[i] : 0.0f;
     }
     if (b->hi)
         mark_dirty(gl, box);

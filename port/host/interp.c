@@ -617,9 +617,8 @@ static void r_polygon(void *ctx, const PsxPrim *p) {
     r->p = *p;
     note_hints(r, p);
     find_vertices(r, p, 0);
-    r->slot = -1;
-    if (!r->glyph) /* (--hd-text's glyphs: their own quads) */
-        r->slot = f->nslots, f->nslots += 4;
+    r->slot = f->nslots;
+    f->nslots += 4;
     if (glr)
         psxgl_keep_prim(glr, r->slot);
     inner.polygon(inner.ctx, p);
