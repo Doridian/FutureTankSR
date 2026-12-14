@@ -1257,7 +1257,7 @@ int psxgl_keep_draw(PsxGl *gl, int slot, int nslots, float reach) {
         if (op->dest < 0) {
             if (gl->tw_skip_hi)
                 continue;
-            GlDest h = {draw_fbo(gl), gl->thi_fbo, gl->thi_tex, gl->hw, gl->hh, 0, 0, gl->ms_fbo ? &gl->ms_dirty : NULL};
+            GlDest h = {draw_fbo(gl), gl->ms_fbo ? 0 : gl->hi_tex, gl->thi_fbo, gl->thi_tex, gl->hw, gl->hh, 0, 0, gl->ms_fbo ? &gl->ms_dirty : NULL};
             d = h;
         } else if (psxgl__wide_dest(gl, op->dest, op->serial, &d) != 1) {
             continue;

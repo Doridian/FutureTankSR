@@ -465,7 +465,7 @@ int psxgl__wide_dest(PsxGl *gl, int i, unsigned serial, GlDest *d) {
     if (!s->twinned)
         return 0;
     int S = gl->scale;
-    GlDest r = {s->ms_fbo ? s->ms_fbo : s->fbo, s->copy_fbo, s->copy_tex, s->iw * S, s->h * S, s->x - s->off,
+    GlDest r = {s->ms_fbo ? s->ms_fbo : s->fbo, s->ms_fbo ? 0 : s->tex, s->copy_fbo, s->copy_tex, s->iw * S, s->h * S, s->x - s->off,
                 s->y, s->ms_fbo ? &s->ms_dirty : NULL};
     *d = r;
     return 1;
