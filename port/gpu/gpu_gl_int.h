@@ -199,10 +199,13 @@ struct PsxGl {
     GlKeep keep[KEEPS];
     int keep_cur;                 /* the kept frame batches go into (-1: none) */
     float mv_base;                /* the primitive's first slot + 1 (0: none), its corners' GlVtx.mv */
-    GLuint mv_tex;                /* the moves (RG32F, rows of 1024 slots) */
-    int mv_rows;
-    float *mv_buf;
-    GLint u_draw_move;
+    /* the moves' records (psxgl_keep_records), RGBA32F, rows of 1024 texels:
+       [0] the slots' (a texel each), [1] the vertices' (three each) */
+    GLuint mv_tex[2];
+    int mv_rows[2];               /* the textures' rows */
+    int mv_cap[2];                /* the buffers' rows */
+    float *mv_buf[2];
+    GLint u_draw_move, u_draw_t;
     uint64_t tw_dirty[BH];
     unsigned tw_dirty_gen;
     PsxDisplay tw_disp;

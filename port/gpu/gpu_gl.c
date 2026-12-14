@@ -87,7 +87,9 @@ static const char *VS_DRAW =
     "uniform float u_vscale;\n"
     "uniform vec2 u_size;\n"
     "uniform int u_move;\n"    /* a kept frame drawn again (psxgl_keep_draw): its corners moved */
-    "uniform highp sampler2D u_mv;\n" /* the moves: each slot's (dx, dy) in native pixels, dx 1e30 none */
+    "uniform float u_t;\n"     /* the image's place between the frames */
+    "uniform highp sampler2D u_mvs;\n" /* the slots' records: vertex, kind, (add or offset) */
+    "uniform highp sampler2D u_mvv;\n" /* the vertices': camera-space positions then and now, projection */
     "out vec2 v_ref;\n"         /* a moved triangle's point where the frame had it (window units), else -1e9 */
     "flat out vec2 v_core;\n"
     "flat out uvec4 v_c0, v_c1, v_tex, v_tw;\n"
@@ -96,6 +98,50 @@ static const char *VS_DRAW =
     "flat out vec3 v_pu, v_pv, v_pw;\n"
     "flat out uvec4 v_uvb;\n"
     "flat out uvec4 v_rbox, v_rk;\n"
+    "vec4 mvt(highp sampler2D s, int i) { return texelFetch(s, ivec2(i & 1023, i >> 10), 0); }\n"
+    /* where the GTE puts camera-space c with vertex i's projection (interp.c's
+       proj): xy, w 0 where its clamps have it */
+    "vec3 mvproj(vec3 c, float h, vec2 of) {\n"
+    "    bool cl = any(lessThan(c.xy, vec2(-32768.0))) || any(greaterThan(c.xy, vec2(32767.0))) || c.z * 2.0 <= h;\n"
+    "    float z = clamp(c.z, 0.0, 65535.0);\n"
+    "    vec2 s = of + clamp(c.xy, -32768.0, 32767.0) * (z * 2.0 > h ? h / z : 131071.0 / 65536.0);\n"
+    "    cl = cl || any(lessThanEqual(s, vec2(-1024.0))) || any(greaterThanEqual(s, vec2(1023.0)));\n"
+    "    return vec3(s, cl ? 0.0 : 1.0);\n"
+    "}\n"
+    /* vertex i's move at u_t from where the next frame has it: xy, z its
+       depth's scale (a sprite's), w 0 where it isn't moved (none, clamped) */
+    "vec4 mvvtx(int i) {\n"
+    "    if (i < 0) return vec4(0.0);\n"
+    "    vec4 a = mvt(u_mvv, 3 * i), b = mvt(u_mvv, 3 * i + 1);\n"
+    "    vec2 of = vec2(b.w, mvt(u_mvv, 3 * i + 2).x);\n"
+    "    vec3 c = a.xyz + (b.xyz - a.xyz) * u_t;\n"
+    "    vec3 q = mvproj(c, a.w, of), n = mvproj(b.xyz, a.w, of);\n"
+    "    if (q.z == 0.0) return vec4(0.0);\n"
+    "    return vec4(q.xy - n.xy, c.z > 1.0 && b.z > 1.0 ? b.z / c.z : 1.0, 1.0);\n"
+    "}\n"
+    /* slot s's move (interp.c's prim_move): z 0 where its primitive isn't
+       moved; a corner not known by its primitive's others' */
+    "vec3 mvslot(int s) {\n"
+    "    vec4 r = mvt(u_mvs, s);\n"
+    "    int info = int(r.y), kind = info & 3;\n"
+    "    if (kind == 0) return vec3(0.0);\n"
+    "    vec4 m = mvvtx(int(r.x));\n"
+    "    if (kind == 2) return m.w == 0.0 ? vec3(0.0) : vec3(m.xy + r.zw * (m.z - 1.0), 1.0);\n" /* a sprite's corner */
+    "    vec2 d = m.xy;\n"
+    "    if (m.w == 0.0) {\n"
+    "        int k = (info >> 3) & 3, nv = info >> 5;\n"
+    "        vec2 sum = vec2(0.0);\n"
+    "        float n = 0.0;\n"
+    "        for (int j = 0; j < 4; j++) {\n"
+    "            if (j >= nv || j == k) continue;\n"
+    "            vec4 mj = mvvtx(int(mvt(u_mvs, s - k + j).x));\n"
+    "            if (mj.w != 0.0) { sum += mj.xy; n += 1.0; }\n"
+    "        }\n"
+    "        if (n == 0.0) return vec3(0.0);\n"
+    "        d = sum / n;\n"
+    "    }\n"
+    "    return (info & 4) != 0 ? vec3(roundEven(d), 1.0) : vec3(d + r.zw, 1.0);\n" /* (lines, glyphs: whole pixels) */
+    "}\n"
     "void main() {\n"
     "    vec2 w = a_pos.xy * u_vscale + 0.5;\n"
     "    v_ref = vec2(-1.0e9);\n"
@@ -103,14 +149,11 @@ static const char *VS_DRAW =
        corners' by c1.w), the plane's point where the frame had it */
     "    if (u_move != 0 && a_pos.w > 0.0) {\n"
     "        int s = int(a_pos.w) - 1;\n"
-    "        vec2 d = texelFetch(u_mv, ivec2(s & 1023, s >> 10), 0).xy;\n"
-    "        if (d.x < 1.0e29) {\n"
-    "            if (a_c1.w != 0u) {\n"
-    "                vec2 d1 = texelFetch(u_mv, ivec2((s + 1) & 1023, (s + 1) >> 10), 0).xy;\n"
-    "                d = mix(d, d1, float(a_c1.w) / 255.0);\n"
-    "            }\n"
+    "        vec3 d = mvslot(s);\n"
+    "        if (d.z != 0.0) {\n"
+    "            if (a_c1.w != 0u) d.xy = mix(d.xy, mvslot(s + 1).xy, float(a_c1.w) / 255.0);\n"
     "            v_ref = w;\n"
-    "            w += d * u_vscale;\n"
+    "            w += d.xy * u_vscale;\n"
     "        }\n"
     "    }\n"
     "    gl_Position = vec4(w / u_size * 2.0 - 1.0, a_pos.z * 2.0 - 1.0, 1.0);\n"
@@ -1151,12 +1194,14 @@ static void keeps_free(PsxGl *gl) {
         free(k->ops);
         memset(k, 0, sizeof *k);
     }
-    if (gl->mv_tex)
-        glDeleteTextures(1, &gl->mv_tex);
-    gl->mv_tex = 0;
-    free(gl->mv_buf);
-    gl->mv_buf = NULL;
-    gl->mv_rows = 0;
+    for (int i = 0; i < 2; i++) {
+        if (gl->mv_tex[i])
+            glDeleteTextures(1, &gl->mv_tex[i]);
+        gl->mv_tex[i] = 0;
+        free(gl->mv_buf[i]);
+        gl->mv_buf[i] = NULL;
+        gl->mv_rows[i] = gl->mv_cap[i] = 0;
+    }
 }
 
 void psxgl_keep_frame(PsxGl *gl, int slot, int reset) {
@@ -1184,26 +1229,56 @@ int psxgl_keep_ok(const PsxGl *gl, int slot) {
     return slot >= 0 && slot < KEEPS && gl->keep[slot].ok && gl->keep[slot].nops > 0;
 }
 
-float *psxgl_keep_moves(PsxGl *gl, int nslots) {
-    int rows = (nslots + 1023) / 1024;
-    if (rows < 1)
-        rows = 1;
-    if (rows > gl->mv_rows) {
-        float *m = realloc(gl->mv_buf, sizeof *m * 2 * 1024 * (size_t)rows);
-        if (!m)
-            return NULL;
-        gl->mv_buf = m;
-        if (!gl->mv_tex)
-            glGenTextures(1, &gl->mv_tex);
-        glBindTexture(GL_TEXTURE_2D, gl->mv_tex);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RG32F, 1024, rows, 0, GL_RG, GL_FLOAT, NULL);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        gl->mv_rows = rows;
+/* the records' texels (4 floats each): slots a texel, vertices three */
+static const int mv_texels[2] = {1, 3};
+
+int psxgl_keep_records(PsxGl *gl, int nslots, int nverts, float **slots, float **verts) {
+    int n[2] = {nslots, nverts};
+    GLint mt = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &mt);
+    for (int i = 0; i < 2; i++) {
+        int rows = (n[i] * mv_texels[i] + 1023) / 1024;
+        if (rows < 1)
+            rows = 1;
+        if (rows > mt)
+            return 0;
+        if (rows > gl->mv_cap[i]) {
+            int cap = rows + rows / 4;
+            if (cap > mt)
+                cap = mt;
+            float *m = realloc(gl->mv_buf[i], sizeof *m * 4 * 1024 * (size_t)cap);
+            if (!m)
+                return 0;
+            gl->mv_buf[i] = m;
+            gl->mv_cap[i] = cap;
+        }
     }
-    return gl->mv_buf;
+    *slots = gl->mv_buf[0];
+    *verts = gl->mv_buf[1];
+    return 1;
+}
+
+void psxgl_keep_upload(PsxGl *gl, int nslots, int nverts) {
+    int n[2] = {nslots, nverts};
+    for (int i = 0; i < 2; i++) {
+        int rows = (n[i] * mv_texels[i] + 1023) / 1024;
+        if (rows < 1)
+            rows = 1;
+        if (!gl->mv_tex[i])
+            glGenTextures(1, &gl->mv_tex[i]);
+        glActiveTexture(GL_TEXTURE7 + i); /* (their own units: 0's VRAM stays bound) */
+        glBindTexture(GL_TEXTURE_2D, gl->mv_tex[i]);
+        if (rows > gl->mv_rows[i]) {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, 1024, gl->mv_cap[i], 0, GL_RGBA, GL_FLOAT, NULL);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            gl->mv_rows[i] = gl->mv_cap[i];
+        }
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1024, rows, GL_RGBA, GL_FLOAT, gl->mv_buf[i]);
+    }
+    glActiveTexture(GL_TEXTURE0);
 }
 
 /* the twin's depth buffers (the target's and the twinned screens') to 0:
@@ -1221,8 +1296,8 @@ static void keep_zclear(PsxGl *gl) {
         }
 }
 
-int psxgl_keep_draw(PsxGl *gl, int slot, int nslots, float reach) {
-    if (!gl->twin || !psxgl_keep_ok(gl, slot) || !gl->mv_tex)
+int psxgl_keep_draw(PsxGl *gl, int slot, float t, float reach) {
+    if (!gl->twin || !psxgl_keep_ok(gl, slot) || !gl->mv_tex[0] || !gl->mv_tex[1])
         return 0;
     GlKeep *k = &gl->keep[slot];
     GlDest d;
@@ -1231,10 +1306,6 @@ int psxgl_keep_draw(PsxGl *gl, int slot, int nslots, float reach) {
             psxgl__wide_dest(gl, k->ops[i].dest, k->ops[i].serial, &d) == 2)
             return 0;
     prof_enter(PROF_GL_DRAW);
-    int rows = (nslots + 1023) / 1024;
-    glBindTexture(GL_TEXTURE_2D, gl->mv_tex);
-    if (rows > 0)
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1024, rows, GL_RG, GL_FLOAT, gl->mv_buf);
     keep_zclear(gl);
     int s = gl->scale, grow = (int)ceilf(reach) + 2;
     glUseProgram(gl->prog_draw);
@@ -1268,6 +1339,7 @@ int psxgl_keep_draw(PsxGl *gl, int slot, int nslots, float reach) {
         if (!bound) {
             glUseProgram(gl->prog_draw);
             glUniform1i(gl->u_draw_move, 1);
+            glUniform1f(gl->u_draw_t, t);
             if (gl->text) {
                 glActiveTexture(GL_TEXTURE3);
                 glBindTexture(GL_TEXTURE_2D, gltext_texture(gl->text));
@@ -1275,7 +1347,9 @@ int psxgl_keep_draw(PsxGl *gl, int slot, int nslots, float reach) {
             psxgl__pack_bind(gl);
             psxgl__hud_bind(gl);
             glActiveTexture(GL_TEXTURE7);
-            glBindTexture(GL_TEXTURE_2D, gl->mv_tex);
+            glBindTexture(GL_TEXTURE_2D, gl->mv_tex[0]);
+            glActiveTexture(GL_TEXTURE8);
+            glBindTexture(GL_TEXTURE_2D, gl->mv_tex[1]);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, gl->vram_tex);
             bound = 1;
@@ -2639,7 +2713,7 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
         return NULL;
     }
     /* the samplers' units: 0 vram, 1 hi, 2 copies' source, 3 glyphs, 4 replacements, 5 CLUT relations,
-       6 the HUD's traced images, 7 the kept frames' moves */
+       6 the HUD's traced images, 7 and 8 the kept frames' moves' records */
     glUseProgram(gl->prog_draw);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_vram"), 0);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_dst"), 2);
@@ -2647,8 +2721,10 @@ PsxGl *psxgl_create(const PsxGlOptions *o) {
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_repl"), 4);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_rel"), 5);
     glUniform1i(glGetUniformLocation(gl->prog_draw, "u_hud"), 6);
-    glUniform1i(glGetUniformLocation(gl->prog_draw, "u_mv"), 7);
+    glUniform1i(glGetUniformLocation(gl->prog_draw, "u_mvs"), 7);
+    glUniform1i(glGetUniformLocation(gl->prog_draw, "u_mvv"), 8);
     gl->u_draw_move = glGetUniformLocation(gl->prog_draw, "u_move");
+    gl->u_draw_t = glGetUniformLocation(gl->prog_draw, "u_t");
     gl->keep_cur = -1;
     gl->u_draw_mask_check = glGetUniformLocation(gl->prog_draw, "u_mask_check");
     gl->u_draw_scale = glGetUniformLocation(gl->prog_draw, "u_scale");

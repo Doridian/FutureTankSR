@@ -279,19 +279,27 @@ int psxgl_twin_active(const PsxGl *gl);
    drawn from now on goes into, the one before's batches drawn first; reset:
    it starts again.  psxgl_keep_prim() gives the next primitive's first slot
    in the moves (a polygon's corner k takes slot + k, a line's corners slot
-   and slot + 1; -1 none: never moved).  For an image, inside the twin:
-   psxgl_keep_moves() has room for nslots moves, (dx, dy) pairs in native
-   pixels from where the frame drew each corner (dx 1e30: the primitive
-   isn't moved, drawn as the frame drew it), and psxgl_keep_draw() draws
-   the kept frame with them (reach: the largest move, which the semi-
+   and slot + 1; -1 none: never moved).  The moves are worked out in the
+   vertex shader from records, set once for a pair of frames and used by
+   each image between them: psxgl_keep_records() has room for nslots
+   slots' records (4 floats each: the corner's vertex record, -1 none; its
+   kind | 4 whole pixels | its corner << 3 | its primitive's corners << 5,
+   kind 0 not moved, 1 by its vertex, else by the others', 2 a sprite's
+   corner by its centre's vertex; the precise path's offset to add, or the
+   sprite's corner's offset from its centre) and nverts vertices' (12
+   floats: the camera-space position in the frame shown, the projection's
+   H, in the next, OFX, then OFY), interp.c's rules; psxgl_keep_upload()
+   gives them to the GPU.  Inside the twin, psxgl_keep_draw() draws the
+   kept frame moved to t (reach: the largest move, which the semi-
    transparent batches' copies are grown by); 0 when it can't (a frame not
    kept whole: a screen made again since, no room).  psxgl_keep_drop()
    forgets every kept frame. */
 void psxgl_keep_frame(PsxGl *gl, int slot, int reset);
 void psxgl_keep_prim(PsxGl *gl, int slot);
 int psxgl_keep_ok(const PsxGl *gl, int slot);
-float *psxgl_keep_moves(PsxGl *gl, int nslots);
-int psxgl_keep_draw(PsxGl *gl, int slot, int nslots, float reach);
+int psxgl_keep_records(PsxGl *gl, int nslots, int nverts, float **slots, float **verts);
+void psxgl_keep_upload(PsxGl *gl, int nslots, int nverts);
+int psxgl_keep_draw(PsxGl *gl, int slot, float t, float reach);
 void psxgl_keep_drop(PsxGl *gl);
 
 #ifdef __cplusplus

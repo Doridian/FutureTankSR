@@ -890,23 +890,53 @@ static void proj_gte(const Vtx *x, const double c[3], int *sx, int *sy) {
     *sy = (int) (my < -1024 ? -1024 : my > 1023 ? 1023 : my);
 }
 
-static int move_vertices(Frame *d, Frame *n, double t) {
-    if (n->nv > mvcap) {
-        mvcap = n->nv + 1024;
-        mv = realloc(mv, (size_t) mvcap * sizeof *mv);
-        if (!mv)
+/* The pair of frames the image is between (the displayed one, the next):
+   what doesn't depend on t, worked out once for all its images.  For each
+   vertex of the next frame, where it was in the displayed one (previous())
+   and where the next one projects it; whether the pair is a cut; the
+   counts its images add (st's) */
+typedef struct {
+    double p[3];          /* where it was (camera space) */
+    double sx, sy;        /* where the next frame projects it (proj) */
+    int how;              /* previous()'s: 2 by name, 1 the world held still, 0 not known; -1 not tried
+                             (not stored, not as projected, clamped) */
+} Prev;
+static Prev *pv;
+static int pvcap;
+
+static struct {
+    const Frame *d, *n;
+    uint64_t dseq, nseq;
+    int dnv, nnv, nnp;
+    int tried;            /* the vertices tried, -1 a cut */
+    uint64_t verts, by_name, by_world, too_far, unknown, mismatch, clamped;
+    /* the kept frame's records (keep_records), and what they count */
+    int kept;
+    float reach;
+    uint64_t prims, prims_moved, billboards;
+} pair;
+
+static int pair_prep(Frame *d, Frame *n) {
+    if (pair.d == d && pair.n == n && pair.dseq == d->seq && pair.nseq == n->seq && pair.dnv == d->nv &&
+        pair.nnv == n->nv && pair.nnp == n->np)
+        return pair.tried;
+    if (n->nv > pvcap) {
+        pvcap = n->nv + 1024;
+        pv = realloc(pv, (size_t) pvcap * sizeof *pv);
+        if (!pv)
             port_fatal("interpolate: out of memory\n");
     }
     names_make(d);
+    /* (the counts as the images add them: st's own put back after) */
+    uint64_t s0[7] = {st.verts, st.by_name, st.by_world, st.too_far, st.unknown, st.mismatch, st.clamped};
     int tried = 0, failed = 0, named = 0, unnamed = 0;
     for (int i = 0; i < n->nv; i++) {
         const Vtx *x = &n->vtx[i];
-        Move *m = &mv[i];
-        m->ok = 0;
+        Prev *q = &pv[i];
+        q->how = -1;
         if (!x->stored)
             continue;
-        double px, py;
-        int clamped = proj(x, x->c, &px, &py);
+        int clamped = proj(x, x->c, &q->sx, &q->sy);
         int16_t sx = (int16_t) x->sxy, sy = (int16_t) (x->sxy >> 16);
         int gx, gy;
         proj_gte(x, x->c, &gx, &gy);
@@ -922,36 +952,68 @@ static int move_vertices(Frame *d, Frame *n, double t) {
         }
         tried++;
         st.verts++;
-        double p[3];
-        int how = previous(d, n, x, p);
+        int how = previous(d, n, x, q->p);
         if (x->src && !x->world) {
             named++;
             unnamed += how != 2;
         }
-        if (!how) {
-            failed++;
-            continue;
-        }
-        double c[3], qx, qy;
-        for (int k = 0; k < 3; k++)
-            c[k] = p[k] + (x->c[k] - p[k]) * t;
-        if (proj(x, c, &qx, &qy)) {
-            st.clamped++;
-            continue;
-        }
-        m->dx = (float) (qx - px);
-        m->dy = (float) (qy - py);
-        double zn = x->c[2];
-        m->scale = c[2] > 1.0 && zn > 1.0 ? (float) (zn / c[2]) : 1.0f;
-        m->ok = 1;
+        q->how = how;
+        failed += !how;
     }
+    uint64_t s1[7] = {st.verts, st.by_name, st.by_world, st.too_far, st.unknown, st.mismatch, st.clamped};
+    pair.verts = s1[0] - s0[0], pair.by_name = s1[1] - s0[1], pair.by_world = s1[2] - s0[2];
+    pair.too_far = s1[3] - s0[3], pair.unknown = s1[4] - s0[4], pair.mismatch = s1[5] - s0[5];
+    pair.clamped = s1[6] - s0[6];
+    st.verts = s0[0], st.by_name = s0[1], st.by_world = s0[2], st.too_far = s0[3], st.unknown = s0[4];
+    st.mismatch = s0[5], st.clamped = s0[6];
+    pair.d = d, pair.n = n, pair.dseq = d->seq, pair.nseq = n->seq;
+    pair.dnv = d->nv, pair.nnv = n->nv, pair.nnp = n->np;
+    pair.kept = 0;
     /* a cut: most vertices lost, or many, with many of the models' not
        found by their names (a camera's snap: mission1's frames 2892 and
        7250, 47% and 50% lost, half the models' vertices; the most of a
        frame that isn't, 39% and 11%) */
     if (tried >= 16 && (failed * 2 > tried || (failed * 5 > tried * 2 && named >= 16 && unnamed * 5 > named * 2)))
-        return -1;
+        tried = -1;
+    pair.tried = tried;
     return tried;
+}
+
+/* an image's counts of its pair's vertices */
+static void pair_count(void) {
+    st.verts += pair.verts, st.by_name += pair.by_name, st.by_world += pair.by_world;
+    st.too_far += pair.too_far, st.unknown += pair.unknown, st.mismatch += pair.mismatch;
+    st.clamped += pair.clamped;
+}
+
+/* the replay's moves at t (pair_prep's pair) */
+static void move_vertices(Frame *n, double t) {
+    if (n->nv > mvcap) {
+        mvcap = n->nv + 1024;
+        mv = realloc(mv, (size_t) mvcap * sizeof *mv);
+        if (!mv)
+            port_fatal("interpolate: out of memory\n");
+    }
+    for (int i = 0; i < n->nv; i++) {
+        const Vtx *x = &n->vtx[i];
+        const Prev *q = &pv[i];
+        Move *m = &mv[i];
+        m->ok = 0;
+        if (q->how <= 0)
+            continue;
+        double c[3], qx, qy;
+        for (int k = 0; k < 3; k++)
+            c[k] = q->p[k] + (x->c[k] - q->p[k]) * t;
+        if (proj(x, c, &qx, &qy)) {
+            st.clamped++;
+            continue;
+        }
+        m->dx = (float) (qx - q->sx);
+        m->dy = (float) (qy - q->sy);
+        double zn = x->c[2];
+        m->scale = c[2] > 1.0 && zn > 1.0 ? (float) (zn / c[2]) : 1.0f;
+        m->ok = 1;
+    }
 }
 
 static PsxGlPrecise *prec;
@@ -1108,59 +1170,128 @@ static void replay(Frame *n) {
     }
 }
 
-/* The kept frame's moves (gpu_gl.h, psxgl_keep_frame): each corner's from
-   where the frame drew it to where the replay above would draw it, the
-   same rules, without the renderer's walk of the primitives.  0 when a
-   primitive that moves has no slot (the image is replayed); *reach the
-   largest move */
-static int keep_moves(Frame *n, float *reach) {
-    float *m = psxgl_keep_moves(glr, n->nslots);
-    if (!m)
+/* The kept frame's records (gpu_gl.h, psxgl_keep_records), for the pair
+   (pair_prep's): each corner's vertex, where it was and where it is, and
+   how its primitive moves, by the replay's rules (prim_move's), so that
+   the vertex shader moves each corner as the replay would at any t: a
+   corner whose vertex is clamped at t by its primitive's others, a
+   sprite's by its centre, lines' and glyphs' by whole pixels, the precise
+   path's offsets at scale 1.  0 when there's no room (the image is
+   replayed).  pair.reach: the farthest a corner can move */
+static int32_t *vrec;
+static int vreccap;
+
+/* the farthest vertex i's projection can move at any t: it goes along a
+   line from where it was to where it is (the screen's width where it was
+   behind the eye) */
+static double vreach(const Frame *n, int i) {
+    const Vtx *x = &n->vtx[i];
+    const Prev *q = &pv[i];
+    if (q->p[2] * 2 <= x->h || q->p[2] > 65535 || x->c[2] > 65535)
+        return 2048;
+    double sx = x->ofx + q->p[0] * x->h / q->p[2], sy = x->ofy + q->p[1] * x->h / q->p[2];
+    return fmax(fabs(sx - q->sx), fabs(sy - q->sy));
+}
+
+/* vertex i's record (made when first asked for), *far as far as it goes */
+static int vrec_of(const Frame *n, int i, float *vs, int *nrec, double *far) {
+    if (vrec[i] >= 0)
+        return vrec[i];
+    const Vtx *x = &n->vtx[i];
+    const Prev *q = &pv[i];
+    float *o = vs + 12 * *nrec;
+    for (int k = 0; k < 3; k++)
+        o[k] = (float) q->p[k], o[4 + k] = (float) x->c[k];
+    o[3] = x->h, o[7] = x->ofx, o[8] = x->ofy;
+    o[9] = o[10] = o[11] = 0;
+    *far = fmax(*far, vreach(n, i));
+    return vrec[i] = (*nrec)++;
+}
+
+static int keep_records(Frame *n) {
+    if (pair.kept)
+        return 1;
+    float *ss, *vs;
+    if (!psxgl_keep_records(glr, n->nslots, n->nv, &ss, &vs))
         return 0;
+    if (n->nv > vreccap) {
+        vreccap = n->nv + 1024;
+        vrec = realloc(vrec, (size_t) vreccap * sizeof *vrec);
+        if (!vrec)
+            port_fatal("interpolate: out of memory\n");
+    }
+    for (int i = 0; i < n->nv; i++)
+        vrec[i] = -1;
     values_make(n);
-    int scale1 = psxgl_scale(glr) == 1;
-    float far = 0;
-    uint64_t prims = st.prims, moved = st.prims_moved, bb = st.billboards;
+    int scale1 = psxgl_scale(glr) == 1, nrec = 0;
+    double far = 0;
+    pair.prims = pair.prims_moved = pair.billboards = 0;
     for (int i = 0; i < n->np; i++) {
         const RPrim *r = &n->prims[i];
-        st.prims++;
-        if (r->kind != R_POLY && r->kind != R_LINE)
+        pair.prims++;
+        if ((r->kind != R_POLY && r->kind != R_LINE) || r->slot < 0)
             continue;
-        float ax[4], ay[4];
-        int how = prim_move(n, i, r, ax, ay);
-        if (r->slot < 0) {
-            if (how) { /* (the counts as before: the replay counts them) */
-                st.prims = prims, st.prims_moved = moved, st.billboards = bb;
-                return 0;
+        const PsxPrim *p = &r->p;
+        float *q = ss + 4 * r->slot;
+        int nk = r->kind == R_LINE ? 2 : 4, any = 0, some = 0;
+        for (int k = 0; k < nk; k++)
+            q[4 * k] = -1, q[4 * k + 1] = q[4 * k + 2] = q[4 * k + 3] = 0;
+        for (int k = 0; k < p->nverts; k++)
+            if (r->vtx[k] >= 0) {
+                any = 1;
+                some |= pv[r->vtx[k]].how > 0;
             }
-            continue;
-        }
-        float *q = m + 2 * r->slot;
-        int nk = r->kind == R_LINE ? 2 : 4;
-        if (!how) {
-            for (int k = 0; k < nk; k++)
-                q[2 * k] = 1e30f, q[2 * k + 1] = 0;
-            continue;
-        }
-        for (int k = 0; k < nk; k++) {
-            float x = 0, y = 0;
-            if (k < r->p.nverts) {
-                if (how == 2) {
-                    x = (float) lrintf(ax[k]), y = (float) lrintf(ay[k]);
-                } else {
-                    x = ax[k], y = ay[k];
-                    /* (at scale 1 the frame drew it at its integers, the
-                       replay with the precise path's offsets too) */
-                    if (scale1 && r->pre.world)
-                        x += r->pre.dx[k], y += r->pre.dy[k];
-                }
+        if (!any && r->kind == R_POLY && p->nverts == 4 && !r->glyph) {
+            /* a billboard: its centre a vertex projected and stored apart */
+            int cx2 = 0, cy2 = 0;
+            for (int k = 0; k < 4; k++)
+                cx2 += p->v[k].x - p->st.ofs_x, cy2 += p->v[k].y - p->st.ofs_y;
+            static const int8_t near[9][2] = {{0, 0}, {-1, 0}, {1, 0}, {0, -1}, {0, 1},
+                                              {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+            int found = -1;
+            for (int e = 0; e < 9 && found < 0; e++) {
+                int cx = (int) floorf(cx2 / 4.0f + 0.5f) + near[e][0], cy = (int) floorf(cy2 / 4.0f + 0.5f) + near[e][1];
+                found = map_get(&n->values, (uint64_t) ((uint16_t) cx | (uint32_t) (uint16_t) cy << 16) | (1ull << 40));
             }
-            q[2 * k] = x, q[2 * k + 1] = y;
-            if (fabsf(x) > far) far = fabsf(x);
-            if (fabsf(y) > far) far = fabsf(y);
+            if (found < 0 || pv[found].how <= 0)
+                continue;
+            int vi = vrec_of(n, found, vs, &nrec, &far);
+            const Vtx *x = &n->vtx[found];
+            const Prev *pq = &pv[found];
+            /* (its size scales by c.z over the depth at t, which goes from
+               where it was to where it is) */
+            double z0 = fmin(pq->p[2], x->c[2]), z1 = fmax(pq->p[2], x->c[2]);
+            double ds = z0 > 1.0 ? fmax(x->c[2] / z0 - 1.0, 1.0 - x->c[2] / z1) : 2048;
+            float cxf = cx2 / 4.0f, cyf = cy2 / 4.0f;
+            double ext = 0;
+            for (int k = 0; k < 4; k++) {
+                float ox = p->v[k].x - p->st.ofs_x - cxf, oy = p->v[k].y - p->st.ofs_y - cyf;
+                q[4 * k] = (float) vi;
+                q[4 * k + 1] = (float) (2 | k << 3 | 4 << 5);
+                q[4 * k + 2] = ox, q[4 * k + 3] = oy;
+                ext = fmax(ext, fmax(fabsf(ox), fabsf(oy)));
+            }
+            far = fmax(far, vreach(n, found) + ext * ds);
+            pair.prims_moved++, pair.billboards++;
+            continue;
         }
+        if (!some)
+            continue;
+        int whole = r->kind == R_LINE || r->glyph;
+        for (int k = 0; k < p->nverts && k < nk; k++) {
+            int32_t v = r->vtx[k];
+            q[4 * k] = v >= 0 && pv[v].how > 0 ? (float) vrec_of(n, v, vs, &nrec, &far) : -1.0f;
+            q[4 * k + 1] = (float) (1 | whole << 2 | k << 3 | p->nverts << 5);
+            /* (at scale 1 the frame drew it at its integers, the replay with
+               the precise path's offsets too) */
+            if (!whole && scale1 && r->pre.world)
+                q[4 * k + 2] = r->pre.dx[k], q[4 * k + 3] = r->pre.dy[k];
+        }
+        pair.prims_moved++;
     }
-    *reach = far;
+    psxgl_keep_upload(glr, n->nslots, nrec);
+    pair.reach = (float) fmin(far + 1.0, 4096.0);
+    pair.kept = 1;
     return 1;
 }
 
@@ -1281,7 +1412,8 @@ static int interp_image(double phase) {
     double t = ((double) (port_vblanks - d->shown) + phase) / hold;
     if (t > 1.0)
         t = 1.0;
-    int r = move_vertices(d, n, t);
+    int r = pair_prep(d, n);
+    pair_count();
     if (r < 0) {
         st.cuts++;
         if (interp_debug)
@@ -1292,19 +1424,22 @@ static int interp_image(double phase) {
        worked out here; else (--interp-replay, a frame not kept whole) the
        frame's primitives replayed through the renderer */
     int slot = (int) (n - frames), kept = 0;
-    float reach = 0;
-    if (!interp_replay && psxgl_keep_ok(glr, slot) && keep_moves(n, &reach)) {
+    if (!interp_replay && psxgl_keep_ok(glr, slot) && keep_records(n)) {
         psxgl_twin_begin(glr, n->x0, n->y0, n->x1 - n->x0 + 1, n->y1 - n->y0 + 1, n->x0, n->y0);
-        kept = psxgl_keep_draw(glr, slot, n->nslots, reach);
-        if (!kept)
+        kept = psxgl_keep_draw(glr, slot, (float) t, pair.reach);
+        if (!kept) {
             st.keep_failed++;
-        else
+        } else {
             st.kept++;
+            st.prims += pair.prims, st.prims_moved += pair.prims_moved, st.billboards += pair.billboards;
+        }
     } else {
         psxgl_twin_begin(glr, n->x0, n->y0, n->x1 - n->x0 + 1, n->y1 - n->y0 + 1, n->x0, n->y0);
     }
-    if (!kept)
+    if (!kept) {
+        move_vertices(n, t);
         replay(n);
+    }
     st.images++;
     if (interp_debug)
         port_log("interp: frame %u +%.3f: t %.3f, %d prims, %d vertices\n", port_vblanks, phase, t, n->np, r);
