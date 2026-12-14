@@ -14,7 +14,8 @@ set -e
 exe=$1 version=$2 cue=$3 script=$4 frames=$5 out=$6
 shift 6
 mkdir -p "$out"
-export TMPDIR="${TMPDIR:-$out}"
+# absolute: the cross-builds run tools from inside their build directories
+export TMPDIR="$(cd "${TMPDIR:-$out}" && pwd)"
 run() { # run NAME [RUNNER] EXE
     name=$1
     shift
