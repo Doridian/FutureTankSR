@@ -21,6 +21,9 @@ jobs:
       - name: Install tools
         run: |
           sudo add-apt-repository -y universe  # the MIPS binutils live there
+          # 26.04's runner reads only the amd64v3 indexes, which have no
+          # cross binutils: back to plain amd64
+          echo '#clear APT::Architecture-Variants;' | sudo tee /etc/apt/apt.conf.d/99-no-variants
           sudo apt-get update
           sudo apt-get install -y binutils-mips-linux-gnu build-essential python3-venv
 
