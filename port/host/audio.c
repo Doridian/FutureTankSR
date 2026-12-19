@@ -92,7 +92,7 @@ static int16_t to16(float v) {
  * - A GainNode after it is the page's volume (Module.audioVolume; the
  *   settings change Module.webAudio.gain as the slider moves).
  *
- * Its counts reach the page as Module.audioStats (port/tools/web_check.mjs
+ * Its counts reach the page as Module.audioStats (port/tools/web_check.mts
  * prints them).  The browser may start the context suspended until the
  * player's input: the page resumes Module.audioContext on any key, click
  * or touch.  Without AudioWorklet (no secure context: plain HTTP from

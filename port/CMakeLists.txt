@@ -35,6 +35,12 @@ option(PORT_SDL "a window and input (SDL2); off: headless only" ON)
 # WebAssembly (emcmake cmake ...; docs/PORT.md, "WebAssembly"): node, headless
 # for the tests (node's files, no SDL), or web, the page (port/web/shell.html:
 # SDL2's canvas, WebGL 2, the disc and the cards in the browser's storage)
+# The page's TypeScript (port/web/*.ts, net/web/rtc_web.ts; docs/PORT.md,
+# "WebAssembly"): tsc, installed once with `npm ci` in the repository's root
+macro(port_find_tsc)
+    find_program(PORT_TSC tsc HINTS ${CMAKE_CURRENT_SOURCE_DIR}/../node_modules/.bin REQUIRED
+        DOC "The TypeScript compiler (npm ci in the repository's root)")
+endmacro()
 if(EMSCRIPTEN)
     set(PORT_WASM_TARGET node CACHE STRING "the WebAssembly build's host: node or web")
     set_property(CACHE PORT_WASM_TARGET PROPERTY STRINGS node web)
@@ -403,6 +409,37 @@ if(EMSCRIPTEN)
         target_link_options(futuretanksr PRIVATE -sNODERAWFS=1 -sEXIT_RUNTIME=1 -sENVIRONMENT=node)
         set_target_properties(futuretanksr PROPERTIES SUFFIX ".js")
     else()
+        # the page's script is TypeScript (port/web/*.ts, in tsconfig.json's
+        # order): tsc compiles it into the build folder and
+        # web/inline_script.cmake puts it into shell.html, the page emcc gets
+        port_find_tsc()
+        set(PORT_WEB_TS emscripten.d.ts page.ts keys.ts touch.ts disc.ts storage.ts net.ts game.ts)
+        set(PORT_WEB_JS_DIR ${CMAKE_CURRENT_BINARY_DIR}/web-js)
+        set(PORT_WEB_TS_SRC "")
+        set(PORT_WEB_JS "")
+        foreach(ts IN LISTS PORT_WEB_TS)
+            list(APPEND PORT_WEB_TS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/web/${ts})
+            if(NOT ts MATCHES "\\.d\\.ts$")
+                string(REGEX REPLACE "\\.ts$" ".js" js ${ts})
+                list(APPEND PORT_WEB_JS ${PORT_WEB_JS_DIR}/${js})
+            endif()
+        endforeach()
+        set(PORT_WEB_SHELL ${CMAKE_CURRENT_BINARY_DIR}/web/shell.html)
+        add_custom_command(OUTPUT ${PORT_WEB_JS}
+            COMMAND ${PORT_TSC} -p ${CMAKE_CURRENT_SOURCE_DIR}/web/tsconfig.json --outDir ${PORT_WEB_JS_DIR}
+            DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/web/tsconfig.json ${PORT_WEB_TS_SRC}
+            COMMENT "Compiling the page's script (TypeScript)"
+            VERBATIM)
+        string(REPLACE ";" "$<SEMICOLON>" scripts "${PORT_WEB_JS}")
+        add_custom_command(OUTPUT ${PORT_WEB_SHELL}
+            COMMAND ${CMAKE_COMMAND} -DSHELL=${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html -DOUT=${PORT_WEB_SHELL}
+                "-DSCRIPTS=${scripts}" -P ${CMAKE_CURRENT_SOURCE_DIR}/web/inline_script.cmake
+            DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html ${CMAKE_CURRENT_SOURCE_DIR}/web/inline_script.cmake
+                ${PORT_WEB_JS}
+            COMMENT "The page: shell.html with its script"
+            VERBATIM)
+        add_custom_target(futuretanksr_web_shell DEPENDS ${PORT_WEB_SHELL})
+        add_dependencies(futuretanksr futuretanksr_web_shell)
         # the page: main() once the disc is there (shell.html), SDL2's canvas,
         # keyboard, game controllers and WebAudio; WebGL 2 (OpenGL ES 3.0,
         # GLSL ES 3.00: the GL renderer's ES path)
@@ -411,12 +448,12 @@ if(EMSCRIPTEN)
         target_link_options(futuretanksr PRIVATE -sUSE_SDL=2 -sENVIRONMENT=web -lidbfs.js -sFORCE_FILESYSTEM
             -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
             -sEXPORTED_RUNTIME_METHODS=callMain,FS,IDBFS,ENV
-            --shell-file ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
+            --shell-file ${PORT_WEB_SHELL})
         # futuretanksr-<v>.html, .js, .wasm: the page loads the module of
         # the disc's version, so both versions' sit beside one page
         # (docs/PORT.md, "WebAssembly")
         set_target_properties(futuretanksr PROPERTIES SUFFIX ".html" OUTPUT_NAME futuretanksr-${PORT_VERSION})
-        set_property(TARGET futuretanksr APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
+        set_property(TARGET futuretanksr APPEND PROPERTY LINK_DEPENDS ${PORT_WEB_SHELL})
     endif()
 endif()
 
@@ -457,8 +494,19 @@ elseif(EMSCRIPTEN AND (PORT_NETPLAY STREQUAL "ON" OR (PORT_WASM_TARGET STREQUAL 
     target_sources(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/net/web/rtc_web.c)
     target_include_directories(futuretanksr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/net/web)
     target_compile_definitions(futuretanksr PRIVATE PORT_HAVE_RTC)
-    target_link_options(futuretanksr PRIVATE --js-library=${CMAKE_CURRENT_SOURCE_DIR}/net/web/rtc_web.js)
-    set_property(TARGET futuretanksr APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/net/web/rtc_web.js)
+    # (TypeScript: tsc's rtc_web.js, from the build folder, is the --js-library)
+    port_find_tsc()
+    set(PORT_RTC_JS ${CMAKE_CURRENT_BINARY_DIR}/rtc-js/rtc_web.js)
+    add_custom_command(OUTPUT ${PORT_RTC_JS}
+        COMMAND ${PORT_TSC} -p ${CMAKE_CURRENT_SOURCE_DIR}/net/web/tsconfig.json --outDir ${CMAKE_CURRENT_BINARY_DIR}/rtc-js
+        DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/net/web/tsconfig.json ${CMAKE_CURRENT_SOURCE_DIR}/net/web/emscripten_lib.d.ts
+            ${CMAKE_CURRENT_SOURCE_DIR}/net/web/rtcw.d.ts ${CMAKE_CURRENT_SOURCE_DIR}/net/web/rtc_web.ts
+        COMMENT "Compiling net/web/rtc_web.ts (TypeScript)"
+        VERBATIM)
+    add_custom_target(futuretanksr_rtc_web DEPENDS ${PORT_RTC_JS})
+    add_dependencies(futuretanksr futuretanksr_rtc_web)
+    target_link_options(futuretanksr PRIVATE --js-library=${PORT_RTC_JS})
+    set_property(TARGET futuretanksr APPEND PROPERTY LINK_DEPENDS ${PORT_RTC_JS})
     set(PORT_NETPLAY_RTC ON CACHE INTERNAL "")
     message(STATUS "netplay: the browser's WebRTC (net/web)")
 elseif(NOT EMSCRIPTEN AND PORT_NETPLAY STREQUAL "FETCH")

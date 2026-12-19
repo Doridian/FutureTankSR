@@ -2,7 +2,10 @@
 // The page in headless Chromium (docs/PORT.md, "WebAssembly"), after
 // Fuse64's port/tools/web_audio.mjs (the same author, AGPL-3.0: NOTICES.md).
 //
-//   node port/tools/web_check.mjs BUILD_DIR DISC_FILE... [options]
+//   node port/tools/web_check.mts BUILD_DIR DISC_FILE... [options]
+//
+// (TypeScript: node 22.18 or later runs it as it is, stripping the types;
+// `npx tsc -p port/tools` checks them.)
 //
 // Serves BUILD_DIR (the site: index.html and futuretanksr-us/-eu's .js and
 // .wasm, as build.yml's web job assembles it; or one -DPORT_WASM_TARGET=web
@@ -74,52 +77,71 @@
 //                     protocol (--throttle, --cpu-profile, --gpu, --flags) are
 //                     Chromium's only
 //
-// Environment: PLAYWRIGHT_CORE (playwright-core's directory, if node can't
-// find it), CHROMIUM (default the one on PATH), VW and VH (the viewport,
+// Environment: PLAYWRIGHT_CORE (playwright-core's directory, if not the one
+// `npm ci` installs in the repository's root), CHROMIUM (default the one on PATH), VW and VH (the viewport,
 // default 1280x800).
 import { createRequire } from 'module';
 import http from 'http';
+import type { AddressInfo } from 'net';
 import fs from 'fs';
 import path from 'path';
 import { execSync } from 'child_process';
+import type * as Playwright from 'playwright-core';
 
 const argv = process.argv.slice(2);
-const opt = { secs: 30, args: '', set: '', input: '', keys: '', taps: '', shots: '', 'shot-every': 5, angle: 'vulkan',
-              profile: '', hash: '', port: 8765, throttle: 1, play: 'play' };
-const pos = [];
+/* the options with a value (as given: numbers are read where they're used) */
+const opt: Record<string, string | undefined> =
+  { secs: '30', args: '', set: '', input: '', keys: '', taps: '', shots: '', 'shot-every': '5', angle: 'vulkan',
+    profile: '', hash: '', port: '8765', throttle: '1', play: 'play' };
+/* and those without */
+const flag = { gpu: false, touch: false, fastRaf: false };
+const mods: string[] = [];
+const pos: string[] = [];
+/* an option's value, which must be there */
+function value(i: number): string {
+  if (i >= argv.length) {
+    console.error(`web_check.mts: ${argv[i - 1]} needs a value`);
+    process.exit(2);
+  }
+  return argv[i];
+}
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
-  if (a === '--gpu') opt.gpu = true;
-  else if (a === '--touch') opt.touch = true;
-  else if (a === '--fast-raf') opt.fastRaf = true;
-  else if (a === '--mod') (opt.mods = opt.mods || []).push(argv[++i]);
-  else if (a.startsWith('--')) opt[a.slice(2)] = argv[++i];
+  if (a === '--gpu') flag.gpu = true;
+  else if (a === '--touch') flag.touch = true;
+  else if (a === '--fast-raf') flag.fastRaf = true;
+  else if (a === '--mod') mods.push(value(++i));
+  else if (a.startsWith('--')) opt[a.slice(2)] = value(++i);
   else pos.push(a);
 }
 const [dir, ...discFiles] = pos;
 if (!dir) {
-  console.error('usage: web_check.mjs BUILD_DIR DISC_FILE... [options] (see the top of this file)');
+  console.error('usage: web_check.mts BUILD_DIR DISC_FILE... [options] (see the top of this file)');
   process.exit(2);
 }
 const require = createRequire(import.meta.url);
-const pw = require(process.env.PLAYWRIGHT_CORE ? path.resolve(process.env.PLAYWRIGHT_CORE) : 'playwright-core');
-const browser = opt.browser || 'chromium';
-if (!['chromium', 'firefox', 'webkit'].includes(browser)) {
-  console.error(`web_check.mjs: --browser ${browser}: chromium, firefox or webkit`);
+const pw = require(process.env.PLAYWRIGHT_CORE ? path.resolve(process.env.PLAYWRIGHT_CORE) : 'playwright-core') as
+  typeof Playwright;
+type BrowserName = 'chromium' | 'firefox' | 'webkit';
+const browserArg = opt.browser || 'chromium';
+function isBrowser(b: string): b is BrowserName { return ['chromium', 'firefox', 'webkit'].includes(b); }
+if (!isBrowser(browserArg)) {
+  console.error(`web_check.mts: --browser ${browserArg}: chromium, firefox or webkit`);
   process.exit(2);
 }
+const browser: BrowserName = browserArg;
 const chromium = browser !== 'chromium' ? '' :
   process.env.CHROMIUM || execSync('readlink -f "$(command -v chromium)"').toString().trim();
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const types: Record<string, string | undefined> = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 const pageName = fs.existsSync(path.join(dir, 'index.html')) ? 'index.html' :
   fs.readdirSync(dir).find(n => /^futuretanksr-(us|eu)\.html$/.test(n));
 if (!pageName) {
-  console.error(`web_check.mjs: no index.html or futuretanksr-<v>.html in ${dir}`);
+  console.error(`web_check.mts: no index.html or futuretanksr-<v>.html in ${dir}`);
   process.exit(2);
 }
 const srv = http.createServer((q, r) => {
-  const u = new URL(q.url, 'http://x');
+  const u = new URL(q.url || '/', 'http://x');
   const f = path.join(dir, path.normalize(u.pathname === '/' ? '/' + pageName : u.pathname));
   fs.readFile(f, (e, d) => {
     if (e) { r.writeHead(404); r.end(); return; }
@@ -127,13 +149,13 @@ const srv = http.createServer((q, r) => {
     r.end(d);
   });
 });
-await new Promise(ok => srv.listen(+opt.port, '127.0.0.1', ok));
+await new Promise<void>(ok => srv.listen(Number(opt.port), '127.0.0.1', ok));
 
-const gl = opt.gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=' + opt.angle, '--enable-features=Vulkan']
+const gl = flag.gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=' + opt.angle, '--enable-features=Vulkan']
                    : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const launch = { executablePath: chromium, headless: true,
                  args: gl.concat(['--mute-audio', '--autoplay-policy=no-user-gesture-required'],
-                                 opt.fastRaf ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [],
+                                 flag.fastRaf ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [],
                                  opt.flags ? opt.flags.split(' ').filter(Boolean) : []) };
 const viewport = { width: +(process.env.VW || 1280), height: +(process.env.VH || 800) };
 const profile = opt.profile || fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'web_check-'));
@@ -142,12 +164,12 @@ const other = { headless: true,
                 ...(browser === 'webkit' && process.env.WEBKIT ? { executablePath: process.env.WEBKIT } : {}),
                 ...(browser === 'firefox' ? { firefoxUserPrefs: { 'media.autoplay.default': 0, 'media.volume_scale': '0.0',
                                                                   'webgl.force-enabled': true } } : {}) };
-const touch = opt.touch ? { hasTouch: true } : {};
+const touch = flag.touch ? { hasTouch: true } : {};
 const ctx = await pw[browser].launchPersistentContext(profile, browser === 'chromium' ? { ...launch, viewport, acceptDownloads: true, ...touch }
                                                                                      : { ...other, viewport, ...touch });
-console.log('browser: ' + browser + ' ' + (ctx.browser() ? ctx.browser().version() : ''));
+console.log('browser: ' + browser + ' ' + (ctx.browser()?.version() ?? ''));
 const page = ctx.pages()[0] || await ctx.newPage();
-const hashes = [];
+const hashes: string[] = [];
 let stopped = false;   // (the port's --frames reached)
 page.on('console', m => {
   const t = m.text();
@@ -156,16 +178,16 @@ page.on('console', m => {
   console.log('page: ' + t);
 });
 page.on('pageerror', e => console.log('page error: ' + e.message));
-if (opt['raf-hz']) await page.addInitScript(hz => {
+if (opt['raf-hz']) await page.addInitScript((hz: number) => {
   /* a display of hz: the frame callbacks at the next tick of a clock of
      1000/hz ms, each given the tick's time */
   const P = 1000 / hz;
-  let q = [], timer = 0, last = 0;   // (last: the last tick served: a timer may fire a little early)
+  let q: FrameRequestCallback[] = [], timer = 0, last = 0;   // (last: the last tick served: a timer may fire a little early)
   window.requestAnimationFrame = cb => {
     q.push(cb);
     if (!timer) {
       const now = performance.now(), tick = (Math.floor(Math.max(now, last) / P + 1e-6) + 1) * P;
-      timer = setTimeout(() => { const cbs = q; q = []; timer = 0; last = tick; for (const c of cbs) c(tick); }, tick - now);
+      timer = window.setTimeout(() => { const cbs = q; q = []; timer = 0; last = tick; for (const c of cbs) c(tick); }, tick - now);
     }
     return q.length;
   };
@@ -177,23 +199,24 @@ await page.addInitScript(() => {
   window.__draws = 0;
   const C = window.WebGL2RenderingContext;
   for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
-    const f = C.prototype[n];
-    C.prototype[n] = function (...a) { window.__draws++; return f.apply(this, a); };
+    const p = C.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+    const f = p[n];
+    p[n] = function (this: WebGL2RenderingContext, ...a: unknown[]) { window.__draws++; return f.apply(this, a); };
   }
 });
 const sets = opt.set ? opt.set.split(',').map(kv => kv.split('=')) : [];
-await page.addInitScript(sets => {
+await page.addInitScript((sets: string[][]) => {
   for (const [k, v] of sets) localStorage.setItem('futuretanksr.' + k, v);
 }, sets);
 let args = opt.args;
 if (opt.input) args = ('--input /input.txt ' + args).trim();
 if (opt.hash) args = ('--hash ' + args).trim();
-await page.goto(`http://127.0.0.1:${srv.address().port}/${pageName}` + (args ? '?args=' + encodeURIComponent(args) : ''));
-await page.waitForFunction(() => /Ready|Choose/.test(document.getElementById('status').textContent), null, { timeout: 60000 });
+await page.goto(`http://127.0.0.1:${(srv.address() as AddressInfo).port}/${pageName}` + (args ? '?args=' + encodeURIComponent(args) : ''));
+await page.waitForFunction(() => /Ready|Choose/.test(document.getElementById('status')!.textContent || ''), null, { timeout: 60000 });
 if (discFiles.length) {
   const t0 = Date.now();
   await page.setInputFiles('#pick', discFiles.map(f => path.resolve(f)));
-  await page.waitForFunction(() => /Ready|not|no |several|broken|full|names/.test(document.getElementById('status').textContent),
+  await page.waitForFunction(() => /Ready|not|no |several|broken|full|names/.test(document.getElementById('status')!.textContent || ''),
                              null, { timeout: 900000, polling: 500 });
   console.log('disc: ' + await page.textContent('#status') + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s) ' +
               await page.textContent('#disc'));
@@ -205,54 +228,63 @@ if (opt['settings-shot']) {
   await page.waitForTimeout(300);
   await page.screenshot({ path: opt['settings-shot'] });
   const dlg = await page.$('#settings');
+  if (!dlg) throw new Error('the page has no #settings');
   await dlg.screenshot({ path: opt['settings-shot'].replace(/(\.png)?$/, '_dialog.png') });
   await page.keyboard.press('Escape');
 }
 if (opt.pack) {
   await page.setInputFiles('#packpick', path.resolve(opt.pack));
-  await page.waitForFunction(() => !document.getElementById('packforget').hidden, null, { timeout: 60000 });
+  await page.waitForFunction(() => !document.getElementById('packforget')!.hidden, null, { timeout: 60000 });
   console.log('pack: ' + await page.textContent('#packname'));
 }
-for (const m of opt.mods || []) {
+for (const m of mods) {
   const before = await page.textContent('#modnames');
   await page.setInputFiles('#modpick', path.resolve(m));
-  await page.waitForFunction(b => document.getElementById('modnames').textContent !== b, before, { timeout: 60000 });
+  await page.waitForFunction(b => document.getElementById('modnames')!.textContent !== b, before, { timeout: 60000 });
   console.log('mods: ' + await page.textContent('#modnames'));
 }
 if (opt.card) {
   await page.setInputFiles('#cardimport', path.resolve(opt.card));
-  await page.waitForFunction(() => /Memory card|isn't/.test(document.getElementById('status').textContent), null, { timeout: 60000 });
+  await page.waitForFunction(() => /Memory card|isn't/.test(document.getElementById('status')!.textContent || ''), null, { timeout: 60000 });
   console.log('card: ' + await page.textContent('#status'));
 }
-const cardIn = opt['card-in'] ? [+opt['card-in'].split(':')[0], opt['card-in'].slice(opt['card-in'].indexOf(':') + 1)] : null;
+const cardInArg = opt['card-in'];
+const cardIn: [number, string] | null =
+  cardInArg ? [+cardInArg.split(':')[0], cardInArg.slice(cardInArg.indexOf(':') + 1)] : null;
 if (opt.input) {
   const text = fs.readFileSync(opt.input, 'utf8');
   await page.evaluate(t => FS.writeFile('/input.txt', t), text);
 }
-if (opt.shots) {
-  fs.mkdirSync(opt.shots, { recursive: true });
-  await page.screenshot({ path: path.join(opt.shots, '0000s_page.png') });
+const shots = opt.shots;
+if (shots) {
+  fs.mkdirSync(shots, { recursive: true });
+  await page.screenshot({ path: path.join(shots, '0000s_page.png') });
 }
-let cdp = null;
-if ((+opt.throttle > 1 || opt['cpu-profile'] || opt.touch) && browser === 'chromium') cdp = await ctx.newCDPSession(page);
-if (opt.touch) console.log('touch: coarse pointer ' + await page.evaluate(() => matchMedia('(pointer: coarse)').matches) +
-                           ', on-screen buttons ' + await page.evaluate(() => !document.getElementById('touch').hidden));
-if (+opt.throttle > 1 && cdp)
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: +opt.throttle });
+let cdp: Playwright.CDPSession | null = null;
+if ((Number(opt.throttle) > 1 || opt['cpu-profile'] || flag.touch) && browser === 'chromium') cdp = await ctx.newCDPSession(page);
+if (flag.touch) console.log('touch: coarse pointer ' + await page.evaluate(() => matchMedia('(pointer: coarse)').matches) +
+                           ', on-screen buttons ' + await page.evaluate(() => !document.getElementById('touch')!.hidden));
+if (Number(opt.throttle) > 1 && cdp)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(opt.throttle) });
 let profiling = false;
 const profileFrom = +(opt['profile-from'] || 20);
-if (opt.play !== 'play') await page.evaluate(() => { document.getElementById('net').open = true; });
+if (opt.play !== 'play') await page.evaluate(() => { (document.getElementById('net') as HTMLDetailsElement).open = true; });
 await page.click('#' + opt.play);
 const t0 = Date.now();
-const timed = o => o ? o.split(',').map(s => { const i = s.indexOf(':'); return [+s.slice(0, i), s.slice(i + 1)]; }) : [];
+const timed = (o: string | undefined): [number, string][] => o ? o.split(',').map(s => { const i = s.indexOf(':'); return [+s.slice(0, i), s.slice(i + 1)]; }) : [];
 const keys = timed(opt.keys), taps = timed(opt.taps), clicks = timed(opt.clicks);
-let last = { t: t0, f: 0, w: 0, raf: 0, d: 0, b: 0, rd: 0 }, nextShot = +opt['shot-every'], nextReport = 5;
-const rows = [];
-while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
+/* the counts at the last report */
+interface Counts { t: number; f: number; w: number; raf: number; d: number; b: number; rd: number; ib?: number }
+let last: Counts = { t: t0, f: 0, w: 0, raf: 0, d: 0, b: 0, rd: 0 }, nextShot = Number(opt['shot-every']), nextReport = 5;
+/* a report's: each a second or a frame */
+interface Row { s: number; fps: number; busy: number; raf: number; draws: number; batches: number; rdraws: number;
+                frame: number; ib: number; au: AudioStats | null }
+const rows: Row[] = [];
+while (Date.now() - t0 < Number(opt.secs) * 1000 && !stopped) {
   await page.waitForTimeout(100);
   const s = (Date.now() - t0) / 1000;
   while (keys.length && keys[0][0] <= s) {
-    const [, k] = keys.shift();
+    const [, k] = keys.shift()!;
     await page.keyboard.down(k);
     await page.waitForTimeout(120);
     await page.keyboard.up(k);
@@ -263,16 +295,18 @@ while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
     cardIn[0] = Infinity;
   }
   while (taps.length && taps[0][0] <= s) {
-    const [, spec] = taps.shift();
+    const [, spec] = taps.shift()!;
     const pts = [];
     for (const one of spec.split('+')) {
       const m = /^(?:([12])\/)?(\w+)$/.exec(one);
+      if (!m) throw new Error(`--taps: ${one}: BUTTON, 2/BUTTON or SWITCH`);
       const sel = m[2] === 'SWITCH' ? '#touch [data-p="sw"]' :
         `#touch [data-b="${m[2]}"]` + (m[1] ? `[data-p="${+m[1] - 1}"]` : '');
       const box = await page.locator(sel).first().boundingBox();
+      if (!box) throw new Error(`--taps: ${one}: the page doesn't show it`);
       pts.push({ x: box.x + box.width / 2, y: box.y + box.height / 2, id: pts.length });
     }
-    if (cdp && opt.touch) {
+    if (cdp && flag.touch) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts });
     } else {
       await page.mouse.move(pts[0].x, pts[0].y);
@@ -281,7 +315,7 @@ while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
     await page.waitForTimeout(150);
     const held = await page.evaluate(() => [Module.touchButtons, Module.touchButtons2, Module.touchPad2,
                                             Module._web_frames ? Module._web_frames() : 0]);
-    if (cdp && opt.touch) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    if (cdp && flag.touch) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     else await page.mouse.up();
     await page.waitForTimeout(50);
     const after = await page.evaluate(() => [Module.touchButtons, Module.touchButtons2]);
@@ -289,17 +323,17 @@ while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
                 `${after[0]}, ${after[1]} after; pad 2 connected ${held[2]}`);
   }
   while (clicks.length && clicks[0][0] <= s) {
-    const [, id] = clicks.shift();
-    await page.evaluate(i => document.getElementById(i).click(), id);
+    const [, id] = clicks.shift()!;
+    await page.evaluate(i => document.getElementById(i)!.click(), id);
     await page.waitForTimeout(400);
     console.log(`click ${id}: ` + await page.textContent('#status') + ' (slot 1 ' +
-                await page.evaluate(() => Module._web_card_present(0)) + ', slot 2 ' +
-                await page.evaluate(() => Module._web_card_present(1)) + ')');
+                await page.evaluate(() => Module._web_card_present!(0)) + ', slot 2 ' +
+                await page.evaluate(() => Module._web_card_present!(1)) + ')');
   }
-  if (opt.shots && s >= nextShot) {
+  if (shots && s >= nextShot) {
     const f = await page.evaluate(() => Module._web_frames ? Module._web_frames() : 0);
-    await page.screenshot({ path: path.join(opt.shots, `${String(Math.round(nextShot)).padStart(4, '0')}s_${f}.png`) });
-    nextShot += +opt['shot-every'];
+    await page.screenshot({ path: path.join(shots, `${String(Math.round(nextShot)).padStart(4, '0')}s_${f}.png`) });
+    nextShot += Number(opt['shot-every']);
   }
   if (opt['cpu-profile'] && cdp && !profiling && s >= profileFrom) {
     await cdp.send('Profiler.enable');
@@ -308,12 +342,13 @@ while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
     profiling = true;
   }
   if (s >= nextReport) {
-    const n = await page.evaluate(() => ({ f: Module._web_frames(), w: Module._web_waited_ms(), raf: window.__raf, d: window.__draws,
-                                            b: Module._web_gl_batches(), rd: Module._web_gl_draws(),
-                                            ib: Module._web_inbetweens(), au: Module.audioStats || null,
+    /* (the game runs: web.c's functions are there) */
+    const n = await page.evaluate(() => ({ f: Module._web_frames!(), w: Module._web_waited_ms!(), raf: window.__raf, d: window.__draws,
+                                            b: Module._web_gl_batches!(), rd: Module._web_gl_draws!(),
+                                            ib: Module._web_inbetweens!(), au: Module.audioStats || null,
                                             ac: Module.audioContext ? Module.audioContext.state : 'none' }));
     const now = Date.now(), dt = (now - last.t) / 1000, df = n.f - last.f;
-    const row = { s: Math.round(s), fps: df / dt, busy: 1 - (n.w - last.w) / 1000 / dt, raf: (n.raf - last.raf) / dt,
+    const row: Row = { s: Math.round(s), fps: df / dt, busy: 1 - (n.w - last.w) / 1000 / dt, raf: (n.raf - last.raf) / dt,
                   draws: df ? (n.d - last.d) / df : 0, batches: df ? (n.b - last.b) / df : 0,
                   rdraws: df ? (n.rd - last.rd) / df : 0, frame: n.f, ib: (n.ib - (last.ib || 0)) / dt,
                   au: n.au };
@@ -332,13 +367,15 @@ while (Date.now() - t0 < opt.secs * 1000 && !stopped) {
 }
 if (profiling) {
   /* each function's own time (samples where it was the innermost frame) */
-  const { profile } = await cdp.send('Profiler.stop');
+  const { profile } = await cdp!.send('Profiler.stop');   /* (profiling: there is one) */
   fs.writeFileSync(opt['cpu-profile'] + '.cpuprofile', JSON.stringify(profile));
-  const self = new Map(), byId = new Map();
+  const self = new Map<string, number>(), byId = new Map<number, (typeof profile.nodes)[number]>();
   for (const n of profile.nodes) byId.set(n.id, n);
   let total = 0;
-  for (let i = 0; i < profile.samples.length; i++) {
-    const n = byId.get(profile.samples[i]), dt = profile.timeDeltas[i] || 0;
+  const samples = profile.samples || [], deltas = profile.timeDeltas || [];
+  for (let i = 0; i < samples.length; i++) {
+    const n = byId.get(samples[i]), dt = deltas[i] || 0;
+    if (!n) continue;
     const name = n.callFrame.functionName || '(' + (n.callFrame.url ? 'anonymous' : 'program') + ')';
     self.set(name, (self.get(name) || 0) + dt);
     total += dt;
@@ -349,7 +386,7 @@ if (profiling) {
 }
 const tail = rows.slice(1);
 if (tail.length) {
-  const avg = k => tail.reduce((a, r) => a + r[k], 0) / tail.length;
+  const avg = (k: 'fps' | 'busy' | 'batches' | 'rdraws' | 'draws' | 'ib' | 'raf') => tail.reduce((a, r) => a + r[k], 0) / tail.length;
   console.log(`from 5 s on: ${avg('fps').toFixed(1)} frames/s, busy ${(100 * avg('busy')).toFixed(0)}% ` +
               `(${(1000 * avg('busy') / avg('fps')).toFixed(1)} ms a frame); a frame: ${avg('batches').toFixed(1)} batches, ` +
               `${avg('rdraws').toFixed(1)} of their draws, ${avg('draws').toFixed(1)} WebGL draws in all; ` +
@@ -357,7 +394,7 @@ if (tail.length) {
 }
 if (opt.hash) fs.writeFileSync(opt.hash, hashes.join('\n') + '\n');
 if (opt['card-out']) {
-  await page.evaluate(() => { document.getElementById('settings').showModal(); });
+  await page.evaluate(() => { (document.getElementById('settings') as HTMLDialogElement).showModal(); });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#cardexport')]);
   await dl.saveAs(path.resolve(opt['card-out']));
   console.log('card downloaded: ' + opt['card-out'] + ' (' + fs.statSync(opt['card-out']).size + ' bytes)');

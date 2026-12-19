@@ -1,0 +1,19 @@
+{
+  // rtc_web.ts, an emcc --js-library: a global script (no import or export
+  // in its output), compiled into the build folder by port/CMakeLists.txt.
+  // `npx tsc -p port/net/web` checks it.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM"],
+    "module": "esnext",
+    "moduleDetection": "legacy",
+    "strict": true,
+    "useUnknownInCatchVariables": true,
+    "noFallthroughCasesInSwitch": true,
+    "noEmitOnError": true,
+    "types": [],
+    "rootDir": ".",
+    "outDir": "../../../build/rtc-js"
+  },
+  "files": ["emscripten_lib.d.ts", "rtcw.d.ts", "rtc_web.ts"]
+}

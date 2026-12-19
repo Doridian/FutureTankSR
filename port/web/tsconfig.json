@@ -1,0 +1,22 @@
+{
+  // The page's script (shell.html's): global scripts, not modules, put into
+  // the page in this order by the build (port/CMakeLists.txt,
+  // port/web/inline_script.cmake).  `npx tsc -p port/web` checks them.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "esnext",
+    "moduleDetection": "legacy",
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "useUnknownInCatchVariables": true,
+    "noFallthroughCasesInSwitch": true,
+    "noEmitOnError": true,
+    "removeComments": false,
+    "types": [],
+    "rootDir": ".",
+    "outDir": "../../build/web-js"
+  },
+  "files": ["emscripten.d.ts", "page.ts", "keys.ts", "touch.ts", "disc.ts", "storage.ts", "net.ts", "game.ts"]
+}

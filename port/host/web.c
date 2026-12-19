@@ -237,7 +237,7 @@ int host_web_display_hz(void) {
     return web_display_hz();
 }
 
-/* for the page's scripts (port/tools/web_check.mjs): the vertical blanks
+/* for the page's scripts (port/tools/web_check.mts): the vertical blanks
    so far, and the time the game's thread has spent waiting (ms) */
 EMSCRIPTEN_KEEPALIVE uint32_t web_frames(void) {
     return port_vblanks;

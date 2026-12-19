@@ -1,7 +1,7 @@
 /*
  * The browser's WebRTC behind libdatachannel's C API (rtc/rtc.h here):
- * what takes a struct is unpacked here and handed to rtc_web.js as plain
- * values; the rest is rtc_web.js's.
+ * what takes a struct is unpacked here and handed to rtc_web.ts as plain
+ * values; the rest is rtc_web.ts's.
  */
 #ifdef __EMSCRIPTEN__
 
@@ -10,7 +10,7 @@
 
 #include "rtc/rtc.h"
 
-/* rtc_web.js's */
+/* rtc_web.ts's */
 int rtcw_pc_new(const char *ice, int relay);
 int rtcw_dc_new(int pc, const char *label, int ordered, int max_retransmits);
 int rtcw_ws_new(const char *url);
