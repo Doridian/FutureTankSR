@@ -1400,7 +1400,8 @@ controllers, `--input`'s scripts), `cards.c` (the memory cards' files),
 `wide.c` (widescreen's options and hooks, below), `state.c`
 (`--state-log`), `discfind.c` (the disc when none is given: "Packages"),
 `win32.c` (Windows' side: "Windows"), `web.c` (the page's side of the WebAssembly build: the
-disc from the browser's storage, the frame's wait; "WebAssembly").
+disc from the browser's storage, the frame's wait; its JavaScript is
+`web_lib.ts`, and audio.c's worklet `audio_lib.ts`: "WebAssembly").
 
 ### The renderers
 
@@ -3030,7 +3031,8 @@ node build/port-wasm/futuretanksr.js --headless --frames 7800 --hash \
     --input tools/inputs/mission1.us.txt "disc/us/Steel Reign (USA).cue"
 
 # the page needs the TypeScript compiler (its script, port/web/*.ts, and
-# net/web/rtc_web.ts): once, in the repository's root
+# the --js-libraries host/web_lib.ts, audio_lib.ts and net/web/rtc_web.ts):
+# once, in the repository's root
 npm ci
 emcmake cmake -S port -B build/port-web -G Ninja -DPORT_WASM_TARGET=web
 cmake --build build/port-web   # futuretanksr-us.html, .js, .wasm: serve the three
@@ -3056,10 +3058,17 @@ The page's own JavaScript is TypeScript, compiled by tsc (`npm ci` in the
 repository's root installs it; node's build doesn't need it): its script
 (`port/web/*.ts`, global scripts in `port/web/tsconfig.json`'s order),
 which `port/web/inline_script.cmake` puts into `shell.html`'s `<script>`
-before emcc gets the page, and the WebRTC binding
-(`port/net/web/rtc_web.ts`, the `--js-library`).  The node tools
+before emcc gets the page, and the `--js-library`s: the page's side of
+`port/host/web.c` and `audio.c` (`port/host/web_lib.ts`, `audio_lib.ts`:
+the disc's reads, the browser's turns, the cards' sync, the display's
+rate, the on-screen buttons, the sound's AudioContext and worklet) and
+the WebRTC binding (`port/net/web/rtc_web.ts`).  There is no JavaScript
+inside the C (no `EM_JS` or `EM_ASM`; CI's web job fails on one): a C
+file declares the page's functions without a body and the library
+defines them (`addToLibrary`, with `__sig`, `__deps`, and `__async` for
+the two that wait, which Asyncify then unwinds for).  The node tools
 (`port/tools/web_check.mts`) run as they are (node strips the types);
-`npm run typecheck` checks all three projects.
+`npm run typecheck` checks all four projects.
 exe_data.py's probes of the port's C run through emcc, so the host's
 layout is wasm32's (4-byte pointers, 8-aligned `double` and `long long`).
 The page's module is 2.1 MB (with SDL, the renderer and Asyncify), node's
@@ -3105,7 +3114,8 @@ then a MessageChannel message, and the in-between images wait while the
 game is behind its pace ("Performance", the fifth round).
 
 **The sound in the page** is an `AudioWorklet` of the port's own
-(`port/host/audio.c`: Fuse64's, after DozerEncore's, NOTICES.md), not
+(`port/host/audio.c`, the worklet itself in `audio_lib.ts`: Fuse64's,
+after DozerEncore's, NOTICES.md), not
 SDL's WebAudio, whose deprecated `ScriptProcessorNode` runs its callback
 on the page's one thread, which the game holds between its turns.  Each
 vertical blank's samples (735 or 882 at 44100 Hz, the same deterministic

@@ -24,67 +24,23 @@
 #include <emscripten.h>
 #include <time.h>
 
+/* The functions below without a body are the page's, in TypeScript
+   (port/host/web_lib.ts, an emcc --js-library: docs/PORT.md,
+   "WebAssembly"); web_read_fetch and web_wait are asynchronous there
+   (Asyncify unwinds the game's loop while they wait). */
+
 /* the page's file `path` (Module.discFiles, from shell.html): its handle
    (from 1) and size, 0 if the page has no such file */
-EM_JS(int, web_file_open, (const char *path, double *size), {
-    var name = UTF8ToString(path);
-    var files = Module.discFiles || {};
-    var key = files[name] ? name : Object.keys(files).find(function (k) {
-        return k.toLowerCase() === name.toLowerCase();
-    });
-    if (!key)
-        return 0;
-    Module.discHandles = Module.discHandles || [null];
-    Module.discHandles.push(files[key]);
-    HEAPF64[size >> 3] = files[key].size;
-    return Module.discHandles.length - 1;
-});
+int web_file_open(const char *path, double *size);
 
 /* `n` bytes at `off` of file `h` from the cache of 1 MiB pieces: 1, or 0
    when a piece isn't there */
-EM_JS(int, web_read_cached, (int h, double off, void *buf, int n), {
-    var P = 1 << 20, c = Module.discCache;
-    if (!c)
-        return 0;
-    var end = off + n, dst = buf;
-    for (var o = off; o < end;) {
-        var k = Math.floor(o / P), piece = c.get(h + ':' + k);
-        if (!piece)
-            return 0;
-        var s = o - k * P, e = Math.min(end - k * P, piece.length);
-        if (e <= s)
-            return 0;
-        HEAPU8.set(piece.subarray(s, e), dst);
-        dst += e - s;
-        o += e - s;
-    }
-    return 1;
-});
+int web_read_cached(int h, double off, void *buf, int n);
 
 /* the pieces that hold `n` bytes at `off` of file `h`, read from its Blob
-   into the cache (the oldest pieces dropped past 64 MiB) */
-EM_ASYNC_JS(int, web_read_fetch, (int h, double off, int n), {
-    var P = 1 << 20, MAX = 64;
-    var f = Module.discHandles[h];
-    if (!Module.discCache)
-        Module.discCache = new Map();
-    var c = Module.discCache;
-    for (var k = Math.floor(off / P); k * P < off + n; k++) {
-        var key = h + ':' + k;
-        if (c.has(key))
-            continue;
-        try {
-            var b = await f.blob.slice(k * P, Math.min((k + 1) * P, f.size)).arrayBuffer();
-            c.set(key, new Uint8Array(b));
-        } catch (e) {
-            console.error('disc: reading', f.name, e);
-            return 0;
-        }
-        while (c.size > MAX)
-            c.delete(c.keys().next().value);
-    }
-    return 1;
-});
+   into the cache (the oldest pieces dropped past 64 MiB): 1, or 0 when a
+   read failed */
+int web_read_fetch(int h, double off, int n);
 
 /* the browser's turn until about `ms` from now: the next animation frame,
    or a timer while the page is hidden (no animation frames then).  The
@@ -92,51 +48,11 @@ EM_ASYNC_JS(int, web_read_fetch, (int h, double off, int n), {
    inside one, it would hold the frame (its picture is the canvas as the
    thread gives it back) until its next wait, and draw over the picture
    that was to be shown in it */
-EM_ASYNC_JS(void, web_wait, (double ms), {
-    await new Promise(function (r) {
-        if (document.hidden)
-            setTimeout(r, Math.max(0, ms));
-        else
-            requestAnimationFrame(function (ts) {
-                /* (the spacing of consecutive frames: the display's rate) */
-                var d = Module.__rafDt = Module.__rafDt || [];
-                if (Module.__rafLast && ts - Module.__rafLast < 40) {
-                    d.push(ts - Module.__rafLast);
-                    if (d.length > 120)
-                        d.shift();
-                    if (d.length >= 31 && (d.length < 120 || (Module.__rafN = (Module.__rafN | 0) + 1) % 8 == 0)) {
-                        var q = d.slice().sort(function (a, b) { return a - b; });
-                        Module.__rafHz = Math.round(1000 / q[Math.floor(q.length / 10)]);
-                    }
-                }
-                Module.__rafLast = ts;
-                r();
-            });
-    });
-    if (!document.hidden)
-        await new Promise(function (r) {
-            /* (a message, not a timer: no clamp to 4 ms) */
-            var c = Module.__turnChan;
-            if (!c) {
-                c = Module.__turnChan = new MessageChannel();
-                c.port1.onmessage = function () {
-                    var f = Module.__turnNext;
-                    Module.__turnNext = null;
-                    if (f)
-                        f();
-                };
-            }
-            Module.__turnNext = r;
-            c.port2.postMessage(0);
-        });
-});
+void web_wait(double ms);
 
 /* the game wrote a memory card: to IndexedDB (shell.html, once the burst
    of writes is over) */
-EM_JS(void, web_cards_written, (void), {
-    if (Module.syncSave)
-        Module.syncSave();
-});
+void web_cards_written(void);
 
 int host_web_file_open(const char *path, double *size) {
     return web_file_open(path, size);
@@ -229,9 +145,7 @@ double host_web_turn_time(void) {
    spacing then a multiple of the refresh) and a median would take a 120 Hz
    display for 60 Hz when the game is slow, turning the in-between images
    off just when the turns inside the frame keep two refreshes a frame */
-EM_JS(int, web_display_hz, (void), {
-    return Module.__rafHz | 0;
-});
+int web_display_hz(void);
 
 int host_web_display_hz(void) {
     return web_display_hz();
@@ -300,13 +214,9 @@ EMSCRIPTEN_KEEPALIVE void web_card_reload(void) {
    active high), pad 1's or pad 2's, read at each vertical blank as the
    keyboard is; and whether they have connected pad 2 (its 1|2 button, or
    two pads side by side) */
-EM_JS(int, web_touch_buttons, (int pad), {
-    return (pad ? Module.touchButtons2 : Module.touchButtons) | 0;
-});
+int web_touch_buttons(int pad);
 
-EM_JS(int, web_touch_pad2, (void), {
-    return Module.touchPad2 | 0;
-});
+int web_touch_pad2(void);
 
 uint16_t host_web_touch_buttons(int pad) {
     return (uint16_t) web_touch_buttons(pad);

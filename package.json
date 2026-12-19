@@ -1,9 +1,9 @@
 {
   "name": "futuretanksr-web",
   "private": true,
-  "description": "The TypeScript of the WebAssembly page and its tools (port/web/*.ts, port/net/web/rtc_web.ts, port/tools/web_check.mts; docs/PORT.md)",
+  "description": "The TypeScript of the WebAssembly page and its tools (port/web/*.ts, port/host/web_lib.ts and audio_lib.ts, port/net/web/rtc_web.ts, port/tools/web_check.mts; docs/PORT.md)",
   "scripts": {
-    "typecheck": "tsc -p port/web --noEmit && tsc -p port/net/web --noEmit && tsc -p port/tools"
+    "typecheck": "tsc -p port/web --noEmit && tsc -p port/host --noEmit && tsc -p port/net/web --noEmit && tsc -p port/tools"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

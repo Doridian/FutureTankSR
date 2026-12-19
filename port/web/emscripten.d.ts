@@ -1,6 +1,6 @@
 // The Emscripten runtime the page's script (port/web/*.ts) runs beside: the
 // globals futuretanksr-<v>.js defines (FS, ENV, IDBFS) and what the page and
-// the port (port/host/web.c, audio.c's EM_JS) keep on Module.  Declarations
+// the port (port/host/web_lib.ts, audio_lib.ts) keep on Module.  Declarations
 // only: the runtime is the generated futuretanksr-<v>.js.  Also read by
 // port/tools/web_check.mts, whose page.evaluate callbacks run in the page.
 
@@ -32,7 +32,16 @@ interface AudioStats {
   targetMs?: number;
   dipMs?: number;
   apartMs?: number;
+  lowMs?: number;
   peak?: number;
+  played?: number;     /* the reports with sound in them */
+}
+
+/* Module.webAudio: the sound's context, worklet and volume (audio_lib.ts) */
+interface WebAudio {
+  ctx: AudioContext;
+  node: AudioWorkletNode | null;
+  gain?: GainNode;
 }
 
 /* a file of the kept disc image (port/web/disc.ts) */
@@ -57,9 +66,22 @@ interface FutureTankModule {
   touchPad2: number;
   /* the disc's files by their path in /disc (web.c reads them) */
   discFiles?: Record<string, DiscFile>;
+  /* the files web.c has open (by handle, from 1) and the cache of their
+     1 MiB pieces, by "handle:piece" (port/host/web_lib.ts) */
+  discHandles?: (DiscFile | null)[];
+  discCache?: Map<string, Uint8Array>;
+  /* the browser's turns (web_lib.ts's web_wait): the animation frames'
+     last spacings (ms), the last frame's time, a count, the display's rate
+     from them; the channel of a turn's message and what it resumes */
+  __rafDt?: number[];
+  __rafLast?: number;
+  __rafN?: number;
+  __rafHz?: number;
+  __turnChan?: MessageChannel;
+  __turnNext?: (() => void) | null;
   /* the sound (port/host/audio.c) */
   audioVolume?: number;
-  webAudio?: { ctx: AudioContext; node: AudioNode | null; gain?: GainNode };
+  webAudio?: WebAudio;
   audioContext?: AudioContext;
   audioStats?: AudioStats;
   SDL2?: { audioContext?: AudioContext };

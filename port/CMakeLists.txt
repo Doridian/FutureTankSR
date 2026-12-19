@@ -35,11 +35,16 @@ option(PORT_SDL "a window and input (SDL2); off: headless only" ON)
 # WebAssembly (emcmake cmake ...; docs/PORT.md, "WebAssembly"): node, headless
 # for the tests (node's files, no SDL), or web, the page (port/web/shell.html:
 # SDL2's canvas, WebGL 2, the disc and the cards in the browser's storage)
-# The page's TypeScript (port/web/*.ts, net/web/rtc_web.ts; docs/PORT.md,
-# "WebAssembly"): tsc, installed once with `npm ci` in the repository's root
+# The page's TypeScript (port/web/*.ts, host/web_lib.ts and audio_lib.ts,
+# net/web/rtc_web.ts; docs/PORT.md, "WebAssembly"): tsc, installed once with
+# `npm ci` in the repository's root
 macro(port_find_tsc)
-    find_program(PORT_TSC tsc HINTS ${CMAKE_CURRENT_SOURCE_DIR}/../node_modules/.bin REQUIRED
+    find_program(PORT_TSC tsc HINTS ${CMAKE_CURRENT_SOURCE_DIR}/../node_modules/.bin
         DOC "The TypeScript compiler (npm ci in the repository's root)")
+    if(NOT PORT_TSC)
+        message(FATAL_ERROR "The page's TypeScript needs tsc: run `npm ci` in the repository's root "
+            "(${CMAKE_CURRENT_SOURCE_DIR}/..), then configure again")
+    endif()
 endmacro()
 if(EMSCRIPTEN)
     set(PORT_WASM_TARGET node CACHE STRING "the WebAssembly build's host: node or web")
@@ -440,6 +445,25 @@ if(EMSCRIPTEN)
             VERBATIM)
         add_custom_target(futuretanksr_web_shell DEPENDS ${PORT_WEB_SHELL})
         add_dependencies(futuretanksr futuretanksr_web_shell)
+        # the page's side of host/web.c and host/audio.c (the functions they
+        # declare without a body): TypeScript too, host/web_lib.ts and
+        # audio_lib.ts, which tsc compiles into the build folder for emcc's
+        # --js-library (web_read_fetch and web_wait are __async: Asyncify's)
+        set(PORT_HOST_JS_DIR ${CMAKE_CURRENT_BINARY_DIR}/host-js)
+        set(PORT_HOST_JS ${PORT_HOST_JS_DIR}/web_lib.js ${PORT_HOST_JS_DIR}/audio_lib.js)
+        add_custom_command(OUTPUT ${PORT_HOST_JS}
+            COMMAND ${PORT_TSC} -p ${CMAKE_CURRENT_SOURCE_DIR}/host/tsconfig.json --outDir ${PORT_HOST_JS_DIR}
+            DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/host/tsconfig.json ${CMAKE_CURRENT_SOURCE_DIR}/host/host_lib.d.ts
+                ${CMAKE_CURRENT_SOURCE_DIR}/host/web_lib.ts ${CMAKE_CURRENT_SOURCE_DIR}/host/audio_lib.ts
+                ${CMAKE_CURRENT_SOURCE_DIR}/net/web/emscripten_lib.d.ts ${CMAKE_CURRENT_SOURCE_DIR}/web/emscripten.d.ts
+            COMMENT "Compiling host/web_lib.ts and audio_lib.ts (TypeScript)"
+            VERBATIM)
+        add_custom_target(futuretanksr_host_js DEPENDS ${PORT_HOST_JS})
+        add_dependencies(futuretanksr futuretanksr_host_js)
+        foreach(js IN LISTS PORT_HOST_JS)
+            target_link_options(futuretanksr PRIVATE --js-library=${js})
+        endforeach()
+        set_property(TARGET futuretanksr APPEND PROPERTY LINK_DEPENDS ${PORT_HOST_JS})
         # the page: main() once the disc is there (shell.html), SDL2's canvas,
         # keyboard, game controllers and WebAudio; WebGL 2 (OpenGL ES 3.0,
         # GLSL ES 3.00: the GL renderer's ES path)
