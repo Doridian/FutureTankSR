@@ -919,7 +919,7 @@ give the same `--hash` (us `9604c575...`, eu `6d55b1b3...`). A clone
 without the disc, the extract or `.version` builds the native port for
 both versions, the libraries' tests and the page from the snapshot
 alone, with the same `--hash` over mission1 for both versions, and the
-page plays from it in headless Chromium (web_check.mjs, the us disc: the
+page plays from it in headless Chromium (web_check.mts, the us disc: the
 executable's data filled, 60 frames/s). `disc_free_check.py --disc` finds
 nothing of the disc's in the snapshots, the native binary or the page's
 files. A test declaration of an asm variable in src/ fails the check
@@ -1400,7 +1400,8 @@ controllers, `--input`'s scripts), `cards.c` (the memory cards' files),
 `wide.c` (widescreen's options and hooks, below), `state.c`
 (`--state-log`), `discfind.c` (the disc when none is given: "Packages"),
 `win32.c` (Windows' side: "Windows"), `web.c` (the page's side of the WebAssembly build: the
-disc from the browser's storage, the frame's wait; "WebAssembly").
+disc from the browser's storage, the frame's wait; its JavaScript is
+`web_lib.ts`, and audio.c's worklet `audio_lib.ts`: "WebAssembly").
 
 ### The renderers
 
@@ -2587,7 +2588,7 @@ configurations, each `PORT_BENCH_RUNS` times (3), and keeps the best:
 - `gl 4x heavy`: four times with 4x MSAA, 21:9, draw distance max,
   `--fps 144`.
 
-In the page, port/tools/web_check.mjs passes `--bench` with
+In the page, port/tools/web_check.mts passes `--bench` with
 `--args "--bench --bench-from 2200 --frames 7800"`, and `--cpu-profile F`
 takes Chromium's sampling profiler over the run (`--profile-from S`,
 seconds after Play): F.cpuprofile for DevTools, and each function's own
@@ -2740,7 +2741,7 @@ SIMD by hand would be next.  The GPU's time on a laptop's GPU, and a real
 display above 60 Hz, weren't measured.
 
 **120 Hz with the CPU throttled: the ceiling.**  Measured again on
-2026-12-12 (web_check.mjs `--gpu --raf-hz 120`, mission1, 16:9,
+2026-12-12 (web_check.mts `--gpu --raf-hz 120`, mission1, 16:9,
 `--draw-distance 2`, seconds 45-60 of the run, the machine shared with
 other builds), the game's own frames and the in-between images a second:
 
@@ -3029,6 +3030,10 @@ cmake --build build/port-wasm
 node build/port-wasm/futuretanksr.js --headless --frames 7800 --hash \
     --input tools/inputs/mission1.us.txt "disc/us/Steel Reign (USA).cue"
 
+# the page needs the TypeScript compiler (its script, port/web/*.ts, and
+# the --js-libraries host/web_lib.ts, audio_lib.ts and net/web/rtc_web.ts):
+# once, in the repository's root
+npm ci
 emcmake cmake -S port -B build/port-web -G Ninja -DPORT_WASM_TARGET=web
 cmake --build build/port-web   # futuretanksr-us.html, .js, .wasm: serve the three
 
@@ -3049,6 +3054,21 @@ software renderer) or `web` (SDL2 from emscripten's port, WebGL 2 with
 build by default (DWARF limits what wasm-opt does) linked at `-O2`; no
 `-msse2` (emscripten calls itself x86); an 8 MB stack, as Linux's; the GL
 renderer (`port/gpu`) without libepoxy, on emscripten's GLES3 headers.
+The page's own JavaScript is TypeScript, compiled by tsc (`npm ci` in the
+repository's root installs it; node's build doesn't need it): its script
+(`port/web/*.ts`, global scripts in `port/web/tsconfig.json`'s order),
+which `port/web/inline_script.cmake` puts into `shell.html`'s `<script>`
+before emcc gets the page, and the `--js-library`s: the page's side of
+`port/host/web.c` and `audio.c` (`port/host/web_lib.ts`, `audio_lib.ts`:
+the disc's reads, the browser's turns, the cards' sync, the display's
+rate, the on-screen buttons, the sound's AudioContext and worklet) and
+the WebRTC binding (`port/net/web/rtc_web.ts`).  There is no JavaScript
+inside the C (no `EM_JS` or `EM_ASM`; CI's web job fails on one): a C
+file declares the page's functions without a body and the library
+defines them (`addToLibrary`, with `__sig`, `__deps`, and `__async` for
+the two that wait, which Asyncify then unwinds for).  The node tools
+(`port/tools/web_check.mts`) run as they are (node strips the types);
+`npm run typecheck` checks all four projects.
 exe_data.py's probes of the port's C run through emcc, so the host's
 layout is wasm32's (4-byte pointers, 8-aligned `double` and `long long`).
 The page's module is 2.1 MB (with SDL, the renderer and Asyncify), node's
@@ -3094,7 +3114,8 @@ then a MessageChannel message, and the in-between images wait while the
 game is behind its pace ("Performance", the fifth round).
 
 **The sound in the page** is an `AudioWorklet` of the port's own
-(`port/host/audio.c`: Fuse64's, after DozerEncore's, NOTICES.md), not
+(`port/host/audio.c`, the worklet itself in `audio_lib.ts`: Fuse64's,
+after DozerEncore's, NOTICES.md), not
 SDL's WebAudio, whose deprecated `ScriptProcessorNode` runs its callback
 on the page's one thread, which the game holds between its turns.  Each
 vertical blank's samples (735 or 882 at 44100 Hz, the same deterministic
@@ -3110,7 +3131,7 @@ up to 150 ms, and falls back by 1 ms a second of playing, so a slow
 device or a load keeps more queued and a fast one keeps the latency
 low.  Run dry, it fades to silence from the last sample (no click) until
 the target and 10 ms are queued again, and past 250 ms (a hidden page)
-it drops all but that.  Measured with web_check.mjs over mission1 (the
+it drops all but that.  Measured with web_check.mts over mission1 (the
 loads included; CPU throttled by Chromium's DevTools): unthrottled no
 underruns either way, the target settling at 32-42 ms; at 3x 32
 underruns before, 4 now; at 4x, where the game itself falls to 48
@@ -3131,7 +3152,7 @@ read from its Blob asynchronously (Asyncify again), so a mission's load
 waits for a few reads and the movie's streaming for one every few
 seconds.  The cue sheet is a file in the program's memory (`/disc`).
 
-**The page** (`port/web/shell.html`, after DozerEncore's): a clear
+**The page** (`port/web/shell.html` and its script, `port/web/*.ts`; after DozerEncore's): a clear
 "Nothing of the game is in this page: bring your own disc" note; the disc
 picked once, as a .cue with its .bin files (selected together), a single
 .bin of the data track (no CD music then), or the Redump .zip (its
@@ -3230,7 +3251,7 @@ short picture.  web.c reads their bits (`Module.touchButtons`,
 blank with the keyboard (input.c), so they are input like any other.
 The siblings' pages have no touch controls; these are the page's own.
 
-**How it was checked** (us, 2026-12-12; `port/tools/web_check.mjs`
+**How it was checked** (us, 2026-12-12; `port/tools/web_check.mts`
 plays the page in headless Chromium through playwright-core, gives it
 the disc through its file picker, presses Play, and reports every 5 s the
 game's speed, the game's thread's time outside its waits, and the GL
@@ -3250,7 +3271,7 @@ renderer's batches and draws a frame):
   checkout's scratch/web/).
 
 And the finished page (P20, 2026-12-12, both versions; Chromium 159;
-web_check.mjs also prints the sound worklet's counts and the in-between
+web_check.mts also prints the sound worklet's counts and the in-between
 images a second; screenshots of the settings and of play in the main
 checkout's scratch/page/):
 
@@ -3382,7 +3403,7 @@ while playing, its buttons take slot 1's or slot 2's card out and put it
 back and swap the two, as the window's card menu does (port/host/web.c's
 `web_card_toggle`; slot 2's card is the browser's second, `/save/card2.mcd`,
 kept with the first; F8 opens that menu on the page too).
-`web_check.mjs --mod ZIP --card FILE --card-in S:FILE --card-out FILE` does
+`web_check.mts --mod ZIP --card FILE --card-in S:FILE --card-out FILE` does
 each through the page (checked: a mod read, a card loaded before Play and
 another put in while running, the download the card put in), and
 `--clicks "S:cardswap,S:card1toggle"` the slots' buttons (checked: with

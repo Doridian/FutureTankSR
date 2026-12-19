@@ -30,3 +30,6 @@ include/include_asm.h
 
 # drafts and working files kept across sessions (not tmpfs)
 /scratch/
+
+# the TypeScript compiler and the tools' types (npm ci)
+/node_modules/

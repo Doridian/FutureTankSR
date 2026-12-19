@@ -319,7 +319,7 @@ libjuice; Firefox 151 from Playwright):
   127.0.0.1 (`make port-net-check PORT_NET_TURN=...`'s "through TURN
   only"): each peer gave the other relayed candidates only, and the
   1500-frame match's two `--net-log`s were the same.
-- The page in Firefox (`web_check.mjs --browser firefox`, the software
+- The page in Firefox (`web_check.mts --browser firefox`, the software
   renderer: headless Firefox has no WebGL here) joining a native host:
   1500 frames, every digest compared, no desync, with the default STUN
   server, and again relayed only on both sides through
@@ -368,7 +368,7 @@ Pictures of each player's own view are in the main checkout's
 **The page.**  The page and a native build were played against each
 other in headless Chromium:
 
-- `port/tools/web_check.mjs` joined, with `--args "--netplay join ..."`
+- `port/tools/web_check.mts` joined, with `--args "--netplay join ..."`
   and then through the form (`--play netjoin --set
   netroom=...,netserver=...`).
 - The native peer hosted, with `--net-log`.

@@ -1,0 +1,20 @@
+{
+  // The node tools in TypeScript (web_check.mts): node runs them as they are,
+  // stripping the types, so this only checks them: `npx tsc -p port/tools`.
+  // DOM too: their page.evaluate callbacks run in the page.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "useUnknownInCatchVariables": true,
+    "noFallthroughCasesInSwitch": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "files": ["../web/emscripten.d.ts", "page_globals.d.ts", "web_check.mts"]
+}
