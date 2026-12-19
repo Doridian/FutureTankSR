@@ -22,10 +22,14 @@ jobs:
         run: |
           sudo add-apt-repository -y universe  # the MIPS binutils live there
           # 26.04's runner reads only the amd64v3 indexes, which have no
-          # cross binutils: back to plain amd64
-          echo '#clear APT::Architecture-Variants;' | sudo tee /etc/apt/apt.conf.d/99-no-variants
-          sudo apt-get update
-          sudo apt-get install -y binutils-mips-linux-gnu build-essential python3-venv
+          # cross binutils: back to plain amd64.  Given with -c, which apt
+          # reads after all of /etc/apt: a file in apt.conf.d would be
+          # undone by one sorting after it (the AWS-hosted runners have a
+          # 99enable-amd64v3 besides the image's 90arch-variant)
+          echo '#clear APT::Architecture-Variants;' > "$RUNNER_TEMP/no-variants.conf"
+          apt="sudo apt-get -c $RUNNER_TEMP/no-variants.conf"
+          $apt update
+          $apt install -y binutils-mips-linux-gnu build-essential python3-venv
 
       - name: make setup
         run: make setup
