@@ -57,7 +57,9 @@
 
 #define NET_PROTOCOL 2 /* (2: the pads' analog kind and sticks) */
 #define HELLO_SIZE 40
-#define DEFAULT_SERVER "ws://127.0.0.1:3536"
+/* FoxDen's, which the author's other ports use too: docs/NETPLAY.md */
+#define DEFAULT_SERVER "wss://netplay.doridian.net/futuretanksr"
+#define DEFAULT_ICE "stun:netplay.doridian.net:3478"
 #define DEFAULT_DELAY 3
 #define MAX_ICE 8
 
@@ -424,7 +426,7 @@ void host_net_init(void) {
         opt.code[6] = 0;
     }
     if (nice == 0) {
-        ice[nice++] = "stun:stun.l.google.com:19302";
+        ice[nice++] = DEFAULT_ICE;
         if (nt_relay_only) {
             port_fatal("--net-relay: a TURN server (--net-ice turn:USER:PASS@HOST:PORT)\n");
         }

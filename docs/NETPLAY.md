@@ -10,10 +10,14 @@ signaling server (NOTICES.md).  What is particular to this game is
 in `port/host/netplay.c`.
 
 ```
-python3 port/tools/signal_server.py            # (or a matchbox server) ws://127.0.0.1:3536
 futuretanksr --netplay host DISC.cue           # prints "netplay: room CODE"
 futuretanksr --netplay join CODE DISC.cue      # on the other machine
 ```
+
+They meet at `netplay.doridian.net` (FoxDen's, which the author's other
+ports use too).  For a server of one's own, `python3
+port/tools/signal_server.py` or a matchbox server, both give
+`--net-server`.
 
 Both players then choose New game, two players, as at one PlayStation.
 Player 1 (the host) has the first prototype cursor and controller 1's
@@ -23,9 +27,9 @@ place, and player 2 the second.
 | --- | --- |
 | `--netplay host [CODE]` | host a room, as player 1 (CODE made up if not given: six letters) |
 | `--netplay join CODE` | join the host's room, as player 2 |
-| `--net-server URL` | the signaling server, `ws://` or `wss://` (default `ws://127.0.0.1:3536`); the room is `URL/futuretanksr-<version>-<CODE>` |
+| `--net-server URL` | the signaling server, `ws://` or `wss://` (default `wss://netplay.doridian.net/futuretanksr`); the room is `URL/futuretanksr-<version>-<CODE>` |
 | `--net-delay N` | the input delay, in frames (default 3); both players' must be the same |
-| `--net-ice URL` | a STUN or TURN server, repeatable (default `stun:stun.l.google.com:19302`; `none`: host candidates only); a TURN server is `turn:USER:PASS@HOST:PORT` (or `turns:`) |
+| `--net-ice URL` | a STUN or TURN server, repeatable (default `stun:netplay.doridian.net:3478`; `none`: host candidates only); a TURN server is `turn:USER:PASS@HOST:PORT` (or `turns:`) |
 | `--net-relay` | only relayed candidates, through the TURN server given with `--net-ice` (neither player's address is given to the other) |
 | `--net-log FILE` | each frame's two pads and digest (`frame pad1 pad2 digest analog1 analog2`: the buttons in hex, then each pad's kind and sticks as `KKRRYYLLYY`, `0080808080` a digital pad) |
 | `--net-rtc-log` | libdatachannel's own log |
@@ -289,7 +293,7 @@ address a STUN server sees it at ("srflx", the router's outside address),
 and with a TURN server an address on that server that relays its packets
 ("relay").  The peers try the pairs and keep the first that works.
 
-- **STUN by default**: Google's public `stun:stun.l.google.com:19302`,
+- **STUN by default**: `stun:netplay.doridian.net:3478`,
   unless `--net-ice` names others (each given replaces the default; `none`
   leaves only the host's own addresses, for a LAN).  Two players behind
   ordinary home routers (endpoint-independent mapping) connect directly
