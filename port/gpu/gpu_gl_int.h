@@ -162,7 +162,7 @@ struct PsxGl {
         u_draw_dorg;
     GLint u_down_scale, u_up_scale, u_up_size;
     GLint u_disp_scale, u_disp_org, u_disp_mode, u_disp_size, u_disp_xpad;
-    GLint u_copy_off, u_copy_size;
+    GLint u_copy_off;
     GLuint vao, vbo, qvao, qvbo;
 
     GlBatch hb;                   /* the target's batch */

@@ -479,6 +479,10 @@ which needs no disc: libgpu's ordering tables (`ClearOTagR`, `AddPrim`,
 with its background, `PutDispEnv`'s registers), the image transfers, and
 the rasteriser's rules on small cases worked out by hand.
 
+`ctest` also runs `tests/test_gl_copy.c`, which copies a whole screen with
+the OpenGL renderer at every scale and compares the picture with the
+software renderer's (skipped without OpenGL, SDL2 or libepoxy).
+
 `make VERSION=us gpu-check` is the replay test against an emulator.  It
 runs the original disc headless in PCSX-ReARMed with mission1's input, as
 the shift check does, while `psx_run` records what the GPU is fed
