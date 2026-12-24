@@ -2,7 +2,7 @@
   "$schema": "https://recomp.fyi/schema/v1.json",
   "game": "Steel Reign",
   "project": "FutureTankSR",
-  "targets": ["PS1"],
+  "targets": ["Windows", "Linux", "macOS", "Browser", "PS1"],
   "wikidata": "Q65091029",
   "system": "PS1",
   "type": ["decomp", "port"],
@@ -11,5 +11,8 @@
     { "region": "Europe", "serial": "SCES-01023", "sha1": "035cf19850ca80643e7216e160fc3a8107e92be9" }
   ],
   "toolchain": "Splat",
-  "status": "playable"
+  "status": "released",
+  "links": [
+    { "label": "Play in the browser (with your own disc image)", "url": "https://doridian.github.io/FutureTankSR/" }
+  ]
 }

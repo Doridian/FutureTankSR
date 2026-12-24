@@ -3469,8 +3469,9 @@ x86-64.  libdatachannel v0.24.1 fetched and built, `ldd` clean,
 `--net-selftest` passing in 1.0 s, the 8.1 MB AppImage's `--version` and
 `--net-selftest` passing, and the five licenses in its doc directory.
 The workflow passes actionlint 1.7.12.  The Windows and macOS jobs
-weren't run here: no Windows or Mac, and no OpenSSL for zig's MinGW
-target here.
+couldn't be tried here (no Windows or Mac, and no OpenSSL for zig's MinGW
+target); they have since run on GitHub, and built v0.1.0 to v0.2.1's
+packages.
 
 **The disc** (`port/host/discfind.c`, Fuse64's `romfind.c`): a package
 is started from its icon, with no arguments. With no disc on the command
@@ -3642,7 +3643,7 @@ dylib to bundle. What macOS changes in the port:
   dialog osascript's `choose file`; Finder's `-psn_...` argument (an app
   opened the first time after a download) is ignored.
 
-**Not run on a Mac yet.** Checked from Linux (2026-12-12) with zig 0.17
+**Not played on a Mac yet**, only built and started by CI's job. Checked from Linux (2026-12-12) with zig 0.17
 (`port/tools/cross-macos.cmake`: zig carries macOS's libc headers and
 libSystem's stubs): the headless build links for `aarch64-macos` and
 `x86_64-macos` (`-DPORT_ZIG_TARGET=x86_64-macos.11.0`), its generated C
@@ -3650,9 +3651,8 @@ the same as Linux's, and `disc_free_check.py --disc` finds nothing in
 either Mach-O; with SDL2's headers and an `OpenGL/gl3.h` standing in for
 the framework's (Khronos' `glcorearb.h` with its prototypes), every host
 and renderer file compiles for `aarch64-macos` with `PORT_HAVE_SDL` and
-`PORT_HAVE_GL`. Not checked: Apple's clang running exe_data.py, ld64, the
-app, its window, GL context, sound and dialog: CI's job is the first
-build on a Mac, and its `--help` and `--version` the first run.
+`PORT_HAVE_GL`. Not checked: the app's window, GL context, sound and
+dialog.
 
 ```
 cmake -S port -B build/port-macos -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/tools/cross-macos.cmake
@@ -3841,8 +3841,7 @@ service this one hasn't):
   real display above 60 Hz, the touch controls (one pad or two side by
   side) on a real phone or tablet ("WebAssembly"), the card menu with a
   real gamepad;
-- CI's first run of the Windows and macOS jobs (with rollback's
-  self-test there), the app on a real Mac, the GL renderer on Windows
+- the app on a real Mac, the GL renderer on Windows
   (wine gives no GL context here);
 - a match between two networks across the internet, and the page in
   Safari (docs/NETPLAY.md).

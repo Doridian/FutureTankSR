@@ -107,7 +107,7 @@ disc, back from the asm, sha1-checked, for us and eu (docs/LAYOUT.md,
       `-O2 -G8`, maspsx `--aspsx-version=2.56 --expand-div -G8`, matching
       13 of the game's functions byte for byte where 2.6.3, 2.8.1, `-O1`,
       `-O3` and `-G0` don't.  In the Makefile as `CC1`, `CFLAGS`,
-      `MASPSX_FLAGS`; no C is built yet.  The game's objects put all
+      `MASPSX_FLAGS`.  The game's objects put all
       their jump tables after all their strings in `.rdata`, the
       libraries' interleave them (docs/LAYOUT.md, "Objects").
 - [x] **The libraries** (docs/LIBRARIES.md): Psy-Q 3.6, with a later
@@ -129,7 +129,7 @@ disc, back from the asm, sha1-checked, for us and eu (docs/LAYOUT.md,
 - [x] eu's names from us's: `vermap.eu.txt` (`tools/vermap.py`), so eu's
       asm carries us's names and the C uses one set of names everywhere.
 
-## Phase 4 — decompilation
+## Phase 4 — decompilation (done but for one near miss)
 
 Matching C for all of Chantemar's code, leaves first, one object at a
 time, in `src/` (DozerEncore's and Fuse64's docs/DECOMPILING.md are the
@@ -149,8 +149,11 @@ model):
       `make nonmatching-check`.
 - [x] The first objects: `48A24` (CD file loading) and `53738` (a timing
       meter), C and data, matching in us and eu.
-- [ ] The rest of the game's 19 objects (`53BF0` is handwritten asm and
-      stays asm), leaves first (docs/DECOMPILING.md, "The loop").
+- [x] The rest of the game's objects (`53BF0` is handwritten asm and
+      stays asm): 19 of the 21 in `src/` are C whole, 99.6% of the code's
+      bytes (`make progress`, us).
+- [ ] What is left: `8E34`'s `func_8001A0E4`, 18 words off, and the 25
+      fakes `make progress` counts.
 - [x] `53BF0`'s C for the port (`src/53BF0.c`, TARGET_PC only), equal to
       the asm on every case `make port-equiv-check` runs, us and eu
       (docs/DECOMPILING.md, "Handwritten code").
@@ -610,9 +613,8 @@ in NOTICES.md.
       (`PORT_NETPLAY=FETCH`, OpenSSL and the C++ runtime static, the
       licenses carried, `--net-selftest` run by CI; both AppImages built
       so here), and rollback (`-DPORT_ROLLBACK=ON`, `--rollback-selftest`
-      run by CI; the Windows build's rollback checked under wine).  Left,
-      for the user: CI's first run of the windows and macos jobs (not yet
-      pushed), the app on a real Mac, the GL renderer on Windows (wine
+      run by CI; the Windows build's rollback checked under wine).  CI has built, tested and released all of them (v0.1.0 to v0.2.1).
+      Left, for the user: the app on a real Mac, the GL renderer on Windows (wine
       here gives no GL context).  Notarization isn't planned.
 
 ## Out of scope, for now

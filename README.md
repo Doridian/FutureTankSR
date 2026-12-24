@@ -6,20 +6,25 @@ A matching decompilation of Chantemar Creations' *Steel Reign*
 images. None of the game's code or data is in this repository.
 
 Play it in the browser: <https://doridian.github.io/FutureTankSR/>
-(bring your own US disc image; docs/PORT.md, "The page"). Packages for
+(bring your own disc image, US or European; docs/PORT.md, "The page"). Packages for
 Linux (AppImage, x86-64 and arm64), Windows and macOS are built by CI and
 attached to each release (docs/PORT.md, "Packages").
 
-Stage 2 is done: both releases' discs rebuild byte for byte, the data
-track from its files and the executable from disassembled code, cut into
-the original's objects (as far as the evidence shows them). Every
+Both releases' discs rebuild byte for byte, the data track from its files
+and the executable from C, with Psy-Q's libraries as disassembled code.
+All of the game's code is C but for one object that was handwritten
+assembly (the port has C for it) and one function of a debug menu, whose
+C is 18 words off. Every
 address in the executable is symbolic: a shifted build, with everything
 moved, links with nothing left absolute and plays the same as the original
 in an emulator (`make shift-check`). Psy-Q's libraries (3.6) are
-identified and named, and the game's compiler is known (GCC 2.7.2,
-`-O2 -G8`). Nothing is decompiled yet. docs/ROADMAP.md has the plan: the full
-decompilation, with every object typed, then the port with higher frame
-rates, widescreen and higher resolution, in the browser too.
+identified and named, and the game's compiler is GCC 2.7.2 (`-O2 -G8`).
+
+The port is released: the game with higher frame rates, widescreen, higher
+resolution, resource packs and online two-player matches, each player with
+a full screen (docs/PORT.md, docs/NETPLAY.md). It hasn't been played on a
+Mac yet. What is left is mostly the disc's assets as editable files:
+docs/ROADMAP.md.
 
 ## Discs
 
@@ -91,7 +96,7 @@ image is `build/<v>/sr.<v>.cue`, with its tracks next to it.
 | `tools/data_split.py`, `tools/data_c.py` | C data placed and checked; a first initializer from the original |
 | `tools/progress.py`, `tools/nonmatching.py`, `tools/structs.py` | C against asm; near misses held to their counts; one definition per struct |
 | `tools/{asm-differ,m2c,decomp-permuter,maspsx}` | submodules |
-| `docs/` | LAYOUT (the disc, the executable), LIBRARIES, DECOMPILING (the pipeline, the loop, the compiler), ROADMAP |
+| `docs/` | LAYOUT (the disc, the executable), LIBRARIES, DECOMPILING (the pipeline, the loop, the compiler), PORT, NETPLAY, FONTS, ROADMAP |
 
 ## Credits
 

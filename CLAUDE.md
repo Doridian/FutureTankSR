@@ -3,7 +3,7 @@
 A matching decompilation of Steel Reign (Chantemar Creations / Sony,
 PlayStation, 1997), aimed at a PC port, **FutureTankSR** (native and
 WebAssembly). The port's own names (executable, window, web page,
-docs/PORT.md once it exists) say FutureTankSR, introduced as a port of
+docs/PORT.md) say FutureTankSR, introduced as a port of
 Steel Reign; the game, its discs and the decompilation keep Steel Reign's
 name (and `sr.*` in the build). The models are DozerEncore (Blast Corps,
 `../DozerEncore`) and Fuse64 (Bomberman 64, `../Fuse64`): same goals,
@@ -17,14 +17,16 @@ rebuild from their pieces. Phase 2 is done: the executable rebuilds from
 splat's asm, cut into the original's objects (`objects.<v>.txt`,
 docs/LAYOUT.md "Objects"), nothing in it is absolute, and a shifted build
 plays the same as the original in an emulator (`make shift-check`). Phase
-3 is mostly done: the libraries are Psy-Q 3.6's, matched and named
+4 is done but for one near miss (`func_8001A0E4` in 8E34): the game is C.
+The port (phases 6 and 7, docs/PORT.md) is released. Phase 5, the assets as
+editable files, is open. Phase 3 is mostly done: the libraries are Psy-Q 3.6's, matched and named
 (docs/LIBRARIES.md), and the game's compiler is GCC 2.7.2 `-O2 -G8` with
 maspsx as ASPSX 2.56 (docs/DECOMPILING.md, "The compiler").
 
 ## Versions
 
 `VERSION` is `us` (SCUS-94902, the working version) or `eu`
-(SCES-01023). Both build from one tree; once there is C, eu's differences
+(SCES-01023). Both build from one tree; eu's differences
 are `#if`s in the same C (`VERSION_US`/`VERSION_EU`), with us's names
 everywhere, as in DozerEncore and Fuse64.
 
