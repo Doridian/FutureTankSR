@@ -209,6 +209,23 @@ jobs:
           name: futuretanksr-${{ matrix.version }}-windows-x86_64
           path: futuretanksr-${{ matrix.version }}-windows-x86_64.zip
 
+  # the .exe in each zip signed, on the release's tag only; the signed
+  # artifact replaces the unsigned one (needs an approval: the signing
+  # environment's)
+  sign:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [us, eu]
+    permissions:
+      contents: read
+      id-token: write
+    uses: Doridian/codesigning/.github/workflows/windows.yml@b5c05a2e4f79651b09f2e8f7228bfe3181fe6944
+    with:
+      artifact: futuretanksr-${{ matrix.version }}-windows-x86_64
+
   # macOS: an app in a dmg, universal (arm64 and x86-64), as DozerEncore's
   # and Fuse64's (docs/PORT.md, "macOS"): SDL2 built from source and linked
   # in, OpenGL from the system's framework (no libepoxy: port/gpu/gl_api.h),
@@ -441,8 +458,8 @@ jobs:
   # every package on the tag's release: the AppImages, the Windows zips, the
   # macOS dmgs and the page's zip
   release:
-    if: ${{ !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/v') }}
-    needs: [snapshot, appimage, windows, macos, web]
+    if: ${{ !cancelled() && !failure() && needs.sign.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: [snapshot, appimage, windows, sign, macos, web]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
